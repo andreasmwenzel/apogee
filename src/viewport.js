@@ -12,7 +12,7 @@ import { spaceport } from './spaceport.js'
 import { horizon } from './horizon.js'
 import * as T from 'three'
 import { rocket } from './rocket.js'
-import { random } from './worlds.js'
+import { random, terra } from './worlds.js'
 import { clamp, tau } from './sim.js'
 
 function discard(root) {
@@ -63,8 +63,6 @@ function turntable() {
 }
 
 const localScale = 0.347
-const terra = new Image()
-terra.src = '/terra.png'
 export function viewport(canvas, images) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null

@@ -153,6 +153,8 @@ export function space(g, w, h, t = 0, drawStars = true) {
     g.fillRect((x * w + t * s + w) % w, y * h, 0.45 + s * s * 1.26, 0.45 + s * s * 1.26)
   }
 }
+export const terra = typeof Image === 'undefined' ? {} : new Image()
+terra.src = '/terra.png'
 export const atlas = typeof Image === 'undefined' ? {} : new Image()
 atlas.src = '/terrain.png'
 export function terrainTile(id) {

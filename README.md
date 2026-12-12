@@ -1,6 +1,6 @@
 # Apogee
 
-Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file includes code, artwork and fonts and can run offline. Enable WebGL 2 for 3D flight and surface picking. Without it, the game uses a simplified drawing and click-to-fit controls.
+Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file includes code, artwork and fonts and can run offline. Enable WebGL 2 for 3D flight and surface picking. Without it, the game uses a simplified flight view, click-to-fit controls and a software-rendered rotating map.
 
 ## Build, rehearse and fly
 
@@ -77,9 +77,9 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | V | Toggle flight telemetry |
 | H | Hide or restore flight instruments |
 | M | Switch between vehicle and system map |
-| Map Shift-drag, middle-drag, arrow keys or two-finger drag | Pan |
+| Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan |
 | Map click / double-click | Select / focus a world |
-| Map drag, right-drag or one-finger drag | Orbit the camera around the map center |
+| Map drag, right-drag, arrow keys or one-finger drag | Orbit the map camera |
 | Map wheel or pinch | Zoom around the pointer or pinch center |
 | Space | Launch or separate the current stage |
 | A / D | Pitch from local vertical |

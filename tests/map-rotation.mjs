@@ -1,7 +1,11 @@
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const software = process.argv.includes('--software')
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: [software ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
+})
 try {
   const p = await browser.newPage({
     viewport: { width: 1280, height: 800 },
@@ -30,6 +34,7 @@ try {
     await p.mouse.move(x + dx, y + dy, { steps: 6 })
     await p.mouse.up({ button })
   }
+  assert.equal(await p.evaluate(() => !!document.querySelector('#model').getContext('webgl2')), !software)
   await click('map')
   await click('previewPause')
   await click('previewReset')
@@ -53,6 +58,11 @@ try {
   assert.ok(original.equals(await shot('north')), 'north must restore the original viewpoint')
   await drag('left', -121, -134)
   assert.ok(!original.equals(await shot('left')), 'primary drag must orbit the selected globe')
+  await click('north')
+  await p.keyboard.press('ArrowRight')
+  assert.ok(!original.equals(await shot('keyboard')), 'arrow key must rotate the focused globe')
+  await click('north')
+  assert.ok(original.equals(await shot('keyboard-reset')), 'arrow key must not pan the globe')
   assert.deepEqual(errors, [])
   console.log('System and globe rotation, planet picking, pan and camera reset passed')
 } finally {

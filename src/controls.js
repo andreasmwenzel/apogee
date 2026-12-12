@@ -111,10 +111,11 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       else if (s.f) action('pause')
     }
     if (s.view === 'map' && aliases[k]) {
-      chart.pan(
-        (k === 'arrowleft' ? 1 : k === 'arrowright' ? -1 : 0) * 45,
-        (k === 'arrowup' ? 1 : k === 'arrowdown' ? -1 : 0) * 45,
-      )
+      const dx = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0
+      const dy = k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0
+      if (e.shiftKey) chart.pan(-dx * 45, -dy * 45)
+      else chart.rotate(dx * 28, dy * 28)
+      dirty()
       return
     }
     if (k === '+' || k === '=' || k === '-') {
@@ -157,6 +158,12 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     },
     { passive: false },
   )
+  canvas.addEventListener('lostpointercapture', (e) => {
+    // A browser gesture can steal capture without delivering pointerup.
+    // Discard that contact so the next drag isn't treated as a pinch.
+    pointers.delete(e.pointerId)
+    if (pointers.size < 2) pinch = 0
+  })
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   function distance() {
     const [a, b] = pointers.values()

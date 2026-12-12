@@ -2,7 +2,8 @@ import { fixedPosition } from './rotation.js'
 import { orbitGeometry, period, coast, canPlan, sequence, cost } from './maneuvers.js'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { clamp, measure, tau } from './sim.js'
-import { space, planet, halo } from './worlds.js'
+import { space, halo } from './worlds.js'
+import { softwareMap } from './software-map.js'
 const lerp = (a, b, t) => a + (b - a) * t
 import { positions, mapTime, launchSite } from './ephemeris.js'
 // Physical spheres and paths share one camera in metres. Navigation
@@ -319,12 +320,12 @@ export function mapCamera() {
     }
     return angle
   }
-  function draw(g, s, renderMap) {
+  function draw(g, s, renderMap = softwareMap) {
     const { w, h } = rect,
       small = w < 760
     const scale = rect.radius / frame.span
     nodes = []
-    space(g, w, h, 0, !renderMap)
+    space(g, w, h, 0, false)
     const f = s.f,
       placed = []
     function label(x, y, name, color = '#f0f6ff') {
@@ -407,46 +408,8 @@ export function mapCamera() {
         }
       }
     }
-    if (renderMap) {
-      for (const node of nodes) if (!node.id || node.body.H) halo(g, node.body, node.x, node.y, node.r)
-      renderMap(g, camera, nodes, orbits, trajectory, preview, w, h, mapTime(s), s, points)
-    } else {
-      function stroke(vertices, color) {
-        g.strokeStyle = color
-        g.lineWidth = 1
-        g.beginPath()
-        let connect = false
-        for (const vertex of vertices) {
-          const v = vertex?.clone().project(camera)
-          if (!v || Math.abs(v.z) > 1) {
-            connect = false
-            continue
-          }
-          const x = ((1 + v.x) * w) / 2,
-            y = ((1 - v.y) * h) / 2
-          if (connect) g.lineTo(x, y)
-          else g.moveTo(x, y)
-          connect = true
-        }
-        g.stroke()
-      }
-      for (const { center, radius, arc, selected } of orbits) {
-        stroke(
-          arc ??
-            Array.from({ length: 193 }, (_, i) => {
-              const a = (i * tau) / 192
-              return new Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0).add(center)
-            }),
-          selected ? '#e0cb9c88' : '#89aacf50',
-        )
-      }
-      for (const node of [...nodes].reverse()) planet(g, node.body, node.x, node.y, node.r)
-      stroke(trajectory, '#69edfc')
-      g.setLineDash([7, 5])
-      stroke(preview, '#ffcb61')
-      g.setLineDash([])
-    }
-
+    for (const node of nodes) if (!node.id || node.body.H) halo(g, node.body, node.x, node.y, node.r)
+    renderMap(g, camera, nodes, orbits, trajectory, preview, w, h, mapTime(s), s, points)
     // Keep labels upright and hit targets in the same depth order as the meshes.
     for (const v of nodes) {
       const { body: b, r } = v
