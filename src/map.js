@@ -1,3 +1,5 @@
+import { mapObjects } from './sandbox.js'
+import { drawTraffic } from './traffic-layer.js'
 import { fixedPosition } from './rotation.js'
 import { orbitGeometry, period, coast, canPlan, sequence, cost } from './maneuvers.js'
 import { PerspectiveCamera, Vector3 } from 'three'
@@ -15,6 +17,10 @@ export function mapCamera() {
   let frame = { x: 0, y: 0, z: 0, span: 3e10 },
     tracking = 0,
     locked = null,
+    following = null,
+    objects = [],
+    sampledAt,
+    symbols = [],
     transition,
     wheel,
     rect,
@@ -39,55 +45,78 @@ export function mapCamera() {
     orient()
     changed = true
   }
-  function focus(s, id, mode, instant = false) {
+  function target(key) {
+    if (typeof key === 'number') return points[key]
+    const o = objects.find((o) => o.id === key)
+    if (!o) return
+    const p = points[o.b.id]
+    return { x: p.x + o.state.x, y: p.y + o.state.y, z: o.state.z ?? 0 }
+  }
+  function focus(s, id, mode, instant = false, key = null) {
     locked = null
+    sampledAt = mapTime(s)
+    objects = mapObjects(s, sampledAt)
+    following = key
     bodies = s.bodies
     points = positions(s.bodies, mapTime(s))
     const b = s.bodies[id],
       m = s.f && measure(s.f)
+    const object = objects.find((o) => o.id === key)
+    const fit = object
+      ? Math.max(0.95 * b.R, Math.hypot(object.state.x, object.state.y, object.state.z) * 0.95)
+      : b.R * 2.2
     const span =
-      mode === 'plan'
-        ? 1.28 *
-          Math.max(
-            m.ap + b.R,
-            Math.min(
-              Math.max(...sequence(s.f).map((leg) => leg.prediction.result.ap)) + b.R,
-              b.soi ?? m.r * 6,
-            ),
-          )
-        : mode === 'track'
-          ? Math.max(
-              b.R * 1.45,
-              m.r * 1.15,
-              Math.min(m.r * 4, (m.ap + b.R) * 1.2),
-              s.f.transfer?.leg === 'Cruise' ? s.f.transfer.target.D * 1.12 : 0,
-            )
-          : mode === 'surface'
-            ? b.R * 2.2
-            : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))
+      mode === 'center'
+        ? Math.max(frame.span, fit * 0.55)
+        : mode === 'object'
+          ? fit
+          : mode === 'plan'
+            ? 1.28 *
+              Math.max(
+                m.ap + b.R,
+                Math.min(
+                  Math.max(...sequence(s.f).map((leg) => leg.prediction.result.ap)) + b.R,
+                  b.soi ?? m.r * 6,
+                ),
+              )
+            : mode === 'track'
+              ? Math.max(
+                  b.R * 1.45,
+                  m.r * 1.15,
+                  Math.min(m.r * 4, (m.ap + b.R) * 1.2),
+                  s.f.transfer?.leg === 'Cruise' ? s.f.transfer.target.D * 1.12 : 0,
+                )
+              : mode === 'surface'
+                ? b.R * 2.2
+                : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))
     wheel = null
     transition = instant ? null : { from: { ...frame }, id, span, elapsed: 0 }
     if (instant) {
       tracking = id
-      frame = { ...points[id], z: 0, span }
+      frame = { ...target(following ?? id), span }
     }
     changed = true
   }
   function update(s, dt, reduced = false) {
-    const previous = points ?? positions(s.bodies, mapTime(s))
-    points = positions(s.bodies, mapTime(s))
+    const t = mapTime(s)
+    if (t === sampledAt && !changed && !transition && !wheel) return false
+    const previous = points ?? positions(s.bodies, t)
+    sampledAt = t
+    points = positions(s.bodies, t)
+    objects = mapObjects(s, t)
+    if (following !== null && !target(following)) following = null
     const dx = points[tracking].x - previous[tracking].x,
       dy = points[tracking].y - previous[tracking].y
     // Move both endpoints in their own planetary frames, even during time warp.
     const start = transition?.from ?? frame
     start.x += dx
     start.y += dy
-    const draw = changed || !!transition || !!wheel || !!dx || !!dy
+    const follow = following !== null && target(following)
     changed = false
     if (transition) {
       const { from, id, span } = transition
-      const to = points[id]
-      const travel = Math.hypot(to.x - from.x, to.y - from.y, from.z)
+      const to = follow || points[id]
+      const travel = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
       // Interpolate centre and field width together on the upper half-plane.
       // Distant transfers pull back before crossing, then approach the target.
       const length = Math.acosh(
@@ -96,7 +125,7 @@ export function mapCamera() {
       transition.elapsed += dt
       const a = reduced ? 1 : clamp(transition.elapsed / clamp(length * 0.085, 0.32, 1.35))
       if (a >= 1 || length < 1e-7) {
-        frame = { ...to, z: 0, span }
+        frame = { ...to, span }
         tracking = id
         transition = null
       } else {
@@ -107,7 +136,7 @@ export function mapCamera() {
         frame = {
           x: lerp(from.x, to.x, p),
           y: lerp(from.y, to.y, p),
-          z: from.z * (1 - p),
+          z: lerp(from.z, to.z, p),
           span: Math.sinh(length) / (A + B),
         }
       }
@@ -124,7 +153,10 @@ export function mapCamera() {
     }
     // A continuous scroll from solar to moon scale may cross several
     // moving reference frames without an explicit focus command.
-    if (!transition && draw && locked === null) {
+    if (!transition && follow) {
+      Object.assign(frame, follow)
+      tracking = typeof following === 'number' ? following : objects.find((o) => o.id === following).b.id
+    } else if (!transition && locked === null) {
       let nearest = Infinity
       while (tracking && frame.span > s.bodies[tracking].D * 0.55) tracking = s.bodies[tracking].parent
       for (const b of s.bodies) {
@@ -137,9 +169,10 @@ export function mapCamera() {
         }
       }
     }
-    return draw
+    return true
   }
   function interrupt() {
+    following = null
     locked = null
     transition = null
     wheel = null
@@ -253,11 +286,31 @@ export function mapCamera() {
     return offset
   }
   function scaleAt(span, x, y, id = null) {
+    if (following !== null) {
+      frame.span = span
+      return
+    }
     const offset = id === null ? anchor(x, y) : new Vector3().copy(points[id]).sub(frame)
     move(offset.multiplyScalar(1 - span / frame.span))
     frame.span = span
   }
   function zoom(ratio, x = rect.x, y = rect.y, direct = false) {
+    if (following !== null) {
+      const p = target(following)
+      if (!p) return
+      const minimum = typeof following === 'number' ? bodies[following].R * 0.74 : 30000
+      const span = clamp(
+        (wheel?.span ?? transition?.span ?? frame.span) * ratio,
+        minimum,
+        Math.max(8e10, bodies[5].D * 3),
+      )
+      transition = null
+      Object.assign(frame, p)
+      wheel = direct ? null : { span, x, y }
+      if (direct) frame.span = span
+      changed = true
+      return
+    }
     // Wheel over a marker, label or visible surface to follow that object.
     // Use its actual depth even if the orbital plane is edge-on.
     const hit = pickBody(x, y)
@@ -363,6 +416,35 @@ export function mapCamera() {
       }
       orbits.push({ id: b.id, center, radius, arc, selected: b.id === s.selected })
     }
+    symbols = []
+    const traffic = []
+    for (const o of objects) {
+      if (o.id === 'active' || (s.showTraffic === false && o.id !== s.objectId)) continue
+      const p = points[o.b.id]
+      const v = project(p.x + o.state.x, p.y + o.state.y, o.state.z)
+      const selected = o.id === s.objectId
+      const radius = Math.hypot(o.state.x, o.state.y, o.state.z) / frame.span
+      if (!selected && (radius * v.scale < 13 || local(p.x, p.y).length() > radius + 12)) continue
+      if (selected || (radius < 16 && radius * rect.radius > 42 && o.b.id !== 0 && !s.editingNode)) {
+        let path = o.vertices
+        if (radius >= 16) {
+          // Sample the arc around the vehicle so its orbit still passes
+          // through the marker when a single segment would span the screen.
+          const curve = orbitGeometry(o.state)
+          path = Array.from({ length: 193 }, (_, i) =>
+            curve.point(curve.angle + ((i - 96) * 12) / (96 * radius)),
+          )
+        }
+        orbits.push({
+          id: o.id,
+          traffic: true,
+          selected,
+          arc: path.map((q) => local(p.x + q.x, p.y + q.y, q.z)),
+        })
+      }
+      if (v.depth > camera.near && v.x >= 0 && v.x < rect.w && v.y >= 0 && v.y < rect.h)
+        traffic.push({ ...v, id: o.id, name: o.name, kind: o.kind, solar: o.b.id === 0, selected })
+    }
     for (const b of s.bodies) {
       const p = points[b.id],
         v = project(p.x, p.y)
@@ -413,7 +495,7 @@ export function mapCamera() {
     // Keep labels upright and hit targets in the same depth order as the meshes.
     for (const v of nodes) {
       const { body: b, r } = v
-      const selected = b.id === s.selected
+      const selected = b.id === s.selected && !s.objectId
       const parent = nodes.find((o) => o.id === b.parent)
       const crowded = parent && Math.hypot(v.x - parent.x, v.y - parent.y) < (b.parent ? 17 : 9)
       if (behind(v) || (crowded && !selected && r < 1.5)) {
@@ -504,6 +586,7 @@ export function mapCamera() {
         )
       }
     }
+    symbols = drawTraffic(g, traffic, behind, label, nodes, s)
     if (f) {
       if (trajectory.length && (!f.orbit || orbitSize > 25)) {
         for (const [a, name] of [
@@ -587,6 +670,10 @@ export function mapCamera() {
         }
       }
       const v = shipPoint(f)
+      if (v.depth > camera.near) {
+        const tag = s.objectId === 'active' ? label(v.x, v.y - 19, s.name, '#ffc38d') : null
+        symbols.unshift({ ...v, id: 'active', tag })
+      }
       const m = measure(f),
         e = Math.sin(f.pitch) * Math.cos(f.yaw),
         n = Math.sin(f.pitch) * Math.sin(f.yaw),
@@ -654,11 +741,18 @@ export function mapCamera() {
     orientSol,
     ground,
     size,
+    get following() {
+      return following
+    },
+    release: interrupt,
     get span() {
       return frame.span
     },
     hit(x, y) {
-      return pickBody(x, y)?.id
+      const symbol =
+        symbols.find((p) => Math.hypot(p.x - x, p.y - y) < 10) ||
+        symbols.find(({ tag: t }) => t && x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + 20)
+      return symbol?.id ?? pickBody(x, y)?.id
     },
   }
 }

@@ -77,7 +77,7 @@ export function systemScene(renderer, terra) {
         mesh.scale.multiplyScalar(k)
       }
     }
-    for (const { id, center, radius, arc, selected } of orbits) {
+    for (const { id, center, radius, arc, selected, traffic } of orbits) {
       let ring = rings.get(id)
       if (!ring) {
         ring = new T.Line(circle, new T.LineBasicMaterial({ transparent: true, depthWrite: false }))
@@ -97,8 +97,8 @@ export function systemScene(renderer, terra) {
         ring.position.copy(center)
         ring.scale.setScalar(radius)
       }
-      ring.material.color.setHex(selected ? 0xffcf8a : 0x9bbeeb)
-      ring.material.opacity = selected ? 0.68 : 0.37
+      ring.material.color.setHex(traffic ? (selected ? 0x80ffdf : 0x71c9cb) : selected ? 0xffcf8a : 0x9bbeeb)
+      ring.material.opacity = selected ? 0.77 : traffic ? 0.21 : 0.37
     }
     current(trajectory)
     planned(preview)

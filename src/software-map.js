@@ -118,14 +118,14 @@ export function softwareMap(g, camera, nodes, orbits, trajectory, preview, w, h,
     }
     g.stroke()
   }
-  for (const { center, radius, arc, selected } of orbits) {
+  for (const { center, radius, arc, selected, traffic } of orbits) {
     stroke(
       arc ??
         Array.from({ length: 193 }, (_, i) => {
           const a = (i * tau) / 192
           return new Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0).add(center)
         }),
-      selected ? '#e0cb9c88' : '#89aacf50',
+      traffic ? (selected ? '#80ffdfcf' : '#71c9cb36') : selected ? '#e0cb9c88' : '#89aacf50',
     )
   }
   for (const node of [...nodes].reverse()) drawBody(g, camera, node, t, points, w, h)
