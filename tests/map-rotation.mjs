@@ -43,6 +43,8 @@ try {
   await shot('inclined')
   await p.mouse.click(779, 168)
   assert.equal(await p.locator('#world').inputValue(), '5', 'Nix must be selectable in its rotated position')
+  await click('system')
+  await p.waitForTimeout(180)
   await drag('middle', 64, 83, 778, 425)
   await shot('panned')
   await p.mouse.click(826, 507)

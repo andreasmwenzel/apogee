@@ -22,6 +22,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
   let partDrag,
     skipClick = false,
     pinch = 0,
+    gesture,
     lastTap,
     wheelPan = false,
     lastWheel = -Infinity
@@ -109,6 +110,10 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       else if (s.view === 'map') action('closeMap')
       else if (s.view !== 'pad') action('pad')
       else if (s.f) action('pause')
+    }
+    if (s.view === 'map' && (k === 'backspace' || k === '`')) {
+      e.preventDefault()
+      return action(s.f ? 'track' : 'inspect-' + s.site)
     }
     if (s.view === 'map' && aliases[k]) {
       const dx = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0
@@ -239,6 +244,8 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     pointers.set(e.pointerId, { ...p, node, start: p, rotate: e.button !== 1 && !e.shiftKey })
     if (pointers.size === 2) {
       pinch = distance()
+      const [a, b] = pointers.values()
+      gesture = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: pinch }
       for (const q of pointers.values()) {
         q.moved = true
         q.node = false
@@ -261,7 +268,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
               ? 'grab'
               : chart.pickOrbit(p.x, p.y) !== undefined
                 ? 'crosshair'
-                : chart.hit(p.x, p.y)
+                : chart.hit(p.x, p.y) != null
                   ? 'pointer'
                   : ''
       return
@@ -278,8 +285,14 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
         d = distance()
       if (d && pinch) {
         if (s.view === 'map') {
-          chart.pan(dx / 2, dy / 2, (a.x + b.x - dx) / 2, (a.y + b.y - dy) / 2)
-          zoom(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2, true)
+          const x = (a.x + b.x) / 2,
+            y = (a.y + b.y) / 2
+          // Contacts arrive separately. A symmetric pinch can temporarily
+          // move the midpoint by half the change in finger separation.
+          if (chart.following === null) chart.pan(dx / 2, dy / 2, x - dx / 2, y - dy / 2)
+          else if (Math.hypot(x - gesture.x, y - gesture.y) > Math.max(14, 0.6 * Math.abs(d - gesture.d)))
+            chart.pan(x - gesture.x, y - gesture.y, gesture.x, gesture.y)
+          zoom(d / pinch, x, y, true)
         } else zoom(d / pinch)
       }
       pinch = d
@@ -322,20 +335,23 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.clean) return action('cinema')
         if (s.view === 'map') {
+          if (e.button !== 0 || e.shiftKey) return
           const id = chart.hit(old.x, old.y)
           const now = performance.now()
-          const double =
-            lastTap &&
-            lastTap.id === id &&
-            now - lastTap.time < 420 &&
-            Math.hypot(old.x - lastTap.x, old.y - lastTap.y) < 18
-          lastTap = { id, time: now, x: old.x, y: old.y }
-          if (e.button !== 0 || e.shiftKey) return
+          // A first tap may already have moved the object away from the
+          // original pointer before the second tap arrives.
+          if (lastTap && now - lastTap.time < 420 && Math.hypot(old.x - lastTap.x, old.y - lastTap.y) < 18) {
+            const key = lastTap.id
+            lastTap = null
+            return action('magnify-' + key)
+          }
           if (chart.onMarker(old.x, old.y) && s.f?.node) return action('showNode')
-          const angle = chart.pickOrbit(old.x, old.y, e.pointerType === 'touch' ? 14 : 10)
-          if (angle !== undefined) return editNode('angle', angle)
-          if (id === 0 && double) action('system')
-          else if (id) action((double ? 'magnify-' : 'select-') + id)
+          if (typeof id !== 'string') {
+            const angle = chart.pickOrbit(old.x, old.y, e.pointerType === 'touch' ? 14 : 10)
+            if (angle !== undefined) return editNode('angle', angle)
+          }
+          lastTap = id == null ? null : { id, time: now, x: old.x, y: old.y }
+          if (id != null) action('select-' + id)
         } else if (s.view === 'build') {
           const hit = view?.pick(old.x, old.y)
           if (hit?.slot) action('category-' + hit.slot)

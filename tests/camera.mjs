@@ -41,17 +41,36 @@ try {
   await click('previewPause')
   await click('previewReset')
   await p.waitForSelector('#model[hidden]', { state: 'attached' })
-  // A single click on Ares selects it without disturbing the solar view.
+  // A single click now recenters the solar view on Ares. Reset for the next pick.
   await p.mouse.click(841, 323)
   assert.equal(await p.locator('#world').inputValue(), '3')
-  await p.waitForTimeout(900)
+  assert.equal(await p.locator('[data-do=follow]').getAttribute('aria-pressed'), 'true')
+  await p.waitForTimeout(500)
+  await click('system')
+  await p.waitForTimeout(550)
   await p.mouse.click(748, 411)
   assert.equal(await p.locator('#world').inputValue(), '2')
   await p.mouse.click(748, 411)
-  await p.waitForTimeout(980)
+  await p.waitForTimeout(1300)
   const touch = await p.context().newCDPSession(p)
   const fingers = (type, xy) =>
     touch.send('Input.dispatchTouchEvent', { type, touchPoints: xy.map(([x, y], id) => ({ x, y, id })) })
+  await fingers('touchStart', [
+    [719, 400],
+    [879, 400],
+  ])
+  await fingers('touchMove', [
+    [679, 400],
+    [919, 400],
+  ])
+  await fingers('touchEnd', [])
+  assert.equal(
+    await p.locator('[data-do=follow]').getAttribute('aria-pressed'),
+    'true',
+    'pinch preserves lock',
+  )
+  await click('surface')
+  await p.waitForTimeout(550)
   // Translate the midpoint by (+80,+50) while spreading from 160 to 240 px.
   await fingers('touchStart', [
     [719, 400],
@@ -63,6 +82,11 @@ try {
   ])
   await fingers('touchEnd', [])
   await p.waitForTimeout(180)
+  assert.equal(
+    await p.locator('[data-do=follow]').getAttribute('aria-pressed'),
+    'false',
+    'two-finger pan releases lock',
+  )
   await p.mouse.click(879, 450)
   await p.mouse.click(879, 450)
   await p.waitForTimeout(650)

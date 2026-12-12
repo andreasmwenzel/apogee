@@ -1,4 +1,5 @@
-import { localVector, sunlight, epochs } from './ephemeris.js'
+import { createTraffic, mapObjects } from './sandbox.js'
+import { mapTime, localVector, sunlight, epochs } from './ephemeris.js'
 import { canPlan } from './maneuvers.js'
 import { planRoute } from './routes.js'
 import { surfaceMotion } from './rotation.js'
@@ -73,6 +74,10 @@ const s = {
   previewTime: 0,
   previewRate: 1,
   grid: false,
+  showTraffic: true,
+  get following() {
+    return chart.following
+  },
   site: saved.site ?? 2,
   config: design(saved.config),
   blueprints: (Array.isArray(saved.blueprints) ? saved.blueprints : [])
@@ -261,7 +266,7 @@ function guide() {
   <h3>Manual landing</h3><p>Deploy gear to see radar altitude and surface speed. Touch down upright at less than 8 m/s. For a manual Terra return, lower periapsis into the atmosphere, cut thrust and choose Arm recovery during descent. The capsule will separate automatically. Avoid shallow skips and steep entries.</p>
   <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Sandbox includes all parts. At the pad, choose Career to unlock equipment with science. Use Standard scale for the stock lunar expedition. Full size needs substantially more fuel.</p>
   <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
-  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, click a world to select it and double-click to focus. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
+  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
   <h3>Flight records</h3><p>Highest altitude &nbsp; ${dist(s.best)}<br>Worlds orbited &nbsp; ${s.orbits.map((id) => s.bodies[id].name).join(', ') || 'None yet'}</p>
   ${button('close', 'Got it', 'Got it', 'primary wide')}`,
   )
@@ -322,7 +327,8 @@ function failure() {
   render()
 }
 const partList = available()
-let dirty = true,
+let lastFocus,
+  dirty = true,
   last = performance.now(),
   lastHUD = 0,
   credit = 0,
@@ -330,6 +336,7 @@ let dirty = true,
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 function newSession(checkpoint) {
   session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
+  s.traffic = createTraffic(s.bodies)
   session.subscribe((e) => {
     if (e.message) {
       notify(e.message)
@@ -353,7 +360,10 @@ function newSession(checkpoint) {
       s.best = Math.max(s.best, s.f.peak)
       save()
     }
-    if ((e.type === 'encounter' || e.type === 'transfer') && s.view === 'map') focus('track')
+    if ((e.type === 'encounter' || e.type === 'transfer') && s.view === 'map') {
+      if (chart.following === 'active') s.selected = s.f.b.id
+      else if (chart.following === null) focus('track')
+    }
     if (e.type === 'ended') {
       s.best = Math.max(s.best, s.f.peak)
       save()
@@ -391,8 +401,31 @@ function resetCamera() {
   s.zoom = 1
   Object.assign(s.camera, { zoom: 1, azimuth: 0, tilt: 0 })
 }
+function selectTarget(value, mode, instant = false) {
+  const object = mapObjects(s, mapTime(s)).find((o) => o.id === value)
+  const id = object?.b.id ?? Number(value)
+  const b = s.bodies[id]
+  if (!b) return
+  s.objectId = object?.id
+  s.selected = id
+  s.editingNode = false
+  if (object && value !== 'active') s.showTraffic = true
+  const zoom =
+    mode === 'select'
+      ? 'center'
+      : object
+        ? 'object'
+        : mode === 'inspect' && b.children.length
+          ? 'near'
+          : 'surface'
+  s.mapMode = 'selection'
+  chart.focus(s, id, zoom, instant, object?.id ?? id)
+  dirty = true
+}
 function focus(mode, instant = false) {
-  if (mode === 'track') s.selected = s.f.b.id || s.selected
+  if (mode === 'selection') return selectTarget(s.objectId ?? s.selected, 'inspect', instant)
+  s.objectId = null
+  if (mode === 'track') s.selected = s.f.b.id
   const id =
     mode === 'system'
       ? 0
@@ -421,13 +454,14 @@ function openMap() {
   }
   s.editingNode = !!s.f?.node
   s.view = 'map'
-  s.selected = s.f?.b.id || s.site
+  s.selected = s.f?.b.id ?? s.site
   focus(s.f ? 'track' : s.bodies[s.site].parent ? 'near' : 'system', first)
 }
 function zoom(ratio, x, y, direct = false) {
   if (s.view === 'map') {
     const picked = chart.zoom(1 / ratio, x, y, direct)
     if (x != null && picked && picked !== s.selected && !s.editingNode && !s.f?.transfer) {
+      s.objectId = null
       s.selected = picked
       paint()
     }
@@ -680,7 +714,17 @@ function action(a) {
     s.camera.azimuth = 0.23
   }
   if (a === 'map') openMap()
-  if (a === 'system' || a === 'near' || a === 'track' || a === 'surface') focus(a)
+  if (a === 'system' || a === 'near') focus(a)
+  if (a === 'track' && s.f) selectTarget('active', 'magnify')
+  if (a === 'surface') selectTarget(s.objectId ?? s.selected, 'magnify')
+  if (a === 'follow') {
+    if (chart.following !== null) chart.release()
+    else selectTarget(s.objectId ?? s.selected, 'select')
+  }
+  if (a === 'traffic') {
+    s.showTraffic = !s.showTraffic
+    if (!s.showTraffic && s.objectId && s.objectId !== 'active') selectTarget(s.selected, 'inspect')
+  }
   if (a === 'north') chart.north()
   if (a === 'orientSol') chart.orientSol(s)
   if (a === 'ground') {
@@ -691,6 +735,8 @@ function action(a) {
   }
   if (a === 'fitNode' && s.f?.node) {
     s.mapMode = 'track'
+    s.objectId = null
+    s.selected = s.f.b.id
     chart.focus(s, s.f.b.id, 'plan')
   }
   if (
@@ -701,18 +747,10 @@ function action(a) {
     a.startsWith('inspect-')
   )
     s.editingNode = false
-  if (a.startsWith('select-')) s.selected = Number(a.slice(7))
-  if (a.startsWith('inspect-') || a.startsWith('magnify-')) {
-    s.selected = Number(a.slice(8))
-    const b = s.bodies[s.selected]
-    s.editingNode = false
-    focus(
-      b.parent || !b.children.length || (a.startsWith('magnify-') && chart.span < b.D * 0.15)
-        ? 'surface'
-        : 'near',
-    )
+  for (const op of ['select', 'inspect', 'magnify']) {
+    if (a.startsWith(op + '-')) selectTarget(a.slice(op.length + 1), op)
   }
-  if (a === 'site' && !s.f && s.selected !== 4) {
+  if (a === 'site' && !s.f && s.selected && s.selected !== 4) {
     s.site = s.selected
     s.view = 'pad'
     resetCamera()
@@ -891,6 +929,10 @@ function frame(now) {
       dirty = true
     }
     if (chart.update(s, dt, reduce.matches)) dirty = true
+    if (lastFocus !== chart.following) {
+      lastFocus = chart.following
+      paint()
+    }
   } else if (Math.abs(s.camera.zoom - s.zoom) > 0.0001) {
     s.camera.zoom += (s.zoom - s.camera.zoom) * (reduce.matches ? 1 : 1 - Math.exp(-dt * 18))
     dirty = true

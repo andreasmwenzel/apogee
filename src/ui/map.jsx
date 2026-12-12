@@ -1,4 +1,7 @@
 /** @jsxImportSource preact */
+import { Lock, LockOpen, Satellite, RadioTower, Rocket, Timer } from 'lucide'
+import { mapObjects, orbitReadout } from '../sandbox.js'
+import { mapTime } from '../ephemeris.js'
 import { WorldClock, PreviewClock } from './light.jsx'
 import { Grid2x2, Sun, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide'
 import { Maneuver } from './maneuver.jsx'
@@ -7,13 +10,53 @@ import { canPlan } from '../maneuvers.js'
 import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, Focus } from 'lucide'
 import { planTransfer, measure, rad } from '../sim.js'
 import { Clock, transferStatus } from './flight.jsx'
-import { periapsis, B, Row, Zoom, dist, num } from './components.jsx'
+import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.jsx'
 import { planetImage } from './hangar.jsx'
+function ObjectInfo({ object }) {
+  const m = orbitReadout(object)
+  const icon = { ship: Rocket, station: RadioTower, asteroid: Orbit, relay: Satellite, probe: Satellite }[
+    object.kind
+  ]
+  return (
+    <>
+      <div class="planetInfo craftInfo">
+        <Icon i={icon} size={28} />
+        <div>
+          <h1>{object.name}</h1>
+          <small>
+            {object.id === 'active' ? 'Active vehicle' : object.kind} · {object.b.name}
+          </small>
+        </div>
+      </div>
+      <div class="objectData">
+        <Row i={MoveUp} label="Altitude">
+          {dist(m.alt)}
+        </Row>
+        <Row i={Navigation} label="Speed">
+          {num(m.v)} m/s
+        </Row>
+        {m.duration && (
+          <Row i={Timer} label="Period">
+            {time(m.duration)}
+          </Row>
+        )}
+        <Row i={Orbit} label="Inclination">
+          {num(m.inclination / rad, 1)}°
+        </Row>
+      </div>
+      <B a={'inspect-' + object.b.id} i={Globe2} class="wide soft">
+        View {object.b.name}
+      </B>
+    </>
+  )
+}
 export function Chart({ s, editNode }) {
   const f = s.f,
     b = s.bodies[s.selected],
     parent = b.parent ? s.bodies[b.parent] : null
-  const plan = f && (planTransfer(f, b) || routeEstimate(f, b)),
+  const objects = mapObjects(s, mapTime(s))
+  const object = objects.find((o) => o.id === s.objectId)
+  const plan = f && !object && b.id !== 0 && (planTransfer(f, b) || routeEstimate(f, b)),
     m = f && measure(f)
   return (
     <>
@@ -28,61 +71,92 @@ export function Chart({ s, editNode }) {
             label={s.minimap ? 'Show world inspector' : 'Hide world inspector'}
             aria-expanded={!s.minimap}
           >
-            {s.minimap ? b.name : null}
+            {s.minimap ? (object?.name ?? b.name) : null}
           </B>
           <div class="title">
             <h2>System map</h2>
             <B a="closeMap" i={X} label="Close map" />
           </div>
-          <select aria-label="Inspect world" id="world" value={b.id}>
-            {s.bodies.slice(1).map((p) => (
-              <option value={p.id}>
-                {p.name}
-                {p.parent ? ' · ' + s.bodies[p.parent].name : ''}
-              </option>
-            ))}
+          <select aria-label="Focus world or vehicle" id="world" value={object?.id ?? b.id}>
+            {f && <option value="active">{s.name} · Active vehicle</option>}
+            <optgroup label="Worlds">
+              {s.bodies.map((p) => (
+                <option value={p.id}>
+                  {p.name}
+                  {p.parent ? ' · ' + s.bodies[p.parent].name : ''}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Orbital traffic">
+              {objects
+                .filter((o) => o.id !== 'active')
+                .map((o) => (
+                  <option value={o.id}>
+                    {o.name} · {o.b.name}
+                  </option>
+                ))}
+            </optgroup>
           </select>
-          <div class="planetInfo">
-            <img src={planetImage(b)} alt="" />
-            <div>
-              <h1>{b.name}</h1>
-              <small>{b.terrain}</small>
-            </div>
-          </div>
-          <B
-            a="worldData"
-            class="worldData"
-            i={s.worldData ? ChevronUp : ChevronDown}
-            aria-expanded={!!s.worldData}
-          >
-            World data
-          </B>
-          <section>
-            <Row i={Globe2} label="Radius">
-              {dist(b.R)}
-            </Row>
-            <Row i={MoveUp} label="Gravity">
-              {num(b.gravity / 9.80665, 2)} g
-            </Row>
-            <Row i={Wind} label="Atmosphere">
-              {b.H ? dist(b.H) : 'None'}
-            </Row>
-            <Row i={Orbit} label={parent ? 'Orbits' : 'Moons'}>
-              {parent?.name ?? b.children.length}
-            </Row>
-          </section>
-          <WorldClock s={s} b={b} />
-          {b.id !== 4 && (
-            <B a="ground" class="groundView" i={MapPin}>
-              {f?.b.id === b.id && canPlan(f) ? 'Show ground track' : 'Locate launch site'}
-            </B>
-          )}
-          <div class="moons">
-            {(parent || b).children.map((a) => (
-              <B a={'inspect-' + a.id} class={'soft ' + (a === b ? 'on' : '')}>
-                {a.name}
+          {object ? (
+            <ObjectInfo object={object} />
+          ) : (
+            <>
+              <div class="planetInfo">
+                <img src={planetImage(b)} alt="" />
+                <div>
+                  <h1>{b.name}</h1>
+                  <small>{b.terrain}</small>
+                </div>
+              </div>
+              <B
+                a="worldData"
+                class="worldData"
+                i={s.worldData ? ChevronUp : ChevronDown}
+                aria-expanded={!!s.worldData}
+              >
+                World data
               </B>
-            ))}
+              <section>
+                <Row i={Globe2} label="Radius">
+                  {dist(b.R)}
+                </Row>
+                <Row i={MoveUp} label="Gravity">
+                  {num(b.gravity / 9.80665, 2)} g
+                </Row>
+                <Row i={Wind} label="Atmosphere">
+                  {b.H ? dist(b.H) : 'None'}
+                </Row>
+                <Row i={Orbit} label={parent ? 'Orbits' : b.id ? 'Moons' : 'Planets'}>
+                  {parent?.name ?? b.children.length}
+                </Row>
+              </section>
+              {b.id !== 0 && <WorldClock s={s} b={b} />}
+              {b.id !== 0 && b.id !== 4 && (
+                <B a="ground" class="groundView" i={MapPin}>
+                  {f?.b.id === b.id && canPlan(f) ? 'Show ground track' : 'Locate launch site'}
+                </B>
+              )}
+              <div class="moons">
+                {(parent || b).children.map((a) => (
+                  <B a={'inspect-' + a.id} class={'soft ' + (a === b ? 'on' : '')}>
+                    {a.name}
+                  </B>
+                ))}
+              </div>
+            </>
+          )}
+          <div class="trackingBar">
+            <B
+              a="follow"
+              i={s.following !== null ? Lock : LockOpen}
+              aria-pressed={s.following !== null}
+              label={s.following !== null ? 'Release camera lock' : 'Follow selection'}
+            >
+              {s.following !== null ? 'Following' : 'Follow'}
+            </B>
+            <B a="traffic" i={Satellite} aria-pressed={s.showTraffic} label="Show orbital traffic">
+              Traffic
+            </B>
           </div>
           {canPlan(f) && (
             <B a="maneuver" i={Diamond} class="wide soft planButton">
@@ -107,9 +181,16 @@ export function Chart({ s, editNode }) {
               Track vehicle
             </B>
           ) : (
-            <B a="site" class="primary wide" i={MapPin} disabled={b.id === 4}>
-              {b.id === 4 ? 'No solid surface' : b.id === s.site ? 'Return to pad' : 'Launch from ' + b.name}
-            </B>
+            !object &&
+            b.id !== 0 && (
+              <B a="site" class="primary wide" i={MapPin} disabled={b.id === 4}>
+                {b.id === 4
+                  ? 'No solid surface'
+                  : b.id === s.site
+                    ? 'Return to pad'
+                    : 'Launch from ' + b.name}
+              </B>
+            )
           )}
         </div>
       )}
@@ -120,7 +201,7 @@ export function Chart({ s, editNode }) {
         <B a="near" i={Globe2} label="Planet view">
           Planet view
         </B>
-        <B a="surface" i={Focus} label="Focus on selected world" />
+        <B a="surface" i={Focus} label="Frame selected object" />
         <B
           a="grid"
           i={Grid2x2}

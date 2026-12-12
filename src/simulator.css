@@ -968,3 +968,64 @@ dialog .preferences button {
     top: 24%;
   }
 }
+.mapInfo .craftInfo > svg {
+  color: #7fefd7;
+  margin: 0 7px;
+}
+.craftInfo small {
+  text-transform: capitalize;
+}
+.objectData {
+  margin: 12px 0;
+}
+.objectData .row {
+  height: 25px;
+  font-size: 13px;
+}
+.trackingBar {
+  display: flex;
+  gap: 4px;
+  margin: 9px 0 0;
+}
+.trackingBar button {
+  flex: 1;
+  padding: 0 3px;
+  gap: 5px;
+  background: #accffd0b;
+  color: #c5d7eb;
+}
+.trackingBar button[aria-pressed='true'] {
+  color: #8bead7;
+  background: #194345;
+}
+.trackingBar svg {
+  width: 14px;
+}
+@media (max-width: 759px) {
+  .mapInfo .objectData {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+  }
+  .mapInfo .objectData .row {
+    font-size: 11px;
+    height: 20px;
+    gap: 3px;
+  }
+  .objectData .row svg {
+    display: none;
+  }
+  .mapInfo .craftInfo {
+    width: 46%;
+  }
+  .mapInfo .craftInfo h1 {
+    overflow-wrap: anywhere;
+  }
+  .mapInfo .craftInfo > svg {
+    display: none;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .trackingBar button {
+    min-height: 26px;
+    font-size: 12px;
+  }
+}

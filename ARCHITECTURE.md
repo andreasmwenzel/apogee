@@ -76,3 +76,29 @@ Each map sphere uses the physical radius divided by the frame span. For distant 
 Run `node tests/low-flight.mjs` after building to check the manual ascent at 1.9 km. It freezes the simulation clock during camera movement, checks the instruments and measures image detail along both axes to catch stretched sky textures.
 
 Run `node --test tests/map.test.js` to check zoom anchors, time warp, interrupted transitions and flights between moving worlds. Run `npm run build && node tests/camera.mjs` for the standalone browser camera checks.
+
+## Orbital sandbox
+
+Append an object to the exported `sandbox` array in [sandbox.js](src/sandbox.js). For example, this adds a polar survey vehicle around Selene.
+
+```js
+{
+  id: 'selene-polar',
+  name: 'Polar Survey',
+  kind: 'probe',
+  parent: 'Selene',
+  pe: 1.25,
+  ap: 2.2,
+  tilt: 90,
+  node: 15,
+  phase: 0.4,
+}
+```
+
+Use a unique lowercase ID starting with a letter. The remaining characters can include digits and hyphens. The map reserves `active` for the player and `meridian` for the docking station. The supported kinds are `ship`, `station`, `relay`, `probe` and `asteroid`. Set `parent` to the name of a star, planet or moon in the system.
+
+Distances are multiples of the parent radius measured from its center. A periapsis of 1.25 puts the low point 25% of the body's radius above the surface. Leave out `ap` for a circular orbit. Periapsis must clear the atmosphere and apoapsis must stay within the sphere of influence. The starting periapsis direction runs clockwise from +Y toward +X by `node` degrees. Positive `tilt` inclines the velocity toward −Z at periapsis. Set `phase` to a fraction of the orbital period elapsed since periapsis at time zero.
+
+The map evaluates each object on an independent two-body orbit at the preview or flight clock. Parent translation is added when projecting the local state. These objects exert no gravity and have no collision, control or save state. The active ship reads the live session. Meridian shares its initial state with [docking.js](src/docking.js). Selecting a map object only changes the inspector and camera. Station rendezvous and mission commands remain separate.
+
+Run `node --test tests/sandbox.test.js` for element validation, period closure, station alignment and tracking. Run `npm run build` and open the standalone game to see changes, or use `npm run dev`. The browser check is `node tests/traffic.mjs`.

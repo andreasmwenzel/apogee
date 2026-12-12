@@ -62,7 +62,9 @@ The editor shows the total cost and final predicted orbit. Closing its editor ke
 
 Drag sideways to circle the vehicle and drag down for a view from above. The camera stops above the launch deck. If the tower comes between you and the rocket, it fades out. In orbit, zoom out past 0.6× to pull away from the horizon. At 0.12× the wider view shows the entire globe from the default angle. Orange brackets mark the vehicle. Press **0** or click the zoom readout to reset.
 
-On the system map, click or tap a planet, moon or its label to inspect it without moving the camera. Double-click or double-tap to fly to it. **Planet view** fits the selected planet and its moons. The focus icon centers the selected world at close range. The compass restores a top-down view. The map keeps following a local world through time warp when you zoom or pan.
+On the system map, click a world, vehicle, or label to lock the camera to it. Double-click or double-tap to frame it closely. You can also choose a target from the selector. Rotation, zoom and time warp keep the target in the center of the map viewport. Pan or press **Following** to release the lock. **Planet view** fits the selected planet and its moons. The compass restores a top-down view.
+
+To explore the orbital sandbox, pick **Osprey** from **Orbital traffic** and set the preview clock to **300×**. Follow the ship across Terra, then select **Cairn** to visit Selene. **Traffic** hides the other objects. The orange arrow marks your flight. Looking at another ship leaves your own controls and guidance intact. **Track vehicle** or **Backspace** returns to your craft. The sample traffic is observational. Meridian also supports docking. See [adding orbiting objects](ARCHITECTURE.md#orbital-sandbox) to extend the catalog.
 
 Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange ship arrow, markers, labels and selection brackets are navigation aids. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
 
@@ -78,9 +80,10 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | H | Hide or restore flight instruments |
 | M | Switch between vehicle and system map |
 | Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan |
-| Map click / double-click | Select / focus a world |
+| Map click / double-click | Follow / frame a world or vehicle |
 | Map drag, right-drag, arrow keys or one-finger drag | Orbit the map camera |
-| Map wheel or pinch | Zoom around the pointer or pinch center |
+| Map wheel or pinch | Zoom around the locked object or the pointer when unlocked |
+| Map Backspace or backquote | Return to your active vehicle or launch world |
 | Space | Launch or separate the current stage |
 | A / D | Pitch from local vertical |
 | Q / E | Turn heading left / right |
