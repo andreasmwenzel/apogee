@@ -1,0 +1,970 @@
+/* Flight instruments live on the edges of the viewport. */
+.cockpit {
+  --head: 0px;
+  --edge: 16px;
+  --metal: linear-gradient(180deg, #172330ed, #080f19e6);
+  --trim: 1px solid #bdd6ea40;
+}
+.cockpit main {
+  height: 100dvh;
+}
+.cockpit header {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  background: var(--metal);
+  padding: 3px;
+  height: 39px;
+  border: var(--trim);
+  border-radius: 6px;
+}
+.cockpit nav button:not([data-do='map']) {
+  display: none;
+}
+.cockpit nav {
+  position: static;
+  transform: none;
+  gap: 0;
+}
+.cockpit header :is(nav, aside) button,
+.hudTools button {
+  min-height: 31px;
+  height: 31px;
+  padding: 0 8px;
+  font-size: 0;
+  gap: 0;
+  border-radius: 4px;
+  color: #e6f1fa;
+}
+.cockpit header nav button {
+  color: #ffbe6b;
+  border-right: var(--trim);
+}
+.cockpit header svg,
+.hudTools svg {
+  width: 17px;
+}
+.cockpit aside {
+  gap: 0;
+}
+.cockpit #shade {
+  background: linear-gradient(#040e226e, transparent 20%, transparent 72%, #03091380);
+}
+.cockpit :is(.flightBar, .instruments, .guidance, .stages, .throttle, .hudTools) {
+  border-radius: 6px;
+  background: var(--metal);
+  border: var(--trim);
+  box-shadow:
+    0 3px 7px #0003,
+    inset 0 1px #fff1;
+  backdrop-filter: none;
+}
+.cockpit .flightBar {
+  left: var(--edge);
+  top: var(--edge);
+  translate: 0;
+  gap: 3px;
+  padding: 3px;
+  min-height: 38px;
+}
+.cockpit .flightBar button {
+  min-height: 31px;
+  padding: 0 6px;
+  font-size: 12px;
+  gap: 4px;
+}
+.cockpit .flightBar svg {
+  width: 16px;
+}
+.cockpit #clock {
+  font-size: 13px;
+}
+.cockpit .instruments {
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  width: 258px;
+  padding: 9px 15px 5px;
+  border-top: 0;
+  border-radius: 0 0 15px 15px;
+  z-index: 3;
+}
+.cockpit .instruments .status {
+  font-size: 12px;
+  justify-content: center;
+  margin: 0 0 4px;
+}
+.cockpit .readings {
+  display: flex;
+  justify-content: space-evenly;
+  text-align: center;
+  gap: 0;
+}
+.cockpit .readings div {
+  display: block;
+  margin: 0;
+  flex: 1;
+}
+.cockpit .readings div + div {
+  border-left: var(--trim);
+}
+.cockpit .readings small {
+  font: 600 10px 'Inter Tight Variable';
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #bed1df;
+}
+.cockpit .readings strong {
+  font: 17px var(--mono);
+  padding: 1px 0 3px;
+}
+.cockpit .quickOrbit {
+  display: flex;
+  width: 100%;
+  justify-content: space-around;
+  font-size: 12px;
+  color: #8cd6fc;
+  gap: 6px;
+  padding: 0 4px;
+  min-height: 25px;
+  border-top: var(--trim);
+  border-radius: 0;
+}
+.quickOrbit b {
+  font-weight: 500;
+  color: white;
+}
+.cockpit .flightZoom:not(.open),
+.cockpit .sas:not(.open),
+.cockpit .attitude:not(.open) .axis {
+  display: none;
+}
+
+.cockpit .guidance {
+  width: 192px;
+  top: 64px;
+  right: var(--edge);
+  padding: 6px 9px;
+}
+.cockpit .guidance button {
+  font-size: 13px;
+  min-height: 30px;
+  border-radius: 4px;
+}
+.cockpit .guidance .wide {
+  margin-top: 5px;
+  justify-content: flex-start;
+}
+.cockpit .guidance #tip {
+  display: block;
+  margin: 3px 0 1px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f1f6fa;
+}
+.cockpit .guidance .sas {
+  display: flex;
+  gap: 3px;
+}
+.cockpit .guidance .sas button {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  font-size: 0;
+  gap: 0;
+}
+.cockpit .guidance .sas svg {
+  display: block;
+}
+.cockpit .flightZoom.open {
+  display: block;
+  top: 62px;
+  left: var(--edge);
+  translate: 0;
+}
+.cockpit .flightDeck {
+  bottom: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+}
+.cockpit .flightDeck .panel {
+  width: 184px;
+  padding: 9px 11px;
+}
+.cockpit .flightDeck .panel button {
+  border-radius: 4px;
+  font-size: 13px;
+  min-height: 30px;
+}
+.cockpit .stageRow {
+  margin: 4px 0;
+  gap: 6px;
+}
+.cockpit .stageRow label,
+.cockpit .throttle label {
+  font-size: 12px;
+}
+.cockpit .stages .primary {
+  margin-top: 7px;
+  color: #1c0d03;
+  letter-spacing: 0.05em;
+  font-weight: 720;
+}
+.cockpit .stageRow .fuel {
+  height: 3px;
+}
+.cockpit .throttle small {
+  margin: 5px 0 0;
+  padding-top: 5px;
+  font-size: 12px;
+}
+.cockpit .throttle input {
+  margin: 6px 0;
+}
+.cockpit .attitude {
+  bottom: -10px;
+  width: clamp(130px, 20vh, 193px);
+}
+.cockpit .angles {
+  font-size: 11px;
+  padding: 4px 10px;
+}
+.cockpit .hudTools {
+  display: flex;
+  position: absolute;
+  left: calc(50% + clamp(74px, 11vh, 112px));
+  bottom: var(--edge);
+  z-index: 2;
+}
+.cockpit:has(.attitude.open) .hudTools {
+  left: calc(50% + clamp(129px, 17vh, 169px));
+}
+.cockpit .orbitPanel {
+  top: 63px;
+  left: var(--edge);
+  right: auto;
+  translate: 0;
+  z-index: 7;
+}
+.cockpit .orbitPanel ~ .guidance {
+  visibility: visible;
+}
+.cockpit .orbitPanel ~ .flightZoom {
+  display: none;
+}
+.cockpit .surfaceLog {
+  top: 68px;
+}
+.cinema :is(header, #hud, #notice, #shade) {
+  display: none;
+}
+.sunMap {
+  color: #ffd28c;
+}
+.mapTools {
+  gap: 1px;
+  padding: 3px;
+}
+.mapTools button {
+  padding: 0 8px;
+  min-height: 32px;
+}
+@media (max-width: 1000px) {
+  .cockpit .instruments {
+    width: 212px;
+    padding: 6px 9px;
+  }
+  .cockpit .readings strong {
+    font-size: 14px;
+  }
+  .cockpit .flightBar .sunStatus span,
+  .cockpit .flightBar .sunStatus svg:last-child {
+    display: none;
+  }
+  .cockpit .flightBar button {
+    padding: 0 4px;
+  }
+  .cockpit #clock {
+    font-size: 11px;
+  }
+}
+@media (max-width: 759px) {
+  .cockpit {
+    --edge: 9px;
+  }
+  .cockpit header {
+    width: auto;
+    height: 35px;
+    padding: 2px;
+  }
+  .cockpit header :is(aside, nav) button {
+    padding: 0 6px;
+  }
+  .cockpit .flightBar {
+    min-height: 34px;
+    gap: 1px;
+    padding: 1px;
+  }
+  .cockpit .instruments {
+    top: 51px;
+    left: var(--edge);
+    translate: none;
+    width: 46%;
+    max-width: 208px;
+    border: var(--trim);
+    border-radius: 6px;
+    padding: 6px;
+  }
+  .cockpit .readings div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cockpit .readings div + div {
+    border: none;
+  }
+  .cockpit .readings {
+    display: block;
+  }
+  .cockpit .readings small {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  .cockpit .readings strong {
+    font-size: 12px;
+  }
+  .cockpit .quickOrbit {
+    gap: 3px;
+    font-size: 10px;
+    padding: 0;
+  }
+  .cockpit .guidance {
+    width: 46%;
+    max-width: 187px;
+    top: 51px;
+    padding: 5px;
+  }
+  .cockpit .guidance button {
+    min-height: 27px;
+    font-size: 12px;
+  }
+  .cockpit .flightDeck .panel {
+    width: 32%;
+    max-width: 160px;
+  }
+  .cockpit .flightDeck .panel button {
+    min-height: 27px;
+  }
+  .cockpit .flightDeck small {
+    display: none;
+  }
+  .cockpit .attitude {
+    bottom: -5px;
+    width: min(28vw, 17vh);
+  }
+  .cockpit .angles {
+    font-size: 9px;
+    gap: 5px;
+    padding: 4px;
+    translate: calc((100% - 100%) / 2);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .cockpit .hudTools,
+  .cockpit:has(.attitude.open) .hudTools {
+    left: auto;
+    right: var(--edge);
+    bottom: 101px;
+  }
+  .cockpit .flightZoom.open {
+    top: auto;
+    bottom: 110px;
+  }
+  .cockpit .attitude.open {
+    bottom: 140px;
+  }
+  .cockpit .orbitPanel {
+    top: 50px;
+    left: 50%;
+    translate: -50%;
+  }
+  .cockpit .orbitPanel ~ .guidance {
+    visibility: hidden;
+  }
+  .mapTools button {
+    font-size: 0;
+    gap: 0;
+    padding: 0 10px;
+  }
+  .mapTools button:first-child {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (max-width: 510px) {
+  .cockpit .flightDeck .panel {
+    width: 33%;
+  }
+  .cockpit .throttle label,
+  .cockpit .stageRow label {
+    font-size: 10px;
+  }
+  .cockpit .flightDeck .panel button {
+    font-size: 11px;
+  }
+  .cockpit .flightBar button {
+    padding: 0 3px;
+  }
+  .cockpit header :is(nav, aside) button {
+    padding: 0 5px;
+  }
+  .cockpit #clock {
+    font-size: 10px;
+  }
+  .cockpit .attitude.open .axis {
+    height: 77%;
+    bottom: 7%;
+  }
+}
+@media (max-width: 374px) {
+  .cockpit .flightBar button {
+    padding: 0 2px;
+  }
+}
+.cockpit .guidance .sas:not(.open) {
+  display: none;
+}
+.openPlan {
+  position: absolute;
+  top: calc(var(--edge) + 54px);
+  right: var(--edge);
+  font-size: 14px;
+  padding: 0 15px;
+  color: #dff3ff;
+}
+dialog[data-kind='plan'] {
+  width: min(798px, 95vw);
+  padding: 22px 25px;
+  background: #0d1927;
+}
+.blueprint,
+.planActions,
+.planStats,
+.runLegend,
+.files button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.blueprint {
+  margin: 7px 0 17px;
+  color: #afd2e7;
+  font-size: 14px;
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 32px;
+  border-block: var(--line);
+  padding: 16px 0;
+}
+.planGrid section {
+  margin: 0;
+  min-width: 0;
+}
+.planGrid h3 {
+  font-size: 15px;
+  color: #ffb67d;
+  font-weight: 650;
+  margin: 16px 0 9px;
+}
+.planGrid h3:first-child {
+  margin-top: 0;
+}
+.planGrid p {
+  font-size: 13px;
+  margin: 10px 0 5px;
+}
+.equipment {
+  font-size: 15px;
+}
+.planGrid .choices {
+  gap: 4px;
+}
+.planGrid button {
+  padding: 5px 8px;
+  min-height: 34px;
+  font-size: 13px;
+  background: #253446;
+  border-radius: 5px;
+}
+.planGrid button[aria-pressed='true'] {
+  background: #225c5a;
+  color: #aeffe3;
+  box-shadow: inset 0 0 0 1px #4ccba4;
+}
+.planGrid .wide {
+  margin-top: 12px;
+}
+.planStats {
+  margin: 14px 0 6px;
+  border-block: var(--line);
+  padding: 10px 0;
+}
+.planStats span,
+.planGrid small,
+.runLegend {
+  font-size: 12px;
+  color: #9fb9cf;
+}
+.planGrid small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 7px;
+}
+.planStats b {
+  display: block;
+  color: white;
+  font: 13px var(--mono);
+  margin-top: 3px;
+}
+.planStats b.bad,
+.planGrid .caution {
+  color: #ffaf83;
+}
+.planGrid ol {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0;
+  max-height: 195px;
+  overflow: auto;
+}
+.planGrid li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 29px;
+  font-size: 13px;
+}
+.planGrid time,
+.planGrid li b {
+  font: 12px var(--mono);
+  color: #a4dff7;
+}
+.planGrid li b {
+  margin-left: auto;
+  color: #fff;
+}
+.planGrid svg[role='img'] {
+  width: 100%;
+  display: block;
+  background: #071320;
+}
+.runLegend span:first-child {
+  color: #94e4ff;
+}
+.runLegend span:last-child {
+  color: #ffac5c;
+}
+.files {
+  max-height: 110px;
+  overflow: auto;
+}
+.files button {
+  width: 100%;
+  margin: 2px 0;
+}
+.files small {
+  margin: 0;
+}
+.planActions {
+  margin-top: 14px;
+}
+.planActions button {
+  min-height: 41px;
+}
+@media (max-width: 759px) {
+  .openPlan {
+    font-size: 12px;
+    min-height: 34px;
+    top: calc(var(--edge) + 50px);
+  }
+  .planGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  dialog[data-kind='plan'] {
+    padding: 16px;
+  }
+  .buildBottom .planBuild {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+  .buildBottom span {
+    display: none;
+  }
+  .planActions {
+    position: sticky;
+    bottom: -16px;
+    background: #0d1927;
+    padding: 12px 0;
+  }
+  .planActions button {
+    font-size: 13px;
+  }
+}
+.breaking :is(header, #hud, #notice) {
+  visibility: hidden;
+}
+dialog[data-kind='end'] h2 {
+  color: #ff9c66;
+}
+dialog[data-kind='end'] .choices button {
+  font-size: 14px;
+  padding: 9px;
+}
+.planActions {
+  position: sticky;
+  bottom: -22px;
+  padding: 12px 0;
+  background: #0d1927;
+  margin: 0;
+}
+dialog[data-kind='plan'] section {
+  margin-block: 0;
+}
+dialog[data-kind='plan'] .planGrid {
+  padding: 10px 0;
+}
+dialog[data-kind='plan'] .planGrid li {
+  min-height: 25px;
+}
+dialog[data-kind='plan'] .blueprint {
+  margin-bottom: 7px;
+}
+/* Keep the viewport open around the model and the trajectory. */
+
+body {
+  --head: 0px;
+  --gutter: clamp(8px, 1.5vw, 18px);
+}
+body:not(.cockpit) header {
+  position: absolute;
+  inset: var(--gutter) var(--gutter) auto;
+  height: auto;
+  padding: 0;
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+body:not(.cockpit) header :is(nav, aside) {
+  position: static;
+  transform: none;
+  width: auto;
+  height: auto;
+  gap: 1px;
+  padding: 2px;
+  pointer-events: auto;
+  border: var(--rule);
+  border-radius: 6px;
+  background: #0a1524df;
+}
+body:not(.cockpit) header button {
+  color: #d3e4f2;
+  min-height: 31px;
+  height: 31px;
+  width: 34px;
+  padding: 0;
+  flex: none;
+  border-radius: 4px;
+}
+body:not(.cockpit) header svg {
+  width: 17px;
+}
+body:not(.cockpit) nav :is(.selected, button:disabled) {
+  display: none;
+}
+body:not(.cockpit) header button:hover,
+.cockpit header button:hover {
+  color: #ffc28e;
+  background: #ffffff23;
+}
+[data-view='map'] .mapTools {
+  top: var(--gutter);
+  left: 50%;
+  border-radius: 6px;
+  gap: 1px;
+  padding: 2px;
+}
+[data-view='map'] .mapTools button {
+  font-size: 13px;
+  min-height: 31px;
+  border-radius: 4px;
+}
+[data-view='map'] .mapInfo.planner {
+  top: 65px;
+  max-height: calc(100% - 80px);
+}
+[data-view='map'] .mapInfo:not(.planner) {
+  padding: 14px;
+  width: 255px;
+  top: 21px;
+  left: 20px;
+  border-radius: 8px;
+}
+[data-view='map'] .mapInfo:not(.planner) .title {
+  display: none;
+}
+[data-view='map'] .mapInfo:not(.planner) select {
+  margin: 0 0 12px;
+}
+[data-view='map'] .mapInfo:not(.planner) .planetInfo img {
+  width: 43px;
+}
+[data-view='map'] .mapInfo:not(.planner) .planetInfo h1 {
+  font-size: 21px;
+}
+[data-view='map'] .mapInfo:not(.planner) .worldData {
+  font-size: 13px;
+  color: #a5bfd8;
+  margin: 8px 0;
+  width: 100%;
+  min-height: 29px;
+  background: #90bfec0e;
+}
+[data-view='map'] .mapInfo:not(.planner, .showData) :is(section, .worldClock) {
+  display: none;
+}
+[data-view='map'] .groundView {
+  margin: 1px 0 8px;
+}
+[data-view='map'] .mapInfo:not(.planner) button {
+  font-size: 13px;
+  min-height: 32px;
+  border-radius: 5px;
+}
+[data-view='map'] .mapZoom {
+  right: 20px;
+  top: 20px;
+}
+[data-view='map'] .mapInfo:not(.planner) .moons button {
+  padding: 0 7px;
+}
+[data-view='build'] .panel {
+  border-radius: 7px;
+  background: linear-gradient(125deg, #112030f5, #081120ed);
+}
+[data-view='build'] .buildHint {
+  text-shadow: 0 2px 6px black;
+  color: white;
+}
+@media (min-width: 1000px) {
+  [data-view='pad']:not(.flying) .vehicle {
+    padding: 14px 16px;
+    width: 214px;
+    border-radius: 7px;
+  }
+  [data-view='pad']:not(.flying) .vehicle .title h1 {
+    font-size: 22px;
+  }
+  [data-view='pad']:not(.flying) .vehicle section {
+    display: none;
+  }
+  [data-view='pad']:not(.flying) .vehicle.expanded section {
+    display: block;
+  }
+  [data-view='pad']:not(.flying) .vehicle .toggle {
+    display: flex;
+    position: absolute;
+    top: 41px;
+    right: 16px;
+    min-height: 25px;
+  }
+  [data-view='pad']:not(.flying) .vehicle .wide {
+    margin-top: 9px;
+    min-height: 33px;
+  }
+}
+
+@media (min-width: 760px) {
+  [data-view='build'] :is(.library, .summary) {
+    top: 66px;
+    max-height: calc(100% - 84px);
+  }
+  [data-view='map'] .mapInfo:not(.planner) {
+    top: 66px;
+    max-height: calc(100% - 82px);
+  }
+  [data-view='map'] .mapZoom {
+    top: 66px;
+  }
+}
+body[data-view='pad']:not(.flying) :is(.vehicle, .conditions) {
+  top: calc(var(--gutter) + 48px);
+}
+body[data-view='pad']:not(.flying) .openPlan {
+  top: calc(var(--gutter) + 98px);
+}
+.conditions.open ~ .openPlan {
+  display: none;
+}
+@media (max-width: 759px) {
+  body:not(.cockpit) header button {
+    width: 29px;
+  }
+  [data-view='map'] .mapTools button {
+    padding: 0;
+    width: clamp(24px, 8vw, 34px);
+    font-size: 0;
+    gap: 0;
+  }
+  [data-view='map'] .mapTools svg {
+    width: 16px;
+  }
+  [data-view='map'] .mapInfo:not(.planner) {
+    width: auto;
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: 10px;
+    padding: 10px;
+  }
+  [data-view='map'] .mapInfo:not(.planner) select {
+    margin: 0;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .worldData {
+    margin: 5px 0;
+    font-size: 12px;
+  }
+  [data-view='map'] .mapInfo.showData .worldClock {
+    display: block;
+    margin: 2px 0;
+  }
+  [data-view='map'] .mapZoom {
+    top: 52%;
+    right: var(--edge);
+  }
+  [data-view='map'] :is(.flightBar, .previewClock) {
+    top: 52px;
+  }
+  [data-view='map'] .mapInfo.planner {
+    top: auto;
+    max-height: 46%;
+  }
+  [data-view='build'] .buildHint {
+    display: none;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .moons button {
+    min-height: 27px;
+  }
+  .cockpit header nav {
+    background: transparent;
+    width: auto;
+  }
+}
+.flightBar:has([aria-label='Resume']) {
+  outline: 1px solid #ffc273;
+}
+.flightBar [aria-label='Resume'] {
+  color: #ffb66b;
+}
+.flightBar [aria-label='Resume'] + #clock {
+  color: #ffcb8f;
+}
+.debugPanel.panel {
+  position: absolute;
+  z-index: 16;
+  left: var(--gutter);
+  top: 67px;
+  width: min(287px, 94vw);
+  max-height: calc(100% - 85px);
+  overflow: auto;
+  border-radius: 6px;
+  background: #071322f5;
+  padding: 8px 15px;
+  font-size: 14px;
+}
+.debugPanel #data {
+  display: block;
+  padding: 0;
+  margin: 6px 0;
+}
+.debugPanel .row {
+  display: flex;
+  font-size: 13px;
+  height: 30px;
+}
+.debugPanel .row b {
+  font: 12px var(--mono);
+}
+.debugPanel .title {
+  color: #95dffa;
+  margin: 0 0 4px;
+}
+.cinema #diagnostics,
+.breaking #diagnostics {
+  display: none;
+}
+dialog .preferences button {
+  font-size: 13px;
+  padding: 0 7px;
+  gap: 5px;
+}
+#notice {
+  background: #071221d6;
+  border-radius: 5px;
+  box-shadow: none;
+  padding: 7px 14px;
+  font-size: 13px;
+  top: 17%;
+}
+[data-view='map'] #notice {
+  top: 10%;
+}
+.buildBottom .planBuild {
+  background: #0b1729f5;
+}
+[data-view='map'] .mapInfo .inspector {
+  position: absolute;
+  right: 13px;
+  top: 16px;
+  width: 31px;
+  padding: 0;
+  color: #c7dbea;
+}
+[data-view='map'] .mapInfo:not(.planner) select {
+  width: calc(100% - 38px);
+}
+[data-view='map'] .mapInfo.folded {
+  width: auto;
+  right: auto;
+  padding: 2px;
+}
+[data-view='map'] .mapInfo.folded > :not(.inspector) {
+  display: none;
+}
+[data-view='map'] .mapInfo.folded .inspector {
+  position: static;
+  width: auto;
+  padding: 0 10px;
+}
+@media (max-width: 759px) {
+  [data-view='map'] .mapInfo:not(.planner) select {
+    width: 42%;
+    margin-right: 37px;
+  }
+  [data-view='map'] .mapInfo .inspector {
+    right: 10px;
+    top: 10px;
+  }
+  [data-view='map'] #notice {
+    top: auto;
+    bottom: 35%;
+  }
+  .cockpit #notice {
+    top: 24%;
+  }
+}

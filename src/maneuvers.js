@@ -1,0 +1,125 @@
+import { measure, tau, wrap, spendDeltaV, stableOrbit } from './sim.js'
+
+export function orbitGeometry(f) {
+  const m = measure(f)
+  if (m.horizontal < 0.001) return
+  const angle = Math.atan2((m.vr * m.horizontal * m.r) / f.b.mu, m.p / m.r - 1)
+  const T = [
+    (f.vx - m.ux * m.vr) / m.horizontal,
+    (f.vy - m.uy * m.vr) / m.horizontal,
+    (f.vz - m.uz * m.vr) / m.horizontal,
+  ]
+  function point(a) {
+    const r = m.p / (1 + m.e * Math.cos(a))
+    if (r < f.b.R || !Number.isFinite(r)) return null
+    const c = r * Math.cos(a - angle),
+      s = r * Math.sin(a - angle)
+    return { x: m.ux * c + T[0] * s, y: m.uy * c + T[1] * s, z: m.uz * c + T[2] * s }
+  }
+  return { point, m, angle, T }
+}
+
+export function canPlan(f) {
+  return !!f?.orbit && !f.end && !f.auto && !f.transfer && !f.guidance && !f.docked && !f.throttle
+}
+
+export function period(f, m = measure(f)) {
+  return tau * Math.sqrt(((f.b.R + m.ap + f.b.R + m.pe) / 2) ** 3 / f.b.mu)
+}
+
+// Convert a point on the displayed conic to time via mean anomaly. Equal
+// angles cover very different flight times near periapsis and apoapsis.
+function mean(e, a) {
+  const E = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(a), e + Math.cos(a))
+  return E - e * Math.sin(E)
+}
+
+export function timeToAngle(f, a) {
+  const { angle, m } = orbitGeometry(f)
+  const duration = period(f, m)
+  const eta = (((mean(m.e, a) - mean(m.e, angle) + tau) % tau) * duration) / tau
+  return eta < 0.05 ? eta + duration : eta
+}
+
+export function coast(f, dt) {
+  const { m, angle, T, point } = orbitGeometry(f)
+  const e = m.e,
+    M = wrap(mean(e, angle) + (tau * dt) / period(f, m))
+  let E = e < 0.8 ? M : M < 0 ? -Math.PI : Math.PI
+  for (let i = 0; i < 20; i++) {
+    const correction = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E))
+    E -= correction
+    if (Math.abs(correction) < 1e-12) break
+  }
+  const a = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(E), Math.cos(E) - e)
+  const speed = Math.sqrt(f.b.mu / m.p)
+  // Resolve the conic velocity onto the initial radial and tangent vectors.
+  const u = speed * (e * Math.sin(angle) - Math.sin(a - angle))
+  const t = speed * (e * Math.cos(angle) + Math.cos(a - angle))
+  return { b: f.b, ...point(a), vx: m.ux * u + T[0] * t, vy: m.uy * u + T[1] * t, vz: m.uz * u + T[2] * t }
+}
+
+export function cost(node) {
+  return Math.hypot(node.prograde, node.radial, node.normal)
+}
+
+// Orthonormal burn frame: P along velocity, N along angular momentum,
+// R = P × N. This also works on inclined, eccentric and retrograde orbits.
+function velocity(f, node) {
+  const { m, T } = orbitGeometry(f)
+  const { ux, uy, uz } = m
+  const u = (node.prograde * m.vr + node.radial * m.horizontal) / m.v
+  const t = (node.prograde * m.horizontal - node.radial * m.vr) / m.v
+  return {
+    vx: f.vx + ux * u + T[0] * t + (uy * T[2] - uz * T[1]) * node.normal,
+    vy: f.vy + uy * u + T[1] * t + (uz * T[0] - ux * T[2]) * node.normal,
+    vz: f.vz + uz * u + T[2] * t + (ux * T[1] - uy * T[0]) * node.normal,
+  }
+}
+
+export function predict(f) {
+  const at = coast(f, f.node.at - f.t)
+  const after = { ...at, ...velocity(at, f.node) }
+  return { at, after, path: orbitGeometry(after), result: measure(after) }
+}
+
+export function circularize(f) {
+  const m = measure(coast(f, f.node.at - f.t))
+  return {
+    prograde: (m.circular * m.horizontal) / m.v - m.v,
+    radial: (-m.circular * m.vr) / m.v,
+    normal: 0,
+  }
+}
+
+export function burn(f) {
+  if (!canPlan(f) || !spendDeltaV(f, cost(f.node))) return false
+  Object.assign(f, velocity(f, f.node))
+  f.hold = null
+  f.align = true
+  const m = measure(f)
+  f.orbit = stableOrbit(f.b, m)
+  f.phase = f.orbit ? 'In orbit' : 'Coasting'
+  f.topSpeed = Math.max(f.topSpeed, m.v)
+  return true
+}
+
+// Absolute mission time on the head, relative coast durations on successors.
+// The editor works on the last leg. Every preview starts at its predecessor's
+// post-burn state, including the new orbital plane.
+export function sequence(f) {
+  const legs = []
+  let cursor = f,
+    total = 0,
+    eta = 0
+  while (cursor.node) {
+    const prediction = predict(cursor)
+    const dv = cost(cursor.node)
+    eta += cursor.node.at - cursor.t
+    total += dv
+    legs.push({ cursor, prediction, dv, total, eta })
+    if (!stableOrbit(f.b, prediction.result)) break
+    cursor = { ...prediction.after, t: 0, node: cursor.node.next }
+  }
+  return legs
+}

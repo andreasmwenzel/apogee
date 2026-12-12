@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { available, install, parts, design, build } from '../src/parts.js'
+import { createSession } from '../src/session.js'
+import { measure, stats, start, step, system, rad } from '../src/sim.js'
+import { projection } from '../src/ui/navball.js'
+
+function fly(auto = true) {
+  const session = createSession()
+  session.dispatch({ type: 'launch', value: { site: 2, auto } })
+  for (let i = 0; i < 180; i++) session.tick()
+  return session
+}
+
+test('catalog IDs, tier gates and valid blueprints', () => {
+  const inventory = available()
+  assert.equal(inventory.length, 58)
+  assert.equal(new Set(inventory.map((p) => p.id)).size, inventory.length)
+  assert.ok(available(1).length < inventory.length)
+  for (const p of inventory) {
+    const blueprint = install(design(), p, { angle: 0.1, at: 0.5 })
+    const { mass, dv, thrust } = stats(build(blueprint))
+    assert.ok(mass > 0 && dv > 0 && thrust > 0, p.id)
+  }
+  const c = install(design(), parts.utility[2], { angle: 0, at: 0.6 })
+  assert.equal(install(c, parts.utility[3], { angle: 0, at: 0.6 }), undefined)
+  assert.equal(stats(build(c)).mass - stats(build(design())).mass, 165)
+})
+
+test('off-axis thrust, attitude and velocity in 3D', () => {
+  const f = start(system(), 2, design(), false)
+  f.pitch = 25 * rad
+  f.yaw = 40 * rad
+  for (let i = 0; i < 90; i++) step(f, 1 / 60)
+  assert.ok(f.z < 0 && f.vz < 0)
+  assert.ok(measure(f).inclination > 39 * rad)
+  const m = measure(f)
+  assert.ok(Math.abs(Math.hypot(m.vt, m.vr, m.vn) - m.v) < 1e-9)
+  const target = projection(f)(
+    Math.cos(f.yaw) * Math.sin(f.pitch),
+    Math.sin(f.yaw) * Math.sin(f.pitch),
+    Math.cos(f.pitch),
+  )
+  assert.ok(Math.abs(target[2] - 1) < 1e-9)
+})
+test('inclined orbit preserves inclination and energy', () => {
+  const f = start(system(), 2, design(), false)
+  f.throttle = 0
+  f.y += 90000
+  const v = measure(f).circular
+  f.vx = v * 0.6
+  f.vz = -v * 0.8
+  const initial = measure(f)
+  for (let i = 0; i < 4000; i++) step(f, 0.5)
+  const after = measure(f)
+  assert.ok(Math.abs(initial.inclination - after.inclination) < 1e-7)
+  assert.ok(Math.abs(after.alt - initial.alt) < 2)
+})
+test('commands replay from a JSON checkpoint without browser state', () => {
+  const a = fly(false)
+  const cmd = (type, value) => ({ type, value })
+  a.dispatch(cmd('yaw', 0.5))
+  for (let i = 0; i < 200; i++) a.tick()
+  const b = createSession({ checkpoint: JSON.parse(JSON.stringify(a.snapshot())) })
+  for (const s of [a, b]) {
+    for (const c of [
+      cmd('steer', 1),
+      cmd('yaw', 0),
+      cmd('bank', 1),
+      cmd('stage'),
+      cmd('hold', 'prograde'),
+      cmd('throttle', 0.65),
+    ]) {
+      assert.ok(s.dispatch(c))
+      for (let i = 0; i < 21; i++) s.tick()
+    }
+  }
+  assert.deepEqual(a.snapshot(), b.snapshot())
+  assert.ok(a.state.f.z !== 0)
+})
+test('flight events work with a headless mission observer and transfer snapshot', () => {
+  const a = fly(),
+    events = []
+  const stop = a.subscribe((e) => events.push(e.type))
+  for (let i = 0; i < 3; i++) a.dispatch({ type: 'warp' })
+  for (let i = 0; i < 1500 && a.state.f.auto; i++) a.tick()
+  assert.ok(events.includes('staged') && events.includes('orbit'))
+  assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
+  stop()
+  const b = createSession({ checkpoint: JSON.parse(JSON.stringify(a.snapshot())) })
+  for (let i = 0; i < 4000 && b.state.f.transfer; i++) b.tick()
+  assert.equal(b.state.f.b.id, 6)
+  assert.ok(b.state.f.orbit)
+  assert.ok(!b.state.f.transfer)
+})
+
+test('a manual vertical climb has the same motion at 1× and 25×', () => {
+  const real = fly(false),
+    warped = fly(false)
+  for (let i = 0; i < 3; i++) warped.dispatch({ type: 'warp' })
+  assert.equal(warped.state.warp, 25)
+  for (let i = 0; i < 51; i++) {
+    for (let j = 0; j < 25; j++) real.tick()
+    warped.tick()
+  }
+  const f = warped.state.f,
+    m = measure(f)
+  const atSpeed = measure(real.state.f)
+  assert.ok(Math.abs(m.alt - atSpeed.alt) < 1e-6)
+  assert.ok(Math.abs(m.v - atSpeed.v) < 1e-6)
+  assert.equal(m.horizontal, 0)
+  assert.equal(m.vr, m.v)
+  assert.equal(f.pitch, 0)
+  assert.ok(m.ap > m.alt && m.pe < 0 && !f.orbit)
+  const expected = (f.thrust - f.drag) / stats(f.stages).mass - m.g
+  warped.dispatch({ type: 'warp', value: 1 })
+  warped.tick()
+  assert.ok(Math.abs((measure(f).vr - m.vr) * 60 - expected) < 0.01)
+})

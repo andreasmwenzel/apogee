@@ -1,0 +1,109 @@
+import { globes } from './globes.js'
+import * as T from 'three'
+import { random } from './worlds.js'
+import { tau } from './sim.js'
+
+// The map and flight share one WebGL context but have separate cameras and
+// scenes. Only text, selection brackets and navigation symbols use screen space.
+export function systemScene(renderer, terra) {
+  const scene = new T.Scene(),
+    worlds = globes(scene, terra),
+    rings = new Map()
+  const circle = new T.BufferGeometry().setFromPoints(
+    Array.from({ length: 513 }, (_, i) => {
+      const a = (i * tau) / 512
+      return new T.Vector3(Math.cos(a), Math.sin(a), 0)
+    }),
+  )
+  const rng = random(517)
+  const field = new T.Points(
+    new T.BufferGeometry().setFromPoints(
+      Array.from({ length: 15500 }, () =>
+        new T.Vector3().setFromSphericalCoords(100, Math.acos(2 * rng() - 1), rng() * tau),
+      ),
+    ),
+    new T.PointsMaterial({
+      color: 0xadcaf4,
+      size: 1.3,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    }),
+  )
+  scene.add(field)
+
+  function track(color, dashed) {
+    const line = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color }))
+    const coords = new T.BufferAttribute(new Float32Array(960 * 6), 3).setUsage(T.DynamicDrawUsage)
+    line.geometry.setAttribute('position', coords)
+    line.frustumCulled = false
+    scene.add(line)
+
+    return (trajectory) => {
+      let count = 0,
+        previous
+      for (let i = 0; i < trajectory.length; i++) {
+        const point = trajectory[i]
+        if (previous && point && (!dashed || i % 10 < 6)) {
+          coords.setXYZ(count++, previous.x, previous.y, previous.z)
+          coords.setXYZ(count++, point.x, point.y, point.z)
+        }
+        previous = point
+      }
+      coords.needsUpdate = true
+      line.geometry.setDrawRange(0, count)
+      line.visible = count > 0
+    }
+  }
+  const current = track(0x65eeff, false),
+    planned = track(0xffcb61, true)
+
+  return function render(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points) {
+    worlds.hide()
+    for (const ring of rings.values()) ring.visible = false
+    for (const { body, center, radius, r } of bodies) {
+      const mesh = worlds.show(body, r, s, t, points)
+      const u = mesh.material.uniforms
+      u.grid.value = s.grid && body.id === s.selected && r > 65
+      mesh.position.copy(center)
+      mesh.scale.setScalar(radius)
+      // Project far geometry onto a shell inside the depth buffer.
+      // Scaling both the eye vector and radius leaves the angular disc exact.
+      const range = center.distanceTo(camera.position)
+      if (range > 36) {
+        const k = (36 + 26 * (1 - 36 / range)) / range
+        mesh.position.lerpVectors(camera.position, center, k)
+        mesh.scale.multiplyScalar(k)
+      }
+    }
+    for (const { id, center, radius, arc, selected } of orbits) {
+      let ring = rings.get(id)
+      if (!ring) {
+        ring = new T.Line(circle, new T.LineBasicMaterial({ transparent: true, depthWrite: false }))
+        rings.set(id, ring)
+        scene.add(ring)
+      }
+      ring.visible = true
+      if (arc) {
+        const geometry = (ring.userData.arc ??= new T.BufferGeometry())
+        geometry.setFromPoints(arc)
+        geometry.computeBoundingSphere()
+        ring.geometry = geometry
+        ring.position.set(0, 0, 0)
+        ring.scale.setScalar(1)
+      } else {
+        ring.geometry = circle
+        ring.position.copy(center)
+        ring.scale.setScalar(radius)
+      }
+      ring.material.color.setHex(selected ? 0xffcf8a : 0x9bbeeb)
+      ring.material.opacity = selected ? 0.68 : 0.37
+    }
+    current(trajectory)
+    planned(preview)
+    field.position.copy(camera.position)
+    renderer.render(scene, camera)
+    g.drawImage(renderer.domElement, 0, 0, w, h)
+  }
+}

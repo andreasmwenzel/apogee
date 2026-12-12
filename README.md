@@ -1,0 +1,116 @@
+# Apogee
+
+Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file includes code, artwork and fonts and can run offline. Enable WebGL 2 for 3D flight and surface picking. Without it, the game uses a simplified drawing and click-to-fit controls.
+
+## Build, rehearse and fly
+
+Use the boxes in the upper left to enter **Assembly**. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
+
+Try a late core ignition on the stock Kestrel. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
+
+The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
+
+## Watch a sunrise from orbit
+
+On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.
+
+Before launch, open **System Map → Locate launch site**. Select **300×** to watch Meridian move through daylight or **1800×** to see a whole Standard rotation in 24 seconds. The preview has its own clock. Reopening the map starts it at launch time. Switch **Planet rotation** to **Rotating** in Settings if a previous session used Static.
+
+In a stable coasting orbit, open **System Map → Show ground track**. Cyan shows the orbit. The dotted gold line follows the point directly below the ship over the next revolution, allowing for the planet’s spin. Use the grid button to hide surface annotations. You can drag the camera without changing the orbit. Flight and map now use the same mission clock.
+
+Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location, irradiance and the next light change. The gold strip forecasts direct sunlight over one coast. A burn or encounter can move those times. From Flight, choose **Look toward Sol** to point the camera toward the star. Press **0** to return.
+
+## Return a sample from Selene
+
+Choose **Standard** scale, rotating planets and assisted flight for this trip. For a challenge, open the clipboard in the upper right and choose **Career**. The four objectives award science once each. Spend it in Mission control to unlock the next parts tier.
+
+1. Try the stock **Kestrel I** or open **Assembly**. The catalog has 58 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
+3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
+4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.
+5. After capture, choose **Flight** and **Land on Selene**. The flight director cancels sideways motion, deploys the legs and brakes using the remaining propellant. Watch radar altitude and surface speed during the final approach.
+6. With a crew pod, choose **Start EVA**. Walk with **WASD** or the arrow keys, take a sample and board. Select **Relaunch** to climb back into orbit.
+7. Choose **Return to Terra**. Guidance waits for the departure angle, escapes Selene and corrects course for atmospheric entry. The capsule separates, faces its heat shield into the airflow and deploys a parachute as it slows. At touchdown choose **Recover flight**.
+8. To start over, use the curved arrow beside the flight clock. On the pad, open the map to select a new launch location. All worlds except the star and the gas giant have launch sites.
+
+The design, settings, site and records are saved locally when browser storage is available. Open **Mission control → Save flight** to create one local checkpoint. Loading it restores the craft, remaining propellant, time, samples and guidance in a paused state. Resume with **P**. Reloading without saving loses changes since the checkpoint. File storage depends on the browser and the path used to open the game.
+
+## Other flights
+
+- **Docking** works in a low, nearly circular, eastward Terra orbit. Choose **Dock at Meridian** and watch the approach range. Transfer fuel from the station’s finite depot, then undock.
+- **Interplanetary flight** starts in a low orbit around a planet. Open the map and use the world selector. The transfer dialog estimates a departure window, coast duration and fuel budget. The planner assumes nearly coplanar orbits. A satellite along the way can still change the flight.
+- **Manual moon landing** requires deployed gear, a nearly upright craft and less than 8 m/s ground speed. The gear switches to radar altitude. For manual Terra recovery, lower periapsis into the atmosphere, cut thrust and select **Arm recovery** while descending above 600 m.
+- **Full size** in Settings uses an Earth-sized Terra and longer distances. The stock rocket can reach low Terra orbit and recover in this mode. Use Standard for the stock lunar expedition.
+
+## Reading Orbit Assist
+
+On Terra at standard scale with the default flight plan, assist aims for a high point of 67.2 km. It first climbs and turns east. When the projected high point (apoapsis) reaches the target, the engines shut down and a countdown estimates the next burn. The ship is still climbing. Near the top, a second burn adds horizontal speed and raises the low point (periapsis). The display reads **Suborbital** when the predicted path crosses the surface. At liftoff, almost all your speed is vertical. As you turn, horizontal speed builds and the periapsis eventually rises above the surface. Both points must clear Terra’s 48 km atmosphere for a stable orbit. Assist switches off after insertion and the ship faces along its velocity.
+
+Steer or change throttle to take control immediately. Switching assist off by hand leaves the current throttle setting in place. **X** cuts thrust.
+
+## Plan a maneuver
+
+1. Coast in a stable orbit with assist off. Press **M** and click the cyan orbit, or choose **Add maneuver**. Press **P** to pause while you plan.
+2. Drag the gold diamond, move the time slider, or snap to the next **Ap** (highest point) or **Pe** (lowest point). To raise your orbit, try **Pe** and enter **100** for prograde.
+3. The dashed gold path and gold figures predict your new orbit. Use the fit icon beside **Maneuver** to see the entire path. **Normal** tilts the orbit and **Radial out** pushes outward in the orbital plane, perpendicular to velocity. Negative values reverse the direction. Type a precise value or use the buttons for 10 m/s steps.
+4. Select **Add next burn**, set the new marker at **Ap** and choose **Circularize**. The second marker uses time since the preceding burn. Each successive path starts from the previous prediction. Queue up to six burns, or remove the last one to change an earlier leg.
+5. Choose **Fly 2 burns** to execute the sequence. For one node use **Warp & burn**. The simulation coasts to each marker and charges the vehicle for the instantaneous velocity change. **Cancel burn** disarms the queue.
+
+The editor shows the total cost and final predicted orbit. Closing its editor keeps it on the map. An unarmed node waits for the next orbit if you pass it. Delete the plan before starting a guided moon transfer. Thrust, orbit assist or a change of gravity source cancels the plan. The preview assumes gravity from the current world alone. Atmospheric drag and encounters with other worlds can change the outcome.
+
+## Camera and map
+
+Drag sideways to circle the vehicle and drag down for a view from above. The camera stops above the launch deck. If the tower comes between you and the rocket, it fades out. In orbit, zoom out past 0.6× to pull away from the horizon. At 0.12× the wider view shows the entire globe from the default angle. Orange brackets mark the vehicle. Press **0** or click the zoom readout to reset.
+
+On the system map, click or tap a planet, moon or its label to inspect it without moving the camera. Double-click or double-tap to fly to it. **Planet view** fits the selected planet and its moons. The focus icon centers the selected world at close range. The compass restores a top-down view. The map keeps following a local world through time warp when you zoom or pan.
+
+Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange ship arrow, markers, labels and selection brackets are navigation aids. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Drag the vehicle view | Orbit the camera in assembly, on the pad or in flight |
+| Wheel, pinch or + / − | Zoom, from 0.12× to 4× in flight |
+| 0 | Reset the vehicle view, or return to the system overview or active orbit on the map |
+| F3 | Toggle live diagnostics in any view |
+| V | Toggle flight telemetry |
+| H | Hide or restore flight instruments |
+| M | Switch between vehicle and system map |
+| Map Shift-drag, middle-drag, arrow keys or two-finger drag | Pan |
+| Map click / double-click | Select / focus a world |
+| Map drag, right-drag or one-finger drag | Orbit the camera around the map center |
+| Map wheel or pinch | Zoom around the pointer or pinch center |
+| Space | Launch or separate the current stage |
+| A / D | Pitch from local vertical |
+| Q / E | Turn heading left / right |
+| J / L | Roll |
+| W / S | Increase / decrease throttle |
+| X / Z | Cut thrust / full thrust |
+| T | Cycle time warp |
+| P | Pause or resume |
+| Ctrl or Cmd + Z / Shift + Z | Undo / redo in assembly |
+
+The navigation ball's gold reticle marks the nose. Blue faces space and brown faces the ground. The green marker shows the direction of travel and the pink marker its opposite. Prograde, retrograde and radial holds steer automatically. Choose Free to release the hold. Attitude inputs override guidance. In manual flight, pitch gradually toward 90 degrees, raise apoapsis above the atmosphere, coast toward it and accelerate horizontally until periapsis also clears the atmosphere.
+
+## What the simulation models
+
+- Three-dimensional motion uses SI units, inverse-square gravity, analytical coasting in isolated elliptical orbits, numerical integration for powered flight and encounters, variable mass and staged propulsion. Planets and moons orbit on circular, coplanar paths. Gravity switches at spheres of influence. This patched-conic model leaves out simultaneous perturbations by multiple bodies. The ship can fly inclined orbits.
+- Rotation and axial tilt affect the launch velocity, atmosphere, landmarks and terminator. A Standard Terra turn takes 12 hours. Full size takes 23 hours, 56 minutes and 4 seconds. The speed readout and navball use motion relative to the surface while flying in the atmosphere or with gear down. Elsewhere they use velocity relative to the center of the current world.
+- Drag varies with airspeed, density, Mach number, exposed area and attitude. Fins supply lift and restoring torque. The angular model approximates the vehicle as a slender stack with damped controls. Solar absorption, planetary infrared, atmospheric heating, finite ablator, parachute inflation and accumulated overstress can affect survival. These are gameplay approximations.
+- Three compact scales change radius and surface gravity together. Full size uses separate radii, gravity and distance settings in the same fictional system. The five planets have eight moons between them. All solid worlds have launch sites. The gas giant and star have no landing surface.
+- The WebGL renderer combines a curved surface, procedural terrain, atmospheric shading, a spherical cloud layer between 850 and 1,950 m on Terra, sky artwork and local meshes. Terrain height drives collision and radar readings on rocky worlds. Terra uses a sea-level collision surface. Some distant scenery is illustrative. EVA is limited to the landing area.
+- Surface equipment adds mass and drag until the core stage drops. Radiators increase cooling. Other equipment has no independent power or science simulation. Docking is guided, with one depot. The game runs locally for one player.
+
+## Development
+
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
+
+- `npm run dev` starts Vite.
+- `npm test` runs the headless simulation, map camera and framework tests.
+- `npm run build` creates the static application in `dist` and its standalone HTML edition.
+- `npm run test:browser` builds and checks rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
+- `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
+- `node tests/check.mjs` captures desktop and mobile views under `/tmp` after a build.
+
+The [original offline build](releases/Apogee-classic.html) remains available. See [the extension guide](ARCHITECTURE.md) for the session interface, mission events, parts, snapshots and networking considerations.

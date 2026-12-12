@@ -1,0 +1,343 @@
+/** @jsxImportSource preact */
+import {
+  Wrench,
+  ClipboardList,
+  Check,
+  ChevronUp,
+  ChevronDown,
+  Pencil,
+  Gauge,
+  Layers,
+  Weight,
+  Flame,
+  MapPin,
+  Rocket,
+  RotateCcw,
+  Orbit,
+  Box,
+  Satellite,
+  Triangle,
+  Cylinder,
+  GripVertical,
+  Undo2,
+  Redo2,
+  X,
+  MoveUp,
+  Search,
+  RadioTower,
+  Camera,
+  Battery,
+  Sun,
+  Package,
+  Radio,
+  Lightbulb,
+  Grid3x3,
+  HardDrive,
+} from 'lucide'
+import { Conditions } from './light.jsx'
+import { B, Icon, Row, num, Zoom } from './components.jsx'
+import { globe } from '../worlds.js'
+import { parts, groups, paintNames, paints, available } from '../parts.js'
+import { tier } from '../program.js'
+import { performanceAt } from '../session.js'
+import { StageList } from './flight.jsx'
+const symbols = {
+  pod: Box,
+  tank: Cylinder,
+  engine: Flame,
+  boost: Rocket,
+  fins: Triangle,
+  upper: Orbit,
+  utility: Satellite,
+}
+const attachments = {
+  rod: RadioTower,
+  lens: Camera,
+  solar: Sun,
+  bay: Package,
+  dish: Radio,
+  lamp: Lightbulb,
+  box: Battery,
+  grid: Grid3x3,
+}
+const images = new Map()
+export function planetImage(b) {
+  if (!images.has(b.id)) images.set(b.id, globe(b, 128).toDataURL())
+  return images.get(b.id)
+}
+function Vehicle({ s, stats, build }) {
+  const { ratio, thrust, mass, dv, stack } = stats
+  return (
+    <>
+      <div class="title">
+        <h1>{s.name}</h1>
+        <B a="name" i={Pencil} label="Rename vehicle" />
+      </div>
+      <div class={'status ' + (ratio <= 1 ? 'bad' : '')}>
+        <i />
+        {ratio > 1 ? 'Ready for launch' : 'Insufficient thrust'}
+      </div>
+      <section>
+        <Row i={Weight} label="Total mass">
+          {num(mass / 1000, 1)} <small>t</small>
+        </Row>
+        <Row i={Flame} label="Thrust">
+          {num(thrust / 1000)} <small>kN</small>
+        </Row>
+        <Row i={Gauge} label="Delta-v">
+          {num(dv)} <small>m/s</small>
+        </Row>
+        {build ? (
+          <Row i={MoveUp} label="Liftoff TWR">
+            {num(ratio, 2)}
+          </Row>
+        ) : (
+          <Row i={Layers} label="Stages">
+            {stack.length}
+          </Row>
+        )}
+      </section>
+    </>
+  )
+}
+export function Pad({ s }) {
+  const b = s.bodies[s.site],
+    stats = performanceAt(s.config, b)
+  return (
+    <>
+      <Conditions s={s} />
+      {!s.count && (
+        <B a="flightPlan" class="openPlan group" i={ClipboardList}>
+          Flight plan
+        </B>
+      )}
+      <div class={'panel vehicle ' + (s.details ? 'expanded' : '')}>
+        <Vehicle s={s} stats={stats} />
+        <B a="build" i={Wrench} label="Edit vehicle" class="soft wide" disabled={!!s.count}>
+          Edit vehicle
+        </B>
+        <B a="details" i={s.details ? ChevronUp : ChevronDown} label="Toggle specifications" class="toggle" />
+      </div>
+      <div class="dock">
+        <B a="map" label="Choose launch site" class="location">
+          <img src={planetImage(b)} alt="" />
+          <span>
+            <strong>
+              {b.name}
+              <Icon i={ChevronDown} size={16} />
+            </strong>
+            <small>
+              <Icon i={MapPin} size={14} />
+              {b.id === 2 ? 'Meridian Spaceport' : b.name + ' Outpost'}
+            </small>
+          </span>
+        </B>
+        {s.count ? (
+          <B a="cancel" class="soft launch">
+            Cancel launch
+          </B>
+        ) : (
+          <B
+            a="launch"
+            label="Launch"
+            i={Rocket}
+            size={24}
+            class="primary launch"
+            disabled={stats.ratio <= 1}
+          >
+            Launch <kbd>SPACE</kbd>
+          </B>
+        )}
+        <Zoom s={s} />
+      </div>
+      {s.count > 0 && <div class="counter">{Math.ceil(s.count / 60)}</div>}
+    </>
+  )
+}
+function Mini({ part }) {
+  const i = part.index,
+    key = part.slot + i
+  const metallic = 'url(#metal' + key + ')',
+    dark = '#253247',
+    orange = '#ff743f'
+  return (
+    <svg width="43" height="46" viewBox="0 0 44 48" aria-hidden="true">
+      <defs>
+        <linearGradient id={'metal' + key}>
+          <stop stop-color="#63738e" />
+          <stop offset=".52" stop-color="#fbfaf1" />
+          <stop offset="1" stop-color="#9aaabe" />
+        </linearGradient>
+      </defs>
+      {part.slot === 'pod' ? (
+        <g transform={'translate(0 ' + (13 - part.length * 10) + ')'}>
+          <path
+            d={i === 1 || i === 3 || i === 6 ? 'M8 36V20Q8 4 22 4T36 20V36Z' : 'M7 36L17 7H27L37 36Z'}
+            fill={metallic}
+          />
+          <path d="M12 19H32L34 25H10Z" fill={dark} />
+          <path d="M7 35H37V39H7Z" fill={orange} />
+        </g>
+      ) : part.slot === 'engine' ? (
+        <>
+          <rect x="9" y="7" width="26" height="11" fill={metallic} />
+          <path d="M11 15H33V20H11Z" fill={orange} />
+          {Array.from({ length: Math.min(3, part.bells) }, (_, j) => (
+            <g transform={part.bells > 1 ? 'translate(' + j * 11 + ' 9) scale(.5 .75)' : ''}>
+              <path d="M16 19H28L36 40H8Z" fill={metallic} />
+              <path d="M9 36H35L36 40H8Z" fill="#566377" />
+            </g>
+          ))}
+        </>
+      ) : ['tank', 'upper'].includes(part.slot) ? (
+        <g transform={'translate(0 ' + (i % 3) * 2 + ')'}>
+          <rect x="10" y="5" width="24" height="36" rx="4" fill={metallic} />
+          <path d="M10 9H34V14H10Z" fill={orange} />
+          <path d="M10 33H34V38H10Z" fill={dark} />
+          {part.slot === 'upper' && <path d="M18 38H26L30 45H14Z" fill="#718198" />}
+        </g>
+      ) : part.slot === 'fins' && i ? (
+        <>
+          <path d={'M9 6L' + (28 + part.width * 6) + ' 32V40H9Z'} fill={metallic} />
+          <path d="M9 5L15 12V40H9Z" fill={orange} />
+        </>
+      ) : part.slot === 'boost' && i ? (
+        <>
+          {[5, 24].map((x) => (
+            <g transform={'translate(' + x + ' 3)'}>
+              <path d="M0 14L7 1L14 14V38H0Z" fill={metallic} />
+              <path d="M0 14L7 1L14 14Z M0 30H14V35H0Z" fill={orange} />
+            </g>
+          ))}
+        </>
+      ) : (
+        <g transform="translate(9 11)" stroke="#d7eeff">
+          <Icon i={part.slot === 'utility' ? attachments[part.shape] || HardDrive : X} size={26} />
+        </g>
+      )}
+    </svg>
+  )
+}
+const all = available()
+export function Assembly({ s }) {
+  const stats = performanceAt(s.config, s.bodies[s.site])
+  const list = s.search
+    ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
+    : parts[s.category]
+  return (
+    <>
+      <div class="panel library">
+        <div class="title">
+          <h2>
+            Parts <small>{all.length}</small>
+          </h2>
+          <B a="defaults" label="Restore stock parts" i={RotateCcw} />
+        </div>
+        <label class="search">
+          <Icon i={Search} size={15} />
+          <input
+            type="search"
+            value={s.search}
+            id="search"
+            aria-label="Find a part"
+            placeholder="Find a part"
+          />
+        </label>
+        <div class="shelf">
+          <div class="categories">
+            {Object.entries(groups).map(([k, title]) => (
+              <B
+                a={'category-' + k}
+                class={!s.search && s.category === k ? 'active' : ''}
+                i={symbols[k]}
+                label={title}
+              >
+                {title}
+              </B>
+            ))}
+          </div>
+          <div class="inventory" key={s.category}>
+            {list.map((p) => {
+              const on = s.config[p.slot] === p.index
+              return (
+                <B
+                  key={p.id}
+                  disabled={p.tier > tier(s)}
+                  data-part={p.id}
+                  a={'fit-' + p.id}
+                  class={on ? 'installed' : ''}
+                  label={p.name + ' · Tier ' + p.tier + ' · Drag to mount or click to fit'}
+                >
+                  <Mini part={p} />
+                  <span>
+                    <strong>{p.name}</strong>
+                    <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+                  </span>
+                  <span class="grip">
+                    <Icon i={on ? Check : GripVertical} size={14} />
+                  </span>
+                </B>
+              )
+            })}
+            {!list.length && <p>No matching parts</p>}
+          </div>
+        </div>
+        <div class="paints">
+          {paints.map((p, i) => (
+            <B a={'paint-' + i} class={s.config.paint === i ? 'on' : ''} label={paintNames[i]}>
+              <i style={{ background: p }}>{i === s.config.paint && <Icon i={Check} size={14} />}</i>
+            </B>
+          ))}
+        </div>
+      </div>
+      <div class="panel summary">
+        <Vehicle s={s} stats={stats} build />
+        <h3>Stage sequence</h3>
+        <StageList stack={stats.stack} />
+        {s.config.mounts.length > 0 && (
+          <div class="attachments">
+            <h3>Surface mounts</h3>
+            {s.config.mounts.map((m, i) => (
+              <B a={'remove-' + i} label={'Remove ' + parts.utility[m.index].name}>
+                {parts.utility[m.index].name}
+                <Icon i={X} size={14} />
+              </B>
+            ))}
+          </div>
+        )}
+      </div>
+      {s.config.mounts.length > 0 && (
+        <div class="mobileMounts group">
+          <B a="removeLast" label="Remove last surface mount" i={X}>
+            {s.config.mounts.length} mounted
+          </B>
+        </div>
+      )}
+      <div class="buildHint">
+        {s.dragPart
+          ? 'Drop ' + s.dragPart.name + ' on the highlighted mount'
+          : s.category === 'utility'
+            ? 'Drag equipment onto the tank skin'
+            : 'Drag parts to fit · Drag empty space to orbit'}
+      </div>
+      <div class="buildBottom">
+        <div class="group">
+          <B a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />
+          <B a="redo" i={Redo2} disabled={!s.future.length} label="Redo" />
+        </div>
+        <Zoom s={s} />
+        <B a="flightPlan" i={ClipboardList} class="soft planBuild" label="Flight plan">
+          Flight plan
+        </B>
+        <span>
+          TWR <b>{num(stats.ratio, 2)}</b>
+        </span>
+        <B a="pad" i={Check} class="primary">
+          To launchpad
+        </B>
+      </div>
+      <div id="mount-target" hidden></div>
+      <div id="part-ghost" hidden></div>
+    </>
+  )
+}

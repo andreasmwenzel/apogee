@@ -1,0 +1,935 @@
+import { localVector, sunlight, epochs } from './ephemeris.js'
+import { canPlan } from './maneuvers.js'
+import { planRoute } from './routes.js'
+import { surfaceMotion } from './rotation.js'
+import '@fontsource-variable/orbitron'
+import '@fontsource-variable/inter-tight'
+import '@fontsource/space-mono/400.css'
+import './style.css'
+import './cockpit.css'
+import './observatory.css'
+import './simulator.css'
+import { render as mount, h as element } from 'preact'
+import { Assembly, Pad } from './ui/hangar.jsx'
+import { FlightPlan } from './ui/plan.jsx'
+import { rehearse } from './rehearsal.js'
+import { Flight, Diagnostics } from './ui/flight.jsx'
+import { Chart } from './ui/map.jsx'
+import { navball } from './ui/navball.js'
+import { missions, milestone, savedFlight, storeFlight, tier, unlocked } from './program.js'
+import { createSession } from './session.js'
+import { design, available, install } from './parts.js'
+import { bindControls } from './controls.js'
+import {
+  ClipboardList,
+  Rocket,
+  Orbit,
+  Boxes,
+  Volume2,
+  VolumeX,
+  Settings,
+  CircleHelp,
+  X,
+  Flame,
+  Gauge,
+  Timer,
+  MoveUp,
+} from 'lucide'
+import { clamp, stats, measure, planTransfer } from './sim.js'
+import { draw, resize, chart } from './scene.js'
+import { num, time, dist } from './ui/components.jsx'
+const $ = (q) => document.querySelector(q)
+const hud = $('#hud'),
+  modal = $('dialog'),
+  notice = $('#notice')
+const icon = (i, n = 20) =>
+  `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i
+    .map(
+      ([tag, attrs]) =>
+        '<' +
+        tag +
+        ' ' +
+        Object.entries(attrs)
+          .map(([a, v]) => a + '="' + v + '"')
+          .join(' ') +
+        '/>',
+    )
+    .join('')}</svg>`
+const button = (action, label, content, cls = '', disabled = false) =>
+  `<button type="button" data-do="${action}" aria-label="${label}" title="${label}" class="${cls}" ${disabled ? 'disabled' : ''}>${content}</button>`
+const ui = (a, i, l, c = '') => button(a, l, icon(i), c)
+const escapeText = (t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
+const row = (i, label, value, unit = '') =>
+  `<div class="row">${icon(i, 17)}${label}<b>${value} <small>${unit}</small></b></div>`
+let saved = {}
+try {
+  saved = JSON.parse(localStorage.getItem('apogee-v1')) || {}
+} catch {}
+const s = {
+  view: 'pad',
+  scale: saved.scale || 1,
+  rotation: saved.rotation ?? true,
+  offset: saved.offset ?? epochs.dawn,
+  previewTime: 0,
+  previewRate: 1,
+  grid: false,
+  site: saved.site ?? 2,
+  config: design(saved.config),
+  blueprints: (Array.isArray(saved.blueprints) ? saved.blueprints : [])
+    .filter((v) => v && typeof v.name === 'string' && v.config)
+    .map((v) => ({ ...v, config: design(v.config) })),
+  name: saved.name || 'Kestrel I',
+  camera: { azimuth: 0, tilt: 0, zoom: 1 },
+  category: 'pod',
+  search: '',
+  past: [],
+  future: [],
+  selected: saved.site || 2,
+  zoom: 1,
+  auto: saved.auto ?? true,
+  sound: saved.sound ?? true,
+  best: saved.best || 0,
+  orbits: saved.orbits || [],
+  medals: saved.medals || [],
+  science: saved.science || 0,
+  research: saved.research || 1,
+  career: saved.career ?? false,
+}
+let session
+for (const k of ['f', 'bodies', 'warp', 'count', 'pause'])
+  Object.defineProperty(s, k, { get: () => session.state[k] })
+const send = (type, value) => session.dispatch({ type, value })
+const save = () => {
+  const {
+    config,
+    name,
+    auto,
+    scale,
+    rotation,
+    sound,
+    site,
+    best,
+    orbits,
+    medals,
+    science,
+    research,
+    career,
+  } = s
+  try {
+    localStorage.setItem(
+      'apogee-v1',
+      JSON.stringify({
+        config,
+        name,
+        auto,
+        scale,
+        rotation,
+        blueprints: s.blueprints,
+        offset: s.offset,
+        sound,
+        site,
+        best,
+        orbits,
+        medals,
+        science,
+        research,
+        career,
+      }),
+    )
+  } catch {}
+}
+let ac, gain, noticeTimer
+function audio() {
+  if (!s.sound || !window.AudioContext) return
+  if (!ac) {
+    ac = new AudioContext()
+    const src = ac.createBufferSource(),
+      buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    src.buffer = buffer
+    src.loop = true
+    const filter = ac.createBiquadFilter()
+    filter.frequency.value = 280
+    gain = ac.createGain()
+    gain.gain.value = 0
+    src.connect(filter).connect(gain).connect(ac.destination)
+    src.start()
+  }
+  if (ac.state === 'suspended') ac.resume()
+}
+function beep(hz = 580, d = 0.13) {
+  if (!ac || !s.sound) return
+  const o = ac.createOscillator(),
+    v = ac.createGain()
+  o.frequency.value = hz
+  v.gain.value = 0.042
+  v.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d)
+  o.connect(v).connect(ac.destination)
+  o.start()
+  o.stop(ac.currentTime + d)
+}
+function notify(t) {
+  notice.textContent = t
+  notice.classList.add('show')
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => notice.classList.remove('show'), 3000)
+}
+function header() {
+  $('nav').innerHTML = [
+    ['pad', Rocket, s.f ? 'Flight' : 'Launchpad'],
+    ['build', Boxes, 'Assembly'],
+    ['map', Orbit, 'System Map'],
+  ]
+    .map(([id, i, title]) =>
+      button(id, title, icon(i, 17), s.view === id ? 'selected' : '', s.count || (id === 'build' && !!s.f)),
+    )
+    .join('')
+  $('aside').innerHTML =
+    ui('program', ClipboardList, 'Mission control') + ui('settings', Settings, 'Settings')
+}
+function dialog(title, html, kind = '') {
+  modal.dataset.kind = kind
+  modal.innerHTML = '<div class="title"><h2>' + title + '</h2>' + ui('close', X, 'Close') + '</div>' + html
+  modal.showModal()
+}
+function program() {
+  const data = savedFlight(),
+    level = s.research,
+    price = [0, 20, 25, 35][level]
+  const flight = data?.checkpoint.flight
+  dialog(
+    'Mission control',
+    `
+   <p>Launch from Terra with a crew pod. Reach Selene, collect a sample and bring it home.</p>
+   <div class="objectives">${missions.map(([title, description, reward], i) => `<div class="${s.medals.includes(i) ? 'done' : ''}"><b>${s.medals.includes(i) ? '✓' : String(i + 1).padStart(2, '0')}</b><span><strong>${title}</strong><small>${description}</small></span><b>+${reward}</b></div>`).join('')}</div>
+   <p>In orbit, choose Explore moons and transfer to Selene. Switch to Flight after capture for landing guidance.</p>
+   <h3>Research · ${s.science} science</h3>
+   <p>Tier ${level} unlocks ${available(level).length} parts. Sandbox keeps all parts available.</p>
+   <div class="choices">${button('sandbox', 'Sandbox', 'Sandbox', !s.career ? 'on' : '', !!s.f || !!s.count)}${button('career', 'Career', 'Career', s.career ? 'on' : '', !!s.f || !!s.count)}</div>
+   ${price ? button('unlock', 'Research next tier', 'Research tier ' + (level + 1) + ' · ' + price + ' science', 'wide soft', s.science < price) : ''}
+   <h3>Flight checkpoint</h3>
+   <p>${flight ? escapeText(data.name) + ' · ' + s.bodies[flight.body].name + ' · T+ ' + time(flight.t) : 'No checkpoint yet. Save during flight or at touchdown.'}</p>
+   <div class="choices">${button('saveFlight', 'Save flight', flight ? 'Overwrite save' : 'Save flight', '', !s.f || !!s.f.end)}${button('loadFlight', 'Load flight', 'Load flight', '', !flight || !!s.count)}</div>
+   ${button('close', 'Back', 'Back', 'primary wide')}`,
+    'program',
+  )
+}
+function settings() {
+  dialog(
+    'Simulation settings',
+    `<div class="choices preferences">${button('help', 'Flight guide', icon(CircleHelp, 16) + ' Guide')}${button('sound', 'Toggle sound', icon(s.sound ? Volume2 : VolumeX, 16) + (s.sound ? ' Sound on' : ' Sound off'))}${button('debug', 'Toggle debug panel', icon(Gauge, 16) + ' Debug · F3', s.debug ? 'on' : '')}</div><h3>Planet scale</h3><p>Terra · ${dist(s.bodies[2].R)} radius · ${num(s.bodies[2].gravity / 9.80665, 2)} g. Full size uses Earth dimensions and needs a high delta-v design.</p>
+  <div class="choices">${[0.65, 1, 1.25].map((a, i) => button('scale-' + a, 'Scale ' + a, ['Small', 'Standard', 'Large'][i] + '<small>' + a + '×</small>', s.scale === a ? 'on' : '', !!s.f || !!s.count)).join('')}</div>
+  ${button('scale-full', 'Full size', 'Full size · 6,371 km', 'soft wide ' + (s.scale === 'full' ? 'on' : ''), !!s.f || !!s.count)}
+  ${s.f || s.count ? '<p>Return to the launchpad to change scale.</p>' : ''}
+  <h3>Planet rotation</h3><p>Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital velocity above the atmosphere.</p>
+  <div class="choices">${button('rotateOn', 'Rotating', 'Rotating', s.rotation ? 'on' : '', !!s.f || !!s.count)}${button('rotateOff', 'Static', 'Static', s.rotation ? '' : 'on', !!s.f || !!s.count)}</div>
+  <h3>Orbit assist</h3><p>Climb, turn east, coast with the engines off, then burn to raise the low point of the orbit. Steering or throttle input takes over.</p>
+  <div class="choices">${button('manual', 'Manual flight', 'Manual', !s.auto ? 'on' : '')}${button('assist', 'Assisted flight', 'Assisted', s.auto ? 'on' : '')}</div>
+  ${button('close', 'Done', 'Done', 'primary wide')}`,
+    'settings',
+  )
+}
+function guide() {
+  dialog(
+    'Flight guide',
+    `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
+  <h3>Assembly</h3><p>Choose a category, then drag a part to its highlighted mount or click to install. Surface equipment attaches to the tank at the point you drop it. Drag the model to inspect its sides.</p>
+  <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
+  <h3>Reach orbit</h3><p>Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis) above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast to the top and burn horizontally until your periapsis also clears it.</p>
+  <div class="keys">${[
+    ['Space', 'Launch / separate stage'],
+    ['A D', 'Pitch left / right'],
+    ['W S', 'Throttle up / down'],
+    ['Q E', 'Turn heading left / right'],
+    ['J L', 'Roll left / right'],
+    ['+ −', 'Zoom in / out'],
+    ['0', 'Reset camera'],
+    ['H', 'Hide or show flight instruments'],
+    ['F3', 'Toggle debug panel'],
+    ['V', 'Flight telemetry'],
+    ['X Z', 'Cut / full thrust'],
+    ['M', 'System map'],
+    ['P', 'Pause / resume'],
+    ['T', 'Cycle time warp'],
+  ]
+    .map(([k, l]) => '<div><kbd>' + k + '</kbd>' + l + '</div>')
+    .join('')}</div>
+  <h3>Sunlight and rotation</h3><p>Choose the launch time above Meridian. In System Map, use Locate launch site and 300× to watch Terra turn. Preview time resets when you leave. In flight the map follows mission time. Select Sunlit or Eclipse by the clock to see the next transition. In orbit, Show ground track draws one coast around the planet as a gold dotted line. The grid button hides both the grid and the ground track.</p>
+  <h3>Maneuver nodes</h3><p>In a stable orbit, press M and click the cyan path or select Add maneuver. Drag the gold diamond to change the time, or choose Ap or Pe. Prograde speeds you up, normal tilts the orbital plane and radial out pushes away from the planet. Enter negative values to reverse direction. Circularize calculates the burn for a circular orbit at the node. The dashed gold path predicts the result up to impact or escape, ignoring drag and other bodies. Add next burn queues up to six maneuvers. Each new timer starts after the previous burn. Warp &amp; burn resumes flight and spends fuel at each marker. Cancel burn stops guidance and keeps the plan.</p>
+  <h3>Land and return</h3><p>Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use WASD to explore, sample and board. Relaunch with orbit assist. Return to Terra from a low equatorial orbit, then the capsule separates automatically for entry and opens a parachute. Recover the flight to return to the pad.</p>
+  <h3>Manual landing</h3><p>Deploy gear to see radar altitude and surface speed. Touch down upright at less than 8 m/s. For a manual Terra return, lower periapsis into the atmosphere, cut thrust and choose Arm recovery during descent. The capsule will separate automatically. Avoid shallow skips and steep entries.</p>
+  <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Sandbox includes all parts. At the pad, choose Career to unlock equipment with science. Use Standard scale for the stock lunar expedition. Full size needs substantially more fuel.</p>
+  <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
+  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, click a world to select it and double-click to focus. Drag to orbit the map in 3D. Shift-drag, middle-drag or use two fingers to pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
+  <h3>Flight records</h3><p>Highest altitude &nbsp; ${dist(s.best)}<br>Worlds orbited &nbsp; ${s.orbits.map((id) => s.bodies[id].name).join(', ') || 'None yet'}</p>
+  ${button('close', 'Got it', 'Got it', 'primary wide')}`,
+  )
+}
+function finish() {
+  const f = s.f
+  const speed = surfaceMotion(f, measure(f)).v
+  const advice = {
+    Impact:
+      f.peak < 500
+        ? 'Check liftoff thrust and keep the engines running until you have clearance.'
+        : f.achieved
+          ? 'Slow down relative to the ground. Check recovery gear before descent.'
+          : 'Raise the low point above the atmosphere. Burn along your velocity near apoapsis.',
+    'Thermal failure': 'Try a shallower entry. Reduce speed before reaching dense air.',
+    'Structural failure':
+      f.q > 100000
+        ? 'Throttle down in dense air and keep the nose aligned with the airflow.'
+        : 'Reduce throttle as the tanks empty to limit acceleration.',
+    'Landing gear failure': 'Deploy the gear, level the vehicle and reduce surface speed below 8 m/s.',
+    'Soft landing': 'Deploy landing gear for a controlled touchdown.',
+    'Lost in atmosphere': 'Raise periapsis before the next close approach.',
+  }
+  dialog(
+    f.end,
+    `
+    <p>${escapeText(s.name)} · ${f.b.name} · T+ ${time(f.t)}</p>
+    <section>${row(MoveUp, 'Peak altitude', dist(f.peak))}${row(Gauge, 'Final surface speed', num(speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Gauge, 'Peak load', num(f.peakG, 1), 'g')}</section>
+    <p>${advice[f.end] ?? 'Review the vehicle and staging plan before launch.'}</p>
+    <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>`,
+    'end',
+  )
+}
+function failure() {
+  const f = s.f
+  if (f.end === 'Soft landing' || reduce.matches) return finish()
+  s.clean = false
+  s.view = 'pad'
+  s.lightPanel = false
+  s.breakup = 0
+  document.body.classList.add('breaking')
+  if (ac && gain && s.sound) {
+    // Use the existing noise source with a short low-frequency tail.
+    const noise = ac.createBufferSource(),
+      buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
+    noise.buffer = buffer
+    const filter = ac.createBiquadFilter(),
+      amp = ac.createGain()
+    filter.frequency.setValueAtTime(1800, ac.currentTime)
+    filter.frequency.exponentialRampToValueAtTime(85, ac.currentTime + 1.2)
+    amp.gain.setValueAtTime(0.8, ac.currentTime)
+    amp.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 1.7)
+    noise.connect(filter).connect(amp).connect(ac.destination)
+    noise.start()
+  }
+  render()
+}
+const partList = available()
+let dirty = true,
+  last = performance.now(),
+  lastHUD = 0,
+  credit = 0,
+  volume = 0
+const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+function newSession(checkpoint) {
+  session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
+  session.subscribe((e) => {
+    if (e.message) {
+      notify(e.message)
+      beep(740)
+    }
+    const award = milestone(e, s.f)
+    if (award !== undefined && !s.medals.includes(award)) {
+      s.medals.push(award)
+      s.science += missions[award][2]
+      notify(missions[award][0] + ' · +' + missions[award][2] + ' science')
+      save()
+    }
+    if (e.type === 'countdown') beep()
+    if (e.type === 'launch') {
+      beep(880, 0.4)
+      s.zoom = s.camera.zoom = 1
+      render()
+    }
+    if (e.type === 'orbit' && !s.orbits.includes(e.body)) {
+      s.orbits.push(e.body)
+      s.best = Math.max(s.best, s.f.peak)
+      save()
+    }
+    if ((e.type === 'encounter' || e.type === 'transfer') && s.view === 'map') focus('track')
+    if (e.type === 'ended') {
+      s.best = Math.max(s.best, s.f.peak)
+      save()
+      failure()
+    }
+  })
+}
+function render() {
+  header()
+  const cockpit = s.view === 'pad' && !!s.f
+  const changed =
+    document.body.dataset.view !== s.view || cockpit !== document.body.classList.contains('cockpit')
+  document.body.classList.toggle('cockpit', cockpit)
+  document.body.classList.toggle('cinema', cockpit && !!s.clean)
+  document.body.dataset.view = s.view
+  document.body.classList.toggle('flying', !!s.f)
+  if (changed) layout()
+  paint()
+  dirty = true
+}
+function paint() {
+  const UI = s.view === 'build' ? Assembly : s.view === 'map' ? Chart : s.f ? Flight : Pad
+  mount(element(UI, { s, editNode }), hud)
+  paintDebug()
+  if (s.f && s.view === 'pad') {
+    const m = measure(s.f)
+    navball($('#ball'), s.f, m.alt < s.f.b.H || s.f.gear ? surfaceMotion(s.f, m) : m)
+  }
+}
+function paintDebug() {
+  const root = $('#diagnostics')
+  if (s.debug || root.firstChild) mount(s.debug ? element(Diagnostics, { s, span: chart.span }) : null, root)
+}
+function resetCamera() {
+  s.zoom = 1
+  Object.assign(s.camera, { zoom: 1, azimuth: 0, tilt: 0 })
+}
+function focus(mode, instant = false) {
+  if (mode === 'track') s.selected = s.f.b.id || s.selected
+  const id =
+    mode === 'system'
+      ? 0
+      : mode === 'track'
+        ? s.f.b.id
+        : mode === 'near'
+          ? s.bodies[s.selected].parent || s.selected
+          : s.selected
+  s.mapMode = mode
+  chart.focus(s, id, mode, instant)
+  dirty = true
+}
+function editNode(axis, amount) {
+  if (!send('node', { axis, amount })) return
+  s.editingNode = true
+  paint()
+  dirty = true
+}
+function openMap() {
+  const first = s.view !== 'map'
+  if (first) {
+    s.mapFrom = s.view
+    s.previewTime = 0
+    s.previewRate = 1
+    s.lastRate = 1
+  }
+  s.editingNode = !!s.f?.node
+  s.view = 'map'
+  s.selected = s.f?.b.id || s.site
+  focus(s.f ? 'track' : s.bodies[s.site].parent ? 'near' : 'system', first)
+}
+function zoom(ratio, x, y, direct = false) {
+  if (s.view === 'map') {
+    const picked = chart.zoom(1 / ratio, x, y, direct)
+    if (x != null && picked && picked !== s.selected && !s.editingNode && !s.f?.transfer) {
+      s.selected = picked
+      paint()
+    }
+    return
+  }
+  s.zoom = clamp(s.zoom * ratio, s.f ? 0.12 : 0.3, s.f ? 4 : 2.1)
+  dirty = true
+  paint()
+}
+function edit(config) {
+  s.past.push(s.config)
+  if (s.past.length > 50) s.past.shift()
+  s.future = []
+  s.config = config
+  save()
+}
+function fit(part, point) {
+  if (s.view !== 'build') return
+  if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')
+  if (part.slot === 'utility' && !point) {
+    const positions = [0.6, 0.36, 0.81, 0.16].flatMap((at) =>
+      [0, Math.PI, Math.PI / 4, -Math.PI / 4].map((angle) => ({ at, angle: angle + s.camera.azimuth })),
+    )
+    point = positions.find((p) => install(s.config, part, p))
+  }
+  const config = install(s.config, part, point)
+  if (!config) return notify('Choose a clear spot on the tank or remove a mount.')
+  edit(config)
+  beep(420, 0.09)
+  render()
+}
+function showPlan() {
+  if (modal.dataset.kind !== 'plan' || !modal.open)
+    dialog('Flight plan', '<div id="flightPlan"></div>', 'plan')
+  mount(element(FlightPlan, { s }), $('#flightPlan'))
+}
+function planAction(a) {
+  if (a === 'flightPlan') s.trial = null
+  else if (a === 'rehearse') s.trial = rehearse(s.bodies, s.site, s.config)
+  else if (a === 'storeDesign') {
+    const id = s.blueprints.length + 1
+    s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config, auto: s.auto })
+  } else if (a.startsWith('recall-')) {
+    const v = s.blueprints[Number(a.slice(7))]
+    if (!unlocked(v.config, tier(s))) return alertDesign()
+    edit(design(v.config))
+    s.name = v.name.replace(/ #\d+$/, '')
+    s.auto = v.auto
+    s.trial = null
+  } else if (a === 'toWorkshop' || a === 'acceptPlan') {
+    modal.close()
+    return action(a === 'toWorkshop' ? 'build' : 'pad')
+  } else {
+    const [name, value] = a.split('-'),
+      n = Number(value)
+    if (name === 'pilot') s.auto = !!n
+    else {
+      const key = { height: 'target', ignite: 'airStart', fill: 'fill' }[name]
+      if (!key) return
+      edit(design({ ...s.config, [key]: key === 'airStart' ? !!n : n }))
+      s.trial = null
+    }
+  }
+  save()
+  render()
+  showPlan()
+}
+function alertDesign() {
+  s.trial = { warning: 'This design needs parts you have not researched.', samples: [] }
+  showPlan()
+}
+function action(a) {
+  if (s.breakup != null && s.breakup < 2.25) return
+  audio()
+  if (
+    !s.f &&
+    !s.count &&
+    (a === 'flightPlan' || (modal.open && modal.dataset.kind === 'plan' && a !== 'close'))
+  )
+    return planAction(a)
+  if (a === 'telemetry' || a === 'debug') {
+    if (modal.open) modal.close()
+    s.debug = !s.debug
+    s.clean = false
+    return render()
+  }
+  if (a === 'inspector') s.minimap = !s.minimap
+  if (a.startsWith('select-') || a === 'moons' || a === 'map') s.minimap = false
+  if (a === 'worldData') s.worldData = !s.worldData
+  if (a === 'controls') s.controls = !s.controls
+  if (a === 'cinema' && s.f) s.clean = !s.clean
+  if (a === 'pause' || a === 'restart' || a === 'launch' || a === 'map') s.clean = false
+  if (a === 'lighting') s.lightPanel = !s.lightPanel
+  if (a === 'conditions') s.conditions = !s.conditions
+  if (a === 'grid') s.grid = !s.grid
+  if (a === 'previewReset') {
+    s.previewTime = 0
+    s.previewRate = 0
+    s.lastRate = 1
+  }
+  if (a === 'previewPause') {
+    if (s.previewRate) {
+      s.lastRate = s.previewRate
+      s.previewRate = 0
+    } else s.previewRate = s.lastRate || 1
+  }
+  if (a.startsWith('preview-')) s.previewRate = Number(a.slice(8))
+  if (a.startsWith('epoch-') && !s.f && !s.count) {
+    s.offset = epochs[a.slice(6)]
+    newSession()
+    save()
+  }
+  if (
+    ['pad', 'map', 'build', 'site', 'launch', 'restart', 'closeMap', 'restoreFlight', 'loadFlight'].includes(
+      a,
+    )
+  ) {
+    s.conditions = false
+    s.lightPanel = false
+  }
+  if (a === 'faceSun' && s.f) {
+    const f = s.f
+    const d = localVector(sunlight(f.bodies, f.b, f.t, f), measure(f))
+    s.camera.azimuth = Math.atan2(-d.x, -d.z) + 0.16 - (s.camera.padView || 0)
+    s.camera.tilt = -Math.asin(d.y) - (s.camera.follow || 0)
+    s.lightPanel = false
+  }
+  if (a === 'sound') {
+    s.sound = !s.sound
+    audio()
+    save()
+    if (modal.open) settings()
+    return
+  }
+  if (a === 'program') return program()
+  if (a === 'saveFlight') {
+    if (!storeFlight(session, s.name)) return notify('Unable to store flight in this browser')
+    program()
+    return
+  }
+  if (a === 'loadFlight' && s.f)
+    return dialog(
+      'Replace current flight?',
+      '<p>Unsaved progress on this flight will be lost.</p>' +
+        button('restoreFlight', 'Load flight', 'Load checkpoint', 'primary wide'),
+    )
+  if (a === 'loadFlight' || a === 'restoreFlight') {
+    const data = savedFlight()
+    if (!data) return
+    const { checkpoint, name } = data
+    if (!unlocked(checkpoint.flight.config, tier(s)))
+      return notify('Switch to Sandbox at the pad to load this craft.')
+    newSession(checkpoint)
+    Object.assign(s, {
+      config: s.f.config,
+      site: s.f.origin,
+      scale: session.state.scale,
+      rotation: session.state.rotation,
+      offset: session.state.offset,
+      name,
+      view: 'pad',
+      past: [],
+      future: [],
+    })
+    send('pause', true)
+    resetCamera()
+    modal.close()
+    render()
+    return
+  }
+  if (a === 'unlock') {
+    const price = [0, 20, 25, 35][s.research]
+    if (s.science >= price) {
+      s.science -= price
+      s.research++
+      save()
+      render()
+      program()
+    }
+    return
+  }
+  if ((a === 'sandbox' || a === 'career') && !s.f && !s.count) {
+    if (a === 'career' && !unlocked(s.config, s.research))
+      return notify('Fit tier ' + s.research + ' parts or restore the stock vehicle first.')
+    s.career = a === 'career'
+    s.past = []
+    s.future = []
+    save()
+    render()
+    program()
+    return
+  }
+  if (a === 'help') return guide()
+  if (a === 'settings') return settings()
+  if (a === 'close') return modal.close()
+  if (a === 'name') {
+    dialog(
+      'Rename vehicle',
+      '<form><input aria-label="Vehicle name" required maxlength="22" value="' +
+        escapeText(s.name) +
+        '"><button class="primary wide">Save name</button></form>',
+    )
+    $('form input').select()
+    $('form').onsubmit = (e) => {
+      e.preventDefault()
+      s.name = $('form input').value.trim() || s.name
+      save()
+      modal.close()
+      render()
+    }
+    return
+  }
+  if ((a === 'rotateOn' || a === 'rotateOff') && !s.f && !s.count) {
+    s.rotation = a === 'rotateOn'
+    newSession()
+    if (s.view === 'map') focus(s.mapMode, true)
+    save()
+    settings()
+    render()
+    return
+  }
+  if (a.startsWith('scale-') || a === 'manual' || a === 'assist') {
+    if (a.startsWith('scale-')) {
+      if (s.f || s.count) return
+      s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
+      newSession()
+      if (s.view === 'map') focus(s.mapMode, true)
+    } else {
+      s.auto = a === 'assist'
+      if (s.f) send('pilot', s.auto)
+    }
+    settings()
+    save()
+    render()
+    return
+  }
+  if (a === 'cancel') {
+    send('cancel')
+    render()
+    return
+  }
+  if (s.count) return
+  if (a === 'pad' || a === 'closeMap') {
+    if (s.view === 'build' || (s.view === 'map' && s.mapFrom === 'build' && a === 'pad')) resetCamera()
+    s.view = a === 'closeMap' && s.mapFrom === 'build' && !s.f ? 'build' : 'pad'
+  }
+  if (a === 'build' && !s.f) {
+    s.view = 'build'
+    resetCamera()
+    s.camera.azimuth = 0.23
+  }
+  if (a === 'map') openMap()
+  if (a === 'system' || a === 'near' || a === 'track' || a === 'surface') focus(a)
+  if (a === 'north') chart.north()
+  if (a === 'orientSol') chart.orientSol(s)
+  if (a === 'ground') {
+    s.grid = true
+    const track = s.f?.b.id === s.selected && canPlan(s.f)
+    focus(track ? 'track' : 'surface', true)
+    chart.ground(s, track)
+  }
+  if (a === 'fitNode' && s.f?.node) {
+    s.mapMode = 'track'
+    chart.focus(s, s.f.b.id, 'plan')
+  }
+  if (
+    a === 'system' ||
+    a === 'near' ||
+    a === 'surface' ||
+    a.startsWith('select-') ||
+    a.startsWith('inspect-')
+  )
+    s.editingNode = false
+  if (a.startsWith('select-')) s.selected = Number(a.slice(7))
+  if (a.startsWith('inspect-') || a.startsWith('magnify-')) {
+    s.selected = Number(a.slice(8))
+    const b = s.bodies[s.selected]
+    s.editingNode = false
+    focus(
+      b.parent || !b.children.length || (a.startsWith('magnify-') && chart.span < b.D * 0.15)
+        ? 'surface'
+        : 'near',
+    )
+  }
+  if (a === 'site' && !s.f && s.selected !== 4) {
+    s.site = s.selected
+    s.view = 'pad'
+    resetCamera()
+    save()
+  }
+  if (a === 'details') s.details = !s.details
+  if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
+  if (a === 'resetZoom') {
+    if (s.view === 'map') {
+      chart.north()
+      focus(s.f ? 'track' : 'system')
+    } else resetCamera()
+  }
+  if (a === 'full') {
+    if (!document.fullscreenEnabled) return notify('Fullscreen unavailable in this window')
+    ;(document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen()
+    ).catch(() => notify('Fullscreen unavailable'))
+    return
+  }
+  if (s.view === 'build') {
+    if (a.startsWith('category-')) {
+      s.category = a.slice(9)
+      s.search = ''
+    }
+    if (a.startsWith('fit-')) return fit(partList.find((p) => p.id === a.slice(4)))
+    if (a === 'removeLast') edit({ ...s.config, mounts: s.config.mounts.slice(0, -1) })
+    if (a.startsWith('remove-'))
+      edit({ ...s.config, mounts: s.config.mounts.filter((_, i) => i !== Number(a.slice(7))) })
+    if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
+    if (a === 'defaults') {
+      edit(design())
+      resetCamera()
+    }
+    if (a === 'undo' && s.past.length) {
+      s.future.push(s.config)
+      s.config = s.past.pop()
+      save()
+    }
+    if (a === 'redo' && s.future.length) {
+      s.past.push(s.config)
+      s.config = s.future.pop()
+      save()
+    }
+  }
+  if (
+    a === 'launch' &&
+    !s.f &&
+    send('launch', { site: s.site, config: s.config, auto: s.auto, tier: tier(s) })
+  ) {
+    s.details = false
+    s.zoom = 1
+  }
+  if (a === 'revise' || a === 'retry') {
+    action('restart')
+    return action(a === 'revise' ? 'build' : 'launch')
+  }
+  if (a === 'restart') {
+    s.breakup = null
+    document.body.classList.remove('breaking')
+    if (s.f) s.best = Math.max(s.best, s.f.peak)
+    save()
+    newSession()
+    s.view = 'pad'
+    resetCamera()
+    modal.close()
+  }
+  const f = s.f
+  if (f) {
+    if (a === 'maneuver' || a === 'showNode') {
+      if (!f.node && !send('node')) return
+      s.editingNode = true
+      if (a === 'maneuver') focus('track')
+    }
+    if (a === 'hideNode') s.editingNode = false
+    if (a === 'atAp' || a === 'atPe') return editNode('angle', a === 'atAp' ? Math.PI : 0)
+    if (['removeNode', 'appendNode', 'execute', 'disarm', 'circularize'].includes(a)) send(a)
+    if (
+      ['gear', 'entry', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'].includes(a)
+    ) {
+      if (!send(a)) return notify('Check fuel and flight conditions.')
+    }
+    if (a === 'recover' && f.landed) {
+      dialog(
+        'Flight recovered',
+        `<p>${escapeText(s.name)} · ${f.b.name}</p><section>${row(Timer, 'Mission time', time(f.t))}${row(Gauge, 'Touchdown', num(f.touchdown.speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Orbit, 'Samples', f.samples.length)}</section>${button('restart', 'Back to launchpad', 'Back to launchpad', 'primary wide')}`,
+      )
+      return
+    }
+    if (a === 'moons') {
+      s.selected = f.b.children[0].id
+      s.view = 'map'
+      focus('near', true)
+    }
+    if (a === 'transfer') {
+      const b = s.bodies[s.selected],
+        plan = planTransfer(f, b) || planRoute(f, b)
+      if (!plan) return notify('No clear window found. Try another parking orbit.')
+      const remaining = stats(f.stages).dv
+      if (plan.depart) {
+        const required = plan.dv + plan.capture + plan.correction
+        const days = (t) => num(t / 86400, 1) + ' days'
+        dialog(
+          'Fly to ' + b.name + '?',
+          `<p>Guidance will wait in parking orbit, burn for escape, correct course in solar orbit and capture at ${b.name}. Time accelerates automatically. Moon encounters can disrupt insertion.</p><section>${row(Timer, 'Window opens in', days(plan.depart - f.t))}${row(Timer, 'Solar coast', days(plan.duration))}${row(Flame, 'Estimated delta-v', num(required), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('departPlanet', 'Depart for ' + b.name, remaining < required ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < required)}`,
+        )
+        return
+      }
+      dialog(
+        'Fly to ' + b.name + '?',
+        `<p>Guidance will wait for alignment, perform three instantaneous burns and accelerate time between maneuvers. Use manual controls to cancel.</p><section>${row(Timer, 'Transfer coast', time(plan.duration))}${row(Flame, 'Estimated delta-v', num(plan.dv + plan.capture), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('depart', 'Begin transfer', remaining < plan.dv ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < plan.dv)}`,
+      )
+      return
+    }
+    if (a === 'departPlanet') {
+      if (!send('route', s.selected)) notify('Could not confirm the departure window.')
+      modal.close()
+    }
+    if (a === 'depart') {
+      send('transfer', s.selected)
+      modal.close()
+    }
+    if (a === 'revert') {
+      dialog(
+        'Revert flight?',
+        '<p>End this flight and return your vehicle to the launchpad. Your design and records will be saved.</p>' +
+          button('restart', 'Revert flight', 'Revert flight', 'primary wide'),
+      )
+      return
+    }
+    if (['abort', 'pause', 'warp', 'stage'].includes(a)) send(a)
+    if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)
+    if (a === 'auto') send('pilot', !f.auto)
+    if (a.startsWith('hold-')) send('hold', a.slice(5))
+  }
+  render()
+}
+function frame(now) {
+  const elapsed = Math.max(0, (now - last) / 1000)
+  const dt = Math.min(0.25, elapsed)
+  last = now
+  const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
+  if (running) {
+    credit += dt * 60
+    const count = s.count
+    while (credit >= 1) {
+      session.tick()
+      credit--
+    }
+    if (now - lastHUD > 60 || (count && !s.count)) {
+      paint()
+      lastHUD = now
+    }
+    dirty = true
+  } else credit = 0
+  if (s.breakup != null && s.breakup < 2.25) {
+    s.breakup += dt
+    dirty = true
+    if (s.breakup >= 2.25) finish()
+  }
+  if (gain) {
+    const v = s.sound && running && s.f?.thrust > 0 ? 0.36 * s.f.throttle : 0
+    if (v !== volume) {
+      gain.gain.setTargetAtTime(v, ac.currentTime, 0.065)
+      volume = v
+    }
+  }
+  if (s.view === 'map') {
+    if (!s.f && !modal.open && !document.hidden && s.previewRate) {
+      s.previewTime += elapsed * s.previewRate
+      if (now - lastHUD > 100) {
+        paint()
+        lastHUD = now
+      }
+      dirty = true
+    }
+    if (chart.update(s, dt, reduce.matches)) dirty = true
+  } else if (Math.abs(s.camera.zoom - s.zoom) > 0.0001) {
+    s.camera.zoom += (s.zoom - s.camera.zoom) * (reduce.matches ? 1 : 1 - Math.exp(-dt * 18))
+    dirty = true
+  }
+  if (dirty) {
+    draw(s, now / 1000)
+    if (s.debug && (!running || s.view === 'map')) paintDebug()
+    dirty = false
+  }
+  requestAnimationFrame(frame)
+}
+function layout() {
+  resize()
+  dirty = true
+}
+newSession()
+bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: () => (dirty = true) })
+modal.addEventListener('close', () => {
+  if (s.f?.end) action('restart')
+})
+modal.addEventListener('click', (e) => {
+  if (e.target === modal && e.clientX < modal.getBoundingClientRect().left) modal.close()
+})
+window.addEventListener('resize', layout)
+document.addEventListener('fullscreenchange', render)
+window.addEventListener('pagehide', () => {
+  if (s.f) {
+    s.best = Math.max(s.best, s.f.peak)
+    save()
+  }
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && s.f) {
+    send('pause', true)
+    render()
+  }
+})
+window.addEventListener('load', layout)
+document.fonts.ready.then(layout)
+layout()
+render()
+requestAnimationFrame(frame)

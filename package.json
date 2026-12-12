@@ -1,0 +1,33 @@
+{
+  "name": "apogee",
+  "version": "1.0.0",
+  "description": "An orbital sandbox with vehicle assembly and multi-world flight",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "vite",
+    "build": "vite build && node scripts/standalone.mjs",
+    "preview": "vite preview",
+    "test:browser": "npm run build && node tests/sortie.mjs && node tests/revision.mjs && node tests/daylight.mjs && node tests/map-rotation.mjs && node tests/camera.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/assembly.mjs && node tests/offline.mjs && node tests/transfer.mjs && npm run test:mission",
+    "test:mission": "node tests/expedition.mjs && node tests/expedition.mjs --navigation && node tests/expedition.mjs --mobile"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource-variable/orbitron": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
+    "lucide": "^1.90.0",
+    "preact": "^11.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.2"
+  }
+}

@@ -1,0 +1,367 @@
+/** @jsxImportSource preact */
+import {
+  X,
+  Target,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  EyeOff,
+  ArrowUpRight,
+  Orbit,
+  MoveUp,
+  Wind,
+  Gauge,
+  RotateCcw,
+  Play,
+  Pause,
+  FastForward,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  ArrowDown,
+  ArrowUp,
+  Crosshair,
+  Undo2,
+  Redo2,
+  Navigation2,
+} from 'lucide'
+import { OrbitPanel, SunStatus } from './light.jsx'
+import { canDock, range } from '../docking.js'
+import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
+import { relative } from '../rotation.js'
+import { terrainAt } from '../surface.js'
+import { measure, rad, stats, orbitTarget } from '../sim.js'
+import { periapsis, B, Icon, Row, num, dist, time, Zoom } from './components.jsx'
+const frozen = (f) => f.landed || f.docked
+export function Clock({ s }) {
+  return (
+    <>
+      <div class="flightBar group">
+        <B a="pause" i={s.pause ? Play : Pause} label={s.pause ? 'Resume' : 'Pause'} />
+        <span id="clock">T+ {time(s.f.t)}</span>
+        <B a="warp" label="Cycle time warp" disabled={frozen(s.f)}>
+          {s.warp}× <Icon i={FastForward} size={16} />
+        </B>
+        <SunStatus s={s} />
+        <B a="revert" i={RotateCcw} label="Revert flight" />
+      </div>
+      <OrbitPanel s={s} />
+    </>
+  )
+}
+export const transferStatus = (f) =>
+  f.transfer &&
+  f.transfer.target.name +
+    ' · ' +
+    (f.transfer.leg === 'Wait'
+      ? 'Waiting for alignment'
+      : f.transfer.leg + ' ' + time(Math.max(0, f.transfer.eta - f.t)))
+export function StageList({ stack }) {
+  return (
+    <div class="stack">
+      {stack.map((st, i) => (
+        <div class={'stageRow ' + (i ? '' : 'current')} key={st.name}>
+          <span>{String(stack.length - i).padStart(2, '0')}</span>
+          <div>
+            <label id={i === 0 ? 'stageName' : null}>
+              {st.name}
+              <b>{num((100 * st.fuel) / (st.full || 1))}%</b>
+            </label>
+            <div class="fuel">
+              <i style={{ transform: 'scaleX(' + st.fuel / (st.full || 1) + ')' }} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+const modes = [
+  ['free', Crosshair, 'Free'],
+  ['prograde', Navigation2, 'Prograde'],
+  ['retrograde', Undo2, 'Retrograde'],
+  ['up', ArrowUp, 'Radial out'],
+  ['down', ArrowDown, 'Radial in'],
+]
+function assistTip(f) {
+  const target = orbitTarget(f.b, f.config)
+  if (f.phase === 'Coast to apoapsis') return 'Coasting · Burn in ~' + Math.ceil(f.ignitionIn) + ' s'
+  if (f.phase === 'Circularizing') return 'Burning east to raise periapsis'
+  if (f.phase === 'Gravity turn') return 'Turning east · Target ' + dist(target)
+  return 'Climbing · Target ' + dist(target)
+}
+export function Flight({ s }) {
+  const f = s.f,
+    m = measure(f),
+    status = f.node
+      ? (f.node.armed ? 'Burn' : 'Node') + ' in ' + time(Math.ceil(f.node.at - f.t))
+      : transferStatus(f),
+    hold = f.hold || (f.align ? 'prograde' : 'free')
+  const surface = m.alt < f.b.H || f.gear
+  if (f.landed) return <Surface s={s} />
+  return (
+    <>
+      <Clock s={s} />
+      <div class="panel instruments">
+        <div class="status">
+          <i />
+          <span id="phase">
+            {f.b.name} / {f.phase}
+          </span>
+        </div>
+        <div class="readings">
+          <div>
+            <small>{f.gear ? 'Radar alt' : 'Altitude'}</small>
+            <strong id="alt">{dist(m.alt - (f.gear ? terrainAt(f.b, m, f.t) : 0))}</strong>
+          </div>
+          <div>
+            <small>{surface ? 'Surface' : 'Orbital'} speed</small>
+            <strong id="speed">{num(surface ? relative(f).v : m.v)} m/s</strong>
+          </div>
+        </div>
+        <B class="quickOrbit" a="telemetry" label="Flight telemetry · V" aria-expanded={!!s.debug}>
+          <span>
+            Ap <b>{dist(m.ap)}</b>
+          </span>
+          <span>
+            Pe <b>{periapsis(m)}</b>
+          </span>
+          <Icon i={s.debug ? ChevronUp : ChevronDown} size={14} />
+        </B>
+      </div>
+      <div class="panel guidance">
+        {f.docked ? (
+          <div class="controlMode">
+            <div class="status">
+              <i />
+              Meridian station
+            </div>
+            <h3>Docked</h3>
+            <small>Depot · {num(f.stationFuel)} kg remaining</small>
+            <B
+              a="refuel"
+              class="soft wide"
+              disabled={!f.stationFuel || !f.stages.some((t) => t.fuel < t.full - 1)}
+            >
+              Transfer fuel
+            </B>
+            <B a="undock" class="primary wide">
+              Undock
+            </B>
+          </div>
+        ) : f.guidance ? (
+          <div class="controlMode">
+            <div class="status">
+              <i />
+              Flight director
+            </div>
+            <h3>{f.guidance}</h3>
+            <small id="tip">
+              {f.dock
+                ? 'Meridian · ' + dist(range(f))
+                : f.capsule
+                  ? f.chute
+                    ? 'Canopy ' + num(f.chute * 100) + '%'
+                    : 'Shield · ' + num((100 * f.shield) / 48) + '% left'
+                  : f.gear
+                    ? 'Landing gear deployed'
+                    : 'Target · Terra'}
+            </small>
+            {f.capsule ? (
+              <LoadPanel f={f} />
+            ) : (
+              <B class="soft wide" a="abort">
+                Take control
+              </B>
+            )}
+          </div>
+        ) : (
+          <>
+            <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
+              Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
+            </B>
+            <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
+              {status ||
+                (f.auto
+                  ? assistTip(f)
+                  : f.orbit
+                    ? 'Stable orbit'
+                    : !f.stages[0].fuel
+                      ? 'Stage empty'
+                      : 'Manual flight')}
+            </small>
+            {f.node ? (
+              <B a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>
+                {f.node.armed ? 'Cancel burn' : 'Edit maneuver'}
+              </B>
+            ) : f.transfer ? (
+              <B a="abort" class="soft wide">
+                Stop guidance
+              </B>
+            ) : f.orbit && !f.auto && f.b.children.length && f.b.id ? (
+              <B a="moons" i={Orbit} class="soft wide">
+                Explore moons
+              </B>
+            ) : null}
+            <FlightActions f={f} />
+            {canDock(f) && (
+              <B a="dock" class="soft wide" i={Target}>
+                Dock at Meridian
+              </B>
+            )}
+            <div class={'sas ' + (s.controls ? 'open' : '')}>
+              {modes.map(([k, i, name]) => (
+                <B
+                  a={'hold-' + k}
+                  i={i}
+                  label={name}
+                  class={!f.auto && !f.transfer && hold === k ? 'on' : ''}
+                >
+                  {name}
+                </B>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      <div class="hudTools">
+        <B a="controls" i={SlidersHorizontal} aria-pressed={!!s.controls} label="Flight controls" />
+        <B a="cinema" i={EyeOff} label="Hide instruments · H" />
+      </div>
+      <div class={'flightZoom ' + (s.controls ? 'open' : '')}>
+        <Zoom s={s} />
+      </div>
+      <div class={f.capsule || f.docked ? 'flightDeck recovery' : 'flightDeck'}>
+        <div class="panel throttle">
+          <label for="power">
+            Throttle <b id="percent">{num(f.throttle * 100)}%</b>
+          </label>
+          <input type="range" min="0" max="100" id="power" value={Math.round(f.throttle * 100)} />
+          <div>
+            <B a="cut" class="soft">
+              Cut <kbd>X</kbd>
+            </B>
+            <B a="max" class="soft">
+              Full <kbd>Z</kbd>
+            </B>
+          </div>
+          <small>
+            Available Δv <b>{num(stats(f.stages).dv)} m/s</b>
+          </small>
+        </div>
+        <div class={'attitude ' + (s.controls ? 'open' : '')}>
+          <div class="angles">
+            <span>
+              Pitch <b id="pitch">{num(f.pitch / rad)}°</b>
+            </span>
+            <span>
+              HDG <b>{String(Math.round(450 - f.yaw / rad) % 360).padStart(3, '0')}°</b>
+            </span>
+          </div>
+          <canvas
+            id="ball"
+            width="416"
+            height="416"
+            aria-label="Navigation ball showing attitude and velocity"
+          />
+          {[-1, 1].map((d) => (
+            <div class={'axis ' + (d === 1 ? 'right' : 'left')}>
+              <B
+                a={d === 1 ? 'rollR' : 'rollL'}
+                i={d === 1 ? Redo2 : Undo2}
+                label={d === 1 ? 'Roll right · L' : 'Roll left · J'}
+              >
+                <kbd>{d === 1 ? 'L' : 'J'}</kbd>
+              </B>
+              <B
+                a={d === 1 ? 'cw' : 'ccw'}
+                i={d === 1 ? ChevronRight : ChevronLeft}
+                label={d === 1 ? 'Pitch right · D' : 'Pitch left · A'}
+              >
+                <kbd>{d === 1 ? 'D' : 'A'}</kbd>
+              </B>
+              <B a={d === 1 ? 'yawR' : 'yawL'} label={d === 1 ? 'Yaw right · E' : 'Yaw left · Q'}>
+                Yaw <kbd>{d === 1 ? 'E' : 'Q'}</kbd>
+              </B>
+            </div>
+          ))}
+        </div>
+        <div class="panel stages">
+          <StageList stack={f.stages} />
+          <B
+            a="stage"
+            i={Layers}
+            label="Separate stage"
+            class="primary wide"
+            disabled={s.pause || f.stages.length < 2}
+          >
+            Stage <kbd>SPACE</kbd>
+          </B>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function Diagnostics({ s, span }) {
+  const f = s.f,
+    b = f?.b || s.bodies[s.view === 'map' ? s.selected : s.site]
+  const m = f && measure(f)
+  return (
+    <div class="debugPanel panel">
+      <div class="title">
+        <strong>Debug · {b.name}</strong>
+        <B a="debug" label="Close debug panel" i={X} />
+      </div>
+      <Row i={Gauge} label="Gravity at surface">
+        {num(b.gravity, 2)} m/s²
+      </Row>
+      {s.view === 'map' ? (
+        <Row i={Orbit} label="Map span">
+          {dist(span)}
+        </Row>
+      ) : (
+        <>
+          <Row i={Gauge} label="Camera zoom">
+            {num(s.camera.zoom, 2)}×
+          </Row>
+          <Row i={Navigation2} label="Azimuth / tilt">
+            {num(s.camera.azimuth / rad)}° / {num(s.camera.tilt / rad)}°
+          </Row>
+        </>
+      )}
+      {f && (
+        <>
+          {' '}
+          <Row i={Wind} label="Surface speed">
+            {num(relative(f).v, 1)} m/s
+          </Row>
+          <Row i={Orbit} label="Inertial speed">
+            {num(m.v, 1)} m/s
+          </Row>
+          <section id="data">
+            <Row i={ArrowUpRight} label="Apoapsis">
+              {dist(m.ap)}
+            </Row>
+            <Row i={Orbit} label="Periapsis">
+              {periapsis(m)}
+            </Row>
+            <Row i={MoveUp} label="Vertical">
+              {num(m.vr)} m/s
+            </Row>
+            <Row i={Navigation2} label="Inclination">
+              {m.horizontal < 0.05 ? '—' : num(m.inclination / rad, 1) + '°'}
+            </Row>
+            <Row i={Wind} label="Dynamic q">
+              {num(f.q / 1000, 1)} kPa
+            </Row>
+            <Row i={Gauge} label="G-load">
+              {num(f.gLoad, 1)} g
+            </Row>
+            {!f.capsule && <LoadPanel f={f} />}
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

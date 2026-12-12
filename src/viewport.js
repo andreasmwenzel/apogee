@@ -1,0 +1,580 @@
+import { hangar } from './hangar.js'
+import { breakup } from './breakup.js'
+import { inertialBasis } from './planet-light.js'
+import { skyWorlds } from './globes.js'
+import { sunlight, positions, localVector } from './ephemeris.js'
+import { station } from './docking.js'
+import { fixedPosition } from './rotation.js'
+import { orbitalStation, legs, astronaut, parachute, landscapePatch } from './hardware.js'
+import { hasTerrain, terrainAt, elevation as groundLevel } from './surface.js'
+import { systemScene } from './map-scene.js'
+import { spaceport } from './spaceport.js'
+import { horizon } from './horizon.js'
+import * as T from 'three'
+import { rocket } from './rocket.js'
+import { random } from './worlds.js'
+import { clamp, tau } from './sim.js'
+
+function discard(root) {
+  root.removeFromParent()
+  const materials = new Set()
+  root.traverse((node) => {
+    node.geometry?.dispose()
+    if (node.material) materials.add(node.material)
+  })
+  for (const material of materials) {
+    material.map?.dispose()
+    material.dispose()
+  }
+}
+
+function turntable() {
+  const group = new T.Group()
+  function add(geometry, color, y, lit = false) {
+    const mesh = new T.Mesh(
+      geometry,
+      lit ? new T.MeshBasicMaterial({ color }) : new T.MeshPhongMaterial({ color }),
+    )
+    mesh.position.y = y
+    group.add(mesh)
+    return mesh
+  }
+  for (const [r, y, h, c] of [
+    [4.6, -0.48, 0.55, 0x182335],
+    [4.42, -0.19, 0.08, 0x58dcee],
+    [4.52, -0.09, 0.18, 0x45566b],
+    [3.75, 0.025, 0.05, 0x293749],
+  ]) {
+    add(new T.CylinderGeometry(r, r, h, 80), c, y, h === 0.08)
+  }
+  for (let i = 0; i < 36; i++) {
+    const a = (tau * i) / 36
+    const mark = add(
+      new T.BoxGeometry(0.06, 0.02, i % 3 ? 0.17 : 0.43),
+      i % 3 ? 0xb7d4ea : 0xff7c37,
+      0.024,
+      true,
+    )
+    mark.position.x = Math.sin(a) * 4.08
+    mark.position.z = Math.cos(a) * 4.08
+    mark.rotation.y = a
+  }
+  return group
+}
+
+const localScale = 0.347
+const terra = new Image()
+terra.src = '/terra.png'
+export function viewport(canvas, images) {
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
+  if (!context) return null
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1))
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(32, 1, 0.12, 120000)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const crew = astronaut(),
+    canopy = parachute(),
+    depot = orbitalStation()
+  const wake = new T.Mesh(
+    new T.ConeGeometry(1.35, 5, 48, 1, true),
+    new T.MeshBasicMaterial({
+      color: 0xff6628,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      side: T.DoubleSide,
+    }),
+  )
+  scene.add(crew, canopy, wake, depot)
+  let patch, patchBody
+  let bay
+  const platform = turntable()
+  platform.children.forEach((o) => (o.receiveShadow = true))
+  const sky = horizon({ ...images, terra }),
+    port = spaceport()
+  scene.add(sky.mesh, port.site)
+  for (const o of port.site.children) o.castShadow = o.receiveShadow = true
+  port.tower.material.transparent = true
+  const smoke = new T.Points(
+    new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * 60), 3)),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { t: { value: 0 }, size: { value: 1 }, opacity: { value: 1 } },
+      vertexShader: `
+      uniform float t,size;
+      varying float age;
+      void main(){
+        age=fract(position.x+t*.41);
+        vec4 v=modelViewMatrix*vec4(vec3(cos(position.y)*age*16.,age*position.z*5.,sin(position.y)*age*16.),1.);
+        gl_PointSize=size*(.85+age*position.z*3.)/max(.1,-v.z);
+        gl_Position=projectionMatrix*v;
+      }`,
+      fragmentShader: `
+      varying float age;
+      uniform float opacity;
+      void main(){
+        float r=length(gl_PointCoord-.5);
+        gl_FragColor=vec4(mix(vec3(1.,.9,.73),vec3(.86,.84,.8),age),(1.-smoothstep(.08,.5,r))*(1.-age)*.65*opacity);
+      }`,
+    }),
+  )
+  smoke.frustumCulled = false
+  scene.add(smoke)
+  const aftermath = breakup(scene)
+  const skyLight = new T.HemisphereLight(0xd7e9ff, 0x788db8, 1)
+  const sun = new T.DirectionalLight(0xffefd6, 3)
+  const fill = new T.DirectionalLight(0xc0dcff, 0.6)
+  const rim = new T.DirectionalLight(0xffb367, 2.4)
+  rim.position.set(4, 2, -4)
+  fill.position.set(-4, 1, 3)
+  scene.add(platform, skyLight, sun, fill, rim)
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 145 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.normalBias = 0.027
+  sun.shadow.bias = -0.00018
+  const rng = random(814),
+    stars = [],
+    starlight = []
+  for (let i = 0; i < 60; i++) smoke.geometry.attributes.position.setXYZ(i, rng(), rng() * tau, rng())
+  for (let i = 0; i < 11200; i++) {
+    const point = new T.Vector3().setFromSphericalCoords(36000, Math.acos(rng() * 2 - 1), tau * rng())
+    stars.push(point.x, point.y, point.z)
+    const shade = new T.Color([0xffd6b4, 0xaccdff, 0xd4e4ff, 0xf0f6ff][i % 4])
+    const intensity = 0.065 + 0.93 * rng() ** 5
+    starlight.push(shade.r * intensity, shade.g * intensity, shade.b * intensity)
+  }
+  const field = new T.Points(
+    new T.BufferGeometry()
+      .setAttribute('position', new T.Float32BufferAttribute(stars, 3))
+      .setAttribute('color', new T.Float32BufferAttribute(starlight, 3)),
+    new T.PointsMaterial({
+      vertexColors: true,
+      size: 1.6,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.75,
+    }),
+  )
+  const limb = { value: 0 }
+  field.material.onBeforeCompile = (shader) => {
+    shader.uniforms.limb = limb
+    shader.vertexShader =
+      'uniform float limb;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nif(normalize(mat3(modelMatrix)*position).y < limb) gl_Position=vec4(2.,2.,2.,1.);',
+      )
+  }
+  scene.add(field)
+  const drawNeighbors = skyWorlds(scene, terra)
+  let ship,
+    key,
+    W,
+    H,
+    debris = [],
+    lastTime = 0
+  // Keep even a distant vehicle easy to find against bright terrain.
+  const reticle = new T.Group()
+  for (let i = 0; i < 4; i++) {
+    const arc = new T.RingGeometry(1, 1.12, 12, 1, (i * tau) / 4 + 0.24, 1.09)
+    const mark = new T.Mesh(
+      arc,
+      new T.MeshBasicMaterial({ color: 0xff9f51, transparent: true, depthTest: false, depthWrite: false }),
+    )
+    mark.renderOrder = 20
+    reticle.add(mark)
+  }
+  scene.add(reticle)
+  const ray = new T.Raycaster()
+  function model(s) {
+    const count = s.f?.capsule ? 0 : (s.f?.stages.length ?? (s.config.boost ? 3 : 2))
+    const id = JSON.stringify([s.config, count, !!s.f?.gear, s.f?.landed ? s.f.touchdown : null])
+    if (id !== key) {
+      if (ship) {
+        if (
+          s.f &&
+          s.f.t - lastTime < 5 &&
+          count === ship.count - 1 &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          const old = ship
+          for (const side of count === 2 ? [-1, 1] : [0]) {
+            const group = new T.Group()
+            group.quaternion.copy(old.root.quaternion)
+            for (const piece of [...old.body.children]) {
+              const k = piece.userData.slot
+              if (
+                !k ||
+                k === 'upper' ||
+                k === 'pod' ||
+                (side &&
+                  (!['boost', 'fins'].includes(k) ||
+                    (piece.userData.side ?? Math.sign(piece.position.x)) !== side))
+              )
+                continue
+              piece.material = piece.material.clone()
+              if (piece.material.map) piece.material.map = piece.material.map.clone()
+              piece.position.y -= old.height / 2
+              group.add(piece)
+            }
+            debris.push({ group, side, t: s.f.t, q: group.quaternion.clone() })
+            scene.add(group)
+          }
+        }
+        discard(ship.root)
+      }
+      ship = { ...rocket(s.config, count), count }
+      if (s.f?.gear) {
+        const f = s.f
+        if (f.landed) {
+          const p = fixedPosition(f),
+            r = Math.hypot(p.x, p.y, p.z),
+            lon = Math.atan2(p.x, p.y),
+            lat = Math.asin(p.z / r)
+          const c = Math.cos(f.yaw + f.bank),
+            sn = Math.sin(f.yaw + f.bank)
+          const unit = f.b.R * localScale
+          legs(
+            ship.body,
+            (x, z) =>
+              localScale *
+              (groundLevel(
+                f.b,
+                lon + (x * c + z * sn) / (unit * Math.max(0.02, Math.cos(lat))),
+                lat + (z * c - x * sn) / unit,
+              ) -
+                r +
+                f.b.R),
+          )
+        } else legs(ship.body)
+      }
+      ship.body.children.forEach((o) => (o.castShadow = o.isMesh))
+      scene.add(ship.root)
+      key = id
+    }
+    lastTime = s.f?.t ?? 0
+    return ship
+  }
+  function size(w, h) {
+    if (W !== w || H !== h) {
+      W = w
+      H = h
+      renderer.setSize(w, h, false)
+    }
+  }
+  let drawSystem
+  function renderMap(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points) {
+    size(w, h)
+    drawSystem ??= systemScene(renderer, terra)
+    drawSystem(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points)
+  }
+  function render(s, w, h, x, y, units, alt, m) {
+    size(w, h)
+    const f = s.f,
+      build = s.view === 'build',
+      cam = s.camera
+    const fixed = f ? fixedPosition(f) : null
+    const surfaceAngle = f ? Math.atan2(fixed.x, fixed.y) : 0
+    const latitude = f ? Math.asin(clamp(fixed.z / m.r, -1, 1)) : 0
+    const longitudeScale = f ? f.b.R * Math.max(0.02, Math.cos(latitude)) : 1
+    const terrain = f ? terrainAt(f.b, m, f.t) : 0
+    const radar = Math.max(0, alt - terrain)
+    const altitudeRatio = f ? radar / (f.b.H || 2800) : 0
+    const upper = T.MathUtils.smoothstep(altitudeRatio, 0.055, 0.29)
+    const stars = T.MathUtils.smoothstep(altitudeRatio, 0.3, 0.78)
+    const followHorizon = T.MathUtils.smoothstep(altitudeRatio, 0, 0.58)
+    const range = Math.max(5.5, h / (2 * units * Math.tan((camera.fov * Math.PI) / 360)))
+    const deckHeight = ship.height / 2 + 0.12 + alt * localScale
+    const floor = build
+      ? -1.48
+      : Math.asin(clamp((1.05 - deckHeight + terrain * localScale) / range, -0.996, 0))
+    const pullback = f ? Math.max(0, 0.6 / cam.zoom - 1) * stars : 0
+    const planetDistance = f ? 1 + alt / f.b.R + pullback * 1.75 : 1
+    const horizonAngle = Math.acos(1 / planetDistance)
+    const overview = clamp(pullback / 4)
+    const targetAngle = f?.landed
+      ? f.eva
+        ? 0.23
+        : 0.14
+      : build
+        ? 0.105
+        : Math.max(floor, -0.124 * (1 - clamp(alt / 85))) +
+          followHorizon * T.MathUtils.lerp(horizonAngle * 0.76, 1.545, overview)
+    // Smooth automatic framing only. Drag and wheel input must stay direct.
+    const follow = (cam.follow = T.MathUtils.lerp(
+      cam.follow ?? targetAngle,
+      targetAngle,
+      build ? 1 : (cam.ease ?? 1),
+    ))
+    cam.minTilt = floor - follow
+    cam.maxTilt = 1.545 - follow
+    const elevation = clamp(follow + cam.tilt, floor, 1.545)
+    if (!overview) cam.tilt = elevation - follow
+    const padView =
+      !build && (f?.b.id ?? s.site) === 2 && !f?.capsule && (!f || f.t < 60)
+        ? -1.34 * (1 - T.MathUtils.smoothstep(f?.t ?? 0, 4, 60))
+        : 0
+    cam.padView = padView
+    const azimuth = cam.azimuth + padView
+    camera.position.setFromSphericalCoords(range, Math.PI / 2 - elevation, azimuth)
+    crew.visible = !!f?.eva
+    const aim = new T.Vector3()
+    if (crew.visible) {
+      const { x, z, pace, heading } = f.walk
+      const ground = groundLevel(
+        f.b,
+        surfaceAngle + x / (localScale * longitudeScale),
+        latitude + z / (localScale * f.b.R),
+      )
+      crew.position.set(x, 0.115 - deckHeight + ground * localScale, z)
+      crew.rotation.y = heading || 0
+      for (const side of [-1, 1])
+        crew.getObjectByName('boot' + side).rotation.x = Math.sin(pace) * side * 0.41
+      const target = crew.position.clone().add(new T.Vector3(0, 0.97, 0))
+      camera.position.multiplyScalar(0.55).add(target)
+      aim.copy(target)
+    }
+    // A camera can be above the landing point but inside an uphill slope.
+    // Check the entire line of sight in body-fixed ground coordinates.
+    if (f && hasTerrain(f.b) && radar < 150) {
+      for (let i = 1; i <= 12; i++) {
+        const t = i / 12
+        const x = T.MathUtils.lerp(aim.x, camera.position.x, t)
+        const z = T.MathUtils.lerp(aim.z, camera.position.z, t)
+        const h = groundLevel(
+          f.b,
+          surfaceAngle + x / (localScale * longitudeScale),
+          latitude + z / (localScale * f.b.R),
+        )
+        const clearance = h * localScale - deckHeight + 0.65
+        camera.position.y = Math.max(camera.position.y, aim.y + (clearance - aim.y) / t)
+      }
+    }
+    camera.lookAt(aim)
+    camera.aspect = w / h
+    camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h)
+    camera.updateMatrixWorld()
+    reticle.visible = !!f && cam.zoom < 0.32
+    if (reticle.visible) {
+      reticle.quaternion.copy(camera.quaternion)
+      reticle.scale.setScalar(ship.height * 0.56 + 8 / units)
+      for (const mark of reticle.children) mark.material.opacity = clamp((0.32 - cam.zoom) * 9)
+    }
+    ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
+    ship.root.rotateY((f?.bank || 0) + padView)
+    for (const [i, flame] of ship.flames.entries()) {
+      const booster = ship.count === 3 && i >= ship.flames.length - 2
+      flame.visible =
+        !!f?.thrust &&
+        (ship.count !== 3 || (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
+      if (flame.visible) flame.scale.y = Math.sqrt(f.throttle) * (0.98 + 0.1 * Math.sin(f.t * 41 + i))
+    }
+    depot.visible = false
+    if (f?.b.id === 2 && f.orbit) {
+      const p = station(f),
+        dx = p.x - f.x,
+        dy = p.y - f.y,
+        dz = -f.z
+      const offset = new T.Vector3(
+        dx * m.ex + dy * m.ey,
+        dx * m.ux + dy * m.uy + dz * m.uz,
+        -dx * m.nx - dy * m.ny - dz * m.nz,
+      )
+      const range = offset.length()
+      if (range < 4000) {
+        depot.visible = true
+        offset.normalize()
+        depot.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), offset)
+        depot.position
+          .copy(offset)
+          .multiplyScalar(ship.height * 0.5 + 2.78 + Math.max(0, range - 14) * localScale)
+      }
+    }
+    canopy.visible = !!f?.chute && !f.landed
+    if (canopy.visible) {
+      const open = Math.sqrt(f.chute)
+      canopy.scale.set(open, 0.3 + 0.7 * open, open)
+      canopy.position.y = ship.height * 0.42
+      canopy.rotation.z = 0.03 * Math.sin(f.t * 0.95)
+    }
+    wake.visible = !!f?.capsule && f.heatFlux > 15000
+    if (wake.visible) {
+      wake.quaternion.copy(ship.root.quaternion)
+      wake.position.set(0, 0.9, 0).applyQuaternion(wake.quaternion)
+      wake.material.opacity = clamp(f.heatFlux / 280000, 0, 0.68) * (0.94 + 0.06 * Math.sin(f.t * 33))
+    }
+    const east = f ? surfaceAngle * f.b.R * localScale : 0,
+      south = f ? fixed.z * localScale : 0
+    port.site.position.set(-east, -deckHeight, -south)
+    platform.position.copy(port.site.position)
+    // Keep the pad beneath the rising vehicle until the orbital globe
+    // has faded fully over the local surface. Cull it beyond the horizon.
+    const rangeToSite = Math.hypot(east, south)
+    const local =
+      upper < 1 && (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
+    if (build && !bay) {
+      bay = hangar()
+      scene.add(bay.root)
+    }
+    if (bay) {
+      bay.root.visible = build
+      if (build) {
+        bay.root.position.copy(platform.position)
+        bay.update(camera)
+      }
+    }
+    platform.visible = build || local
+    port.site.visible = !build && local
+    port.island.visible = (f?.b.id ?? s.site) === 2
+    const towerDir = Math.atan2(-8.2 - east, -3.1 - south)
+    const inline = clamp((Math.cos(azimuth - towerDir) - 0.89) / 0.088)
+    port.tower.material.opacity =
+      (1 - upper) * (1 - inline * clamp((1.04 - elevation) / 0.24) * clamp((52 - alt) / 25))
+    port.tower.visible = port.tower.material.opacity > 0.01
+    const rocky = f && hasTerrain(f.b) && !build && radar < 1300
+    if (
+      rocky &&
+      (patchBody !== f.b ||
+        !patch ||
+        (radar < 80 && !patch.userData.close) ||
+        Math.abs(surfaceAngle - patch.userData.lon) * f.b.R > 450 ||
+        Math.abs(latitude - patch.userData.lat) * f.b.R > 450)
+    ) {
+      if (patch) discard(patch)
+      patch = landscapePatch(f.b, { angle: surfaceAngle, latitude }, localScale)
+      patch.userData.close = radar < 80
+      patchBody = f.b
+      scene.add(patch)
+    }
+    if (patch) {
+      patch.visible = !!rocky
+      if (rocky) {
+        for (const o of patch.children) o.material.opacity = 1 - T.MathUtils.smoothstep(radar, 280, 1300)
+        patch.position.set(
+          (patch.userData.lon - surfaceAngle) * longitudeScale * localScale,
+          -deckHeight + (local ? -5 : 0.12),
+          (patch.userData.lat - latitude) * f.b.R * localScale,
+        )
+      }
+    }
+
+    const primary = f?.b ?? s.bodies[s.site]
+    const heightAbove =
+      deckHeight +
+      camera.position.y +
+      (local ? 5.3 : f?.capsule && f.landed ? -0.28 : -0.12) +
+      pullback * 1.75 * primary.R * localScale
+    const distanceFromSurface = f ? Math.max(0.01, heightAbove) : deckHeight + camera.position.y + 5.3
+    const dip = Math.acos(1 / (1 + distanceFromSurface / (primary.R * localScale)))
+    limb.value = -Math.sin(dip)
+    const t = f?.t ?? 0
+    const points = positions(s.bodies, t)
+    const light = sunlight(s.bodies, primary, t, f ?? { x: 0, y: primary.R, z: 0 }, points)
+    const primaryLight = sunlight(s.bodies, primary, t, null, points)
+    const ray = localVector(light, m)
+    const day = T.MathUtils.smoothstep(ray.y, -0.16, 0.24)
+    // Exposure adapts between inner and outer planets. Direct illumination
+    // still falls to zero in umbra. Hangar lights are confined to assembly.
+    const exposure = clamp((s.bodies[2].D / light.distance) ** 0.34, 0.52, 1.35)
+    const dusk = (1 - T.MathUtils.smoothstep(ray.y, 0, 0.44)) * (1 - stars)
+    sun.position.copy(ray).multiplyScalar(65)
+    sun.intensity = light.visibility * exposure * (3.7 - 0.8 * dusk)
+    sun.color.set(0xfff6e8).lerp(new T.Color(0xffa461), dusk * 0.84)
+    skyLight.intensity = 0.22 + (1 - stars) * (0.22 + 0.87 * day) + stars * 0.17 * day
+    fill.intensity = 0
+    rim.intensity = 0
+    if (build) {
+      sun.position.set(50, 30, 36)
+      sun.intensity = 2.6
+      sun.color.set(0xffecd3)
+      fill.intensity = 1.15
+      rim.intensity = 3.4
+      skyLight.intensity = 1.54
+    } else if (local) {
+      // Floodlights at Meridian keep night launches readable.
+      fill.intensity = 1.1 + (1 - day) * 1.2
+      rim.intensity = 0.65 + (1 - day) * 1.4
+    } else if (rocky) fill.intensity = 0.46
+    sun.castShadow = !build && light.visibility > 0.01 && (radar < 70 || stars > 0.5)
+    const shadowSize = stars > 0.5 ? 12 : 32
+    const sc = sun.shadow.camera
+    if (sc.right !== shadowSize) {
+      Object.assign(sc, { left: -shadowSize, right: shadowSize, top: shadowSize, bottom: -shadowSize })
+      sc.updateProjectionMatrix()
+    }
+    const nightSky = (1 - day) * 0.85
+    const basis = inertialBasis(m)
+    drawNeighbors(s, camera, m, primary, points, t, basis, limb.value)
+    field.quaternion.setFromRotationMatrix(new T.Matrix4().setFromMatrix3(basis.clone().transpose()))
+    sky.update(
+      s,
+      camera,
+      alt,
+      {
+        upper,
+        stars,
+        dip,
+        scale: localScale,
+        m,
+        distanceFromSurface,
+        local,
+        ray,
+        light,
+        primaryLight,
+        basis,
+        points,
+      },
+      port.site.position,
+    )
+    smoke.visible = !build && local && ((s.count > 0 && s.count < 60) || (f?.thrust && alt < 100))
+    if (smoke.visible) {
+      smoke.position.copy(platform.position)
+      smoke.position.y += 0.72
+      const u = smoke.material.uniforms
+      u.size.value = h * renderer.getPixelRatio() * 3.8
+      u.opacity.value = f ? 1 - clamp((alt - 40) / 60) : 1 - s.count / 60
+      u.t.value = f?.t ?? 1 - s.count / 60
+    }
+    field.position.copy(camera.position)
+    field.visible = !build && (stars > 0 || nightSky > 0.01)
+    field.material.opacity = 0.75 * Math.max(stars, nightSky)
+    debris = debris.filter(({ group, t, side, q }) => {
+      const age = f ? f.t - t : 99
+      if (age > 5 || age < 0) {
+        discard(group)
+        return false
+      }
+      group.position.set(age * side * 2, -age * (2 + age * 1.8), 0).applyQuaternion(q)
+      group.quaternion.copy(q)
+      group.rotateZ(side * age * 0.19)
+      group.rotateX(age * 0.15)
+      return true
+    })
+    aftermath(s, ship, h * renderer.getPixelRatio())
+    renderer.render(scene, camera)
+  }
+  function pick(x, y) {
+    if (!ship) return
+    ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera)
+    const hit = ray.intersectObject(ship.body, true)[0]
+    if (!hit) return
+    const local = ship.body.worldToLocal(hit.point)
+    return {
+      ...hit.object.userData,
+      angle: Math.atan2(local.x, local.z),
+      at: clamp((local.y - 2.43) / ship.tankHeight, 0.09, 0.91),
+    }
+  }
+  function anchor(slot) {
+    if (!ship) return
+    const a = ship.anchors[slot === 'utility' ? 'tank' : slot]
+    if (!a) return
+    const p = ship.body.localToWorld(new T.Vector3(...a)).project(camera)
+    return { x: ((p.x + 1) * W) / 2, y: ((1 - p.y) * H) / 2 }
+  }
+  return { model, render, pick, anchor, renderMap }
+}

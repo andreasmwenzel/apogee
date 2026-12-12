@@ -1,0 +1,530 @@
+import { planRoute, routeDt, routeStep } from './routes.js'
+import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js'
+import { rotateLanded } from './rotation.js'
+import { unlocked } from './program.js'
+import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
+import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.js'
+import { design } from './parts.js'
+import {
+  stableOrbit,
+  system,
+  build,
+  stats,
+  start,
+  step,
+  stage,
+  measure,
+  transferStep,
+  planTransfer,
+  clamp,
+} from './sim.js'
+
+export function performanceAt(config, body) {
+  const stack = build(config),
+    performance = stats(stack)
+  const ratio = (performance.thrust * (1 - (0.115 * body.rho) / 1.225)) / (performance.mass * body.gravity)
+  return { ...performance, ratio, stack }
+}
+
+// The only clock and command processor for a flight. No wall clock, controls,
+// rendering or persistence here. Every tick advances exactly 1/60 real seconds.
+export function createSession({ scale = 1, rotation = false, offset = 0, checkpoint } = {}) {
+  offset = checkpoint ? (checkpoint.offset ?? 0) : offset
+  const bodies = system(checkpoint?.scale ?? scale, checkpoint?.rotation ?? rotation, offset)
+  const state = {
+    bodies,
+    offset,
+    rotation: checkpoint?.rotation ?? rotation,
+    scale: checkpoint?.scale ?? scale,
+    tick: 0,
+    f: null,
+    count: 0,
+    pause: false,
+    warp: 1,
+    steer: 0,
+    trim: 0,
+    yaw: 0,
+    bank: 0,
+  }
+  const listeners = new Set()
+  function emit(type, extra = {}) {
+    const event = {
+      type,
+      tick: state.tick,
+      time: state.f?.t ?? 0,
+      body: state.f?.b.id ?? state.pending?.site,
+      ...extra,
+    }
+    for (const listen of listeners) listen(event)
+  }
+  function snapshot() {
+    const { bodies, f, ...rest } = state
+    let flight = null
+    if (f) {
+      const { b, bodies, transfer, ...fields } = f
+      flight = {
+        ...fields,
+        body: b.id,
+        transfer: transfer ? { ...transfer, target: transfer.target.id } : null,
+      }
+    }
+    return structuredClone({ ...rest, version: 1, flight })
+  }
+  if (checkpoint) {
+    if (checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
+    const { flight, version, ...fields } = structuredClone(checkpoint)
+    Object.assign(state, fields)
+    if (flight) {
+      const { body, transfer, ...values } = flight
+      state.f = {
+        ...values,
+        bodies,
+        b: bodies[body],
+        transfer: transfer ? { ...transfer, target: bodies[transfer.target] } : null,
+      }
+    }
+  }
+  function clearNode(message) {
+    if (!state.f.node) return
+    delete state.f.node
+    state.warp = 1
+    if (message) emit('nodeRemoved', { message })
+  }
+  function manual() {
+    if (state.f.node?.armed) clearNode('Manual control · maneuver cancelled')
+    const f = state.f
+    f.auto = false
+    if (f.guidance) {
+      delete f.dock
+      delete f.guidance
+      f.throttle = 0
+    }
+    f.transfer = null
+    if (state.warp > 5) state.warp = 1
+  }
+  function dispatch({ type, value }) {
+    const f = state.f
+    if (type === 'launch') {
+      if (
+        f ||
+        state.count ||
+        !value ||
+        !Number.isInteger(value.site) ||
+        !bodies[value.site] ||
+        [0, 4].includes(value.site)
+      )
+        return false
+      const config = design(value.config)
+      if (!unlocked(config, value.tier ?? 4)) return false
+      if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
+      state.pending = { site: value.site, config, auto: value.auto !== false }
+      state.count = 180
+      emit('countdown', { seconds: 3 })
+      return true
+    }
+    if (type === 'cancel' && state.count) {
+      state.count = 0
+      delete state.pending
+      emit('cancelled')
+      return true
+    }
+    if (!f || f.end) return false
+    if (f.docked && !['pause', 'undock', 'refuel'].includes(type)) return false
+    if (f.landed && f.eva && (type === 'steer' || type === 'trim') && Number.isFinite(value)) {
+      state[type] = clamp(value, -1, 1)
+      return true
+    }
+    if (f.landed && !['pause', 'relaunch', 'eva', 'sample'].includes(type)) return false
+    if (f.capsule && !['pause', 'warp'].includes(type)) return false
+    switch (type) {
+      case 'dock': {
+        if (!canDock(f)) return false
+        const dock = rendezvous(f)
+        if (!dock) return false
+        f.dock = dock
+        f.guidance = 'Phasing'
+        f.hold = null
+        f.align = false
+        state.pause = false
+        state.steer = state.trim = state.yaw = state.bank = 0
+        state.warp = 2000
+        break
+      }
+      case 'undock': {
+        if (!f.docked) return false
+        f.docked = false
+        const p = station(f)
+        f.vx += (f.x - p.x) * 0.04
+        f.vy += (f.y - p.y) * 0.04
+        f.vz += f.z * 0.04
+        delete f.dock
+        f.phase = 'In orbit'
+        break
+      }
+      case 'refuel': {
+        if (!f.docked || f.stationFuel <= 0) return false
+        const tank = f.stages.find((t) => t.full - t.fuel >= 1)
+        if (!tank) return false
+        const kg = Math.min(tank.full - tank.fuel, f.stationFuel)
+        if (kg < 1) return false
+        tank.fuel += kg
+        f.stationFuel -= kg
+        emit('refueled', { kg, message: Math.round(kg) + ' kg transferred' })
+        break
+      }
+      case 'gear':
+        if (!canDeployGear(f)) return false
+        f.gear = !f.gear
+        break
+      case 'entry':
+      case 'land':
+      case 'return':
+        if (!startGuide(f, type)) return false
+        state.pause = false
+        state.steer = state.trim = state.bank = state.yaw = 0
+        state.warp = type === 'land' ? 25 : type === 'entry' ? 10 : 500
+        break
+      case 'relaunch':
+        if (!f.landed || f.eva || f.capsule || stats(f.stages).thrust <= stats(f.stages).mass * f.b.gravity)
+          return false
+        Object.assign(f, {
+          landed: false,
+          gear: false,
+          auto: true,
+          throttle: 1,
+          phase: 'Ascent',
+          yaw: 0,
+          bank: 0,
+        })
+        state.pause = false
+        state.warp = 10
+        emit('liftoff')
+        break
+      case 'eva':
+        if (!f.landed || f.capsule || [1, 3, 6].includes(f.config.pod)) return false
+        f.eva = !f.eva
+        state.steer = state.trim = 0
+        f.walk = { x: 3, z: 0, pace: 0 }
+        break
+      case 'sample':
+        if (!f.eva || f.samples.includes(f.b.id)) return false
+        f.samples.push(f.b.id)
+        emit('sample', { message: f.b.name + ' sample secured' })
+        break
+      case 'pause':
+        state.pause = value ?? !state.pause
+        state.steer = state.trim = state.yaw = state.bank = 0
+        break
+      case 'warp': {
+        const rates = [
+          1,
+          5,
+          10,
+          25,
+          ...(!f.throttle && !f.auto && measure(f).alt > f.b.H + 1000 ? [100, 500, 1000, 5000] : []),
+        ]
+        state.warp = value === 1 ? 1 : rates[(rates.indexOf(state.warp) + 1) % rates.length]
+        break
+      }
+      case 'appendNode': {
+        if (!canPlan(f) || !f.node || f.node.armed) return false
+        const legs = sequence(f)
+        const { cursor, prediction, dv } = legs.at(-1)
+        if (legs.length >= 6 || dv < 0.001 || !stableOrbit(f.b, prediction.result)) return false
+        cursor.node.next = {
+          at: period(prediction.after) / 2,
+          prograde: 0,
+          radial: 0,
+          normal: 0,
+          armed: false,
+        }
+        break
+      }
+      case 'node': {
+        if (!canPlan(f) || f.node?.armed || state.trim) return false
+        const cursor = f.node ? sequence(f).at(-1).cursor : f
+        const node = cursor.node ?? {
+          prograde: 0,
+          normal: 0,
+          radial: 0,
+          at: f.t + period(f) / 4,
+          armed: false,
+        }
+        if (value) {
+          const { axis, amount } = value
+          if (!Number.isFinite(amount)) return false
+          if (axis === 'angle') node.at = cursor.t + timeToAngle(cursor, amount)
+          else if (axis === 'eta') node.at = cursor.t + clamp(amount, 0.1, period(cursor))
+          else if (['prograde', 'normal', 'radial'].includes(axis) && Math.abs(amount) <= 100000)
+            node[axis] = amount
+          else return false
+        }
+        cursor.node = node
+        state.warp = 1
+        break
+      }
+      case 'circularize':
+        if (!f.node || f.node.armed || !canPlan(f)) return false
+        {
+          const cursor = sequence(f).at(-1).cursor
+          Object.assign(cursor.node, circularize(cursor))
+        }
+        break
+      case 'execute': {
+        if (!f.node || f.node.armed || !canPlan(f)) return false
+        const legs = sequence(f)
+        if (legs.some((leg) => leg.dv < 0.001) || legs.at(-1).cursor.node.next) return false
+        const dv = legs.at(-1).total
+        if (!(dv >= 0.001 && dv <= stats(f.stages).dv)) return false
+        state.steer = state.trim = state.yaw = state.bank = 0
+        f.node.armed = true
+        state.pause = false
+        state.warp = clamp(Math.ceil((f.node.at - f.t) / 5), 1, 5000)
+        emit('nodeArmed', { at: f.node.at, dv })
+        break
+      }
+      case 'disarm':
+        if (!f.node?.armed) return false
+        f.node.armed = false
+        state.warp = 1
+        break
+      case 'removeNode':
+        if (!f.node) return false
+        if (f.node.next && !f.node.armed && sequence(f).length > 1) delete sequence(f).at(-2).cursor.node.next
+        else clearNode()
+        break
+      case 'pilot':
+        if (f.guidance) manual()
+        if (value) clearNode('Maneuver cancelled · orbit assist engaged')
+        f.transfer = null
+        f.auto = !!value
+        f.hold = null
+        f.align = false
+        state.warp = 1
+        state.steer = state.trim = state.yaw = state.bank = 0
+        break
+      case 'hold':
+        if (!['prograde', 'retrograde', 'up', 'down', 'free'].includes(value)) return false
+        manual()
+        state.steer = 0
+        f.align = false
+        f.hold = value === 'free' ? null : value
+        break
+      case 'steer':
+      case 'yaw':
+      case 'bank':
+      case 'trim':
+      case 'throttle':
+        if (!Number.isFinite(value)) return false
+        if (value || type === 'throttle') manual()
+        if ((type === 'throttle' || type === 'trim') && value > 0)
+          clearNode('Maneuver cancelled · manual thrust')
+        if (type === 'throttle') f.throttle = clamp(value)
+        else state[type] = clamp(value, -1, 1)
+        if ((type === 'steer' || type === 'yaw') && value) {
+          f.hold = null
+          f.align = false
+        }
+        break
+      case 'stage':
+        if (state.pause || f.stages.length <= 1) return false
+        if (f.transfer || f.guidance) manual()
+        if (f.node?.armed) clearNode('Maneuver cancelled · staging')
+        stage(f)
+        emit('staged', { remaining: f.stages.length, message: f.event })
+        f.event = ''
+        break
+      case 'route': {
+        const target = bodies[value]
+        const plan = target && planRoute(f, target)
+        if (!plan || plan.dv + plan.capture + plan.correction > stats(f.stages).dv) return false
+        f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
+        f.hold = null
+        state.pause = false
+        state.steer = state.trim = state.yaw = state.bank = 0
+        state.warp = Math.max(1, Math.ceil((plan.depart - f.t) / 6))
+        emit('transfer', { target: value, leg: 'Window' })
+        break
+      }
+      case 'transfer': {
+        const target = bodies[value],
+          plan = target && planTransfer(f, target)
+        if (!plan || stats(f.stages).dv < plan.dv) return false
+        f.transfer = { leg: 'Wait', target }
+        f.hold = null
+        state.pause = false
+        state.steer = state.trim = state.yaw = state.bank = 0
+        f.throttle = 0
+        state.warp = 250
+        emit('transfer', { target: value, leg: 'Wait' })
+        break
+      }
+      case 'abort':
+        if (!f.transfer && !f.guidance) return false
+        delete f.dock
+        delete f.guidance
+        f.transfer = null
+        state.warp = 1
+        f.throttle = 0
+        emit('abort', { message: 'Guidance stopped' })
+        break
+      default:
+        return false
+    }
+    return true
+  }
+  function tick() {
+    if (state.pause || state.f?.end) return
+    state.tick++
+    if (state.count) {
+      state.count--
+      if (!state.count) {
+        const { site, config, auto } = state.pending
+        state.f = start(bodies, site, config, auto)
+        delete state.pending
+        emit('launch')
+      } else if (state.count % 60 === 0) emit('countdown', { seconds: state.count / 60 })
+      return
+    }
+    const f = state.f
+    if (!f) return
+    if (f.docked) {
+      dockedTick(f)
+      return
+    }
+    if (f.landed) {
+      f.t += 1 / 60
+      rotateLanded(f, 1 / 60)
+      if (f.eva) {
+        const walk = f.walk,
+          speed = Math.hypot(state.steer, state.trim)
+        if (speed && !state.pause) {
+          walk.x = clamp(walk.x + state.steer * 0.022, -12, 12)
+          walk.z = clamp(walk.z - state.trim * 0.022, -12, 12)
+          walk.pace += 0.1
+          walk.heading = Math.atan2(state.steer, -state.trim)
+        }
+      }
+      return
+    }
+    f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
+    let remaining = state.warp / 60
+    while (remaining > 1e-9 && !f.end) {
+      const auto = f.auto,
+        n = f.stages.length,
+        b = f.b,
+        guide = f.guidance,
+        leg = f.transfer?.leg,
+        orbit = f.orbit
+      const coast = !f.auto && !f.throttle && !state.steer && (f.node?.armed || measure(f).alt > f.b.H + 1000)
+      if (!coast && state.warp > 25) {
+        remaining = 1 / 60
+        state.warp = 1
+      }
+      // Stop the integrator at the exact burn time, even at maximum warp.
+      const dt = f.transfer?.route
+        ? routeDt(f, remaining)
+        : Math.min(
+            remaining,
+            coast && state.warp >= 100 ? 0.5 : 1 / 60,
+            f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
+            f.dock && guide !== 'Approach'
+              ? Math.max(0, (guide === 'Phasing' ? f.dock.depart : f.dock.arrival) - f.t)
+              : Infinity,
+          )
+      if (f.transfer?.route) routeStep(f, dt)
+      else if (f.dock) dockStep(f, dt)
+      else if (f.guidance) guidanceStep(f, dt)
+      else if (f.transfer) transferStep(f, dt)
+      else step(f, dt, state.steer, state.yaw, state.bank)
+      remaining -= dt
+      let stop = false
+      if (f.node) {
+        if (b !== f.b || !canPlan(f)) {
+          clearNode('Maneuver cancelled · orbit changed')
+          stop = true
+        } else if (f.t >= f.node.at - 1e-8) {
+          if (f.node.armed) {
+            const dv = cost(f.node)
+            const next = f.node.next
+            const ok = burn(f)
+            clearNode()
+            if (ok && next && f.orbit) {
+              f.node = { ...next, at: f.t + next.at, armed: true }
+              state.warp = clamp(Math.ceil(next.at / 5), 1, 5000)
+            }
+            emit(ok ? 'burn' : 'nodeRemoved', {
+              dv,
+              message: ok
+                ? 'Maneuver complete · ' + dv.toFixed(1) + ' m/s'
+                : 'Maneuver cancelled · insufficient fuel',
+            })
+            stop = true
+          } else f.node.at += period(f)
+        }
+      }
+      if (f.stages.length !== n) emit('staged', { remaining: f.stages.length })
+      if (f.orbit && !orbit) emit('orbit', { altitude: measure(f).alt })
+      if (b !== f.b) emit('encounter', { previous: b.id })
+      if (leg !== f.transfer?.leg)
+        emit('transfer', { leg: f.transfer?.leg ?? null, target: f.transfer?.target.id })
+      if (f.event) {
+        emit('notice', { message: f.event })
+        f.event = ''
+      }
+      if (f.end) {
+        emit('ended', { result: f.end })
+        break
+      }
+      if (f.docked) {
+        state.warp = 1
+        emit('docked')
+        break
+      }
+      if (f.landed) {
+        state.warp = 1
+        state.steer = state.trim = state.bank = state.yaw = 0
+        emit('landed', f.touchdown)
+        break
+      }
+      if (guide !== f.guidance) {
+        state.warp =
+          {
+            Intercept: 250,
+            Approach: 5,
+            'Lunar escape': 500,
+            Homebound: 2000,
+            Entry: 10,
+            Parachute: 10,
+            Descent: 25,
+            Touchdown: 5,
+          }[f.guidance] || 1
+        break
+      }
+      if (stop) break
+      if (leg !== f.transfer?.leg || f.auto !== auto || b !== f.b) {
+        state.warp = f.transfer?.route
+          ? Math.max(
+              1,
+              Math.ceil(((f.transfer.leg === 'Escape' ? f.transfer.escape : f.transfer.eta) - f.t) / 9),
+            )
+          : f.transfer?.leg === 'Cruise'
+            ? Math.min(5000, Math.ceil((f.transfer.eta - f.t) / 1000) * 100)
+            : f.transfer
+              ? 1000
+              : 1
+        break
+      }
+    }
+  }
+  return {
+    state,
+    dispatch,
+    tick,
+    snapshot,
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+  }
+}
