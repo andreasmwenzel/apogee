@@ -1,3 +1,4 @@
+import { createSound } from './sound.js'
 import { createTraffic, mapObjects } from './sandbox.js'
 import { mapTime, localVector, sunlight, epochs } from './ephemeris.js'
 import { canPlan } from './maneuvers.js'
@@ -143,36 +144,10 @@ const save = () => {
     )
   } catch {}
 }
-let ac, gain, noticeTimer
+let sound, noticeTimer
 function audio() {
-  if (!s.sound || !window.AudioContext) return
-  if (!ac) {
-    ac = new AudioContext()
-    const src = ac.createBufferSource(),
-      buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    src.buffer = buffer
-    src.loop = true
-    const filter = ac.createBiquadFilter()
-    filter.frequency.value = 280
-    gain = ac.createGain()
-    gain.gain.value = 0
-    src.connect(filter).connect(gain).connect(ac.destination)
-    src.start()
-  }
-  if (ac.state === 'suspended') ac.resume()
-}
-function beep(hz = 580, d = 0.13) {
-  if (!ac || !s.sound) return
-  const o = ac.createOscillator(),
-    v = ac.createGain()
-  o.frequency.value = hz
-  v.gain.value = 0.042
-  v.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d)
-  o.connect(v).connect(ac.destination)
-  o.start()
-  o.stop(ac.currentTime + d)
+  if (s.sound && window.AudioContext) sound ??= createSound()
+  sound?.enable(s.sound)
 }
 function notify(t) {
   notice.textContent = t
@@ -308,22 +283,7 @@ function failure() {
   s.lightPanel = false
   s.breakup = 0
   document.body.classList.add('breaking')
-  if (ac && gain && s.sound) {
-    // Use the existing noise source with a short low-frequency tail.
-    const noise = ac.createBufferSource(),
-      buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
-    noise.buffer = buffer
-    const filter = ac.createBiquadFilter(),
-      amp = ac.createGain()
-    filter.frequency.setValueAtTime(1800, ac.currentTime)
-    filter.frequency.exponentialRampToValueAtTime(85, ac.currentTime + 1.2)
-    amp.gain.setValueAtTime(0.8, ac.currentTime)
-    amp.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 1.7)
-    noise.connect(filter).connect(amp).connect(ac.destination)
-    noise.start()
-  }
+  sound?.cue('impact')
   render()
 }
 const partList = available()
@@ -331,8 +291,7 @@ let lastFocus,
   dirty = true,
   last = performance.now(),
   lastHUD = 0,
-  credit = 0,
-  volume = 0
+  credit = 0
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 function newSession(checkpoint) {
   session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
@@ -340,7 +299,7 @@ function newSession(checkpoint) {
   session.subscribe((e) => {
     if (e.message) {
       notify(e.message)
-      beep(740)
+      sound?.tone(740, 0.13)
     }
     const award = milestone(e, s.f)
     if (award !== undefined && !s.medals.includes(award)) {
@@ -349,9 +308,9 @@ function newSession(checkpoint) {
       notify(missions[award][0] + ' · +' + missions[award][2] + ' science')
       save()
     }
-    if (e.type === 'countdown') beep()
+    if (s.sound) sound?.cue(e.type)
     if (e.type === 'launch') {
-      beep(880, 0.4)
+      sound?.tone(880, 0.4)
       s.zoom = s.camera.zoom = 1
       render()
     }
@@ -490,7 +449,7 @@ function fit(part, point) {
   const config = install(s.config, part, point)
   if (!config) return notify('Choose a clear spot on the tank or remove a mount.')
   edit(config)
-  beep(420, 0.09)
+  sound?.tone(420, 0.09)
   render()
 }
 function showPlan() {
@@ -912,13 +871,7 @@ function frame(now) {
     dirty = true
     if (s.breakup >= 2.25) finish()
   }
-  if (gain) {
-    const v = s.sound && running && s.f?.thrust > 0 ? 0.36 * s.f.throttle : 0
-    if (v !== volume) {
-      gain.gain.setTargetAtTime(v, ac.currentTime, 0.065)
-      volume = v
-    }
-  }
+  sound?.mix(running ? s.f : null)
   if (s.view === 'map') {
     if (!s.f && !modal.open && !document.hidden && s.previewRate) {
       s.previewTime += elapsed * s.previewRate
