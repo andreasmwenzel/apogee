@@ -130,6 +130,7 @@ export function Pad({ s }) {
                         surface: 'Landed',
                         docked: 'Docked',
                         suspended: 'Paused',
+                        impact: 'Impact course',
                       }[mode]
                     }
                   </small>

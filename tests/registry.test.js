@@ -180,9 +180,17 @@ test('an unguided lunar intercept crosses spheres in the background, and a later
   const b = orbit()
   world.begin('Observer')
   b.state.f.t = 10300
+  const warnings = []
+  world.tick(b.state.f, (text) => warnings.push(text))
+  assert.ok(warnings.some((text) => text.includes('Impact course')))
+  assert.equal(world.find(id).mode, 'impact')
   world.park(b)
   const moon = world.take(id)
   assert.equal(moon.flight.body, 6)
+  const held = createSession({ checkpoint: moon })
+  const m = measure(held.state.f)
+  assert.ok(m.alt / -m.vr > 110)
+  assert.equal(held.state.warp, 1)
   assert.deepEqual(moon.flight.stages, departure.flight.stages)
   assert.ok(world.active.history.some((e) => e.text.includes('Selene')))
   const replay = createSession({ checkpoint: replaySnapshot(departure, world.clock + 15000) })

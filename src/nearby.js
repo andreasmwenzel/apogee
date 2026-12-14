@@ -14,7 +14,7 @@ export function nearbyVessels(scene, scale, discard) {
     const close = []
     if (s.view !== 'build')
       for (const object of s.owned ?? []) {
-        if (object.b !== world || object.mode === 'suspended') continue
+        if (object.b !== world || ['impact', 'suspended'].includes(object.mode)) continue
         if (!f && object.mode !== 'surface') continue
         const flight = object.at(f?.t ?? 0)
         let offset

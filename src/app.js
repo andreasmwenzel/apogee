@@ -525,7 +525,8 @@ function boardFlight(checkpoint, name, existing = false) {
     const target = s.owned.find((o) => o.id === interrupted)
     if (target?.mode === 'coast' && target.b === s.f.b) visitVessel(interrupted, 'replan')
     else notify('Rendezvous cancelled · Target no longer in orbit here')
-  } else notify(name + ' · Paused · Resume to fly')
+  } else if (vessels.active.mode === 'impact') notify(name + ' · Impact course · Paused at 1×')
+  else notify(name + ' · Paused · Resume to fly')
 }
 function visitVessel(id, command) {
   const other = s.owned.find((o) => o.id === id)

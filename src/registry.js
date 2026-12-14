@@ -16,6 +16,8 @@ export function vesselMode(f) {
   if (f.transfer) return 'transit'
   if (f.auto || f.thrust || f.throttle || f.guidance) return 'suspended'
   const m = measure(f)
+  // Leave room for a manual braking burn on a descending impact trajectory.
+  if (f.achieved && m.pe < 0 && m.vr < 0 && m.alt <= f.b.H + Math.max(1000, -120 * m.vr)) return 'impact'
   const encounter = f.b.children.some(
     (child) => m.ap + f.b.R >= child.D - child.soi && m.pe + f.b.R <= child.D + child.soi,
   )
@@ -54,6 +56,7 @@ export function vesselSnapshot(entry, now) {
     delete state.f.node
     state.warp = 1
   }
+  if (entry.mode === 'impact') state.warp = 1
   state.pause = true
   const snapshot = session.snapshot()
   snapshot.epoch = now - state.f.t
@@ -82,7 +85,7 @@ export function vesselObject(entry, bodies, worldStart) {
   const { flight } = entry.checkpoint
   const b = bodies[flight.body]
   const seed = { ...flight, b }
-  const curve = ['surface', 'suspended'].includes(entry.mode) ? null : orbitGeometry(seed)
+  const curve = ['surface', 'impact', 'suspended'].includes(entry.mode) ? null : orbitGeometry(seed)
   return {
     id: entry.id,
     name: entry.name,
@@ -243,6 +246,11 @@ export function registry(storage, onFailure = () => {}) {
         }
         f.event = ''
         entry.mode = vesselMode(f)
+      }
+      if (entry.mode === 'impact') {
+        const text = 'Impact course · Flight paused above ' + f.b.name
+        entry.history.push({ body: f.b.id, t: f.t, text })
+        announce(entry.name + ' · ' + text)
       }
       if (!integrated.has(entry.mode)) {
         pilots.delete(entry)

@@ -15,6 +15,7 @@ const status = {
   surface: 'Landed',
   docked: 'Docked',
   suspended: 'Suspended',
+  impact: 'Impact course',
   lost: 'Lost',
   recovered: 'Recovered',
   retired: 'Retired',
@@ -82,7 +83,10 @@ function Vessel({ s, entry, active, now }) {
     f.b === s.f.b &&
     s.owned.find((ship) => ship.id === id)
   const ended = archived(entry)
-  const elapsed = !active && !ended && mode !== 'suspended' ? Math.max(0, now - (entry.savedAt ?? now)) : 0
+  const elapsed =
+    !active && !ended && mode !== 'suspended' && mode !== 'impact'
+      ? Math.max(0, now - (entry.savedAt ?? now))
+      : 0
   const orbital = f.orbit && !f.landed && !f.end
   const canLocate = !ended && sameScale
   return (
@@ -133,6 +137,12 @@ function Vessel({ s, entry, active, now }) {
             Reuse design
           </B>
         </div>
+        {!active && mode === 'impact' && (
+          <p class="tsNote">
+            Impact course at {dist(m.alt)} altitude. Flight paused. Take control to brake, or resume from an
+            earlier event.
+          </p>
+        )}
         {!ended && !active && mode === 'suspended' && (
           <p class="tsNote">Flight paused. Take control to continue from this point.</p>
         )}
