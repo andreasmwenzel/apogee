@@ -1,0 +1,130 @@
+import { research } from '../progress/career.js'
+import { Research, TestReport } from '../ui/research.jsx'
+import { impactAdvice, flightModes } from '../flight/coach.js'
+import { surfaceMotion } from '../flight/rotation.js'
+import { render as mount, h as element } from 'preact'
+import { missions, savedFlight } from '../progress/program.js'
+import { available } from '../vehicle/parts.js'
+import { Volume2, VolumeX, CircleHelp, Flame, Gauge, MoveUp } from 'lucide'
+import { measure } from '../flight/sim.js'
+import { num, time, dist } from '../ui/components.jsx'
+import { $, modal, button, icon, row, escapeText, dialog } from './dialog.js'
+
+export function createDialogs({ s, vessels }) {
+  function program() {
+    const data = savedFlight()
+    const flight = data?.checkpoint.flight
+    dialog(
+      'Mission control',
+      `
+   <div class="choices">${button('career', 'Career', 'Career', s.career ? 'on' : '', !!s.f || !!s.count)}${button('sandbox', 'Sandbox', 'Sandbox', !s.career ? 'on' : '', !!s.f || !!s.count)}</div>
+   ${
+     s.career
+       ? '<div id="research"></div>'
+       : `<p>Sandbox · All ${available().length} parts available · ${s.science} science</p>
+   <div class="objectives">${missions.map(([title, description, reward], i) => `<div class="${s.medals.includes(i) ? 'done' : ''}"><b>${s.medals.includes(i) ? '✓' : String(i + 1).padStart(2, '0')}</b><span><strong>${title}</strong><small>${description}</small></span><b>+${reward}</b></div>`).join('')}</div>`
+   }
+   ${button('tracking', 'Fleet · F · Switch ships with [ and ]', 'Tracking station · ' + vessels.entries.length + ' flights', 'soft wide', !!s.count)}
+   <h3>Flight checkpoint</h3>
+   <p>${flight ? escapeText(data.name) + ' · ' + s.bodies[flight.body].name + ' · T+ ' + time(flight.t) : 'No checkpoint yet. Save during flight or at touchdown.'}</p>
+   <div class="choices">${button('saveFlight', 'Save flight', flight ? 'Overwrite save' : 'Save flight', '', !s.f || !!s.f.end)}${button('loadFlight', 'Load flight', 'Load flight', '', !flight || !!s.count)}</div>
+   ${button('close', 'Back', 'Back', 'primary wide')}`,
+      'program',
+    )
+    if (s.career) mount(element(Research, { s }), $('#research'))
+    modal.scrollTop = 0
+  }
+  function settings() {
+    dialog(
+      'Simulation settings',
+      `<div class="choices preferences">${button('help', 'Flight guide', icon(CircleHelp, 16) + ' Guide')}${button('sound', 'Toggle sound', icon(s.sound ? Volume2 : VolumeX, 16) + (s.sound ? ' Sound on' : ' Sound off'))}${button('debug', 'Toggle debug panel', icon(Gauge, 16) + ' Debug · F3', s.debug ? 'on' : '')}</div><h3>Planet scale</h3><p>Terra · ${dist(s.bodies[2].R)} radius · ${num(s.bodies[2].gravity / 9.80665, 2)} g. ${s.career ? 'Career is balanced for Standard. Large and Full size can put research goals beyond early hardware.' : 'Full size uses Earth dimensions and needs a high delta-v design.'}</p>
+  <div class="choices">${[0.65, 1, 1.25].map((a, i) => button('scale-' + a, 'Scale ' + a, ['Small', 'Standard', 'Large'][i] + '<small>' + a + '×</small>', s.scale === a ? 'on' : '', !!s.f || !!s.count)).join('')}</div>
+  ${button('scale-full', 'Full size', 'Full size · 6,371 km', 'soft wide ' + (s.scale === 'full' ? 'on' : ''), !!s.f || !!s.count)}
+  ${s.f || s.count ? '<p>Return to the launchpad to change scale.</p>' : ''}
+  ${button('room', 'Multiplayer', 'Multiplayer', 'soft wide')}
+  <h3>Planet rotation</h3><p>Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital velocity above the atmosphere.</p>
+  <div class="choices">${button('rotateOn', 'Rotating', 'Rotating', s.rotation ? 'on' : '', !!s.f || !!s.count)}${button('rotateOff', 'Static', 'Static', s.rotation ? '' : 'on', !!s.f || !!s.count)}</div>
+  <h3>Flight control</h3>
+  <div class="choices">${Object.entries(flightModes)
+    .map(([key, label]) => button(key, label, label, s.pilot === key ? 'on' : '', !!s.count))
+    .join('')}</div>
+  ${button('close', 'Done', 'Done', 'primary wide')}`,
+      'settings',
+    )
+  }
+  function guide() {
+    dialog(
+      'Flight guide',
+      `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
+  <h3>Research</h3><p>Career starts with sounding rockets. The clipboard shows research goals and the hardware in each tier. A flight can return useful data even if it crashes. The vertical test in Flight plan uses full throttle and stages at burnout.</p>
+  <h3>Terra</h3><p>Explore from the spaceport or a landed capsule. Use WASD, the arrows or the walk controls. The map shows your position in white, camp in amber and survey sites in green. Press E or use the field tool within 4 m. Board within 5 m of the capsule.</p>
+  <h3>Assembly</h3><p>Drag parts onto the glowing attachment points. Drop between sections to insert or over a matching part to swap. Tanks feed the engine directly below their stack. Side tanks have their own engine mounts. Press X to change symmetry. Drag empty space to rotate, or drag a fitted part to the catalog to remove it.</p>
+  <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
+  <h3>Flight control</h3><p>Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent. Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.</p>
+  <h3>Reach orbit</h3><p>Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis) above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast to the top and burn horizontally until your periapsis also clears it.</p>
+  <div class="keys">${[
+    ['Space', 'Launch / separate stage'],
+    ['A D', 'Pitch left / right'],
+    ['W S', 'Throttle up / down'],
+    ['Q E', 'Turn heading left / right'],
+    ['J L', 'Roll left / right'],
+    ['+ −', 'Zoom in / out'],
+    ['0', 'Reset camera'],
+    ['H', 'Hide or show flight instruments'],
+    ['F3', 'Toggle debug panel'],
+    ['V', 'Flight telemetry'],
+    ['X Z', 'Cut / full thrust'],
+    ['M', 'System map'],
+    ['P', 'Pause / resume'],
+    ['T', 'Cycle time warp'],
+  ]
+    .map(([k, l]) => '<div><kbd>' + k + '</kbd>' + l + '</div>')
+    .join('')}</div>
+  <h3>Sunlight and rotation</h3><p>Choose the launch time above Meridian. In System Map, use Locate launch site and 300× to watch Terra turn. Preview time resets when you leave. In flight the map follows mission time. Select Sunlit or Eclipse by the clock to see the next transition. In orbit, Show ground track draws one coast around the planet as a gold dotted line. The grid button hides both the grid and the ground track.</p>
+  <h3>Maneuver nodes</h3><p>In a stable orbit, press M and click the cyan path or select Add maneuver. Drag the gold diamond to change the time, or choose Ap or Pe. Prograde speeds you up, normal tilts the orbital plane and radial out pushes away from the planet. Enter negative values to reverse direction. Circularize calculates the burn for a circular orbit at the node. The dashed gold path predicts the result up to impact or escape, ignoring drag and other bodies. Add next burn queues up to six maneuvers. Each new timer starts after the previous burn. Warp &amp; burn resumes flight and spends fuel at each marker. Cancel burn stops guidance and keeps the plan.</p>
+  <h3>Land and return</h3><p>Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use WASD to explore, sample and board. Relaunch with orbit assist. Return to Terra from a low equatorial orbit, then the capsule separates automatically for entry and opens a parachute. Recover the flight to return to the pad.</p>
+  <h3>Manual landing</h3><p>Deploy gear to see radar altitude and surface speed. Touch down upright at less than 8 m/s. For a manual Terra return, lower periapsis into the atmosphere, cut thrust and choose Arm recovery during descent. The capsule will separate automatically. Avoid shallow skips and steep entries.</p>
+  <h3>Fleet · F</h3><p>Launch another craft from Fleet. Switch ships with [ or ]. Unattended ships coast and guided transfers continue. Switching cancels armed maneuver burns. Select two ships orbiting the same body to plan a rendezvous.</p>
+  <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Career research uses flight data and Terra surveys. Sandbox has a separate workshop with all parts available. Full size needs substantially more fuel.</p>
+  <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
+  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
+  <h3>Flight records</h3><p>Highest altitude &nbsp; ${dist(s.best)}<br>Worlds orbited &nbsp; ${s.orbits.map((id) => s.bodies[id].name).join(', ') || 'None yet'}</p>
+  ${button('close', 'Got it', 'Got it', 'primary wide')}`,
+    )
+  }
+  function finish() {
+    const f = s.f
+    const speed = surfaceMotion(f, measure(f)).v
+    const advice = {
+      Impact:
+        impactAdvice(f) ??
+        (f.peak < 500
+          ? 'Check liftoff thrust and keep the engines running until you have clearance.'
+          : f.achieved
+            ? 'Slow down relative to the ground. Check recovery gear before descent.'
+            : 'Raise the low point above the atmosphere. Burn along your velocity near apoapsis.'),
+      'Thermal failure': 'Try a shallower entry. Reduce speed before reaching dense air.',
+      'Structural failure':
+        f.q > 100000
+          ? 'Throttle down in dense air and keep the nose aligned with the airflow.'
+          : 'Reduce throttle as the tanks empty to limit acceleration.',
+      'Landing gear failure': 'Deploy the gear, level the vehicle and reduce surface speed below 8 m/s.',
+      'Soft landing': 'Deploy landing gear for a controlled touchdown.',
+      'Lost in atmosphere': 'Raise periapsis before the next close approach.',
+    }
+    dialog(
+      f.end,
+      `
+    <p>${escapeText(s.name)} · ${f.b.name} · T+ ${time(f.t)}</p>
+    <section>${row(MoveUp, 'Peak altitude', dist(f.peak))}${row(Gauge, 'Final surface speed', num(speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Gauge, 'Peak load', num(f.peakG, 1), 'g')}</section>
+    ${s.pilot === 'manual' ? '' : '<p>' + (advice[f.end] ?? 'Review the vehicle and staging plan before launch.') + '</p>'}
+    <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>
+    ${s.career ? '<div id="testReport"></div>' + button('researchAfterFlight', 'Research', 'Research · ' + s.lab.balance + ' science', 'wide ' + (research(s.lab)?.ready ? 'primary' : 'soft')) : ''}
+    ${button('afterCrash', 'Open fleet', 'Fleet · F', 'soft wide')}`,
+      'end',
+    )
+    if (s.career) mount(element(TestReport, { f }), $('#testReport'))
+  }
+
+  return { program, settings, guide, finish }
+}

@@ -2,7 +2,6 @@ import { ascent } from './flight.js'
 import { draw, resize } from '../render/scene.js'
 import { createSound } from '../app/sound.js'
 import { clamp } from '../flight/sim.js'
-import './style.css'
 
 let audio
 const km = (m) => (m / 1000).toFixed(1) + ' km'

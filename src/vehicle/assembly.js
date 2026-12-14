@@ -1,5 +1,5 @@
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
-import { parts } from './parts.js'
+import { parts } from './catalog.js'
 
 const axis = ['pod', 'upper', 'tank', 'engine']
 const sideSlots = ['fins', 'boost', 'utility', 'tank']

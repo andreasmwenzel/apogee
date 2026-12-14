@@ -1,0 +1,197 @@
+import { mapTime, localVector, sunlight, epochs } from '../world/ephemeris.js'
+import { mapObjects } from '../map/sandbox.js'
+import { canPlan } from '../flight/maneuvers.js'
+import { clamp, measure } from '../flight/sim.js'
+import { chart } from '../render/scene.js'
+
+export function createNavigation({ s, send, save, paint, invalidate, newSession }) {
+  function resetCamera() {
+    s.zoom = 1
+    Object.assign(s.camera, { zoom: 1, azimuth: 0, tilt: 0 })
+  }
+  function selectTarget(value, mode, instant = false) {
+    const object = mapObjects(s, mapTime(s)).find((o) => o.id === value)
+    const id = object?.b.id ?? Number(value)
+    const b = s.bodies[id]
+    if (!b) return
+    s.objectId = object?.id
+    s.selected = id
+    s.editingNode = false
+    if (object && value !== 'active') s.showTraffic = true
+    const zoom =
+      mode === 'select'
+        ? 'center'
+        : object
+          ? 'object'
+          : mode === 'inspect' && b.children.length
+            ? 'near'
+            : 'surface'
+    s.mapMode = 'selection'
+    chart.focus(s, id, zoom, instant, object?.id ?? id)
+    invalidate()
+  }
+  function focus(mode, instant = false) {
+    if (mode === 'selection') return selectTarget(s.objectId ?? s.selected, 'inspect', instant)
+    s.objectId = null
+    if (mode === 'track') s.selected = s.f.b.id
+    const id =
+      mode === 'system'
+        ? 0
+        : mode === 'track'
+          ? s.f.b.id
+          : mode === 'near'
+            ? s.bodies[s.selected].parent || s.selected
+            : s.selected
+    s.mapMode = mode
+    chart.focus(s, id, mode, instant)
+    invalidate()
+  }
+  function editNode(axis, amount) {
+    if (!send('node', { axis, amount })) return
+    s.editingNode = true
+    paint()
+    invalidate()
+  }
+  function openMap() {
+    const first = s.view !== 'map'
+    if (first) {
+      s.mapFrom = s.view
+      s.previewTime = 0
+      s.previewRate = 1
+      s.lastRate = 1
+    }
+    s.editingNode = !!s.f?.node
+    s.view = 'map'
+    s.selected = s.f?.b.id ?? s.site
+    focus(s.f ? 'track' : s.bodies[s.site].parent ? 'near' : 'system', first)
+  }
+  function zoom(ratio, x, y, direct = false) {
+    if (s.view === 'map') {
+      const picked = chart.zoom(1 / ratio, x, y, direct)
+      if (x != null && picked && picked !== s.selected && !s.editingNode && !s.f?.transfer) {
+        s.objectId = null
+        s.selected = picked
+        paint()
+      }
+      return
+    }
+    s.zoom = clamp(s.zoom * ratio, s.f ? 0.12 : 0.3, s.f ? 4 : 2.1)
+    invalidate()
+    paint()
+  }
+  function navigate(a) {
+    if (a === 'pad' || a === 'closeMap') {
+      if (s.view === 'build' || (s.view === 'map' && s.mapFrom === 'build' && a === 'pad')) resetCamera()
+      s.view = a === 'closeMap' && s.mapFrom === 'build' && !s.f ? 'build' : 'pad'
+    }
+    if (a === 'build' && !s.f) {
+      s.view = 'build'
+      resetCamera()
+      s.camera.azimuth = 0.23
+    }
+    if (a === 'map') openMap()
+    if (a === 'system' || a === 'near') focus(a)
+    if (a === 'track' && s.f) selectTarget('active', 'magnify')
+    if (a === 'surface') selectTarget(s.objectId ?? s.selected, 'magnify')
+    if (a === 'follow') {
+      if (chart.following !== null) chart.release()
+      else selectTarget(s.objectId ?? s.selected, 'select')
+    }
+    if (a === 'traffic') {
+      s.showTraffic = !s.showTraffic
+      if (!s.showTraffic && s.objectId && s.objectId !== 'active') selectTarget(s.selected, 'inspect')
+    }
+    if (a === 'north') chart.north()
+    if (a === 'orientSol') chart.orientSol(s)
+    if (a === 'ground') {
+      s.grid = true
+      const track = s.f?.b.id === s.selected && canPlan(s.f)
+      focus(track ? 'track' : 'surface', true)
+      chart.ground(s, track)
+    }
+    if (a === 'fitNode' && s.f?.node) {
+      s.mapMode = 'track'
+      s.objectId = null
+      s.selected = s.f.b.id
+      chart.focus(s, s.f.b.id, 'plan')
+    }
+    if (
+      a === 'system' ||
+      a === 'near' ||
+      a === 'surface' ||
+      a.startsWith('select-') ||
+      a.startsWith('inspect-')
+    )
+      s.editingNode = false
+    for (const op of ['select', 'inspect', 'magnify']) {
+      if (a.startsWith(op + '-')) selectTarget(a.slice(op.length + 1), op)
+    }
+    if (a === 'site' && !s.f && s.selected && s.selected !== 4) {
+      s.site = s.selected
+      s.view = 'pad'
+      resetCamera()
+      save()
+    }
+    if (a === 'details') s.details = !s.details
+    if (a === 'resetZoom') {
+      if (s.view === 'map') {
+        chart.north()
+        focus(s.f ? 'track' : 'system')
+      } else resetCamera()
+    }
+  }
+
+  function updateView(a) {
+    if (a === 'inspector') s.minimap = !s.minimap
+    if (a.startsWith('select-') || a === 'moons' || a === 'map') s.minimap = false
+    if (a === 'worldData') s.worldData = !s.worldData
+    if (a === 'director') s.director = !s.director
+    if (a === 'controls') s.controls = !s.controls
+    if (a === 'cinema' && s.f) s.clean = !s.clean
+    if (a === 'pause' || a === 'restart' || a === 'launch' || a === 'map') s.clean = false
+    if (a === 'lighting') s.lightPanel = !s.lightPanel
+    if (a === 'conditions') s.conditions = !s.conditions
+    if (a === 'grid') s.grid = !s.grid
+    if (a === 'previewReset') {
+      s.previewTime = 0
+      s.previewRate = 0
+      s.lastRate = 1
+    }
+    if (a === 'previewPause') {
+      if (s.previewRate) {
+        s.lastRate = s.previewRate
+        s.previewRate = 0
+      } else s.previewRate = s.lastRate || 1
+    }
+    if (a.startsWith('preview-')) s.previewRate = Number(a.slice(8))
+    if (a.startsWith('epoch-') && !s.f && !s.count) {
+      s.offset = epochs[a.slice(6)]
+      newSession()
+      save()
+    }
+    if (
+      [
+        'pad',
+        'map',
+        'build',
+        'site',
+        'launch',
+        'restart',
+        'closeMap',
+        'restoreFlight',
+        'loadFlight',
+      ].includes(a)
+    ) {
+      s.conditions = false
+      s.lightPanel = false
+    }
+    if (a === 'faceSun' && s.f) {
+      const f = s.f
+      const d = localVector(sunlight(f.bodies, f.b, f.t, f), measure(f))
+      s.camera.azimuth = Math.atan2(-d.x, -d.z) + 0.16 - (s.camera.padView || 0)
+      s.camera.tilt = -Math.asin(d.y) - (s.camera.follow || 0)
+      s.lightPanel = false
+    }
+  }
+  return { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate }
+}

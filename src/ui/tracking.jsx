@@ -6,7 +6,6 @@ import { canExchange } from '../fleet/rendezvous.js'
 import { measure, stats, system } from '../flight/sim.js'
 import { B, Icon, dist, num, periapsis, time } from './components.jsx'
 import { planetImage } from './hangar.jsx'
-import './tracking.css'
 
 const status = {
   coast: 'In orbit',

@@ -1,114 +1,19 @@
 import { parallel } from '../vehicle/assembly.js'
 import { drift } from './kepler.js'
-import { spinOf, wind, relative, surfaceMotion } from './rotation.js'
+import { wind, relative, surfaceMotion } from './rotation.js'
 import { terrainAt } from '../world/surface.js'
 import { loads } from './loads.js'
-// SI units throughout. Orbital angles increase clockwise from the local zenith.
-export const G0 = 9.80665
-import { clamp, rad, tau, wrap, position } from './orbital-math.js'
-export { clamp, rad, tau, wrap, position }
-export const planets = [
-  // name, terrain, radius (km), surface g, density at surface, atmospheric height (km),
-  // circular orbit radius (km), initial phase, parent, palette
-  ['Sol', 'Star', 32000, 20, 0, 0, 0, 0, null, ['#ff872a', '#fffbb1']],
-  ['Vesper', 'Volcanic plains', 322, 0.62, 0.05, 20, 2200000, 2.5, 0, ['#562933', '#ff9451']],
-  ['Terra', 'Ocean world', 600, 1, 1.225, 48, 4350000, 5.3, 0, ['#184782', '#6dbb95']],
-  ['Ares', 'Oxide canyons', 454, 0.58, 0.21, 33, 7320000, 1.3, 0, ['#9a3530', '#ffb16d']],
-  ['Zephyr', 'Banded gas giant', 2460, 1.42, 0.54, 110, 15600000, 3.8, 0, ['#824f45', '#ffe3a6']],
-  ['Nix', 'Frozen ocean', 726, 0.82, 0.35, 40, 24000000, 0.38, 0, ['#34599f', '#96ebf9']],
-  ['Selene', 'Cratered highlands', 149, 0.16, 0, 0, 6100, 1, 2, ['#6d7895', '#edf0ff']],
-  ['Ember', 'Basalt calderas', 91, 0.1, 0, 0, 12900, 3.1, 2, ['#803728', '#ff9953']],
-  ['Frost', 'Glacial rifts', 209, 0.22, 0, 0, 24200, 5.4, 2, ['#4579b7', '#b9ffff']],
-  ['Pico', 'Carbon ridges', 82, 0.09, 0, 0, 5200, 0.6, 3, ['#474353', '#c2a899']],
-  ['Saffron', 'Sulfur flats', 251, 0.26, 0.03, 12, 12700, 1.8, 4, ['#9e5720', '#fff293']],
-  ['Cirrus', 'Ice shelves', 306, 0.32, 0, 0, 25100, 4.7, 4, ['#427791', '#e1fdff']],
-  ['Iolet', 'Crystal basins', 115, 0.12, 0, 0, 48200, 2.9, 4, ['#624898', '#f7d0ee']],
-  ['Echo', 'Silicate dunes', 161, 0.17, 0, 0, 7800, 2.7, 5, ['#77695b', '#ffe5cd']],
-].map(([name, terrain, r, g, rho, h, d, phase, parent, colors], id) => ({
-  id,
-  name,
-  terrain,
-  r,
-  g,
-  rho,
-  h,
-  d,
-  phase,
-  parent,
-  colors,
-}))
-export function system(scale = 1, rotation = false, offset = 0) {
-  const bodies = planets.map((p) => {
-    const full = scale === 'full'
-    const R = full
-      ? ([696340, 6052, 6371, 3389, 69911, 24622, 1737][p.id] ?? p.r * 10) * 1000
-      : p.r * 1000 * scale
-    const gravity = full ? ([274, 8.87, G0, 3.72, 24.79, 11.15, 1.62][p.id] ?? p.g * G0) : p.g * G0 * scale
-    return {
-      ...p,
-      phase: p.phase + (p.parent === 0 ? offset : 0),
-      R,
-      gravity,
-      mu: gravity * R * R,
-      H: full ? (p.h ? (p.id === 2 ? 100000 : p.h * 2500) : 0) : p.h * 1000 * scale,
-      D: full
-        ? ([0, 108200000, 149600000, 227900000, 778500000, 4495100000, 384400, 680000, 970000][p.id] ??
-            p.d * 38) * 1000
-        : p.d * 1000 * scale,
-      full,
-      children: [],
-    }
-  })
-  for (const b of bodies.slice(1)) {
-    const parent = bodies[b.parent]
-    parent.children.push(b)
-    b.rate = Math.sqrt(parent.mu / b.D ** 3)
-    b.soi = b.D * (b.mu / parent.mu) ** 0.4
-  }
-  for (const b of bodies) Object.assign(b, spinOf(b, rotation))
-  return bodies
-}
 import { parts, build } from '../vehicle/parts.js'
+import { G0, clamp, rad, tau, wrap, position } from './orbital-math.js'
+import { engines, stage, spendDeltaV } from './propulsion.js'
+
+// Stable entry point for simulation consumers and the relay.
+export { planets, system } from '../world/system.js'
+export { stats, stage, spendDeltaV } from './propulsion.js'
+export { G0, clamp, rad, tau, wrap, position }
 export { defaults, catalogue, build } from '../vehicle/parts.js'
-export function stats(stages) {
-  let mass = 0,
-    dv = 0
-  for (const s of [...stages].reverse()) {
-    mass += s.dry + s.fuel
-    dv += s.isp * G0 * Math.log(mass / (mass - s.fuel))
-  }
-  // The core can burn alongside the side boosters. Split the vacuum
-  // budget wherever an engine runs dry and discard spent booster mass.
-  if (parallel(stages[0]) && !stages[0].airStart) dv = parallelBudget(stages, mass)
-  const active = engines(stages)
-  return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
-}
-function engines(s) {
-  return s.slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1).filter((e) => e.fuel > 0)
-}
-function parallelBudget(stages, mass, requested = Infinity) {
-  const stack = stages.map((s) => ({ ...s }))
-  let total = 0
-  while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
-    const active = engines(stack)
-    const flow = active.map((s) => s.force / (G0 * s.isp))
-    const rate = flow.reduce((a, b) => a + b)
-    const ve = active.reduce((n, s) => n + s.force, 0) / rate
-    const dt = Math.min(
-      ...active.map((s, i) => s.fuel / flow[i]),
-      (mass * (1 - Math.exp((total - requested) / ve))) / rate,
-    )
-    if (dt < 1e-10) break
-    active.forEach((s, i) => (s.fuel = Math.max(0, s.fuel - dt * flow[i])))
-    total += ve * Math.log(mass / (mass - rate * dt))
-    mass -= rate * dt
-  }
-  if (Number.isFinite(requested)) {
-    stages.forEach((s, i) => (s.fuel = stack[i].fuel))
-    return total
-  }
-  return total + stats(stack.slice(1)).dv
-}
+
+// SI units throughout. Orbital angles increase clockwise from the local zenith.
 export function start(bodies, id, config, auto = true, onFoot = false) {
   const b = bodies[id]
   return {
@@ -198,13 +103,6 @@ export function measure(f) {
     circular: Math.sqrt(b.mu / r),
     g: b.mu / r ** 2,
   }
-}
-export function stage(f) {
-  if (f.stages.length < 2) return
-  const spent = f.stages.shift()
-  if (f.testFlight)
-    f.testFlight.separations.push({ t: f.t, name: spent.name, fuel: spent.fuel, full: spent.full })
-  f.event = spent.name + ' separated'
 }
 export const orbitTarget = (body, config) => Math.max(18000, body.H * 1.4) * (config?.target ?? 1)
 function pilot(f, m, force, mass, dt) {
@@ -491,23 +389,6 @@ export function planTransfer(f, target) {
   const dv = Math.hypot(m.vr, v - m.vt, m.vn)
   const capture = target.rate * target.D - (v * m.r) / target.D + Math.sqrt(target.mu / (1.3 * target.R))
   return { v, duration, phase, dv, capture }
-}
-export function spendDeltaV(f, dv) {
-  if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
-  if (parallel(f.stages[0]) && !f.stages[0].airStart) {
-    dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
-    if (dv > 1e-6) stage(f)
-  }
-  while (dv > 1e-6) {
-    const e = f.stages[0],
-      mass = stats(f.stages).mass,
-      ve = G0 * e.isp
-    const used = Math.min(e.fuel, mass * (1 - Math.exp(-dv / ve)))
-    dv -= ve * Math.log(mass / (mass - used))
-    e.fuel -= used
-    if (dv > 1e-6) stage(f)
-  }
-  return true
 }
 function impulse(f, m, vt) {
   const dv = Math.hypot(m.vr, vt - m.vt, m.vn)

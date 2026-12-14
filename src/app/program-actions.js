@@ -1,0 +1,80 @@
+import { unlock } from '../progress/career.js'
+import { savedFlight, storeFlight, tier, unlocked } from '../progress/program.js'
+import { complete } from '../vehicle/parts.js'
+import { modal, dialog, button } from './dialog.js'
+
+export function createProgramActions({
+  s,
+  runtime,
+  save,
+  send,
+  notify,
+  render,
+  action,
+  newSession,
+  boardFlight,
+  loadWorkshop,
+  program,
+  resetCamera,
+}) {
+  function switchMode(career) {
+    if (s.f || s.count) return
+    save()
+    s.career = career
+    Object.assign(s, loadWorkshop(career), { past: [], future: [], search: '', category: 'pod' })
+    if (!complete(s.config)) s.view = 'build'
+    s.selected = s.site
+    newSession()
+    save()
+    render()
+    program()
+  }
+  function restoreFlight() {
+    const data = savedFlight()
+    if (!data) return
+    const { checkpoint, name } = data
+    if (!unlocked(checkpoint.flight.config, tier(s)))
+      return notify('Switch to Sandbox at the pad to load this craft.')
+    boardFlight(checkpoint, name)
+  }
+  return {
+    program,
+    career: () => switchMode(true),
+    sandbox: () => switchMode(false),
+    saveFlight() {
+      if (!storeFlight(runtime.session, s.name)) return notify('Unable to store flight in this browser')
+      program()
+    },
+    restoreFlight,
+    loadFlight() {
+      if (!s.f) return restoreFlight()
+      dialog(
+        'Replace current flight?',
+        '<p>Unsaved progress on this flight will be lost.</p>' +
+          button('restoreFlight', 'Load flight', 'Load checkpoint', 'primary wide'),
+      )
+    },
+    unlock() {
+      if (!s.career || !unlock(s.lab)) return
+      save()
+      render()
+      program()
+      runtime.sound?.cue('docked')
+    },
+    fieldTrip() {
+      if (s.f || s.count) return
+      modal.close()
+      s.view = 'pad'
+      resetCamera()
+      send('fieldTrip', { config: s.config })
+      render()
+    },
+    endSurvey() {
+      if (s.f?.fieldTrip) action('restart')
+    },
+    researchAfterFlight() {
+      action('restart')
+      program()
+    },
+  }
+}

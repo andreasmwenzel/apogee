@@ -3,8 +3,7 @@ import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Ther
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
 import { terraSites, closestSite } from '../world/terra.js'
 import { fieldTarget } from '../world/survey.js'
-import './survey.css'
-import { Clock } from './flight.jsx'
+import { Clock } from './clock.jsx'
 import { canReturn, canLand, canRecover, canDeployGear } from '../flight/expedition.js'
 
 export function FlightActions({ f, director }) {

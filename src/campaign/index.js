@@ -9,7 +9,6 @@ import { records, logResult, reserve } from './record.js'
 import { handoff } from './handoff.js'
 import { contract, cargo } from './contracts.js'
 import { score } from './score.js'
-import './deck.css'
 
 const key = 'apogee-expeditions-v1'
 const legs = [launch, dock, land]
