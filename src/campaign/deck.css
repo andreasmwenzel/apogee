@@ -627,3 +627,41 @@ body.expedition {
     margin-top: 2px;
   }
 }
+.deckTools button.cargo {
+  width: auto;
+  padding: 0 9px;
+  gap: 8px;
+  border-radius: 5px;
+}
+.manifest .load {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  justify-content: stretch;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 16px;
+  height: auto;
+  border: 1px solid #afcfff42;
+  background: #94b7f00b;
+}
+.manifest .load[aria-pressed='true'] {
+  border-color: var(--amber);
+  background: #ffb05f0e;
+}
+.manifest .load small {
+  color: var(--mist);
+  font-size: 14px;
+}
+.manifest .load .activeLeg {
+  color: var(--mint);
+}
+@media (max-width: 650px) {
+  .deckTools .cargo span {
+    display: none;
+  }
+  .deckTools button.cargo {
+    padding: 0;
+    width: 30px;
+  }
+}

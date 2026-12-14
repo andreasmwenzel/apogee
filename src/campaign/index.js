@@ -5,6 +5,8 @@ import { mount as dock } from '../approach/index.js'
 import { mount as land } from '../descent/index.js'
 import { Deck } from './Deck.jsx'
 import { records, logResult, reserve } from './record.js'
+import { handoff } from './handoff.js'
+import { contract, cargo } from './contracts.js'
 import { score } from './score.js'
 import './deck.css'
 
@@ -28,6 +30,8 @@ export function campaign(s, host) {
       log.findIndex((entry) => !entry.best),
     ),
     book: false,
+    manifest: false,
+    mode: 0,
     report: null,
   }
   let backdrop,
@@ -47,6 +51,11 @@ export function campaign(s, host) {
     last = -Infinity
     paint()
   }
+  function persist() {
+    try {
+      localStorage.setItem(key, JSON.stringify(log))
+    } catch {}
+  }
   function showDeck(result) {
     cleanup?.()
     cleanup = null
@@ -55,9 +64,23 @@ export function campaign(s, host) {
     state.report = result
     if (result) {
       state.previous = logResult(log, state.index, result)
-      try {
-        localStorage.setItem(key, JSON.stringify(log))
-      } catch {}
+      const job = state.job
+      if (result.success && job.mode) {
+        const entry = log[state.index]
+        const bit = 1 << job.mode
+        const paid = entry.contracts & bit
+        const met = job.met(result)
+        if (met && !paid) {
+          entry.contracts |= bit
+          host.grant(10)
+        }
+        result.detail =
+          cargo[job.mode] +
+          ' · ' +
+          job.target +
+          (met ? (paid ? ' · Complete' : ' · +10 science') : ' · Missed')
+      }
+      persist()
       if (result.success) host.submit(state.index, Math.max(1, Math.round(result.score)))
       if (s.sound) music?.play(result.success ? 'success' : 'failure')
     }
@@ -67,11 +90,14 @@ export function campaign(s, host) {
   function play() {
     const { index } = state,
       leg = index % 3
+    host.onFlight(null)
     music?.active(false)
     menu.hidden = canvas.hidden = true
     mission.hidden = false
     document.body.dataset.sortie = ['ascent', 'approach', 'descent'][leg]
+    state.job = contract(index, state.mode, log[index].clears, s.config)
     cleanup = legs[leg](mission, {
+      job: state.job,
       finish: (result) => showDeck(result),
       exit: () => showDeck(null),
       level: Math.floor(index / 3),
@@ -91,6 +117,11 @@ export function campaign(s, host) {
     if (command === 'play') return play()
     if (command === 'room') return host.room()
     if (command === 'full') return host.full()
+    if (command === 'manifest') state.manifest = !state.manifest
+    if (command === 'load') {
+      state.mode = value
+      state.manifest = false
+    }
     if (command === 'book') state.book = !state.book
     if (command === 'pick' || command === 'next') {
       if (command === 'next' && state.index === 8) state.book = true
@@ -99,11 +130,12 @@ export function campaign(s, host) {
       state.report = null
     }
     if (['sandbox', 'build', 'continue'].includes(command)) {
+      host.onFlight(null)
       shell.hidden = true
       document.body.classList.remove('expedition')
       main.inert = false
       music?.active(false)
-      const checkpoint = command === 'continue' ? state.report.checkpoint : null
+      const checkpoint = command === 'continue' ? handoff(state.index, state.report, s.config.paint) : null
       state.report = null
       host.leave(command, checkpoint)
       return
@@ -129,6 +161,10 @@ export function campaign(s, host) {
       e.metaKey
     )
       return
+    if (state.manifest) {
+      if (e.key === 'Escape') dispatch('manifest')
+      return
+    }
     if (state.book) {
       if (e.key === 'Escape') dispatch('book')
       return
@@ -146,6 +182,16 @@ export function campaign(s, host) {
   return {
     open,
     frame,
+    recover(site) {
+      const index = (site - 6) * 3 + 2
+      const entry = log[index]
+      if (!entry || entry.returned) return false
+      entry.returned = true
+      persist()
+      host.grant(25)
+      state.index = (index + 1) % 9
+      return true
+    },
     get active() {
       return !shell.hidden
     },

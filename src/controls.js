@@ -13,7 +13,18 @@ const axes = {
   s: ['trim', -1],
 }
 const aliases = { arrowleft: 'a', arrowright: 'd', arrowup: 'w', arrowdown: 's' }
-const buttons = { ccw: 'a', cw: 'd', yawL: 'q', yawR: 'e', rollL: 'j', rollR: 'l' }
+const buttons = {
+  walkUp: 'w',
+  walkDown: 's',
+  walkLeft: 'a',
+  walkRight: 'd',
+  ccw: 'a',
+  cw: 'd',
+  yawL: 'q',
+  yawR: 'e',
+  rollL: 'j',
+  rollR: 'l',
+}
 export function bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty }) {
   const $ = (q) => document.querySelector(q),
     list = available(),
@@ -220,6 +231,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     const btn = e.target.closest('button')
     const key = buttons[btn?.dataset.do]
     if (key) {
+      btn.setPointerCapture(e.pointerId)
       hold(key, e.pointerId)
       return
     }

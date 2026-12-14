@@ -1,3 +1,4 @@
+import { fieldTarget } from './survey.js'
 import { planRoute, routeDt, routeStep } from './routes.js'
 import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js'
 import { rotateLanded } from './rotation.js'
@@ -200,14 +201,18 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         state.warp = 10
         emit('liftoff')
         break
-      case 'eva':
+      case 'eva': {
         if (!f.landed || f.capsule || [1, 3, 6].includes(f.config.pod)) return false
+        const target = fieldTarget(f)
+        if (target?.collected && !target.near) return false
         f.eva = !f.eva
         state.steer = state.trim = 0
         f.walk = { x: 3, z: 0, pace: 0 }
         break
+      }
       case 'sample':
         if (!f.eva || f.samples.includes(f.b.id)) return false
+        if (fieldTarget(f)?.near === false) return false
         f.samples.push(f.b.id)
         emit('sample', { message: f.b.name + ' sample secured' })
         break

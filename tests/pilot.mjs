@@ -1,9 +1,23 @@
-import { pathToFileURL } from 'node:url'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import sirv from 'sirv'
+import { serveFleet } from '../server/fleet.js'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const server = createServer(sirv('dist'))
+serveFleet(server)
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const url = 'http://127.0.0.1:' + server.address().port + '/'
 try {
+  const observer = await browser.newPage()
+  await observer.goto(url)
+  await observer
+    .locator('.deckPilots')
+    .getByText(/1 online/)
+    .waitFor()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -19,7 +33,12 @@ try {
       for (const cb of queue) cb(now)
     }
   })
-  await page.goto(pathToFileURL('dist/Apogee.html').href)
+  await page.goto(url)
+  await page.evaluate(() => advance())
+  await observer
+    .locator('.deckPilots')
+    .getByText(/2 online/)
+    .waitFor()
   await page.evaluate(() => document.querySelector('[data-play]').click())
   await page.waitForSelector('.ascentHUD', { state: 'attached' })
   const log = await page.evaluate(() => {
@@ -62,6 +81,13 @@ try {
   assert.deepEqual(log.phases, ['ready', 'countdown', 'climb', 'coast', 'burn', 'end'], log.message)
   assert.equal(await page.locator('[data-result="success"]').count(), 1, log.message)
   await page.evaluate(() => {
+    advance()
+  })
+  await observer.getByText(/Room leader/).waitFor({ timeout: 5000 })
+  await observer.getByText('Free flight', { exact: true }).click()
+  await observer.locator('[data-do=map]:visible').first().click()
+  await observer.locator('.fleetRoster button').waitFor({ timeout: 5000 })
+  await page.evaluate(() => {
     document.querySelector('.continueOrbit').click()
     advance()
   })
@@ -70,4 +96,5 @@ try {
   console.log('Campaign ascent and orbit handoff passed with keyboard controls at 8 FPS')
 } finally {
   await browser.close()
+  server.close()
 }

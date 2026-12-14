@@ -18,8 +18,9 @@ function authority(f) {
   return thrust / mass
 }
 
-export function ascent(config, level) {
-  const route = routes[level]
+export function ascent(config, level, job = {}) {
+  const route = { ...routes[level] }
+  route.altitude += Math.round((job.shift || 0) * 4) * 1000
   config = design(config)
   const session = createSession({ rotation: true, offset: route.offset })
   const s = {
@@ -97,6 +98,8 @@ export function ascent(config, level) {
     const score = Math.round(40 * precision + 40 * accuracy + 20 * clamp(dv / (stack.dv * 0.45)))
     result = {
       success,
+      turn: Math.round(precision * 100),
+      dv,
       headline,
       detail,
       score: success ? score : 0,
@@ -114,7 +117,10 @@ export function ascent(config, level) {
     const f = s.f
     if (!f) {
       session.tick()
-      if (s.f) phase = 'climb'
+      if (s.f) {
+        if (job.mass) s.f.stages.at(-1).dry += job.mass
+        phase = 'climb'
+      }
       return
     }
     const { m, a, dv, loss, burnTime, target } = guidance()
@@ -129,7 +135,7 @@ export function ascent(config, level) {
     if (phase === 'climb' && m.ap >= route.altitude) phase = 'coast'
     if (phase === 'climb') {
       const gap = Math.abs(controls.angle - target)
-      deviation = clamp(deviation + (gap > route.width + 9 ? 1 : -2) / 480)
+      deviation = clamp(deviation + (gap > route.width + [9, 5, 2][level] ? 1 : -2) / 480)
       if (deviation >= 1)
         return finish(
           false,

@@ -1,6 +1,8 @@
 /** @jsxImportSource preact */
 import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Thermometer, Gauge } from 'lucide'
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
+import { fieldTarget } from '../survey.js'
+import './survey.css'
 import { Clock } from './flight.jsx'
 import { canReturn, canLand, canRecover, canDeployGear } from '../expedition.js'
 
@@ -30,19 +32,66 @@ export function FlightActions({ f }) {
     </>
   )
 }
+function Survey({ f, target }) {
+  const map = (n) => 50 + n * 3.6
+  const px = map(f.walk.x),
+    py = map(f.walk.z)
+  const x = map(target.x),
+    y = map(target.z)
+  return (
+    <>
+      <div class="surveyScreen">
+        <svg viewBox="0 0 100 100" aria-label="Survey radar">
+          <g fill="none" stroke="#bad5fc40" stroke-width=".5">
+            <path d="M50 0V100 M0 50H100" />
+            <circle cx="50" cy="50" r="20" />
+            <circle cx="50" cy="50" r="40" />
+          </g>
+          <path d="M46 54L50 45L54 54Z" fill="#ffad67" />
+          <path d={'M' + px + ' ' + py + ' L' + x + ' ' + y} stroke="#85ffdc" stroke-dasharray="2 3" />
+          <circle cx={x} cy={y} r="6" stroke="#72ffd9" fill="#68f5be40" />
+          <circle cx={px} cy={py} r="3" fill="white" />
+        </svg>
+        <small>{target.collected ? 'Return to lander' : f.survey.material}</small>
+        <strong>
+          {target.near ? (target.collected ? 'Board now' : 'In reach') : target.distance.toFixed(1) + ' m'}
+        </strong>
+      </div>
+      <div class="walkPad">
+        {['Up', 'Left', 'Down', 'Right'].map((dir, i) => (
+          <B a={'walk' + dir} label={'Walk ' + dir.toLowerCase()}>
+            {'↑←↓→'[i]}
+          </B>
+        ))}
+      </div>
+    </>
+  )
+}
 export function Surface({ s }) {
   const f = s.f,
+    target = fieldTarget(f),
     crew = ![1, 3, 6].includes(f.config.pod)
   return (
     <>
       <Clock s={s} />
+      {target && <Survey f={f} target={target} />}
       <div class="panel surfaceLog">
         <div class="status">
           <i />
           {f.capsule ? 'Recovery zone' : f.eva ? 'Surface EVA' : 'Touchdown'}
         </div>
         <h2>{f.b.name}</h2>
-        <p>{f.eva ? 'Explore with WASD or the arrow keys.' : f.b.terrain}</p>
+        <p>
+          {target
+            ? target.collected
+              ? 'Follow the line back to the lander.'
+              : 'Move the white dot into the green ring with WASD or the arrows.'
+            : f.eva
+              ? 'Explore with WASD or the arrow keys.'
+              : f.survey && !f.capsule
+                ? 'Relaunch, then choose Return to Terra in orbit.'
+                : f.b.terrain}
+        </p>
         <div class="summaryLine">
           <small>{f.eva ? 'From lander' : 'Landing speed'}</small>
           <b>{f.eva ? dist(Math.hypot(f.walk.x, f.walk.z)) : num(f.touchdown.speed, 2) + ' m/s'}</b>
@@ -61,12 +110,17 @@ export function Surface({ s }) {
       </div>
       <div class="surfaceActions group">
         {!f.capsule && crew && (
-          <B a="eva" class="soft" i={Footprints}>
+          <B a="eva" class="soft" i={Footprints} disabled={target?.collected && !target.near}>
             {f.eva ? 'Board' : 'Start EVA'}
           </B>
         )}
         {f.eva ? (
-          <B a="sample" i={FlaskConical} class="primary" disabled={f.samples.includes(f.b.id)}>
+          <B
+            a="sample"
+            i={FlaskConical}
+            class="primary"
+            disabled={f.samples.includes(f.b.id) || target?.near === false}
+          >
             {f.samples.includes(f.b.id) ? 'Sample secured' : 'Take sample'}
           </B>
         ) : (

@@ -1,3 +1,4 @@
+import { drawField } from './field-art.js'
 import { clamp, measure, tau } from './sim.js'
 import { viewport } from './viewport.js'
 import { mapCamera } from './map.js'
@@ -191,6 +192,12 @@ export function draw(s, time) {
       W = H * 1.78
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
+  }
+  if (f?.landed && b.id !== 2) {
+    landscape(g, b, w, h, false)
+    if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
+    drawField(g, f, w, h)
+    return
   }
   const lift = (alt * shipH) / 49,
     follow = Math.max(0, lift - h * 0.022)

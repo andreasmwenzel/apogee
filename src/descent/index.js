@@ -149,8 +149,8 @@ function overlay(canvas, f, project) {
   g.restore()
 }
 
-export function mount(root, { level = 0, finish, exit, sound, reserve = 0, best }) {
-  const f = approach(level, reserve)
+export function mount(root, { level = 0, finish, exit, sound, reserve = 0, job, best }) {
+  const f = approach(level, reserve, job)
   const host = document.createElement('div')
   host.className = 'descent'
   root.appendChild(host)
@@ -175,6 +175,7 @@ export function mount(root, { level = 0, finish, exit, sound, reserve = 0, best 
     <div class="d-hold" hidden><strong>Flight paused</strong><p></p><button data-command="resume">Resume</button><button data-command="exit">Leave flight</button></div>
   `
   const $ = (selector) => host.querySelector(selector)
+  if (job?.target) $('.d-chapter span').textContent = job.target
   const view = makeView($('canvas'), f)
   const stopped = $('.d-hold'),
     pause = $('[data-command=pause]')
@@ -313,7 +314,7 @@ export function mount(root, { level = 0, finish, exit, sound, reserve = 0, best 
       b.classList.toggle('pressed', down(b.dataset.key))
       b.classList.toggle(
         'target',
-        !f.result && (b.dataset.key === 'brake' ? now : !aim && b.dataset.key === steer),
+        !level && !f.result && (b.dataset.key === 'brake' ? now : !aim && b.dataset.key === steer),
       )
     }
     host.style.setProperty('--tank', pct + '%')
@@ -345,15 +346,27 @@ export function mount(root, { level = 0, finish, exit, sound, reserve = 0, best 
       text = 'Coast to the burn'
       help = 'Keep the brake released until the cue'
     }
-    if (!f.result && f.fuel) {
-      if (level === 1 && ((!now && !active) || (now && f.burn > 0.7)))
-        help = 'Asymmetric thrust pulls right. Counter with ← during braking.'
-      if (level === 2 && !f.vent && (!active || now)) help = 'Ice plume at 12 m. Be ready to steer left.'
-      if (f.vent && f.time - f.vent < 1.8) help = 'Ice plume · Steer left to cancel drift'
+    if (!level && !f.result && f.fuel) {
       if (active && now && !aim) {
         text = 'Steer ' + steer + (steer === 'left' ? ' ←' : ' →')
         status = 'Keep braking'
       }
+    }
+    if (level && !f.result && f.fuel) {
+      const deadline = ignition(f)
+      status = level === 1 ? 'Canted engine · Right bias' : f.vent ? 'Vent crossed' : 'Ice plume at 12 m'
+      text =
+        f.phase === 'ready'
+          ? 'Steer to begin'
+          : active
+            ? 'Thrust ' + Math.round(f.burn * 100) + '%'
+            : deadline <= 0
+              ? 'Burn limit'
+              : 'Burn limit in ' + deadline.toFixed(1) + ' s'
+      help =
+        f.phase === 'ready'
+          ? 'Brake before the limit. Leave time to trim drift.'
+          : 'Sink < ' + f.sink + ' m/s · Drift < ' + f.drift + ' m/s'
     }
     cue.classList.toggle('urgent', now && !active && !f.result)
     caption.textContent = status

@@ -163,7 +163,7 @@ export function terrainTile(id) {
   if ([3, 10, 13].includes(id)) return 3
   return 0
 }
-export function landscape(g, b, w, h) {
+export function landscape(g, b, w, h, pad = true) {
   const tile = terrainTile(b.id)
   if (atlas.naturalWidth) {
     const width = Math.max(w, h * 1.42),
@@ -189,6 +189,7 @@ export function landscape(g, b, w, h) {
       g.fillRect(0, 0, w, h)
     }
   }
+  if (!pad) return
   const x = w / 2,
     y = h * 0.833,
     L = Math.max(w * 0.18, h * 0.21)

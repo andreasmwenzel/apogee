@@ -41,8 +41,12 @@ export const ports = [
   },
 ]
 
-export function approach(level, reserve = 0) {
-  const port = ports[level]
+export function approach(level, reserve = 0, job = {}) {
+  const port = { ...ports[level] }
+  port.x += (job.shift || 0) * 2.6
+  port.y += (job.rate || 0) * 2
+  port.rate *= 1 + (job.rate || 0) * 0.32
+  port.fuel *= 1 + (job.trim || 0) - (job.mass || 0) / 12000
   return {
     port,
     x: port.x,
@@ -117,12 +121,7 @@ export function advance(f, axes, dt) {
         'Bring the amber diamond inside the white sight. Let go of the arrows to stop drifting.',
       )
     if (!a.safe)
-      return end(
-        f,
-        a,
-        'Hard contact',
-        'Brake earlier with X. Release when closing speed turns green.',
-      )
+      return end(f, a, 'Hard contact', 'Brake earlier with X. Release when closing speed turns green.')
     if (!a.stable)
       return end(
         f,
@@ -154,6 +153,8 @@ function end(f, a, headline, detail) {
   return {
     success,
     score,
+    duration: f.t,
+    offset: a.error,
     headline: headline || 'Hard capture',
     detail: detail || 'Meridian confirms a pressure seal. The crew can open the hatch.',
     stats: [

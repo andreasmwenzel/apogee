@@ -157,13 +157,14 @@ function radio() {
   }
 }
 
-export function mount(root, { level = 0, reserve = 0, finish, exit, sound }) {
-  const f = approach(level, reserve)
+export function mount(root, { level = 0, reserve = 0, job, finish, exit, sound }) {
+  const f = approach(level, reserve, job)
   const el = document.createElement('div')
   el.className = 'approach-game'
   el.innerHTML = panel(f.port, reserve)
   root.append(el)
   const $ = (q) => el.querySelector(q)
+  if (job?.target) $('.ap-top small').textContent = job.target
   const scene = instrument($('.ap-view'), f.port, level === 2)
   const sight = $('.ap-sight'),
     pen = sight.getContext('2d')
@@ -263,13 +264,14 @@ export function mount(root, { level = 0, reserve = 0, finish, exit, sound }) {
     if (document.hidden && mode === 'flying') changeMode('paused')
   })
   function cue(title, detail, color = '#fffcf5') {
-    if (signal === title) return
-    signal = title
-    if (title === 'Brake now') {
-      audio?.tone(310, 0.23)
-      audio?.tone(310, 0.23, 0.22)
+    if (signal !== title) {
+      signal = title
+      if (title === 'Brake now') {
+        audio?.tone(310, 0.23)
+        audio?.tone(310, 0.23, 0.22)
+      }
+      if (title === 'On target' || title === 'Final approach') audio?.tone(740, 0.28)
     }
-    if (title === 'On target' || title === 'Final approach') audio?.tone(740, 0.28)
     $('.ap-message strong').textContent = title
     $('.ap-message strong').style.color = color
     $('.ap-message span').textContent = detail
@@ -277,7 +279,7 @@ export function mount(root, { level = 0, reserve = 0, finish, exit, sound }) {
   function paint(a, impact) {
     const point = scene.draw(f, a, impact)
     warning = !a.safe && (warning || f.range < a.brake + f.speed * 2.2)
-    el.classList.toggle('ap-warning', warning && mode === 'flying')
+    el.classList.toggle('ap-warning', !level && warning && mode === 'flying')
     drawSight(pen, sight, f, a, point)
     const fuel = Math.round((100 * f.fuel) / f.capacity)
     $('.ap-rcs b').textContent = fuel + '%'
@@ -287,11 +289,13 @@ export function mount(root, { level = 0, reserve = 0, finish, exit, sound }) {
     $('.ap-speed').style.color = a.safe ? green : amber
     $('.ap-offset').textContent = digits(a.error) + ' m'
     $('.ap-offset').style.color = a.centered ? green : amber
-    $('.ap-time').textContent = Math.ceil(100 - f.t) + ' s left'
+    $('.ap-time').textContent = job?.mode === 1 ? f.t.toFixed(1) + ' s' : Math.ceil(100 - f.t) + ' s left'
     if (mode === 'ready')
       cue(
         'Line up with the ' + (level ? 'moving ' : '') + 'port',
-        'Move toward the diamond with arrows or WASD. Brake on cue.',
+        level
+          ? 'WASD to translate · X to brake below ' + f.port.limit + ' m/s'
+          : 'Move toward the diamond with arrows or WASD. Brake on cue.',
       )
     else if (mode === 'paused')
       cue('Approach paused', 'Move toward the diamond. Space accelerates, X brakes.')
@@ -303,19 +307,18 @@ export function mount(root, { level = 0, reserve = 0, finish, exit, sound }) {
       )
     else if (!f.fuel) cue('Out of propellant', 'Coasting on the last impulse.', red)
     else if (f.speed < 0.1) cue('Station keeping', 'Tap Thrust or Space to close the gap.', amber)
+    else if (level)
+      cue(
+        a.centered ? 'On axis' : 'Offset ' + digits(a.error) + ' m',
+        'Brake distance ' + Math.max(0, a.brake).toFixed(1) + ' m · Limit ' + f.port.limit + ' m/s',
+        a.centered && a.safe ? green : amber,
+      )
     else if (warning) cue('Brake now', 'Hold X or Brake. Release when speed turns green.', red)
     else if (!a.centered) cue('Move toward the diamond', 'Release the arrows to stop drifting.', amber)
     else if (!a.stable) cue('Arrest drift', 'Release the arrows to settle.', amber)
     else if (!a.safe) cue('Aligned • coast', 'Watch for the brake cue. Hold your position.', green)
     else if (f.range < 3) cue('Final approach', 'Hold alignment through contact.', green)
-    else
-      cue(
-        'On target',
-        level
-          ? 'Follow the rotating collar. Tap Thrust to close faster.'
-          : 'Coast to dock, or thrust and brake for a faster run.',
-        green,
-      )
+    else cue('On target', 'Coast to dock, or thrust and brake for a faster run.', green)
     if (mode === 'flying') {
       const ping = Math.floor(f.range)
       if (ping !== lastPing && ping < 6) audio?.tone(800 - 60 * ping)

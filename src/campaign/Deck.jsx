@@ -9,13 +9,15 @@ import {
   Trophy,
   X,
   Orbit,
+  Package,
   Boxes,
   Check,
   Medal,
   Maximize,
 } from 'lucide'
+import { cargo, contract } from './contracts.js'
 import { Icon } from '../ui/components.jsx'
-import { brief, chapters, medal, reserve, routes, locationNames } from './record.js'
+import { brief, chapters, medal, reserve, routes } from './record.js'
 
 function Emblem({ leg }) {
   return (
@@ -72,7 +74,10 @@ function Board({ fleet, log, choose, close }) {
       </div>
       {routes.map((route, i) => (
         <div class="bookRoute">
-          <div class="deckLabel">{route}</div>
+          <div class="deckLabel">
+            {route}
+            {log[i * 3 + 2].returned ? ' · Sample returned' : ''}
+          </div>
           {chapters.map((chapter, j) => {
             const index = i * 3 + j,
               entry = log[index]
@@ -115,7 +120,8 @@ function Board({ fleet, log, choose, close }) {
 
 export function Deck({ state, log, s, dispatch }) {
   const { index, report, previous, book } = state
-  const { level, leg, title, task } = brief(index, s.name)
+  const job = contract(index, state.mode, log[index].clears, s.config)
+  const { level, leg, title, task } = brief(index, s.name, job.shift)
   const fleet = s.fleet
   const best = log[index].best
   const percent = Math.round(reserve(log, index) * (leg === 1 ? 20 : 15))
@@ -136,6 +142,12 @@ export function Deck({ state, log, s, dispatch }) {
           APOGEE
         </div>
         <div class="deckTools">
+          {!report && (
+            <button class="cargo" onClick={() => dispatch('manifest')} aria-label="Cargo manifest">
+              <Icon i={Package} size={18} />
+              <span>{state.mode ? cargo[state.mode] : 'Cargo'}</span>
+            </button>
+          )}
           <button
             onClick={() => dispatch('room')}
             aria-label="Multiplayer"
@@ -199,6 +211,9 @@ export function Deck({ state, log, s, dispatch }) {
                 {leg === 0 ? 'thruster fuel for docking' : 'fuel for landing'} on this route
               </p>
             )}
+            {win && leg === 2 && (
+              <p class="bonus">Deploy the crew to collect a sample and fly it home to Terra.</p>
+            )}
             {win && leg === 2 && complete[level] && (
               <p class="bonus">
                 {routes[level]} complete ·{' '}
@@ -219,10 +234,11 @@ export function Deck({ state, log, s, dispatch }) {
                 Missions
               </button>
             </div>
-            {win && report.checkpoint && (
+            {win && (
               <button class="continueOrbit" onClick={() => dispatch('continue')}>
                 <Icon i={Orbit} />
-                Continue in orbit <Icon i={ArrowUpRight} size={15} />
+                {['Continue in orbit', 'Board Meridian', 'Deploy surface crew'][leg]}{' '}
+                <Icon i={ArrowUpRight} size={15} />
               </button>
             )}
             {!win && leg === 0 && (
@@ -239,6 +255,11 @@ export function Deck({ state, log, s, dispatch }) {
             </div>
             <h1>{title}</h1>
             <p>{task}</p>
+            {job.mode > 0 && (
+              <div class="bonus">
+                {cargo[job.mode]} · {job.target}
+              </div>
+            )}
             {percent > 0 && (
               <div class="bonus">
                 +{percent}% {leg === 1 ? 'thruster fuel from ascent' : 'fuel from docking'}
@@ -295,7 +316,8 @@ export function Deck({ state, log, s, dispatch }) {
                 <Emblem leg={i} />
                 <div>
                   <small>
-                    0{i + 1} &nbsp; / &nbsp; {locationNames[level][i]}
+                    0{i + 1} &nbsp; / &nbsp;{' '}
+                    {brief(n, s.name, contract(n, state.mode, log[n].clears, s.config).shift).site}
                   </small>
                   <strong>{name}</strong>
                 </div>
@@ -312,6 +334,53 @@ export function Deck({ state, log, s, dispatch }) {
           })}
         </div>
       </div>
+      {state.manifest && (
+        <div
+          class="bookScrim"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) dispatch('manifest')
+          }}
+        >
+          <div class="logbook manifest" role="dialog" aria-label="Choose cargo">
+            <div class="deckTop">
+              <h2>Cargo manifest</h2>
+              <button onClick={() => dispatch('manifest')} aria-label="Close manifest">
+                <Icon i={X} />
+              </button>
+            </div>
+            <p>
+              Carry one payload through the expedition. Extra mass reduces fuel margins. Each new objective
+              earns 10 science for Career research.
+            </p>
+            <div class="deckLabel">
+              {routes[level]} · {s.name}
+            </div>
+            <p>
+              Pod fuel modifier {job.trim >= 0 ? '+' : ''}
+              {Math.round(job.trim * 100)}% for docking and descent
+            </p>
+            {cargo.map((label, mode) => (
+              <button class="load" aria-pressed={mode === state.mode} onClick={() => dispatch('load', mode)}>
+                <strong>
+                  {label} · {['Crew only', '350 kg', '900 kg'][mode]}
+                </strong>
+                {!mode && <small>Maximum fuel margin · Standard objectives</small>}
+                {!!mode &&
+                  chapters.map((chapter, i) => {
+                    const n = level * 3 + i
+                    return (
+                      <small class={i === leg ? 'activeLeg' : ''}>
+                        {log[n].contracts & (1 << mode) ? '✓ ' : ''}
+                        {chapter} · {contract(n, mode, 0, s.config).target}
+                      </small>
+                    )
+                  })}
+              </button>
+            ))}
+            <p>Each clear changes the next approach. Retrying a miss keeps the same conditions.</p>
+          </div>
+        </div>
+      )}
       {book && (
         <div
           class="bookScrim"

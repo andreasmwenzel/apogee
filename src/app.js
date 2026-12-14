@@ -110,7 +110,7 @@ const s = {
   research: saved.research || 1,
   career: saved.career ?? false,
 }
-let session
+let session, workshop
 for (const k of ['f', 'bodies', 'warp', 'count', 'pause'])
   Object.defineProperty(s, k, { get: () => session.state[k] })
 const send = (type, value) => session.dispatch({ type, value })
@@ -129,7 +129,7 @@ const save = () => {
     science,
     research,
     career,
-  } = s
+  } = { ...s, ...workshop }
   try {
     localStorage.setItem(
       'apogee-v1',
@@ -879,7 +879,15 @@ function action(a) {
     action('restart')
     return action(a === 'revise' ? 'build' : 'launch')
   }
+  if (a === 'backToDeck') {
+    action('restart')
+    return expedition.open()
+  }
   if (a === 'restart') {
+    if (workshop) {
+      Object.assign(s, workshop)
+      workshop = null
+    }
     s.breakup = null
     document.body.classList.remove('breaking')
     if (s.f) s.best = Math.max(s.best, s.f.peak)
@@ -905,6 +913,23 @@ function action(a) {
       if (!send(a)) return notify('Check fuel and flight conditions.')
     }
     if (a === 'recover' && f.landed) {
+      if (f.survey && f.b.id === 2 && f.samples.includes(f.survey.site)) {
+        const first = expedition.recover(f.survey.site)
+        dialog(
+          s.bodies[f.survey.site].name + ' expedition recovered',
+          '<p>' +
+            escapeText(f.survey.material) +
+            ' delivered to Terra. ' +
+            (first ? 'Research awarded · +25 science' : 'Sample already catalogued.') +
+            '</p><section>' +
+            row(Timer, 'Mission time', time(f.t)) +
+            row(Gauge, 'Landing score', f.survey.score, '/ 100') +
+            row(Orbit, 'Research balance', s.science, 'science') +
+            '</section>' +
+            button('backToDeck', 'Expeditions', 'Return to expeditions', 'primary wide'),
+        )
+        return
+      }
       dialog(
         'Flight recovered',
         `<p>${escapeText(s.name)} · ${f.b.name}</p><section>${row(Timer, 'Mission time', time(f.t))}${row(Gauge, 'Touchdown', num(f.touchdown.speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Orbit, 'Samples', f.samples.length)}</section>${button('restart', 'Back to launchpad', 'Back to launchpad', 'primary wide')}`,
@@ -1031,12 +1056,18 @@ const expedition = campaign(s, {
   onFlight: (state) => {
     sortie = state
   },
+  grant(points) {
+    s.science += points
+    save()
+  },
   submit: tickFleet.submit,
   room: flightRoom,
   sound: () => action('sound'),
   full: () => action('full'),
   leave(command, checkpoint) {
     if (checkpoint) {
+      const { site, scale, offset, rotation, config } = s
+      workshop = { site, scale, offset, rotation, config }
       newSession(checkpoint)
       Object.assign(s, {
         scale: session.state.scale,
@@ -1046,10 +1077,12 @@ const expedition = campaign(s, {
         config: s.f.config,
         view: 'pad',
       })
-      send('pause', true)
+      const f = s.f
+      if (!f.landed && !f.docked) send('pause', true)
       resetCamera()
       render()
-      notify('Orbit secured · Resume to fly or open the system map')
+      if (f.docked) notify('Meridian · Transfer fuel, then undock to fly')
+      else if (!f.landed) notify('Orbit secured · Resume to fly or open the system map')
     } else action(command === 'build' ? 'build' : 'pad')
     layout()
   },

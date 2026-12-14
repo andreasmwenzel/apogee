@@ -1,10 +1,23 @@
 # Apogee
 
+## Expeditions
+
+Start with **First light** on Selene. Each route has three playable chapters. Pick a chapter to practise it or follow **Next mission** through all three. Open the vehicle name to edit your rocket. The compass returns to the expedition deck from the workshop or launchpad.
+
+- **Ascent** — Press Space for ignition. Steer with A and D or drag the pitch scale. Separate empty stages with Space. During coast, watch the ignition window. Hold Space for insertion and release inside the speed band. **Continue in orbit** carries this flight into the simulator.
+- **Docking** — Translate with WASD or the arrow keys. Space accelerates and X brakes. Lateral jets arrest drift on release. Closing speed persists. On Ember and Frost, compare the remaining range with the braking distance and track the rotating port. **Board Meridian** lets you refuel and undock.
+- **Landing** — Steer with A and D. The arc predicts where you will coast after releasing steering. Hold Space to brake. On Ember, the engine pulls right under thrust. On Frost, a plume at 12 m can push you off target. Start braking before the burn limit and allow time to trim sideways drift.
+- **Surface survey** — Choose **Deploy surface crew**. Walk the white dot into the green ring, take a sample and walk back. Board, relaunch and select **Return to Terra** in orbit. Recover the capsule for 25 science per new sample type.
+
+Open **Cargo** for Express and Research objectives. Extra mass cuts your fuel margin. Each first delivery earns 10 science. Pod mass also affects docking and descent fuel. A better ascent earns more thruster fuel, and a better capture earns more landing fuel. A clear changes the next approach. A failed attempt preserves the conditions for practice.
+
+Open the trophy for personal bests and the room standings. The room keeps scores for the current connection. Personal bests, science and samples stay in this browser. **Free flight** opens the full sandbox described below.
+
 ## Fly together
 
 With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
 
-1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+1. Choose **Free flight**, then open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
 2. Leave Orbit assist on, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.

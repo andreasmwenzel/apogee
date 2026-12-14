@@ -53,7 +53,7 @@ const markup = `
 </div>`
 
 export function mount(root, options) {
-  const game = ascent(options.config, options.level)
+  const game = ascent(options.config, options.level, options.job)
   const { s, route, controls } = game
   const panel = document.createElement('div')
   panel.className = 'ascentHUD'
@@ -65,6 +65,7 @@ export function mount(root, options) {
     if (node.textContent !== t) node.textContent = t
   }
   write('name', options.name || 'Kestrel I')
+  if (options.job?.target) write('chapter', options.job.target)
   write('goalLabel', 'Target / ' + km(route.altitude))
   const trail = []
   function plot(m) {
@@ -393,6 +394,7 @@ export function mount(root, options) {
     audio?.mix(null)
     audio?.enable(false)
     panel.remove()
-    options.onFlight(null)
+    if (game.result?.success) s.pause = true
+    else options.onFlight(null)
   }
 }

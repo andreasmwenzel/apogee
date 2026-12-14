@@ -42,8 +42,11 @@ const sites = [
     trim: 1.25,
   },
 ]
-export function approach(level, reserve = 0) {
+export function approach(level, reserve = 0, job = {}) {
   const site = { ...sites[level], fuel: sites[level].fuel * (1 + reserve * 0.15) }
+  site.x += (job.shift || 0) * 6
+  site.vx += (job.rate || 0) * 0.95
+  site.fuel *= 1 + (job.trim || 0) - (job.mass || 0) / 18000
   return { ...site, level, site, time: 0, burn: 0, jet: 0, lean: 0, phase: 'ready' }
 }
 const engine = 7

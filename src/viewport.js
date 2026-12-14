@@ -5,7 +5,8 @@ import { skyWorlds } from './globes.js'
 import { sunlight, positions, localVector } from './ephemeris.js'
 import { station } from './docking.js'
 import { fixedPosition } from './rotation.js'
-import { orbitalStation, legs, astronaut, parachute, landscapePatch } from './hardware.js'
+import { fieldTarget } from './survey.js'
+import { surveyMarker, orbitalStation, legs, astronaut, parachute, landscapePatch } from './hardware.js'
 import { hasTerrain, terrainAt, elevation as groundLevel } from './surface.js'
 import { systemScene } from './map-scene.js'
 import { spaceport } from './spaceport.js'
@@ -86,7 +87,8 @@ export function viewport(canvas, images) {
       side: T.DoubleSide,
     }),
   )
-  scene.add(crew, canopy, wake, depot)
+  const beacon = surveyMarker()
+  scene.add(crew, canopy, wake, depot, beacon.root)
   let patch, patchBody
   let bay
   const platform = turntable()
@@ -295,6 +297,13 @@ export function viewport(canvas, images) {
     cam.padView = padView
     const azimuth = cam.azimuth + padView
     camera.position.setFromSphericalCoords(range, Math.PI / 2 - elevation, azimuth)
+    const targetSite = f?.eva && fieldTarget(f)
+    beacon.root.visible = !!targetSite && !targetSite.collected
+    if (beacon.root.visible) {
+      beacon.root.position.set(targetSite.x, 0.12 - deckHeight, targetSite.z)
+      beacon.diamond.rotation.y = f.t
+      beacon.diamond.position.y = 1.45 + 0.12 * Math.sin(f.t * 3)
+    }
     crew.visible = !!f?.eva
     const aim = new T.Vector3()
     if (crew.visible) {

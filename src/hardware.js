@@ -186,3 +186,28 @@ export function orbitalStation() {
   }
   return g
 }
+
+export function surveyMarker() {
+  const root = new T.Group()
+  const stone = piece(root, new T.DodecahedronGeometry(0.52, 0), 0xc19778, 0, 0.27, 0)
+  stone.scale.set(1.5, 0.9, 0.87)
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.38
+    piece(
+      root,
+      new T.DodecahedronGeometry(0.17 + 0.02 * i, 0),
+      0x9c806e,
+      Math.cos(a) * 0.73,
+      0.11,
+      Math.sin(a) * 0.8,
+    )
+  }
+  const signal = new T.MeshBasicMaterial({ color: 0x6affd3 })
+  const halo = new T.Mesh(new T.RingGeometry(1.53, 1.62, 64), signal)
+  halo.rotation.x = -Math.PI / 2
+  halo.position.y = 0.05
+  const diamond = new T.Mesh(new T.OctahedronGeometry(0.22), signal)
+  diamond.position.y = 1.42
+  root.add(halo, diamond)
+  return { root, stone, diamond }
+}

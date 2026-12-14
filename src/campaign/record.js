@@ -1,19 +1,19 @@
 export const routes = ['Selene', 'Ember', 'Frost']
 export const chapters = ['Ascent', 'Docking', 'Landing']
-export const locationNames = [
-  ['Terra • 70 km', 'Meridian • A1', 'Mare Vale'],
-  ['Terra • 100 km', 'Meridian • B2', 'Cinder Rift'],
-  ['Terra • 135 km', 'Meridian • C3', 'Polaris Icefield'],
+const locationNames = [
+  ['Meridian • A1', 'Mare Vale'],
+  ['Meridian • B2', 'Cinder Rift'],
+  ['Meridian • C3', 'Polaris Icefield'],
 ]
 
-export function brief(index, name) {
+export function brief(index, name, shift = 0) {
   const leg = index % 3,
     level = Math.floor(index / 3)
-  const height = [70, 100, 135][level]
+  const height = [70, 100, 135][level] + Math.round(shift * 4)
   return {
     leg,
     level,
-    site: locationNames[level][leg],
+    site: leg ? locationNames[level][leg - 1] : 'Terra • ' + height + ' km',
     title: [
       ['First light', 'Sunward', 'Mare Vale'],
       ['Afterglow', 'Carousel', 'Cinder Rift'],
@@ -45,6 +45,9 @@ export function records(data) {
   return Array.from({ length: 9 }, (_, i) => {
     const entry = data?.[i]
     return {
+      returned: entry?.returned === true,
+      clears: Number.isSafeInteger(entry?.clears) && entry.clears > 0 ? entry.clears : 0,
+      contracts: (entry?.contracts | 0) & 6,
       best: Number.isInteger(entry?.best) && entry.best >= 0 && entry.best <= 100 ? entry.best : 0,
       attempts: Number.isSafeInteger(entry?.attempts) && entry.attempts > 0 ? entry.attempts : 0,
     }
@@ -54,6 +57,7 @@ export function logResult(log, index, result) {
   const entry = log[index]
   const previous = entry.best
   entry.attempts++
+  if (result.success) entry.clears++
   if (result.success) entry.best = Math.max(previous, Math.max(1, Math.min(100, Math.round(result.score))))
   return previous
 }
