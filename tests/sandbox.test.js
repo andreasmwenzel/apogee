@@ -4,7 +4,7 @@ import { createTraffic } from '../src/map/sandbox.js'
 import { defaults, start, system, measure } from '../src/flight/sim.js'
 import { station } from '../src/flight/docking.js'
 import { positions } from '../src/world/ephemeris.js'
-import { mapCamera } from '../src/map/map.js'
+import { mapCamera } from '../src/map/camera.js'
 
 const close = (a, b, epsilon = 1e-4) => assert.ok(Math.abs(a - b) < epsilon, a + ' differs from ' + b)
 test('traffic stays bound to its parent and closes over one period on every scale', () => {

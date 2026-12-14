@@ -1,10 +1,10 @@
 import { geometry, radial, partOf, parallel } from '../vehicle/assembly.js'
-import { paints, parts } from '../vehicle/parts.js'
+import { paints } from '../vehicle/parts.js'
 import { canExchange } from '../fleet/rendezvous.js'
 import { drawField } from './field-art.js'
 import { clamp, measure, tau } from '../flight/sim.js'
 import { viewport } from './viewport.js'
-import { mapCamera } from '../map/map.js'
+import { mapCamera } from '../map/camera.js'
 
 export const chart = mapCamera()
 const modelCanvas = document.querySelector('#model')

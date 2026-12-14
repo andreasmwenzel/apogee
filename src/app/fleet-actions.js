@@ -8,7 +8,7 @@ import { design, emptyDesign } from '../vehicle/parts.js'
 import { Flame, Timer } from 'lucide'
 import { stats } from '../flight/sim.js'
 import { num, time, dist } from '../ui/components.jsx'
-import { modal, button, row, escapeText, dialog } from './dialog.js'
+import { modal, button, row, escapeText, dialog } from './markup.js'
 
 const fleetCommands = new Set(['previousShip', 'nextShip', 'tracking', 'newCraft', 'spaceCenter'])
 const vesselCommands = new Set([

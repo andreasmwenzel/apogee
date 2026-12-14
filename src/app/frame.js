@@ -1,7 +1,7 @@
 import { trackAscent } from '../flight/coach.js'
 import { fleetMilestone } from '../progress/program.js'
 import { draw, chart, view } from '../render/scene.js'
-import { modal } from './dialog.js'
+import { modal } from './markup.js'
 
 export function createFrame({
   s,

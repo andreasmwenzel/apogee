@@ -1,7 +1,7 @@
 import { unlock } from '../progress/career.js'
 import { savedFlight, storeFlight, tier, unlocked } from '../progress/program.js'
 import { complete } from '../vehicle/parts.js'
-import { modal, dialog, button } from './dialog.js'
+import { modal, dialog, button } from './markup.js'
 
 export function createProgramActions({
   s,

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { system, start, defaults, position } from '../src/flight/sim.js'
-import { mapCamera } from '../src/map/map.js'
+import { mapCamera } from '../src/map/camera.js'
 
 function setup() {
   const bodies = system(),

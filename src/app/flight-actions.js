@@ -4,7 +4,7 @@ import { render as mount, h as element } from 'preact'
 import { Orbit, Flame, Gauge, Timer } from 'lucide'
 import { stats, planTransfer } from '../flight/sim.js'
 import { num, time } from '../ui/components.jsx'
-import { $, modal, button, row, escapeText, dialog } from './dialog.js'
+import { $, modal, button, row, escapeText, dialog } from './markup.js'
 
 // Called only with an active flight. Commands that open dialogs or edit a
 // node handle their own repaint. Other commands refresh the HUD once.

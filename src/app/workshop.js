@@ -5,7 +5,7 @@ import { FlightPlan } from '../ui/plan.jsx'
 import { rehearse } from '../vehicle/rehearsal.js'
 import { tier, unlocked } from '../progress/program.js'
 import { design, available, emptyDesign, complete } from '../vehicle/parts.js'
-import { $, modal, dialog, escapeText } from './dialog.js'
+import { $, modal, dialog, escapeText } from './markup.js'
 
 export function createWorkshop({ s, runtime, save, action, render, notify, resetCamera }) {
   const partList = available()

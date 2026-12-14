@@ -8,7 +8,7 @@ import { available } from '../vehicle/parts.js'
 import { Volume2, VolumeX, CircleHelp, Flame, Gauge, MoveUp } from 'lucide'
 import { measure } from '../flight/sim.js'
 import { num, time, dist } from '../ui/components.jsx'
-import { $, modal, button, icon, row, escapeText, dialog } from './dialog.js'
+import { $, modal, button, icon, row, escapeText, dialog } from './markup.js'
 
 export function createDialogs({ s, vessels }) {
   function program() {

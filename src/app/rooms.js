@@ -1,5 +1,5 @@
 import { Users, Satellite, ClipboardList, Rocket, Orbit, Boxes, Settings } from 'lucide'
-import { $, modal, button, icon, escapeText, ui, dialog } from './dialog.js'
+import { $, modal, button, icon, escapeText, ui, dialog } from './markup.js'
 
 export function createRooms({ s, tickFleet }) {
   function header() {
