@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
-import { Lock, LockOpen, Satellite, RadioTower, Rocket, Timer } from 'lucide'
+import { Lock, LockOpen, Satellite, RadioTower, Rocket, Timer, Radio, Users, MoveDown } from 'lucide'
+import '../fleet-map.css'
 import { mapObjects, orbitReadout } from '../sandbox.js'
 import { mapTime } from '../ephemeris.js'
 import { WorldClock, PreviewClock } from './light.jsx'
@@ -12,11 +13,57 @@ import { planTransfer, measure, rad } from '../sim.js'
 import { Clock, transferStatus } from './flight.jsx'
 import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.jsx'
 import { planetImage } from './hangar.jsx'
+function Fleet({ fleet, selected }) {
+  if (fleet.status !== 'online')
+    return (
+      <div class="fleetStatus">
+        <Icon i={Radio} size={15} />
+        {fleet.status === 'connecting' ? 'Connecting to pilots' : 'Offline flight'}
+      </div>
+    )
+  return (
+    <div class="fleet">
+      <div class="fleetStatus online">
+        <Icon i={fleet.sharing ? Radio : Users} size={15} />
+        <strong>{fleet.callsign}</strong>
+        {fleet.sharing && <b>Sharing</b>}
+        <span>{fleet.count} online</span>
+      </div>
+      {fleet.peers.length > 0 ? (
+        <div class="fleetRoster" aria-label="Pilots in orbit">
+          {fleet.peers.map((peer) => (
+            <B
+              key={peer.id}
+              a={'inspect-' + peer.id}
+              i={Navigation}
+              size={14}
+              aria-pressed={selected === peer.id}
+              label={'Follow ' + peer.name + ' around ' + peer.b.name}
+            >
+              {peer.name}
+              <span>{peer.b.name}</span>
+            </B>
+          ))}
+        </div>
+      ) : (
+        <small>{fleet.sharing ? 'No other pilots in orbit' : 'Orbits appear while pilots coast.'}</small>
+      )}
+    </div>
+  )
+}
+
 function ObjectInfo({ object }) {
   const m = orbitReadout(object)
-  const icon = { ship: Rocket, station: RadioTower, asteroid: Orbit, relay: Satellite, probe: Satellite }[
-    object.kind
-  ]
+  const kind = object.id === 'active' ? 'Active vehicle' : object.kind
+  const rate = object.rate === 0 ? 'Paused' : num(object.rate) + '×'
+  const icon = {
+    pilot: Radio,
+    ship: Rocket,
+    station: RadioTower,
+    asteroid: Orbit,
+    relay: Satellite,
+    probe: Satellite,
+  }[object.kind]
   return (
     <>
       <div class="planetInfo craftInfo">
@@ -24,7 +71,7 @@ function ObjectInfo({ object }) {
         <div>
           <h1>{object.name}</h1>
           <small>
-            {object.id === 'active' ? 'Active vehicle' : object.kind} · {object.b.name}
+            {kind === 'pilot' ? 'Live orbit · ' + rate : kind} · {object.b.name}
           </small>
         </div>
       </div>
@@ -32,6 +79,16 @@ function ObjectInfo({ object }) {
         <Row i={MoveUp} label="Altitude">
           {dist(m.alt)}
         </Row>
+        {object.kind === 'pilot' && (
+          <>
+            <Row i={MoveUp} label="Apoapsis">
+              {dist(m.ap)}
+            </Row>
+            <Row i={MoveDown} label="Periapsis">
+              {dist(m.pe)}
+            </Row>
+          </>
+        )}
         <Row i={Navigation} label="Speed">
           {num(m.v)} m/s
         </Row>
@@ -79,6 +136,15 @@ export function Chart({ s, editNode }) {
           </div>
           <select aria-label="Focus world or vehicle" id="world" value={object?.id ?? b.id}>
             {f && <option value="active">{s.name} · Active vehicle</option>}
+            {s.fleet?.peers.length > 0 && (
+              <optgroup label="Live pilots">
+                {s.fleet.peers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} · {o.b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             <optgroup label="Worlds">
               {s.bodies.map((p) => (
                 <option value={p.id}>
@@ -89,7 +155,7 @@ export function Chart({ s, editNode }) {
             </optgroup>
             <optgroup label="Orbital traffic">
               {objects
-                .filter((o) => o.id !== 'active')
+                .filter((o) => o.id !== 'active' && o.kind !== 'pilot')
                 .map((o) => (
                   <option value={o.id}>
                     {o.name} · {o.b.name}
@@ -192,6 +258,7 @@ export function Chart({ s, editNode }) {
               </B>
             )
           )}
+          {s.fleet && <Fleet fleet={s.fleet} selected={s.objectId} />}
         </div>
       )}
       <div class="mapTools group">

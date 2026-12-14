@@ -77,11 +77,15 @@ export function systemScene(renderer, terra) {
         mesh.scale.multiplyScalar(k)
       }
     }
+    // Reuse a bounded pool of lines as pilots arrive and leave.
+    let pilotIndex = 0
     for (const { id, center, radius, arc, selected, traffic } of orbits) {
-      let ring = rings.get(id)
+      const pilot = traffic === 'pilot'
+      const key = pilot ? 'live:' + pilotIndex++ : id
+      let ring = rings.get(key)
       if (!ring) {
         ring = new T.Line(circle, new T.LineBasicMaterial({ transparent: true, depthWrite: false }))
-        rings.set(id, ring)
+        rings.set(key, ring)
         scene.add(ring)
       }
       ring.visible = true
@@ -97,8 +101,15 @@ export function systemScene(renderer, terra) {
         ring.position.copy(center)
         ring.scale.setScalar(radius)
       }
-      ring.material.color.setHex(traffic ? (selected ? 0x80ffdf : 0x71c9cb) : selected ? 0xffcf8a : 0x9bbeeb)
-      ring.material.opacity = selected ? 0.77 : traffic ? 0.21 : 0.37
+      if (pilot) {
+        ring.material.color.setHex(0x53ffad)
+        ring.material.opacity = selected ? 1 : 0.68
+      } else {
+        ring.material.color.setHex(
+          traffic ? (selected ? 0x80ffdf : 0x71c9cb) : selected ? 0xffcf8a : 0x9bbeeb,
+        )
+        ring.material.opacity = selected ? 0.77 : traffic ? 0.21 : 0.37
+      }
     }
     current(trajectory)
     planned(preview)

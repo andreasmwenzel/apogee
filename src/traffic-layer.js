@@ -2,6 +2,7 @@
 // Keep the selected object visible even during an occultation.
 const colors = {
   ship: '#8ddcff',
+  pilot: '#69ffb2',
   station: '#78f4d1',
   probe: '#adbaff',
   relay: '#7be3e2',
@@ -12,12 +13,16 @@ function glyph(g, kind) {
   if (kind === 'station') {
     g.rect(-3, -4, 6, 8)
     for (const x of [-8, 5]) g.rect(x, -3, 3, 6)
-  } else if (kind === 'ship') {
+  } else if (kind === 'ship' || kind === 'pilot') {
     g.moveTo(0, -7)
     g.lineTo(5, 5)
     g.lineTo(0, 3)
     g.lineTo(-5, 5)
     g.closePath()
+    if (kind === 'pilot') {
+      g.fillStyle = g.strokeStyle
+      g.fill()
+    }
   } else if (kind === 'asteroid') {
     g.moveTo(-5, -2)
     g.lineTo(0, -6)
@@ -41,7 +46,8 @@ function glyph(g, kind) {
 }
 export function drawTraffic(g, traffic, behind, label, nodes, s) {
   const visible = []
-  for (const p of traffic.sort((a, b) => Number(b.selected) - Number(a.selected) || a.depth - b.depth)) {
+  const rank = (p) => (p.selected ? 2 : p.kind === 'pilot' ? 1 : 0)
+  for (const p of traffic.sort((a, b) => rank(b) - rank(a) || a.depth - b.depth)) {
     const hidden = behind(p)
     if (
       !p.selected &&
@@ -60,6 +66,10 @@ export function drawTraffic(g, traffic, behind, label, nodes, s) {
     g.fill()
     g.lineWidth = 1.5
     g.strokeStyle = color
+    if (p.kind === 'pilot') {
+      g.shadowColor = color
+      g.shadowBlur = 7
+    }
     if (p.selected) {
       g.beginPath()
       g.arc(0, 0, 12, 0, Math.PI * 2)
@@ -67,11 +77,9 @@ export function drawTraffic(g, traffic, behind, label, nodes, s) {
     }
     glyph(g, p.kind)
     g.restore()
-    if (
-      p.selected ||
-      (!s.editingNode && (p.kind === 'station' || p.kind === 'ship' || p.kind === 'asteroid' || p.solar))
-    )
-      p.tag = label(p.x, p.y - 15, p.name, color)
+    const named = p.solar || ['pilot', 'station', 'ship', 'asteroid'].includes(p.kind)
+    if (p.selected || (!s.editingNode && named))
+      p.tag = label(p.x, p.y - (p.kind === 'pilot' ? 19 : 15), p.name, color)
     visible.push(p)
   }
   return visible

@@ -1,3 +1,4 @@
+import { connectFleet } from './fleet.js'
 import { createSound } from './sound.js'
 import { createTraffic, mapObjects } from './sandbox.js'
 import { mapTime, localVector, sunlight, epochs } from './ephemeris.js'
@@ -24,6 +25,7 @@ import { createSession } from './session.js'
 import { design, available, install } from './parts.js'
 import { bindControls } from './controls.js'
 import {
+  Users,
   ClipboardList,
   Rocket,
   Orbit,
@@ -68,9 +70,12 @@ let saved = {}
 try {
   saved = JSON.parse(localStorage.getItem('apogee-v1')) || {}
 } catch {}
+const inviteScale = [0.65, 1, 1.25, 'full'].find(
+  (scale) => String(scale) === new URLSearchParams(location.search).get('scale'),
+)
 const s = {
   view: 'pad',
-  scale: saved.scale || 1,
+  scale: inviteScale ?? saved.scale ?? 1,
   rotation: saved.rotation ?? true,
   offset: saved.offset ?? epochs.dawn,
   previewTime: 0,
@@ -172,8 +177,76 @@ function header() {
       ),
     )
     .join('')
+  const lobby = s.view === 'pad' && !s.f && !s.count
   $('aside').innerHTML =
-    ui('program', ClipboardList, 'Mission control') + ui('settings', Settings, 'Settings')
+    (lobby ? button('room', 'Multiplayer', icon(Users, 17) + '<span></span>', 'roomLink') : '') +
+    ui('program', ClipboardList, 'Mission control') +
+    ui('settings', Settings, 'Settings')
+  roomStatus()
+}
+function roomStatus() {
+  const { status, callsign, count, room } = s.fleet
+  const online = status === 'online'
+  const label = online ? count + ' online' : status === 'offline' ? 'Offline' : 'Connecting'
+  const link = $('.roomLink')
+  if (link) {
+    link.dataset.status = status
+    link.querySelector('span').textContent = label
+  }
+  if (modal.open && modal.dataset.kind === 'room') {
+    $('#roomStatus').textContent = online ? callsign + ' · ' + label + ' · ' + room : label
+  }
+}
+function inviteURL(room) {
+  const url = new URL(location.pathname, location.href)
+  url.search = new URLSearchParams({ room, scale: s.scale })
+  return url.href
+}
+function flightRoom() {
+  const room = s.fleet.room
+  const offline = location.protocol === 'file:'
+  dialog(
+    'Multiplayer',
+    `
+    <p id="roomStatus"></p>
+    <p>Open the System Map to follow other pilots in green. Your ship appears in a stable orbit with the engines off. Each pilot controls their own clock.</p>
+    ${
+      offline
+        ? '<p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>'
+        : `<h3>Invite a pilot</h3>
+      <p>Anyone with this link can join your room at the same planet scale.</p>
+      <input readonly aria-label="Invite link" value="${escapeText(inviteURL(room))}">
+      ${button('copyInvite', 'Copy invite link', 'Copy invite link', 'primary wide', !room)}
+      <h3>Switch rooms</h3>
+      <form><input required aria-label="Room code" placeholder="Enter a room code" maxlength="32" pattern="[a-zA-Z0-9_\\-]+" title="Use letters, digits, hyphens or underscores">
+        <button class="soft">Join</button></form>
+      <div class="choices">${button('newRoom', 'Create room', 'Create room')}${button('publicRoom', 'Join public room', 'Public room', '', room === 'public')}</div>`
+    }
+    `,
+    'room',
+  )
+  roomStatus()
+  if (offline) return
+  modal.querySelector('form').onsubmit = (event) => {
+    event.preventDefault()
+    joinRoom(modal.querySelector('form input').value)
+  }
+}
+function joinRoom(room) {
+  if (!tickFleet.join(room)) return
+  history.replaceState(null, '', inviteURL(room))
+  flightRoom()
+}
+async function copyInvite() {
+  const field = modal.querySelector('input')
+  const button = modal.querySelector('[data-do="copyInvite"]')
+  try {
+    await navigator.clipboard.writeText(field.value)
+    button.textContent = 'Link copied'
+  } catch {
+    field.select()
+    button.textContent = 'Copy the selected link'
+  }
 }
 function dialog(title, html, kind = '') {
   modal.dataset.kind = kind
@@ -209,6 +282,7 @@ function settings() {
   <div class="choices">${[0.65, 1, 1.25].map((a, i) => button('scale-' + a, 'Scale ' + a, ['Small', 'Standard', 'Large'][i] + '<small>' + a + '×</small>', s.scale === a ? 'on' : '', !!s.f || !!s.count)).join('')}</div>
   ${button('scale-full', 'Full size', 'Full size · 6,371 km', 'soft wide ' + (s.scale === 'full' ? 'on' : ''), !!s.f || !!s.count)}
   ${s.f || s.count ? '<p>Return to the launchpad to change scale.</p>' : ''}
+  ${button('room', 'Multiplayer', 'Multiplayer', 'soft wide')}
   <h3>Planet rotation</h3><p>Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital velocity above the atmosphere.</p>
   <div class="choices">${button('rotateOn', 'Rotating', 'Rotating', s.rotation ? 'on' : '', !!s.f || !!s.count)}${button('rotateOff', 'Static', 'Static', s.rotation ? '' : 'on', !!s.f || !!s.count)}</div>
   <h3>Orbit assist</h3><p>Climb, turn east, coast with the engines off, then burn to raise the low point of the orbit. Steering or throttle input takes over.</p>
@@ -562,6 +636,10 @@ function action(a) {
     if (modal.open) settings()
     return
   }
+  if (a === 'room') return flightRoom()
+  if (a === 'copyInvite') return copyInvite()
+  if (a === 'publicRoom') return joinRoom('public')
+  if (a === 'newRoom') return joinRoom(crypto.getRandomValues(new Uint32Array(2)).join('-'))
   if (a === 'program') return program()
   if (a === 'saveFlight') {
     if (!storeFlight(session, s.name)) return notify('Unable to store flight in this browser')
@@ -879,16 +957,17 @@ function frame(now) {
     if (s.breakup >= 2.25) finish()
   }
   sound?.mix(running ? s.f : null)
+  if (tickFleet(!!running)) roomStatus()
   if (s.view === 'map') {
     if (!s.f && !modal.open && !document.hidden && s.previewRate) {
       s.previewTime += elapsed * s.previewRate
-      if (now - lastHUD > 100) {
-        paint()
-        lastHUD = now
-      }
       dirty = true
     }
     if (chart.update(s, dt, reduce.matches)) dirty = true
+    if (now - lastHUD > 100) {
+      paint()
+      lastHUD = now
+    }
     if (lastFocus !== chart.following) {
       lastFocus = chart.following
       paint()
@@ -909,6 +988,7 @@ function layout() {
   dirty = true
 }
 newSession()
+const tickFleet = connectFleet(s)
 bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: () => (dirty = true) })
 modal.addEventListener('close', () => {
   if (s.f?.end) action('restart')

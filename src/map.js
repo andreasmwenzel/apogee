@@ -62,9 +62,14 @@ export function mapCamera() {
     const b = s.bodies[id],
       m = s.f && measure(s.f)
     const object = objects.find((o) => o.id === key)
-    const fit = object
-      ? Math.max(0.95 * b.R, Math.hypot(object.state.x, object.state.y, object.state.z) * 0.95)
-      : b.R * 2.2
+    let fit = b.R * 2.2
+    if (object?.kind === 'pilot') {
+      // Frame the full ellipse while keeping the other pilot under the reticle.
+      const { ap, pe } = measure(object.state)
+      fit = 2 * b.R + ap + pe
+    } else if (object) {
+      fit = Math.max(b.R, Math.hypot(object.state.x, object.state.y, object.state.z)) * 0.95
+    }
     const span =
       mode === 'center'
         ? Math.max(frame.span, fit * 0.55)
@@ -99,11 +104,21 @@ export function mapCamera() {
   }
   function update(s, dt, reduced = false) {
     const t = mapTime(s)
-    if (t === sampledAt && !changed && !transition && !wheel) return false
+    // Other pilots advance on their own clocks, even while this map is paused.
+    const live = s.fleet?.peers.length || objects.some((o) => o.kind === 'pilot')
+    if (t === sampledAt && !changed && !transition && !wheel && !live) return false
     const previous = points ?? positions(s.bodies, t)
     sampledAt = t
     points = positions(s.bodies, t)
     objects = mapObjects(s, t)
+    if (s.objectId && !objects.some((o) => o.id === s.objectId)) {
+      const wasFollowing = following === s.objectId
+      s.objectId = null
+      if (wasFollowing) {
+        focus(s, s.selected, 'surface', reduced, s.selected)
+        return true
+      }
+    }
     if (following !== null && !target(following)) following = null
     const dx = points[tracking].x - previous[tracking].x,
       dy = points[tracking].y - previous[tracking].y
@@ -425,7 +440,8 @@ export function mapCamera() {
       const selected = o.id === s.objectId
       const radius = Math.hypot(o.state.x, o.state.y, o.state.z) / frame.span
       if (!selected && (radius * v.scale < 13 || local(p.x, p.y).length() > radius + 12)) continue
-      if (selected || (radius < 16 && radius * rect.radius > 42 && o.b.id !== 0 && !s.editingNode)) {
+      const resolved = radius < 16 && radius * rect.radius > 42 && o.b.id !== 0
+      if (selected || (!s.editingNode && (o.kind === 'pilot' || resolved))) {
         let path = o.vertices
         if (radius >= 16) {
           // Sample the arc around the vehicle so its orbit still passes
@@ -437,13 +453,15 @@ export function mapCamera() {
         }
         orbits.push({
           id: o.id,
-          traffic: true,
+          traffic: o.kind,
           selected,
           arc: path.map((q) => local(p.x + q.x, p.y + q.y, q.z)),
         })
       }
-      if (v.depth > camera.near && v.x >= 0 && v.x < rect.w && v.y >= 0 && v.y < rect.h)
+      if (v.depth > camera.near && v.x >= 0 && v.x < rect.w && v.y >= 0 && v.y < rect.h) {
+        if (o.kind === 'pilot') placed.push({ x: v.x, y: v.y, width: 24 })
         traffic.push({ ...v, id: o.id, name: o.name, kind: o.kind, solar: o.b.id === 0, selected })
+      }
     }
     for (const b of s.bodies) {
       const p = points[b.id],

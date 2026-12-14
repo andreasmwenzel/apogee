@@ -189,7 +189,8 @@ export function createTraffic(bodies, definitions = sandbox) {
 }
 
 export function mapObjects(s, t) {
-  const objects = (s.traffic ?? []).map((object) => ({ ...object, state: object.at(t) }))
+  const traffic = [...(s.fleet?.peers ?? []), ...(s.traffic ?? [])]
+  const objects = traffic.map((object) => ({ ...object, state: object.at(t) }))
   if (s.f) objects.unshift({ id: 'active', kind: 'ship', name: s.name, b: s.f.b, state: s.f })
   return objects
 }

@@ -231,3 +231,41 @@ body[data-view='pad']:not(.flying) {
     }
   }
 }
+.roomLink span {
+  display: none;
+}
+.roomLink[data-status='online'] svg,
+#roomStatus {
+  color: #78f6c9;
+}
+@media (min-width: 1000px) and (min-height: 560px) {
+  body[data-view='pad']:not(.flying) header aside .roomLink {
+    width: auto;
+    padding: 0 14px;
+    border: var(--line);
+    border-radius: 20px;
+    font-size: 14px;
+    margin-right: 6px;
+  }
+  .roomLink span {
+    display: inline;
+  }
+}
+dialog[data-kind='room'] input {
+  width: 100%;
+  min-width: 0;
+  background: #081322;
+  color: #d5eafd;
+  border: var(--line);
+  border-radius: 7px;
+  padding: 10px 12px;
+  font: 13px var(--mono);
+  user-select: text;
+}
+dialog[data-kind='room'] form {
+  display: flex;
+  gap: 8px;
+}
+dialog[data-kind='room'] .wide {
+  margin-top: 10px;
+}
