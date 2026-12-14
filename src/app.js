@@ -391,16 +391,18 @@ function reward(award) {
   s.science += points
   notify(title + ' · +' + points + ' science')
   save()
+  return true
 }
 function newSession(checkpoint) {
   session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
   s.traffic = createTraffic(s.bodies)
+  let rewardedTick
   session.subscribe((e) => {
-    if (e.message) {
+    if (e.message && e.tick !== rewardedTick) {
       notify(e.message)
       sound?.tone(740, 0.13)
     }
-    reward(milestone(e, s.f))
+    if (reward(milestone(e, s.f))) rewardedTick = e.tick
     if (s.sound) sound?.cue(e.type)
     if (e.type === 'launch') {
       sound?.tone(880, 0.4)
@@ -565,6 +567,7 @@ function planAction(a) {
     s.trial = null
   } else if (a === 'toWorkshop' || a === 'acceptPlan') {
     modal.close()
+    document.activeElement.blur()
     return action(a === 'toWorkshop' ? 'build' : 'pad')
   } else {
     const [name, value] = a.split('-'),
