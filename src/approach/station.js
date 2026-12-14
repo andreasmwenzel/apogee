@@ -1,3 +1,4 @@
+import { renderScale } from '../render-scale.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, terra } from '../worlds.js'
@@ -223,6 +224,15 @@ function collar(port) {
   return { root, lights }
 }
 
+// The collar face is the origin. The spine extends along local -Z.
+export function meridian(port) {
+  const group = new T.Group()
+  const base = station(port)
+  const { root, lights } = collar(port)
+  group.add(base, root)
+  return { group, root, lights }
+}
+
 function vista(scene, night) {
   const seed = random(62)
   const stars = [],
@@ -310,23 +320,23 @@ export function instrument(canvas, port, night) {
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) return schematic(canvas, port)
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
+  const adapt = renderScale(renderer)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.1, 4000)
   scene.background = new T.Color(0x020713)
   const { earth, map } = vista(scene, night)
-  const { root, lights } = collar(port)
-  const base = station(port)
+  const { group, root, lights } = meridian(port)
   const key = new T.DirectionalLight(night ? 0x7f96e4 : 0xffdbb0, night ? 1.2 : 3.4)
   key.position.set(-8, 5, 3.4)
   const rim = new T.DirectionalLight(0x78cfff, 2.3)
   rim.position.set(4, -4, -2)
   const lamp = new T.PointLight(0xc8eaff, night ? 155 : 46, 45)
-  scene.add(base, root, key, rim, lamp, new T.HemisphereLight(0xc4e2ff, 0x729bef, night ? 0.41 : 0.92))
+  scene.add(group, key, rim, lamp, new T.HemisphereLight(0xc4e2ff, 0x729bef, night ? 0.41 : 0.92))
   const projection = new T.Vector3()
   let width = 0,
     height = 0
   function draw(f, a, impact) {
+    adapt(f.t > 0 && !impact, f.t * 1000)
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
       width = canvas.clientWidth
       height = canvas.clientHeight

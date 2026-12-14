@@ -1,12 +1,17 @@
+import { nearbyVessels } from './nearby.js'
 import { hangar } from './hangar.js'
 import { breakup } from './breakup.js'
 import { inertialBasis } from './planet-light.js'
 import { skyWorlds } from './globes.js'
 import { sunlight, positions, localVector } from './ephemeris.js'
-import { station } from './docking.js'
+import { station, range as stationRange } from './docking.js'
+import { ports } from './approach/flight.js'
+import { meridian } from './approach/station.js'
+import { outpost } from './descent/art.js'
+import { approach as descent } from './descent/flight.js'
 import { fixedPosition } from './rotation.js'
 import { fieldTarget } from './survey.js'
-import { surveyMarker, orbitalStation, legs, astronaut, parachute, landscapePatch } from './hardware.js'
+import { surveyMarker, legs, astronaut, parachute, landscapePatch } from './hardware.js'
 import { hasTerrain, terrainAt, elevation as groundLevel } from './surface.js'
 import { systemScene } from './map-scene.js'
 import { spaceport } from './spaceport.js'
@@ -75,8 +80,8 @@ export function viewport(canvas, images) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const crew = astronaut(),
-    canopy = parachute(),
-    depot = orbitalStation()
+    canopy = parachute()
+  let depot, base, baseId
   const wake = new T.Mesh(
     new T.ConeGeometry(1.35, 5, 48, 1, true),
     new T.MeshBasicMaterial({
@@ -88,7 +93,7 @@ export function viewport(canvas, images) {
     }),
   )
   const beacon = surveyMarker()
-  scene.add(crew, canopy, wake, depot, beacon.root)
+  scene.add(crew.root, canopy, wake, beacon.root)
   let patch, patchBody
   let bay
   const platform = turntable()
@@ -101,6 +106,7 @@ export function viewport(canvas, images) {
   const smoke = padSteam()
   const ignition = new T.PointLight(0xff873d, 0, 17)
   scene.add(smoke, ignition)
+  const updateNearby = nearbyVessels(scene, localScale, discard)
   const aftermath = breakup(scene)
   const skyLight = new T.HemisphereLight(0xd7e9ff, 0x788db8, 1)
   const sun = new T.DirectionalLight(0xffefd6, 3)
@@ -152,6 +158,7 @@ export function viewport(canvas, images) {
     W,
     H,
     debris = [],
+    lastFlight,
     lastTime = 0
   // Keep even a distant vehicle easy to find against bright terrain.
   const reticle = new T.Group()
@@ -173,6 +180,7 @@ export function viewport(canvas, images) {
       if (ship) {
         if (
           s.f &&
+          s.f === lastFlight &&
           s.f.t - lastTime < 5 &&
           count === ship.count - 1 &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -232,6 +240,7 @@ export function viewport(canvas, images) {
       scene.add(ship.root)
       key = id
     }
+    lastFlight = s.f
     lastTime = s.f?.t ?? 0
     return ship
   }
@@ -290,35 +299,64 @@ export function viewport(canvas, images) {
     cam.maxTilt = 1.545 - follow
     const elevation = clamp(follow + cam.tilt, floor, 1.545)
     if (!overview) cam.tilt = elevation - follow
+    const distanceToDock = f?.b.id === 2 && f.orbit ? stationRange(f) : Infinity
+    const dockView = 1 - T.MathUtils.smoothstep(distanceToDock, 24, 80)
     const padView =
-      !build && (f?.b.id ?? s.site) === 2 && !f?.capsule && (!f || f.t < 60)
+      !build && (f?.b.id ?? s.site) === 2 && !f?.capsule && (!f || (f.t < 60 && !f.orbit))
         ? -1.34 * (1 - T.MathUtils.smoothstep(f?.t ?? 0, 4, 60))
         : 0
     cam.padView = padView
-    const azimuth = cam.azimuth + padView
-    camera.position.setFromSphericalCoords(range, Math.PI / 2 - elevation, azimuth)
+    // Open the viewing angle as the airlock recedes, keeping the gap in profile.
+    const berth = 1 - T.MathUtils.smoothstep(distanceToDock, 14, 18)
+    const azimuth = cam.azimuth + padView - dockView * (0.32 + 0.35 * berth)
+    camera.position.setFromSphericalCoords(range * (1 + 0.15 * dockView), Math.PI / 2 - elevation, azimuth)
+    // Each inner moon has one fixed outpost on its graded launch meridian.
+    const primary = f?.b ?? s.bodies[s.site]
+    const lunar = primary.id >= 6 && primary.id <= 8 && !build
+    const east = f ? surfaceAngle * f.b.R * localScale : 0,
+      south = f ? fixed.z * localScale : 0
+    const rangeToSite = Math.hypot(east, south)
+    const atBase = lunar && radar < 900 && rangeToSite < 310
+    if (base) base.visible = atBase
+    if (atBase) {
+      if (baseId !== primary.id) {
+        if (base) discard(base)
+        baseId = primary.id
+        base = outpost(descent(baseId - 6))
+        base.scale.setScalar(0.78)
+        scene.add(base)
+      }
+      base.position.set(-east, -deckHeight + 0.054, -south)
+    }
+    const surfaceHeight = (x, z) => {
+      const ground = groundLevel(
+        primary,
+        surfaceAngle + x / (localScale * longitudeScale),
+        latitude + z / (localScale * primary.R),
+      )
+      const pad = atBase && Math.hypot(x + east, z + south) < base.userData.padRadius * base.scale.x
+      return (pad ? 0.111 : lunar ? 0.013 : 0.115) - deckHeight + ground * localScale
+    }
     const targetSite = f?.eva && fieldTarget(f)
     beacon.root.visible = !!targetSite && !targetSite.collected
     if (beacon.root.visible) {
-      beacon.root.position.set(targetSite.x, 0.12 - deckHeight, targetSite.z)
+      beacon.root.position.set(targetSite.x, surfaceHeight(targetSite.x, targetSite.z), targetSite.z)
       beacon.diamond.rotation.y = f.t
       beacon.diamond.position.y = 1.45 + 0.12 * Math.sin(f.t * 3)
     }
-    crew.visible = !!f?.eva
+    crew.root.visible = !!f?.eva
     const aim = new T.Vector3()
-    if (crew.visible) {
+    const companion = updateNearby(s, m, ship.height)
+    if (companion) {
+      aim.copy(companion.offset).multiplyScalar(localScale / 2)
+      camera.position.add(aim)
+    }
+    if (crew.root.visible) {
       const { x, z, pace, heading } = f.walk
-      const ground = groundLevel(
-        f.b,
-        surfaceAngle + x / (localScale * longitudeScale),
-        latitude + z / (localScale * f.b.R),
-      )
-      crew.position.set(x, 0.115 - deckHeight + ground * localScale, z)
-      crew.rotation.y = heading || 0
-      for (const side of [-1, 1])
-        crew.getObjectByName('boot' + side).rotation.x = Math.sin(pace) * side * 0.41
-      const target = crew.position.clone().add(new T.Vector3(0, 0.97, 0))
-      camera.position.multiplyScalar(0.55).add(target)
+      crew.root.position.set(x, surfaceHeight(x, z), z)
+      crew.walk(pace, heading || 0, Math.min(1, (cam.ease ?? 1) * 1.6))
+      const target = crew.root.position.clone().add(new T.Vector3(0, 1.02, 0))
+      camera.position.multiplyScalar(0.42).add(target)
       aim.copy(target)
     }
     // A camera can be above the landing point but inside an uphill slope.
@@ -339,8 +377,28 @@ export function viewport(canvas, images) {
     }
     camera.lookAt(aim)
     camera.aspect = w / h
-    camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h)
+    camera.setViewOffset(
+      w,
+      h,
+      w / 2 - x + dockView * Math.min(w * 0.15, h * 0.152),
+      h / 2 - y - dockView * h * 0.052,
+      w,
+      h,
+    )
     camera.updateMatrixWorld()
+    if (companion) {
+      for (const [id, point] of [
+        ['ownTag', new T.Vector3()],
+        ['otherTag', companion.offset.clone().multiplyScalar(localScale)],
+      ]) {
+        const tag = document.getElementById(id)
+        if (!tag) continue
+        point.project(camera)
+        tag.style.left = (point.x + 1) * 50 + '%'
+        tag.style.top = (1 - point.y) * 50 + '%'
+        tag.hidden = point.z > 1
+      }
+    }
     reticle.visible = !!f && cam.zoom < 0.32
     if (reticle.visible) {
       reticle.quaternion.copy(camera.quaternion)
@@ -363,8 +421,13 @@ export function viewport(canvas, images) {
         u.expansion.value = f.b.H ? 1 - Math.exp(-6 * altitudeRatio) : 1
       }
     }
-    depot.visible = false
-    if (f?.b.id === 2 && f.orbit) {
+    if (depot) depot.group.visible = false
+    if (distanceToDock < 4000) {
+      if (!depot) {
+        depot = meridian(ports[0])
+        depot.group.scale.setScalar(0.45)
+        scene.add(depot.group)
+      }
       const p = station(f),
         dx = p.x - f.x,
         dy = p.y - f.y,
@@ -373,16 +436,13 @@ export function viewport(canvas, images) {
         dx * m.ex + dy * m.ey,
         dx * m.ux + dy * m.uy + dz * m.uz,
         -dx * m.nx - dy * m.ny - dz * m.nz,
-      )
-      const range = offset.length()
-      if (range < 4000) {
-        depot.visible = true
-        offset.normalize()
-        depot.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), offset)
-        depot.position
-          .copy(offset)
-          .multiplyScalar(ship.height * 0.5 + 2.78 + Math.max(0, range - 14) * localScale)
-      }
+      ).normalize()
+      const detached = Math.max(0, distanceToDock - 14)
+      depot.group.visible = true
+      depot.group.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), offset)
+      depot.group.position.copy(offset).multiplyScalar(ship.height * 0.5 + detached * localScale)
+      depot.lights.color.setHex(f.docked ? 0x64ffc8 : 0xff962e)
+      if (!f.docked && detached < 3) depot.lights.color.multiplyScalar(1 + 4 * Math.sin(f.t * 7) ** 2)
     }
     canopy.visible = !!f?.chute && !f.landed
     if (canopy.visible) {
@@ -397,13 +457,10 @@ export function viewport(canvas, images) {
       wake.position.set(0, 0.9, 0).applyQuaternion(wake.quaternion)
       wake.material.opacity = clamp(f.heatFlux / 280000, 0, 0.68) * (0.94 + 0.06 * Math.sin(f.t * 33))
     }
-    const east = f ? surfaceAngle * f.b.R * localScale : 0,
-      south = f ? fixed.z * localScale : 0
     port.site.position.set(-east, -deckHeight, -south)
     platform.position.copy(port.site.position)
     // Keep the pad beneath the rising vehicle until the orbital globe
     // has faded fully over the local surface. Cull it beyond the horizon.
-    const rangeToSite = Math.hypot(east, south)
     const local =
       upper < 1 && (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
     if (build && !bay) {
@@ -417,27 +474,27 @@ export function viewport(canvas, images) {
         bay.update(camera)
       }
     }
-    platform.visible = build || local
-    port.site.visible = !build && local
+    platform.visible = build || (local && !lunar)
+    port.site.visible = !build && local && !lunar
     port.island.visible = (f?.b.id ?? s.site) === 2
     const towerDir = Math.atan2(-8.2 - east, -3.1 - south)
     const inline = clamp((Math.cos(azimuth - towerDir) - 0.89) / 0.088)
     port.tower.material.opacity =
       (1 - upper) * (1 - inline * clamp((1.04 - elevation) / 0.24) * clamp((52 - alt) / 25))
     port.tower.visible = port.tower.material.opacity > 0.01
-    const rocky = f && hasTerrain(f.b) && !build && radar < 1300
+    const rocky = (f || lunar) && hasTerrain(primary) && !build && radar < 1300
     if (
       rocky &&
-      (patchBody !== f.b ||
+      (patchBody !== primary ||
         !patch ||
         (radar < 80 && !patch.userData.close) ||
-        Math.abs(surfaceAngle - patch.userData.lon) * f.b.R > 450 ||
-        Math.abs(latitude - patch.userData.lat) * f.b.R > 450)
+        Math.abs(surfaceAngle - patch.userData.lon) * primary.R > 450 ||
+        Math.abs(latitude - patch.userData.lat) * primary.R > 450)
     ) {
       if (patch) discard(patch)
-      patch = landscapePatch(f.b, { angle: surfaceAngle, latitude }, localScale)
+      patch = landscapePatch(primary, { angle: surfaceAngle, latitude }, localScale)
       patch.userData.close = radar < 80
-      patchBody = f.b
+      patchBody = primary
       scene.add(patch)
     }
     if (patch) {
@@ -446,13 +503,12 @@ export function viewport(canvas, images) {
         for (const o of patch.children) o.material.opacity = 1 - T.MathUtils.smoothstep(radar, 280, 1300)
         patch.position.set(
           (patch.userData.lon - surfaceAngle) * longitudeScale * localScale,
-          -deckHeight + (local ? -5 : 0.12),
-          (patch.userData.lat - latitude) * f.b.R * localScale,
+          -deckHeight + (lunar ? 0.013 : local ? -5 : 0.12),
+          (patch.userData.lat - latitude) * primary.R * localScale,
         )
       }
     }
 
-    const primary = f?.b ?? s.bodies[s.site]
     const heightAbove =
       deckHeight +
       camera.position.y +
@@ -487,6 +543,15 @@ export function viewport(canvas, images) {
       fill.intensity = 1.15
       rim.intensity = 3.4
       skyLight.intensity = 1.54
+    } else if (companion) {
+      fill.position.set(-4, 1, 3)
+      fill.intensity += 1.1
+      rim.intensity = 1.9
+      skyLight.intensity += 0.48
+    } else if (dockView) {
+      fill.position.set(-4, 1, 3)
+      fill.intensity += dockView * 1.3
+      rim.intensity = 1.7 * dockView
     } else if (local) {
       // Floodlights at Meridian keep night launches readable.
       fill.intensity = 1.45 + (1 - day) * 1.2

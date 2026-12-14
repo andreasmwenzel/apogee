@@ -120,14 +120,14 @@ export function outpost(f) {
     for (const dz of [-1, 1]) {
       const x = side * r,
         z = dz * 3
-      drum(1, 0.13, 0.26, 2, black, x, z)
-      drum(1.75, 0.16, 0.16, 0.93, mint, x, z, 8, true)
+      drum(0.77, 0.13, 0.26, 1.54, black, x, z)
+      drum(1.87, 0.155, 0.155, 0.68, mint, x, z, 8, true)
     }
   }
   box(0, 0.12, 0, 1.68, 0.02, 0.44, ivory)
   const rng = random(43)
   for (const side of [-1, 1]) {
-    const x = side * 24,
+    const x = side * 18,
       z = -20
     rod([x, -3, z], [x, 12, z], 0.17, alloy)
     for (const dz of [-1, 1]) rod([x + side, -3, z + 2 * dz], [x, 9, z], 0.11, black)
@@ -145,7 +145,9 @@ export function outpost(f) {
     }
     for (let i = 0; i < 9; i++) box(side * (12 + i * 3), -0.15, 1, 0.5, 1.2, 0.25, 0xffb34f, true)
   }
-  return build()
+  const root = build()
+  root.userData.padRadius = r
+  return root
 }
 
 const palettes = [
