@@ -72,7 +72,7 @@ try {
   const [one] = await records()
   assert.equal(one.mode, 'coast')
   await run('newCraft')
-  assert.equal(await page.locator('.socket').count(), 4)
+  assert.equal(await page.locator('.emptyBay').count(), 1)
   await run(...referenceStack, 'paint-2', 'pad', ...orbit, 'tracking')
   const [, two] = await records()
   assert.equal(two.mode, 'coast')

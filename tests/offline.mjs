@@ -67,7 +67,7 @@ try {
   await click('restart')
   await click('build')
   await click('defaults')
-  assert.equal(await p.locator('.socket').count(), 4)
+  assert.equal(await p.locator('.emptyBay').count(), 1)
   await click('undo')
   await click('pad')
   await click('map')

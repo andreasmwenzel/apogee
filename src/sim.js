@@ -1,3 +1,4 @@
+import { parallel } from './assembly.js'
 import { drift } from './kepler.js'
 import { spinOf, wind, relative, surfaceMotion } from './rotation.js'
 import { terrainAt } from './surface.js'
@@ -78,17 +79,17 @@ export function stats(stages) {
   }
   // The core can burn alongside the side boosters. Split the vacuum
   // budget wherever an engine runs dry and discard spent booster mass.
-  if (stages.length === 3 && !stages[0].airStart) dv = parallelBudget(stages, mass)
+  if (parallel(stages[0]) && !stages[0].airStart) dv = parallelBudget(stages, mass)
   const active = engines(stages)
   return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
 }
 function engines(s) {
-  return s.slice(0, s.length === 3 && !s[0].airStart ? 2 : 1).filter((e) => e.fuel > 0)
+  return s.slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1).filter((e) => e.fuel > 0)
 }
 function parallelBudget(stages, mass, requested = Infinity) {
   const stack = stages.map((s) => ({ ...s }))
   let total = 0
-  while (stack.length === 3 && stack[0].fuel > 1e-7 && requested > total) {
+  while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
     const active = engines(stack)
     const flow = active.map((s) => s.force / (G0 * s.isp))
     const rate = flow.reduce((a, b) => a + b)
@@ -291,13 +292,15 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
   const q = 0.5 * rho * flow.v * flow.v
   const hv = surfaceMotion(f, m)
   const alpha = wrap(f.pitch - Math.atan2(hv.vt * Math.cos(f.yaw) + hv.vn * Math.sin(f.yaw), m.vr))
-  const fins = f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0
+  const lateral = parallel(f.stages[0])
+  const core = f.stages[lateral ? 1 : 0] ?? {}
+  const fins = core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)
   if (f.auto && force) pilot(f, m, force, mass, dt)
   else {
     f.auto = false
     // Fin restoring moment and gimbal torque act about the instantaneous
     // transverse inertia of a slender stack. SAS damps angular velocity.
-    const length = f.stages.length > 1 ? 22 + parts.tank[f.config.tank].length * 2.9 : 10
+    const length = core.length ? 22 + core.length * 2.9 : 10
     const inertia = (mass * length ** 2) / 12
     const moment = force * f.throttle * length * 0.046 + mass * 38
     const restoring = Math.sin(alpha) * q * fins * length * 1.6
@@ -340,7 +343,7 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
   }
   // Transonic wave drag, cross-flow drag and lifting surfaces.
   const mach = flow.v / 336
-  const area = (f.stages.length === 3 ? 18 : 10) + (f.stages.at(-2)?.extraArea || 0)
+  const area = 10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0)
   const up = Math.cos(f.pitch),
     east = Math.sin(f.pitch) * Math.cos(f.yaw),
     north = Math.sin(f.pitch) * Math.sin(f.yaw)
@@ -491,7 +494,7 @@ export function planTransfer(f, target) {
 }
 export function spendDeltaV(f, dv) {
   if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
-  if (f.stages.length === 3 && !f.stages[0].airStart) {
+  if (parallel(f.stages[0]) && !f.stages[0].airStart) {
     dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
     if (dv > 1e-6) stage(f)
   }

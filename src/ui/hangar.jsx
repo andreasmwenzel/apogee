@@ -2,7 +2,8 @@
 import { useMemo } from 'preact/hooks'
 import { rehearse } from '../rehearsal.js'
 import { Progress } from './research.jsx'
-import { Mountain } from 'lucide'
+import { spine, partOf, hardware, problem, quickPoint, place } from '../assembly.js'
+import { Mountain, Plus, Copy } from 'lucide'
 import { flightModes } from '../coach.js'
 import {
   Wrench,
@@ -43,11 +44,11 @@ import { Conditions } from './light.jsx'
 import { orbitTarget } from '../sim.js'
 import { B, Icon, Row, num, Zoom, dist } from './components.jsx'
 import { globe } from '../worlds.js'
-import { parts, groups, paintNames, paints, available, complete, requiredSlots } from '../parts.js'
+import { parts, groups, paintNames, paints, available, complete } from '../parts.js'
 import { tier } from '../program.js'
 import { performanceAt } from '../session.js'
 import { StageList } from './flight.jsx'
-const labels = { pod: 'Command', upper: 'Upper stage', tank: 'Fuel tank', engine: 'Engine' }
+
 const symbols = {
   pod: Box,
   tank: Cylinder,
@@ -83,7 +84,7 @@ function Vehicle({ s, stats, build }) {
       {!stats ? (
         <div class="status draftStatus">
           <i />
-          {requiredSlots.filter((k) => s.config[k] != null).length} / 4 components
+          {problem(s.config)}
         </div>
       ) : (
         <>
@@ -338,6 +339,13 @@ function Stand({ s }) {
 const all = available()
 export function Assembly({ s }) {
   const stats = complete(s.config) ? performanceAt(s.config, s.bodies[s.site]) : null
+  const nodes = spine(s.config),
+    fitted = hardware(s.config)
+  const partCount = nodes.reduce(
+    (sum, n) => sum + 1 + n.sides.reduce((count, m) => count + m.copies * (m.engine == null ? 1 : 2), 0),
+    0,
+  )
+  let mountIndex = 0
   const list = s.search
     ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
     : [...parts[s.category]]
@@ -380,12 +388,14 @@ export function Assembly({ s }) {
           </div>
           <div class="inventory" key={s.category}>
             {list.map((p) => {
-              const on =
-                s.config[p.slot] === p.index && !(p.index === 0 && ['boost', 'fins'].includes(p.slot))
-              const alt =
-                stats && s.career && !on && p.slot !== 'utility' && p.tier <= tier(s)
-                  ? performanceAt({ ...s.config, [p.slot]: p.index }, s.bodies[s.site])
-                  : null
+              const on = fitted.includes(p)
+              const next =
+                stats &&
+                s.career &&
+                !on &&
+                p.tier <= tier(s) &&
+                place(s.config, p, quickPoint(s.config, p), s.symmetry)
+              const alt = next && complete(next) ? performanceAt(next, s.bodies[s.site]) : null
               const change = (n, d) => (n > 0 ? '+' : '') + n.toFixed(d)
               return (
                 <B
@@ -427,15 +437,53 @@ export function Assembly({ s }) {
         <Vehicle s={s} stats={stats} build />
         {stats && s.career && s.site === 2 && s.lab.level < 3 && <Stand s={s} />}
         {s.career && <Progress s={s} />}
-        <h3>Vehicle stack</h3>
+        <h3>Assembly · {partCount}</h3>
         <div class="stackParts">
-          {requiredSlots.map((k) => (
-            <div>
-              <B a={'category-' + k} i={symbols[k]} class={s.category === k ? 'selected' : ''}>
-                {parts[k][s.config[k]]?.name ?? labels[k]}
-              </B>
-              {s.config[k] != null && <B a={'detach-' + k} label={'Remove ' + labels[k]} i={X} size={14} />}
-            </div>
+          {nodes.map((n, i) => (
+            <>
+              <div>
+                <B data-source={String(i)} a={'category-' + n.slot} i={symbols[n.slot]}>
+                  <span>{partOf(n).name}</span>
+                  <Icon i={GripVertical} size={14} />
+                </B>
+                <B a={'discard-' + i} label={'Remove ' + partOf(n).name} i={X} size={14} />
+              </div>
+              {n.sides.map((m, j) => (
+                <>
+                  <div class="branch">
+                    <B data-source={i + '-' + j} a={'category-' + m.slot} i={symbols[m.slot]}>
+                      {m.copies > 1 ? m.copies + '× ' : ''}
+                      {partOf(m).name}
+                    </B>
+                    <B
+                      a={m.slot === 'utility' ? 'remove-' + mountIndex++ : 'discard-' + i + '-' + j}
+                      label={'Remove ' + partOf(m).name}
+                      i={X}
+                      size={14}
+                    />
+                  </div>
+                  {m.slot === 'tank' && (
+                    <div class="branch">
+                      <B
+                        data-source={m.engine != null ? i + '-' + j + '-engine' : undefined}
+                        a="category-engine"
+                        i={Flame}
+                      >
+                        {parts.engine[m.engine]?.name ?? 'Open engine mount'}
+                      </B>
+                      {m.engine != null && (
+                        <B
+                          a={'discard-' + i + '-' + j + '-engine'}
+                          label="Remove side engines"
+                          i={X}
+                          size={14}
+                        />
+                      )}
+                    </div>
+                  )}
+                </>
+              ))}
+            </>
           ))}
         </div>
         {stats && (
@@ -449,43 +497,27 @@ export function Assembly({ s }) {
             Explore Terra
           </B>
         )}
-        {s.config.mounts.length > 0 && (
-          <div class="attachments">
-            <h3>Surface mounts</h3>
-            {s.config.mounts.map((m, i) => (
-              <B a={'remove-' + i} label={'Remove ' + parts.utility[m.index].name}>
-                {parts.utility[m.index].name}
-                <Icon i={X} size={14} />
-              </B>
-            ))}
-          </div>
+      </div>
+      {!nodes.length && !s.dragPart && (
+        <div class="emptyBay">
+          <Icon i={Plus} size={28} />
+          <span>Drop a part to begin</span>
+        </div>
+      )}
+      <div class="buildTools group">
+        <B a="symmetry" label="Auto pairs propulsion and fins, single equipment · X" i={Copy} size={15}>
+          Symmetry {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
+        </B>
+        {nodes.length > 0 && (
+          <small>
+            {s.dragPart && s.dragSource
+              ? 'Drag to catalog to remove'
+              : stats
+                ? stats.stack.length + ' stage' + (stats.stack.length === 1 ? '' : 's')
+                : problem(s.config)}
+          </small>
         )}
       </div>
-      {s.config.mounts.length > 0 && (
-        <div class="mobileMounts group">
-          <B a="removeLast" label="Remove last surface mount" i={X}>
-            {s.config.mounts.length} mounted
-          </B>
-        </div>
-      )}
-      {!stats && !s.dragPart && (
-        <div class="emptyMounts">
-          {requiredSlots.map(
-            (k) =>
-              s.config[k] == null && (
-                <B
-                  a={'category-' + k}
-                  class={'socket ' + k + (s.category === k ? ' active' : '')}
-                  i={symbols[k]}
-                >
-                  <span>{labels[k]}</span>
-                  <b>+</b>
-                </B>
-              ),
-          )}
-        </div>
-      )}
-      {s.dragPart && <div class="buildHint">{s.dragPart.name}</div>}
       <div class="buildBottom">
         <div class="group">
           <B a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />
@@ -501,7 +533,7 @@ export function Assembly({ s }) {
               TWR <b>{num(stats.ratio, 2)}</b>
             </>
           ) : (
-            requiredSlots.filter((k) => s.config[k] != null).length + ' / 4'
+            partCount + (partCount === 1 ? ' part' : ' parts')
           )}
         </span>
         <B a="pad" i={Check} class="primary" disabled={!stats}>
@@ -509,7 +541,11 @@ export function Assembly({ s }) {
         </B>
       </div>
       <div id="mount-target" hidden></div>
-      <div id="part-ghost" hidden></div>
+      <div id="attachmentNodes" />
+      <div id="part-ghost" hidden>
+        {s.dragPart && <Mini part={s.dragPart} />}
+        <span />
+      </div>
     </>
   )
 }

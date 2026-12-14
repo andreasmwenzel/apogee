@@ -2,7 +2,8 @@
 import { flightModes } from '../coach.js'
 import { Check, Save, Play, TriangleAlert, Wrench, FolderOpen } from 'lucide'
 import { B, Icon, dist, num, time } from './components.jsx'
-import { parts, complete } from '../parts.js'
+import { spine, partOf } from '../assembly.js'
+import { complete } from '../parts.js'
 import { orbitTarget } from '../sim.js'
 import { performanceAt } from '../session.js'
 
@@ -73,11 +74,13 @@ export function FlightPlan({ s }) {
         <section>
           <h3>01 &nbsp; Propulsion</h3>
           <div class="equipment">
-            {parts.engine[c.engine].name} / {parts.tank[c.tank].name} / {parts.upper[c.upper].name}
+            {spine(c)
+              .map((n) => partOf(n).name)
+              .join(' / ')}
           </div>
-          <p>Core propellant</p>
+          <p>Main stack propellant</p>
           <Options name="fill" values={[50, 75, 100].map((n) => [n, n + '%'])} current={c.fill ?? 100} />
-          {c.boost > 0 && (
+          {p.stack[0].airStart !== undefined && (
             <>
               <p>Core ignition</p>
               <Options

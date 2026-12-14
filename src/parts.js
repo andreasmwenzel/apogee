@@ -1,3 +1,4 @@
+import { compile, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.js'
 // Index order is stable for existing v1 blueprints. IDs are used by unlock rules.
 export const groups = {
   pod: 'Command',
@@ -178,11 +179,12 @@ export const available = (tier = Infinity) =>
   Object.values(parts)
     .flat()
     .filter((p) => p.tier <= tier)
-export const requiredSlots = ['pod', 'upper', 'tank', 'engine']
+const legacySlots = ['pod', 'upper', 'tank', 'engine']
 export function emptyDesign() {
   return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint: 0, mounts: [] }
 }
-export const complete = (c) => !!c && requiredSlots.every((k) => Number.isInteger(c[k]) && parts[k][c[k]])
+export const complete = (c) =>
+  !!c && spine(c).every((n) => Number.isInteger(n.index) && parts[n.slot]?.[n.index]) && !problem(c)
 export function design(input = {}) {
   const c = { ...defaults }
   if ([50, 75].includes(input.fill)) c.fill = input.fill
@@ -192,7 +194,7 @@ export function design(input = {}) {
     if (Number.isInteger(input[slot]) && options[input[slot]]) c[slot] = input[slot]
   }
   // Old flight checkpoints omit some slots. Explicit nulls belong to unfinished drafts.
-  for (const slot of requiredSlots) if (input[slot] === null) c[slot] = null
+  for (const slot of legacySlots) if (input[slot] === null) c[slot] = null
   c.mounts = (Array.isArray(input.mounts) ? input.mounts : [])
     .filter(
       (m) =>
@@ -206,52 +208,13 @@ export function design(input = {}) {
     )
     .slice(0, 12)
     .map(({ index, angle, at }) => ({ index, angle, at }))
-  return c
+  return input.nodes ? compose(c, restoreNodes(input.nodes)) : c
 }
 export function install(config, part, point) {
-  if (part.slot === 'utility' && config.tank == null) return
-  if (part.slot !== 'utility') return { ...config, [part.slot]: part.index }
-  if (!point || config.mounts.length >= 12) return
-  const { angle, at } = point
-  if (
-    config.mounts.some(
-      (m) =>
-        Math.hypot(2 * Math.sin((m.angle - angle) / 2), (m.at - at) * parts.tank[config.tank].length) < 0.71,
-    )
-  )
-    return
-  return { ...config, mounts: [...config.mounts, { index: part.index, angle, at }] }
+  if (part.slot === 'utility') {
+    if (!point) return
+    return place(config, part, { ...point, host: spine(config).findLastIndex((n) => n.slot === 'tank') })
+  }
+  return place(config, part, quickPoint(config, part))
 }
-export function build(c) {
-  const pod = parts.pod[c.pod],
-    tank = parts.tank[c.tank],
-    engine = parts.engine[c.engine],
-    booster = parts.boost[c.boost],
-    fins = parts.fins[c.fins],
-    upper = parts.upper[c.upper ?? 0]
-  const kit = (c.mounts ?? []).map((m) => parts.utility[m.index])
-  const stack = [
-    {
-      name: 'Core stage',
-      dry: tank.dry + engine.dry + fins.dry + kit.reduce((n, p) => n + p.dry, 0),
-      fuel: tank.fuel,
-      force: engine.force,
-      isp: engine.isp,
-      radiators: kit.filter((p) => p.id === 'utility-radiator').length,
-      extraArea: kit.reduce((n, p) => n + p.area, 0),
-    },
-    { name: 'Orbital stage', dry: pod.dry + upper.dry, fuel: upper.fuel, force: upper.force, isp: upper.isp },
-  ]
-  if (c.boost)
-    stack.unshift({
-      name: 'Boosters',
-      airStart: !!c.airStart,
-      dry: booster.dry,
-      fuel: booster.fuel,
-      force: booster.force,
-      isp: booster.isp,
-    })
-  for (const s of stack) s.full = s.fuel
-  stack.at(-2).fuel *= (c.fill ?? 100) / 100
-  return stack
-}
+export const build = compile

@@ -1,3 +1,6 @@
+import { assembleAt, sockets, pickPart } from './attachment.js'
+import { spine, partOf, drop } from './assembly.js'
+import { parts } from './parts.js'
 import { chart, canvas, view, w, h } from './scene.js'
 import { available } from './parts.js'
 import { clamp } from './sim.js'
@@ -93,6 +96,13 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if ($('dialog').open || e.target.matches('input:not([type=range]),select,[contenteditable]') || e.altKey)
       return
     const k = e.key.toLowerCase()
+    if (partDrag) {
+      if (k === 'escape') {
+        skipClick = true
+        endDrag()
+      }
+      return
+    }
     if (k === ' ' && e.target.matches('button:focus-visible')) return
     if (e.metaKey || e.ctrlKey) {
       if (s.view === 'build' && k === 'z') {
@@ -109,15 +119,13 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
     if (k === 'h' && s.view === 'pad' && s.f && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && s.f && !e.repeat) return action('telemetry')
+    if (s.view === 'build' && k === 'x' && !e.repeat && !partDrag) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
       if (s.lightPanel) return action('lighting')
       if (s.conditions) return action('conditions')
-      if (partDrag) {
-        endDrag()
-        return
-      }
+
       if (s.count) action('cancel')
       else if (s.view === 'map') action('closeMap')
       else if (s.view !== 'pad') action('pad')
@@ -190,44 +198,94 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
   function movePart(p) {
-    const { part } = partDrag
-    if (!partDrag.moving) {
-      if (Math.hypot(p.x - partDrag.x, p.y - partDrag.y) < 6) return
-      partDrag.moving = true
+    const d = partDrag,
+      { part, source } = d
+    if (!d.moving) {
+      if (Math.hypot(p.x - d.x, p.y - d.y) < 6 || !s.bay) return
+      d.moving = true
+      d.targets = sockets(s, part, view, source)
+      s.dragSource = !!source
       s.dragPart = part
       paint()
+      const layer = $('#attachmentNodes')
+      for (const t of d.targets) {
+        const dot = document.createElement('i')
+        dot.style.left = t.x + 'px'
+        dot.style.top = t.y + 'px'
+        dot.title = t.label
+        dot.dataset.node = t.label
+        layer.append(dot)
+        t.dot = dot
+      }
     }
     const target = $('#mount-target'),
       ghost = $('#part-ghost')
     if (!target) return
-    const anchor = view?.anchor(part.slot) || { x: w / 2, y: h / 2 }
-    const hit = view?.pick(p.x, p.y)
-    const near = Math.hypot(p.x - anchor.x, p.y - anchor.y) < 44
-    const valid =
-      part.slot === 'utility'
-        ? hit?.slot === 'tank' || (!view && near)
-        : near || hit?.slot === part.slot || (['boost', 'fins'].includes(part.slot) && hit?.slot === 'tank')
-    partDrag.valid = valid
-    partDrag.hit = hit
-    const spot = part.slot === 'utility' && valid ? p : anchor
-    for (const [el, pt] of [
-      [target, spot],
-      [ghost, p],
-    ]) {
-      el.hidden = false
-      el.style.left = pt.x + 'px'
-      el.style.top = pt.y + 'px'
-      el.classList.toggle('valid', valid)
+    let best,
+      dist = Infinity
+    const box = $('.library').getBoundingClientRect()
+    const inside =
+      p.x >= box.left &&
+      p.x <= box.right &&
+      p.y + canvas.getBoundingClientRect().top >= box.top &&
+      p.y + canvas.getBoundingClientRect().top <= box.bottom
+    const overBay =
+      !inside &&
+      p.x > 0 &&
+      p.x < w &&
+      p.y > 0 &&
+      p.y < h &&
+      p.x < ($('.summary').getBoundingClientRect().left || w)
+    for (const t of d.targets) {
+      const delta = Math.hypot(t.x - p.x, t.y - p.y)
+      if (overBay && delta < dist && delta < t.r) {
+        dist = delta
+        best = t
+      }
     }
-    ghost.textContent = valid ? 'Release to install' : part.name
+    const surface = ['utility', 'boost', 'fins'].includes(part.slot)
+    if (overBay && surface) {
+      const hit = pickPart(s, p, view)
+      if (hit?.slot === 'tank' && hit.sideIndex == null) {
+        best = {
+          ...p,
+          point: { host: hit.node, angle: hit.angle, at: hit.at },
+          label: part.slot === 'utility' ? 'Surface' : 'Radial mount',
+        }
+      }
+    }
+    const remove = source && inside
+    const draft = remove
+      ? drop(s.config, source.i, source.j, source.engine)
+      : assembleAt(s.config, part, best?.point, s.symmetry, source)
+    d.hit = { draft }
+    d.valid = !!draft
+    if (!surface && d.last !== best) {
+      s.preview = draft
+      d.last = best
+      dirty()
+    }
+    for (const t of d.targets) t.dot.classList.toggle('snap', t === best && !!draft)
+    target.hidden = !best || !draft
+    ghost.hidden = false
+    target.style.left = (best?.x ?? p.x) + 'px'
+    target.style.top = (best?.y ?? p.y) + 'px'
+    target.classList.toggle('valid', !!draft)
+    ghost.style.left = Math.min(w - 164, p.x + 14) + 'px'
+    ghost.style.top = Math.min(h - 65, p.y + 14) + 'px'
+    ghost.classList.toggle('valid', !!draft)
+    ghost.querySelector('span').textContent = remove ? 'Remove ' + part.name : draft ? best.label : part.name
   }
   function endDrag() {
     partDrag = null
     s.dragPart = null
+    s.preview = null
     if ($('#mount-target')) {
       $('#mount-target').hidden = true
       $('#part-ghost').hidden = true
+      $('#attachmentNodes').replaceChildren()
       paint()
+      dirty()
     }
   }
   document.addEventListener('pointerdown', (e) => {
@@ -240,7 +298,22 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     }
     const p = point(e)
-    if (btn?.dataset.part) {
+    if (s.view === 'build' && e.button === 0 && !e.shiftKey && (btn?.dataset.source || e.target === canvas)) {
+      const hit = e.target === canvas ? pickPart(s, p, view) : null
+      const source = btn?.dataset.source?.split('-')
+      const i = source ? Number(source[0]) : hit?.node
+      const j = source?.[1] != null ? Number(source[1]) : hit?.sideIndex
+      const n = spine(s.config)[i]
+      if (n) {
+        const node = j == null ? n : n.sides[j]
+        const engine = !!(hit?.branchEngine || source?.[2])
+        const part = engine ? parts.engine[node.engine] : partOf(node)
+        ;(btn ?? canvas).setPointerCapture(e.pointerId)
+        partDrag = { ...p, part, source: { i, j, engine, part: node }, id: e.pointerId }
+        return
+      }
+    }
+    if (btn?.dataset.part && !btn.disabled) {
       btn.setPointerCapture(e.pointerId)
       partDrag = { ...p, part: list.find((v) => v.id === btn.dataset.part), id: e.pointerId }
       return
@@ -338,15 +411,13 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       const old = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       if (partDrag?.id === e.pointerId) {
-        const { part, moving, valid, hit } = partDrag
+        const { part, moving, valid, hit, source } = partDrag
         endDrag()
+        if (!moving && source && name === 'pointerup') action('category-' + part.slot)
         if (moving && name === 'pointerup') {
           skipClick = true
           if (valid) fit(part, hit)
-          else
-            notify(
-              part.slot === 'utility' ? 'Drop equipment on the tank skin.' : 'Drop on the highlighted mount.',
-            )
+          else if (!source) notify('No compatible attachment point')
         }
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.clean) return action('cinema')
@@ -368,9 +439,6 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
           }
           lastTap = id == null ? null : { id, time: now, x: old.x, y: old.y }
           if (id != null) action('select-' + id)
-        } else if (s.view === 'build') {
-          const hit = view?.pick(old.x, old.y)
-          if (hit?.slot) action('category-' + hit.slot)
         }
       }
     })

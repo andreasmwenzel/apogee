@@ -1,3 +1,4 @@
+import { spine, place, quickPoint, drop } from './assembly.js'
 import { tankLevels, canExchange, rendezvousPlans, separation } from './rendezvous.js'
 import { registry, replaySnapshot } from './registry.js'
 import { beginTest, surveyed, credit as creditScience, laboratory, unlock, research } from './career.js'
@@ -20,6 +21,7 @@ import './cockpit.css'
 import './observatory.css'
 import './simulator.css'
 import './launchpad.css'
+import './assembly.css'
 import { render as mount, h as element } from 'preact'
 import { Assembly, Pad } from './ui/hangar.jsx'
 import { FlightPlan } from './ui/plan.jsx'
@@ -29,7 +31,7 @@ import { Chart } from './ui/map.jsx'
 import { navball } from './ui/navball.js'
 import { missions, fleetMilestone, milestone, savedFlight, storeFlight, tier, unlocked } from './program.js'
 import { createSession } from './session.js'
-import { design, available, install, emptyDesign, complete, starter } from './parts.js'
+import { design, available, emptyDesign, complete, starter } from './parts.js'
 import { bindControls } from './controls.js'
 import {
   Users,
@@ -124,6 +126,7 @@ const s = {
 
   camera: { azimuth: 0, tilt: 0, zoom: 1 },
   category: 'pod',
+  symmetry: 1,
   search: '',
   past: [],
   future: [],
@@ -345,7 +348,7 @@ function guide() {
     `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
   <h3>Research</h3><p>Career starts with sounding rockets. The clipboard shows research goals and the hardware in each tier. A flight can return useful data even if it crashes. The vertical test in Flight plan uses full throttle and stages at burnout.</p>
   <h3>Terra</h3><p>Explore from the spaceport or a landed capsule. Use WASD, the arrows or the walk controls. The map shows your position in white, camp in amber and survey sites in green. Press E or use the field tool within 4 m. Board within 5 m of the capsule.</p>
-  <h3>Assembly</h3><p>Choose a category, then drag a part to its highlighted mount or click to install. Surface equipment attaches to the tank at the point you drop it. Drag the model to inspect its sides.</p>
+  <h3>Assembly</h3><p>Drag parts onto the glowing attachment points. Drop between sections to insert or over a matching part to swap. Tanks feed the engine directly below their stack. Side tanks have their own engine mounts. Press X to change symmetry. Drag empty space to rotate, or drag a fitted part to the catalog to remove it.</p>
   <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
   <h3>Flight control</h3><p>Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent. Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.</p>
   <h3>Reach orbit</h3><p>Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis) above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast to the top and burn horizontally until your periapsis also clears it.</p>
@@ -909,15 +912,9 @@ function edit(config) {
 function fit(part, point) {
   if (s.view !== 'build') return
   if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')
-  if (part.slot === 'utility' && s.config.tank == null) return notify('Surface mounts require a tank.')
-  if (part.slot === 'utility' && !point) {
-    const positions = [0.6, 0.36, 0.81, 0.16].flatMap((at) =>
-      [0, Math.PI, Math.PI / 4, -Math.PI / 4].map((angle) => ({ at, angle: angle + s.camera.azimuth })),
-    )
-    point = positions.find((p) => install(s.config, part, p))
-  }
-  const config = install(s.config, part, point)
-  if (!config) return notify('Choose a clear spot on the tank or remove a mount.')
+  const config =
+    point?.draft ?? place(s.config, part, point ?? quickPoint(s.config, part, s.camera.azimuth), s.symmetry)
+  if (!config) return notify('No compatible attachment point')
   edit(config)
   sound?.tone(420, 0.09)
   render()
@@ -1231,9 +1228,18 @@ function action(a) {
       s.search = ''
     }
     if (a.startsWith('fit-')) return fit(partList.find((p) => p.id === a.slice(4)))
-    if (a === 'removeLast') edit({ ...s.config, mounts: s.config.mounts.slice(0, -1) })
-    if (a.startsWith('remove-'))
-      edit({ ...s.config, mounts: s.config.mounts.filter((_, i) => i !== Number(a.slice(7))) })
+    if (a === 'symmetry') s.symmetry = s.symmetry === 1 ? 2 : s.symmetry === 2 ? 4 : 1
+    if (a.startsWith('discard-')) {
+      const [, i, j, e] = a.split('-')
+      edit(drop(s.config, +i, j == null ? null : +j, !!e))
+    }
+    if (a.startsWith('remove-') || a === 'removeLast') {
+      const entries = spine(s.config)
+        .flatMap((n, i) => n.sides.map((m, j) => ({ m, i, j })))
+        .filter((x) => x.m.slot === 'utility')
+      const target = a === 'removeLast' ? entries.at(-1) : entries[Number(a.slice(7))]
+      if (target) edit(drop(s.config, target.i, target.j))
+    }
     if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
     if (a === 'defaults') {
       edit(emptyDesign())
@@ -1243,8 +1249,12 @@ function action(a) {
     }
     if (a.startsWith('detach-')) {
       const slot = a.slice(7)
-      if (['pod', 'tank', 'engine', 'upper'].includes(slot))
-        edit({ ...s.config, [slot]: null, ...(slot === 'tank' ? { mounts: [] } : {}) })
+      edit(
+        drop(
+          s.config,
+          spine(s.config).findLastIndex((n) => n.slot === slot),
+        ),
+      )
     }
     if (a === 'undo' && s.past.length) {
       s.future.push(s.config)

@@ -12,7 +12,7 @@ export const routes = [
 function authority(f) {
   const stages = f.stages
   const mass = stages.reduce((sum, s) => sum + s.dry + s.fuel, 0)
-  const count = stages.length === 3 && !stages[0].airStart ? 2 : 1
+  const count = stages[0].airStart !== undefined && !stages[0].airStart ? 2 : 1
   let thrust = 0
   for (const stage of stages.slice(0, count)) if (stage.fuel > 0) thrust += stage.force
   return thrust / mass
@@ -67,7 +67,7 @@ export function ascent(config, level, job = {}) {
     return (
       !!s.f &&
       s.f.stages.length > 1 &&
-      (s.f.stages[0].fuel <= 0 || (phase === 'coast' && s.f.stages.length === 3))
+      (s.f.stages[0].fuel <= 0 || (phase === 'coast' && s.f.stages[0].airStart !== undefined))
     )
   }
   function aim(m) {

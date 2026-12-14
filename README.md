@@ -2,7 +2,11 @@
 
 ## Start a space program
 
-New pilots start in **Career** with an empty assembly bay and nine catalog entries. Choose a command module, upper stage, fuel tank and engine in any order. Fins, boosters and surface equipment are optional. **Clear vehicle** empties the stack and can be undone. **Blueprints** opens saved designs. Unfinished drafts persist across reloads. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
+New pilots start in **Career** with an empty assembly bay and nine catalog entries. Drag a part from the catalog into the bay to start a vehicle. Snap parts onto the ends or between sections, or drop onto a matching part to replace it. Drag a fitted part to another mount to move it or back to the catalog to remove it. Drag empty space to rotate the view.
+
+Build one central stack with a command module at the nose. Consecutive tanks share fuel with the engine below them. Each new tank and engine section adds a stage, fired from the bottom up. A self-contained upper stage is optional. Mount fins and equipment on individual tanks. The lowest stage can carry one set of boosters or side tanks with their own engines. Press **X** to cycle between Auto (paired side propulsion and fins, single equipment), two-way and four-way symmetry.
+
+**Clear vehicle** empties the stack and can be undone. **Blueprints** opens saved designs. Unfinished drafts persist across reloads. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
 
 **Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
 

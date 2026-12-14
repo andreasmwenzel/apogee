@@ -224,50 +224,6 @@ dialog[data-kind='program']:has(.researchLab) {
 .testStand span + span {
   text-align: right;
 }
-.emptyMounts {
-  position: absolute;
-  left: 52%;
-  top: 47%;
-  transform: translate(-50%, -50%);
-  height: 65%;
-  width: 176px;
-  pointer-events: none;
-}
-.emptyMounts .socket {
-  pointer-events: auto;
-  position: absolute;
-  width: 100%;
-  top: var(--mount);
-  transform: translateY(-50%);
-  gap: 10px;
-  background: #071729e8;
-  border: 1px dashed #aaccdf91;
-  padding: 12px 15px;
-  font-size: 14px;
-  box-shadow: 0 3px 18px #0615273d;
-}
-.socket b {
-  margin-left: auto;
-  font: 18px var(--mono);
-}
-.socket.pod {
-  --mount: 11%;
-}
-.socket.upper {
-  --mount: 33%;
-}
-.socket.tank {
-  --mount: 60%;
-}
-.socket.engine {
-  --mount: 96%;
-}
-.emptyMounts .socket.active,
-.emptyMounts .socket:hover {
-  background: #352a28ed;
-  border-color: #ffab68;
-  color: #ffbd88;
-}
 .stackParts > div {
   display: flex;
   align-items: center;
@@ -290,40 +246,8 @@ dialog[data-kind='program']:has(.researchLab) {
 .stackParts + .wide {
   margin-top: 14px;
 }
-@media (max-width: 999px) {
-  .emptyMounts {
-    left: 68%;
-  }
-}
 @media (max-width: 759px) {
-  .emptyMounts {
-    left: 50%;
-    top: 26%;
-    height: 34%;
-    width: 146px;
-  }
-  .emptyMounts .socket {
-    font-size: 12px;
-    padding: 5px 10px;
-    min-height: 30px;
-  }
-  .socket b {
-    font-size: 14px;
-  }
   .inventory .delta {
     display: none;
-  }
-}
-@media (max-height: 510px) and (max-width: 759px) {
-  .emptyMounts {
-    width: 280px;
-    height: 25%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-  }
-  .emptyMounts .socket {
-    position: static;
-    transform: none;
   }
 }

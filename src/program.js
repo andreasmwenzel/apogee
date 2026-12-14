@@ -1,5 +1,5 @@
 import { period } from './maneuvers.js'
-import { available } from './parts.js'
+import { hardware } from './assembly.js'
 
 export const missions = [
   ['First orbit', 'Reach stable orbit around Terra.', 20],
@@ -29,11 +29,7 @@ export function tier(s) {
   return s.career ? s.lab.level : Infinity
 }
 export function unlocked(config, level) {
-  return available().every(
-    (p) =>
-      p.tier <= level ||
-      (p.slot === 'utility' ? !config.mounts.some((m) => m.index === p.index) : config[p.slot] !== p.index),
-  )
+  return hardware(config).every((p) => p && p.tier <= level)
 }
 
 const key = 'apogee-flight-v1'

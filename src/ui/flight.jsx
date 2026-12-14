@@ -64,7 +64,7 @@ export function StageList({ stack }) {
   return (
     <div class="stack">
       {stack.map((st, i) => (
-        <div class={'stageRow ' + (i ? '' : 'current')} key={st.name}>
+        <div class={'stageRow ' + (i ? '' : 'current')} key={stack.length - i}>
           <span>{String(stack.length - i).padStart(2, '0')}</span>
           <div>
             <label id={i === 0 ? 'stageName' : null}>

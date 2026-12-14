@@ -1,3 +1,4 @@
+import { geometry, radial, partOf, parallel } from './assembly.js'
 import { paints, parts } from './parts.js'
 import { canExchange } from './rendezvous.js'
 import { drawField } from './field-art.js'
@@ -49,14 +50,12 @@ export function resize() {
 
 // Canvas profile for browsers that cannot create a WebGL 2 context.
 function fallback(s, x, y, height) {
-  const { f, config } = s
+  const { f } = s
+  const config = s.preview ?? s.config
   const paint = paints[config.paint]
-  const count = f?.capsule ? 0 : (f?.stages.length ?? (config.boost ? 3 : 2))
-  const core = count > 1 ? (parts.tank[config.tank]?.length ?? 3) + 2 : 0
-  const upper = count ? (parts.upper[config.upper]?.length ?? 1.35) + 0.6 : 0
-  const pod = (parts.pod[config.pod]?.length ?? 1) * 1.65 + 1.7
-  const length = core + upper + pod
-  const scale = height / (f ? 17 : length)
+  const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
+  const { height: length, rows, sideRank } = geometry(config, count)
+  const scale = height / length
   g.save()
   g.translate(x, y)
   g.rotate(f?.pitch || 0)
@@ -80,7 +79,7 @@ function fallback(s, x, y, height) {
     g.fillStyle = shade
     g.fill()
   }
-  function engine(cx, r) {
+  function engine(cx, r, side = false) {
     for (let i = 0; i < 6; i++) {
       const radius = r * (0.55 + i * 0.09)
       shell(
@@ -93,6 +92,8 @@ function fallback(s, x, y, height) {
       )
     }
     if (!f?.thrust) return
+    if (parallel(f.stages[0]) && (side ? !f.stages[0].fuel : f.stages[0].airStart || !f.stages[1].fuel))
+      return
     const y = length + 1 + f.throttle * 4
     const flame = g.createLinearGradient(0, length, 0, y)
     flame.addColorStop(0, '#ffffe8')
@@ -107,46 +108,62 @@ function fallback(s, x, y, height) {
     glow(cx, length, r * 2, '#ffb73dcc')
   }
   const ink = '#14213a'
-  if (count === 3) {
-    for (const side of [-1, 1]) {
-      const cx = side * 1.68
-      const start = pod + upper - 0.5
-      shell(cx, start - 1.5, start, 0.64, 0.08)
-      shell(cx, start, length - 0.9, 0.64)
-      shell(cx, start + 0.18, start + 0.52, 0.65, 0.65, paint)
-      shell(cx, length - 1.7, length - 0.9, 0.66, 0.66, ink)
-      shell(cx, start + 0.65, length - 2, 0.08, 0.08, ink)
-      engine(cx, 0.55)
+  for (const { n, p, base, top } of rows) {
+    const a = length - top,
+      b = length - base
+    if (n.slot === 'engine') {
+      if (base > 0) shell(0, a, b, 1.045, 1.045, '#384459')
+      else engine(0, p.r)
+      shell(0, a, a + 0.34, 1)
+    }
+    if (n.slot === 'upper') {
+      shell(0, a, b, 1)
+      shell(0, b - 0.56, b, 1, 1, ink)
+      for (let j = -2; j <= 2; j++) shell(j * 0.38, b - 0.99, b - 0.57, 0.13, 0.13, ink)
+      if (base === 0.81) engine(0, 0.73)
+    }
+    if (n.slot !== 'tank') continue
+    shell(0, a, b, 1)
+    shell(0, a + 0.1, a + 0.35, 1, 1, paint)
+    shell(0, b - 1.18, b, 1, 1, ink)
+    shell(0, b - 0.55, b - 0.32, 1, 1, paint)
+    g.fillStyle = ink
+    g.font = 'bold .38px sans-serif'
+    g.textAlign = 'center'
+    Array.from('APOGEE').forEach((letter, i) =>
+      g.fillText(letter, 0, a + 0.98 + i * Math.min(0.45, p.length / 6)),
+    )
+    for (const m of n.sides) {
+      if (radial(m) && count < sideRank) continue
+      for (let k = 0; k < m.copies; k++) {
+        const angle = m.angle + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
+        const pos = b - 1.23 - p.length * m.at
+        if (m.slot === 'utility') {
+          if (Math.cos(angle) > -0.15)
+            shell(Math.sin(angle) * 1.15, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
+        } else if (m.slot === 'fins') {
+          const r = partOf(m).width
+          shell(Math.sin(angle) * (1 + r / 2), pos - partOf(m).height + 0.95, pos + 0.95, r / 2, 0.04, paint)
+        } else if (Math.cos(angle) > -0.65) {
+          const cx = Math.sin(angle) * 1.85
+          const end = length - Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length)
+          const start =
+            end - (m.slot === 'tank' ? partOf(m).length : Math.max(1.2, p.length + partOf(m).offset)) - 1.6
+          shell(cx, start - 1.65, start, 0.7, 0.04, paint)
+          shell(cx, start, end - 0.78, 0.7)
+          shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
+          if (m.slot === 'boost' || m.engine != null) {
+            g.save()
+            g.translate(0, end - length)
+            engine(cx, 0.51, true)
+            g.restore()
+          }
+        }
+      }
     }
   }
-  if (core) {
-    const start = pod + upper
-    if (config.fins) {
-      const r = 1 + parts.fins[config.fins].width
-      shell(0, length - 3, length - 0.96, r, 0.88, paint)
-    }
-    if (config.tank != null) {
-      shell(0, start, length - 1, 1)
-      for (const t of [0.02, 0.06, 0.54, 0.92])
-        shell(0, start + core * t, start + core * t + 0.04, 1.01, 1.01, '#8997aa')
-      shell(0, length - 2.2, length - 1, 1.01, 1.01, ink)
-      shell(0, length - 2.5, length - 2.22, 1, 1, paint)
-      g.fillStyle = ink
-      g.font = 'bold .4px sans-serif'
-      g.textAlign = 'center'
-      Array.from('APOGEE').forEach((letter, i) => g.fillText(letter, 0, start + 1.48 + i * 0.45))
-      glow(0, start + 0.93, 0.2, paint + 'ff')
-    }
-    if (config.engine != null) engine(0, 0.78)
-  }
-  if (count && config.upper != null) {
-    const base = pod + upper
-    shell(0, pod, base - 0.44, 1)
-    shell(0, base - 0.46, base, 1, 1, ink)
-    shell(0, pod + 0.44, pod + 0.54, 1, 1, '#8595ae')
-    for (let j = -2; j <= 2; j++) shell(j * 0.38, base - 1, base - 0.45, 0.13, 0.13, ink)
-  }
-  if (config.pod != null) {
+  const pod = rows.find((r) => r.n.slot === 'pod')?.size
+  if (pod) {
     shell(0, 0, 0.72, 0.4, 0.045)
     shell(0, 0.68, 1, 0.56, 0.4, paint)
     shell(0, 1, pod - 0.26, 1, 0.56)
@@ -186,7 +203,7 @@ export function draw(s, time) {
   const f = s.f,
     b = f?.b || s.bodies[s.site],
     compact = w < 760
-  const ship = view?.model(s) ?? { height: 17 }
+  const ship = view?.model(s) ?? geometry(s.preview ?? s.config, f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
     const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
@@ -207,7 +224,8 @@ export function draw(s, time) {
       g.lineTo(w, i)
     }
     g.stroke()
-    const height = h * (compact ? 0.381 : 0.698) * s.camera.zoom
+    const height = h * (compact ? 0.345 : 0.67) * s.camera.zoom * Math.min(1, ship.height / 9)
+    if (!s.preview) s.bay = { x, y, unit: height / ship.height }
     g.strokeStyle = '#accdf151'
     g.setLineDash([6, 5])
     g.beginPath()
@@ -226,7 +244,7 @@ export function draw(s, time) {
   const flightSize = f ? ease(f.t / 1.6) : 0
   const baseH =
     Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
-  const shipH = (baseH * ship.height) / 17.3
+  const shipH = baseH * Math.min(1, ship.height / 17.3)
   const lifted = f ? ease(f.t / 1.6) : 0
   const padY =
     h * (compact ? 0.75 : 0.819) +
@@ -237,7 +255,7 @@ export function draw(s, time) {
     const cam = s.camera
     cam.ease = !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7)
     lastView = time
-    const framing = f?.landed ? 0.42 : f?.chute ? 0.145 : ship.count <= 1 ? 0.245 : null
+    const framing = f?.landed ? 0.42 : f?.chute ? 0.145 : ship.count <= 1 && ship.height < 8 ? 0.245 : null
     const height = framing ? Math.min(h * framing, w * 0.6) * scale : shipH * (1 - 0.285 * flying)
     const center =
       (h * (compact ? 0.47 : 0.46) - lifted * h * 0.036) * (1 - flying) +

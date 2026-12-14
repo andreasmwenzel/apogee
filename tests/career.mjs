@@ -38,24 +38,26 @@ try {
   const run = (...steps) => page.evaluate((args) => run(...args), steps)
   const lab = () => page.evaluate(() => JSON.parse(localStorage['apogee-v1']).lab)
   await run(2)
-  assert.equal(await page.locator('.socket').count(), 4)
+  assert.equal(await page.locator('.emptyBay').count(), 1)
   assert.equal(await page.locator('.installed').count(), 0)
   await run('pad')
   assert.ok((await page.locator('[data-do=launch]').count()) === 0)
   await page.keyboard.press('Space')
   await run('fit-pod-scout', 'category-upper', 'fit-upper-wisp')
   await page.reload()
-  assert.equal(await page.locator('.socket').count(), 2)
+  await run('build')
+  assert.equal(await page.locator('.stackParts > div').count(), 2)
   await run(
     'category-engine',
     'fit-engine-kite',
+    'category-tank',
+    'fit-tank-t-6',
     'category-fins',
     'fit-fins-swept',
     'category-tank',
-    'fit-tank-t-6',
   )
-  await run('detach-tank')
-  assert.equal(await page.locator('.socket').count(), 1)
+  await run('discard-2')
+  assert.equal(await page.locator('.stackParts > div').count(), 3)
   await run('undo')
   assert.equal(await page.locator('[data-do=fit-tank-t-12]').isDisabled(), true)
   assert.match(await page.locator('.testStand').innerText(), /22.1 km/)
@@ -103,7 +105,7 @@ try {
   await page.reload()
   assert.equal((await lab()).level, 3)
   await run('program', 'sandbox', 'close')
-  assert.equal(await page.locator('.socket').count(), 4)
+  assert.equal(await page.locator('.emptyBay').count(), 1)
   await run('program', 'career', 'close', 'category-tank')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(

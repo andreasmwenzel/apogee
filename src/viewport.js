@@ -1,3 +1,4 @@
+import { parallel } from './assembly.js'
 import { terraLandscape } from './terra-landscape.js'
 import { nearbyVessels } from './nearby.js'
 import { hangar } from './hangar.js'
@@ -176,8 +177,9 @@ export function viewport(canvas, images) {
   scene.add(reticle)
   const ray = new T.Raycaster()
   function model(s) {
-    const count = s.f?.capsule ? 0 : (s.f?.stages.length ?? (s.config.boost ? 3 : 2))
-    const id = JSON.stringify([s.config, count, !!s.f?.gear, s.f?.landed ? s.f.touchdown : null])
+    const count = s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
+    const config = s.view === 'build' && s.preview ? s.preview : s.config
+    const id = JSON.stringify([config, count, !!s.f?.gear, s.f?.landed ? s.f.touchdown : null])
     if (id !== key) {
       if (ship) {
         if (
@@ -188,32 +190,30 @@ export function viewport(canvas, images) {
           !matchMedia('(prefers-reduced-motion: reduce)').matches
         ) {
           const old = ship
-          for (const side of count === 2 ? [-1, 1] : [0]) {
+          const angles = new Set(
+            old.body.children
+              .filter((piece) => piece.userData.rank === old.count)
+              .map((piece) => piece.userData.side),
+          )
+          for (const angle of angles) {
+            const side = angle == null ? 0 : Math.sin(angle),
+              depth = angle == null ? 0 : Math.cos(angle)
             const group = new T.Group()
             group.quaternion.copy(old.root.quaternion)
             for (const piece of [...old.body.children]) {
-              const k = piece.userData.slot
-              if (
-                !k ||
-                k === 'upper' ||
-                k === 'pod' ||
-                (side &&
-                  (!['boost', 'fins'].includes(k) ||
-                    (piece.userData.side ?? Math.sign(piece.position.x)) !== side))
-              )
-                continue
+              if (piece.userData.rank !== old.count || piece.userData.side !== angle) continue
               piece.material = piece.material.clone()
               if (piece.material.map) piece.material.map = piece.material.map.clone()
               piece.position.y -= old.height / 2
               group.add(piece)
             }
-            debris.push({ group, side, t: s.f.t, q: group.quaternion.clone() })
+            debris.push({ group, side, depth, t: s.f.t, q: group.quaternion.clone() })
             scene.add(group)
           }
         }
         discard(ship.root)
       }
-      ship = { ...rocket(s.config, count), count }
+      ship = { ...rocket(config, count), count }
       if (s.f?.gear) {
         const f = s.f
         if (f.landed) {
@@ -423,10 +423,11 @@ export function viewport(canvas, images) {
     ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
     ignition.intensity = f?.thrust ? f.throttle * (95 + 7 * Math.sin(f.t * 42)) : 0
     for (const [i, flame] of ship.flames.entries()) {
-      const booster = ship.count === 3 && i >= ship.flames.length - 2
+      const booster = flame.userData.radial
       flame.visible =
         !!f?.thrust &&
-        (ship.count !== 3 || (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
+        (!parallel(f.stages[0]) ||
+          (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
       if (flame.visible) {
         const u = flame.material.uniforms
         u.clock.value = (f.t % 60) * 8 + i * 2
@@ -614,13 +615,13 @@ export function viewport(canvas, images) {
     field.position.copy(camera.position)
     field.visible = !build && (stars > 0 || nightSky > 0.01)
     field.material.opacity = 0.75 * Math.max(stars, nightSky)
-    debris = debris.filter(({ group, t, side, q }) => {
+    debris = debris.filter(({ group, t, side, depth, q }) => {
       const age = f ? f.t - t : 99
       if (age > 5 || age < 0) {
         discard(group)
         return false
       }
-      group.position.set(age * side * 2, -age * (2 + age * 1.8), 0).applyQuaternion(q)
+      group.position.set(age * side * 2, -age * (2 + age * 1.8), age * depth * 2).applyQuaternion(q)
       group.quaternion.copy(q)
       group.rotateZ(side * age * 0.19)
       group.rotateX(age * 0.15)
@@ -635,18 +636,17 @@ export function viewport(canvas, images) {
     const hit = ray.intersectObject(ship.body, true).find((h) => h.object.visible)
     if (!hit) return
     const local = ship.body.worldToLocal(hit.point)
+    const row = ship.layout.rows[hit.object.userData.node]
     return {
       ...hit.object.userData,
       angle: Math.atan2(local.x, local.z),
-      at: clamp((local.y - 2.43) / ship.tankHeight, 0.09, 0.91),
+      at: row?.n.slot === 'tank' ? clamp((local.y - row.base - 1.23) / row.p.length, 0.06, 0.94) : 0.5,
     }
   }
-  function anchor(slot) {
+  function project(...a) {
     if (!ship) return
-    const a = ship.anchors[slot === 'utility' ? 'tank' : slot]
-    if (!a) return
     const p = ship.body.localToWorld(new T.Vector3(...a)).project(camera)
     return { x: ((p.x + 1) * W) / 2, y: ((1 - p.y) * H) / 2 }
   }
-  return { model, render, pick, anchor, renderMap }
+  return { model, render, pick, project, renderMap }
 }

@@ -14,7 +14,13 @@ export function rehearse(bodies, site, config, vertical = false) {
     }
   const f = start(bodies, site, config, !vertical)
   const mark = (name) => result.steps.push({ name, t: f.t, alt: measure(f).alt, dv: stats(f.stages).dv })
-  mark(config.boost ? (config.airStart ? 'Ignite boosters' : 'Ignite core and boosters') : 'Ignite core')
+  mark(
+    f.stages[0].airStart !== undefined
+      ? config.airStart
+        ? 'Ignite boosters'
+        : 'Ignite core and boosters'
+      : 'Ignite ' + f.stages[0].name,
+  )
   if (vertical) {
     result.target = b.H
     result.vertical = true
@@ -40,10 +46,7 @@ export function rehearse(bodies, site, config, vertical = false) {
     step(f, 1 / 60)
     if (i % 60 === 0) result.samples.push(measure(f).alt)
     result.peakQ = Math.max(result.peakQ, f.q)
-    if (f.stages.length < n)
-      mark(
-        n === 3 ? (config.airStart ? 'Separate and ignite core' : 'Drop boosters') : 'Ignite orbital stage',
-      )
+    if (f.stages.length < n) mark('Ignite ' + f.stages[0].name)
     if (f.phase !== old && ['Gravity turn', 'Coast to apoapsis', 'Circularizing'].includes(f.phase))
       mark(f.phase)
   }
