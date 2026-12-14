@@ -1,5 +1,24 @@
 # Extending Apogee
 
+See the [contributor map](AGENTS.md) for a feature-to-file index and focused test commands.
+
+## From input to flight
+
+1. [Controls](src/app/controls.js) translate keys, touches and `data-do` clicks into actions. [The entry point](src/app.js) routes actions, creates controllers and mounts the current Preact screen.
+2. [Workshop edits](src/app/workshop.js) change a draft. Launch sends the draft and pilot choice to [the flight session](src/flight/session.js), which validates the design and research tier.
+3. [The frame loop](src/app/frame.js) converts elapsed time into fixed simulation ticks. [Flight events](src/app/flight-events.js) update research, records, audio and notifications. A replacement session gets a new subscription.
+4. The UI reads `s`, the current browser state. Its flight, bodies, countdown, pause and warp getters follow `runtime.session`. Controllers that survive a ship switch should read the current flight at the time of the action. `runtime` also keeps transient resources such as audio and frame timing outside the profile.
+5. [The scene](src/render/scene.js) selects the map, assembly or flight view. [The vehicle layer](src/render/vehicle-layer.js) owns mesh replacement, stage debris and hit testing. [The map camera](src/map/camera.js) passes a projection to [map drawing](src/map/draw.js) and retains the returned hit targets for the next interaction.
+
+### What gets saved
+
+| Data | Owner | When to use it |
+| --- | --- | --- |
+| Career and sandbox drafts, blueprints, lab, preferences | [Profile](src/app/profile.js) | Persist program-wide progress and the design on the workbench. While flying a borrowed craft, `runtime.workshop` preserves the previous vehicle and its world settings. |
+| One manual checkpoint | [Program](src/progress/program.js) | Save or restore from Mission control. |
+| Live craft and recorded mission events | [Registry](src/fleet/registry.js) | Continue a vessel or start a new flight from a recorded event. |
+| Other pilots' published orbits | [Room client](src/fleet/client.js) and [relay](server/fleet.js) | Display remote traffic while connected. The local pilot cannot board a remote ship. |
+
 ## Fleet and time
 
 [The registry](src/fleet/registry.js) owns one record per flight under `apogee-vessel-v1-<id>`. A flight has a session snapshot, the world time at which it was saved and a chronological event log. Resuming an event allocates a new flight ID. Taking control of an existing ship preserves its ID. The browser stores records separately so the frame loop only writes changed vessels at save time.
@@ -42,7 +61,7 @@ Treat `state` as read-only. Submit changes with `dispatch({ type, value })`. It 
 
 ## Solar geometry and time
 
-[ephemeris.js](src/world/ephemeris.js) accumulates parent-relative positions at the requested time. The initial offset is a shared phase angle in radians for planets around Sol. A checkpoint without an offset retains the old zero phase. The standalone app starts in morning light. A prelaunch map samples a separate preview time. An active flight always uses mission seconds, including while paused and at high warp.
+[The system definition](src/world/system.js) creates the bodies and their parent relationships. [Ephemeris](src/world/ephemeris.js) accumulates parent-relative positions at the requested time. The initial offset is a shared phase angle in radians for planets around Sol. A checkpoint without an offset retains the old zero phase. The standalone app starts in morning light. A prelaunch map samples a separate preview time. An active flight always uses mission seconds, including while paused and at high warp.
 
 The simulation uses the inertial orbital plane with north along negative Z. The launch site starts on positive Y. [planet-light.js](src/render/planet-light.js) converts inertial coordinates to the same tilted rotating frame used by the instruments. Flight rays pass through an east, up, south basis first. The map, nearby worlds in the flight sky and the curved horizon use the same surface shader. On the map, future ground points undo the extra rotation between now and arrival. A local projection clips the back of the globe.
 
@@ -60,19 +79,25 @@ A `node` command creates or edits one plan in a stable coasting orbit. Its optio
 
 The session emits countdown, cancelled, launch, staged, orbit, encounter, transfer, landed, sample, liftoff, docked, refueled and ended events. [program.js](src/progress/program.js) maps flight events to objectives and stores a versioned checkpoint. The app awards each milestone once. Each event includes the tick, simulation time and current body ID. The notice event is for player-facing messages. Use typed events for mission rules. Store objective progress separately from the physics snapshot and retain the unsubscribe function.
 
-[parts.js](src/vehicle/parts.js) owns part IDs, tier metadata, physical properties, installation rules and blueprint conversion. `available(tier)` filters the catalog. The sandbox calls it without a limit. Preserve existing array order for saved designs, or migrate the stored indices when changing it. Career uses tier checks in the catalog, on installation, when restoring a craft and at launch. A new part family also needs geometry in [rocket.js](src/render/rocket.js) and mounting behavior in [controls.js](src/app/controls.js).
+## Vehicle assembly
+
+[The catalog](src/vehicle/catalog.js) defines hardware properties, stable IDs and research levels. Preserve array order for old saves. [Parts](src/vehicle/parts.js) converts stored blueprints and creates empty designs. Use `emptyDesign()` for a new vehicle. `design()` without arguments produces the legacy reference vehicle used in simulation tests.
+
+[Assembly](src/vehicle/assembly.js) stores axial nodes from nose to tail. Side groups belong to their host tank. `compose()` derives the legacy scalar fields. `problem()` explains why a draft cannot fly. `compile()` groups tanks with the engine below and reverses the result into ignition order. [Propulsion](src/flight/propulsion.js) computes active engines, fuel use and stage separation. A radial stage can fire alongside the core.
+
+For a new attachment type, update [sockets and movement](src/vehicle/attachment.js) and [assembly validation](src/vehicle/assembly.js) together. The model, hit tests and software fallback share `geometry()`. Check both [WebGL meshes](src/render/rocket.js) and [Canvas drawing](src/render/scene.js).
 
 [rehearsal.js](src/vehicle/rehearsal.js) runs a separate assisted vehicle at 60 Hz for up to ten simulated minutes. It uses the same propulsion, pilot and staging functions as flight. Rehearsals share the ephemeris but emit no session events. Optional blueprint fields `fill`, `airStart` and `target` specify core fill percentage, delayed ignition and the target apoapsis multiplier. The vacuum delta-v budget integrates each set of concurrently firing engines until one runs dry.
 
 ## Views
 
-Preact renders the hangar, instruments, flight controls and world inspector in [src/ui](src/ui). Three.js renders persistent meshes, the camera, orbital globes and detached stages in [viewport.js](src/render/viewport.js). [spaceport.js](src/render/spaceport.js) batches static launch-site geometry. [horizon.js](src/render/horizon.js) samples the sky using the view direction. Below Terra’s horizon the shader intersects each camera ray with a sphere and samples the coast in launch-site coordinates. Local geometry, camera height and the sphere radius use a common scene scale. Orbital albedo, atmospheric haze and the local shore share one ray-sphere intersection. [surface.js](src/world/surface.js) supplies the rotating terrain height to radar, collision, camera clearance and the mesh in [hardware.js](src/render/hardware.js). Terra’s procedural shore uses a spherical collision surface. The vehicle, deck, shadows, plumes and panorama share the same camera. Surface drops use a raycast transformed to tank-local coordinates. [map.js](src/map/map.js) computes world positions, projects orbital paths and handles the map camera independently of physics. [scene.js](src/render/scene.js) composes the layers.
+Preact renders the hangar, instruments, flight controls and world inspector in [src/ui](src/ui). Three.js renders persistent meshes, the camera, orbital globes and detached stages in [viewport.js](src/render/viewport.js). [spaceport.js](src/render/spaceport.js) batches static launch-site geometry. [horizon.js](src/render/horizon.js) samples the sky using the view direction. Below Terra’s horizon the shader intersects each camera ray with a sphere and samples the coast in launch-site coordinates. Local geometry, camera height and the sphere radius use a common scene scale. Orbital albedo, atmospheric haze and the local shore share one ray-sphere intersection. [surface.js](src/world/surface.js) supplies the rotating terrain height to radar, collision, camera clearance and the mesh in [hardware.js](src/render/hardware.js). Terra’s procedural shore uses a spherical collision surface. The vehicle, deck, shadows, plumes and panorama share the same camera. Surface drops use a raycast transformed to tank-local coordinates. [The map](src/map/camera.js) handles camera movement and selection independently of physics. [Its drawing pass](src/map/draw.js) projects orbital paths and labels. [scene.js](src/render/scene.js) composes the layers.
 
 ## Shared orbits
 
 [The relay](server/fleet.js) handles WebSocket upgrades at `/fleet` on the same host as the game. The Vite plugins and [production server](server/start.js) use the same handler. A room and planet scale identify a group of up to 32 sockets. Each connection owns one server assigned callsign and one optional orbit. Empty rooms disappear. A server restart clears all rooms.
 
-[The client](src/fleet/fleet.js) publishes a body ID, position in meters, velocity in meters per second and clock rate twice per second during a stable coast. A pause sends a zero rate. Thrust or loss of the orbit sends JSON `null`. The server rejects invalid scales, nonfinite numbers, unbound orbits and paths that reach the atmosphere or leave the body's sphere of influence. It trusts the client to simulate the flight. Room codes provide grouping without authentication.
+[The client](src/fleet/client.js) publishes a body ID, position in meters, velocity in meters per second and clock rate twice per second during a stable coast. A pause sends a zero rate. Thrust or loss of the orbit sends JSON `null`. The server rejects invalid scales, nonfinite numbers, unbound orbits and paths that reach the atmosphere or leave the body's sphere of influence. It trusts the client to simulate the flight. Room codes provide grouping without authentication.
 
 The receiver propagates the last state with [coast](src/flight/maneuvers.js) for up to one second at the sender's rate. Each viewer places the resulting orbit around the parent in their own system. Network latency and independent clocks limit position accuracy. [In sync](src/progress/program.js) compares periods relative to the shorter one, independent of the ships' positions. Peer states never enter saves or collision physics.
 

@@ -166,6 +166,8 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 ## Development
 
+See the [contributor map](AGENTS.md) for feature locations, control flow and focused test suites.
+
 Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
 
 - `npm run dev` starts Vite with the multiplayer relay.
