@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { complete as assembled } from '../parts.js'
+import { complete as assembled } from '../vehicle/parts.js'
 import {
   ArrowRight,
   ArrowUpRight,

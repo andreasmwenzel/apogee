@@ -25,16 +25,16 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
-import { timeToAngle } from '../maneuvers.js'
+import { timeToAngle } from '../flight/maneuvers.js'
 import { OrbitPanel, SunStatus } from './light.jsx'
-import { canExchange, separation } from '../rendezvous.js'
-import { canDock, range } from '../docking.js'
+import { canExchange, separation } from '../fleet/rendezvous.js'
+import { canDock, range } from '../flight/docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
-import { manualCue, pitchGuide } from '../coach.js'
-import '../coach.css'
-import { relative, surfaceMotion } from '../rotation.js'
-import { terrainAt } from '../surface.js'
-import { measure, rad, stats, orbitTarget } from '../sim.js'
+import { manualCue, pitchGuide } from '../flight/coach.js'
+import '../styles/coach.css'
+import { relative, surfaceMotion } from '../flight/rotation.js'
+import { terrainAt } from '../world/surface.js'
+import { measure, rad, stats, orbitTarget } from '../flight/sim.js'
 import { periapsis, B, Icon, Row, num, dist, time, Zoom } from './components.jsx'
 const frozen = (f) => f.landed || f.docked
 export function Clock({ s }) {

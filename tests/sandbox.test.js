@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTraffic } from '../src/sandbox.js'
-import { defaults, start, system, measure } from '../src/sim.js'
-import { station } from '../src/docking.js'
-import { positions } from '../src/ephemeris.js'
-import { mapCamera } from '../src/map.js'
+import { createTraffic } from '../src/map/sandbox.js'
+import { defaults, start, system, measure } from '../src/flight/sim.js'
+import { station } from '../src/flight/docking.js'
+import { positions } from '../src/world/ephemeris.js'
+import { mapCamera } from '../src/map/map.js'
 
 const close = (a, b, epsilon = 1e-4) => assert.ok(Math.abs(a - b) < epsilon, a + ' differs from ' + b)
 test('traffic stays bound to its parent and closes over one period on every scale', () => {

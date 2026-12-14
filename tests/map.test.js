@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { system, start, defaults, position } from '../src/sim.js'
-import { mapCamera } from '../src/map.js'
+import { system, start, defaults, position } from '../src/flight/sim.js'
+import { mapCamera } from '../src/map/map.js'
 
 function setup() {
   const bodies = system(),
@@ -115,7 +115,7 @@ test('zoom stays outside the globe at close range', () => {
   assert.ok(map.span * 3.6 > s.bodies[2].R)
 })
 
-import { positions } from '../src/ephemeris.js'
+import { positions } from '../src/world/ephemeris.js'
 function frameNodes(map, s) {
   const op = () => {}
   const ctx = new Proxy(

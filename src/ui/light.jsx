@@ -15,10 +15,10 @@ import {
   Focus,
 } from 'lucide'
 import { B, Icon, num, time } from './components.jsx'
-import { terraFlux, coordinates, epochs, spinPeriod, sunlight, mapTime, launchSite } from '../ephemeris.js'
-import { period, canPlan } from '../maneuvers.js'
-import { forecast } from '../forecast.js'
-import { rad } from '../sim.js'
+import { terraFlux, coordinates, epochs, spinPeriod, sunlight, mapTime, launchSite } from '../world/ephemeris.js'
+import { period, canPlan } from '../flight/maneuvers.js'
+import { forecast } from '../world/forecast.js'
+import { rad } from '../flight/sim.js'
 
 const times = [
   ['dawn', 'Morning', Sunrise],

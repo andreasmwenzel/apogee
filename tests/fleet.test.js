@@ -1,12 +1,12 @@
-import { missions, fleetMilestone } from '../src/program.js'
-import { period } from '../src/maneuvers.js'
+import { missions, fleetMilestone } from '../src/progress/program.js'
+import { period } from '../src/flight/maneuvers.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { on, once } from 'node:events'
 import WebSocket from 'ws'
 import { serveFleet } from '../server/fleet.js'
-import { system } from '../src/sim.js'
+import { system } from '../src/flight/sim.js'
 
 const terra = system()[2]
 const orbit = [2, 0, 690000, 0, Math.sqrt(terra.mu / 690000), 0, 0, 25]

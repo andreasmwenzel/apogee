@@ -1,8 +1,8 @@
 /** @jsxImportSource preact */
 import { useState } from 'preact/hooks'
 import { Scan, Diamond, Minus, Plus, Trash2, X, FastForward, CircleStop } from 'lucide'
-import { sequence, period } from '../maneuvers.js'
-import { stableOrbit, stats, rad } from '../sim.js'
+import { sequence, period } from '../flight/maneuvers.js'
+import { stableOrbit, stats, rad } from '../flight/sim.js'
 import { periapsis, B, Icon, dist, num, time } from './components.jsx'
 
 function ComponentInput({ axis, label, node, edit }) {

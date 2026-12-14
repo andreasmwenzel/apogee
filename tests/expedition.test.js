@@ -1,12 +1,12 @@
-import { epochs } from '../src/ephemeris.js'
+import { epochs } from '../src/world/ephemeris.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession } from '../src/session.js'
-import { stats, measure, system, step, start, defaults } from '../src/sim.js'
-import { range } from '../src/docking.js'
-import { relative, fixedPosition } from '../src/rotation.js'
-import { terrainAt } from '../src/surface.js'
-import { loads } from '../src/loads.js'
+import { createSession } from '../src/flight/session.js'
+import { stats, measure, system, step, start, defaults } from '../src/flight/sim.js'
+import { range } from '../src/flight/docking.js'
+import { relative, fixedPosition } from '../src/flight/rotation.js'
+import { terrainAt } from '../src/world/surface.js'
+import { loads } from '../src/flight/loads.js'
 function send(s, type, value) {
   assert.ok(s.dispatch({ type, value }), type + ' rejected at ' + s.state.f?.phase)
 }

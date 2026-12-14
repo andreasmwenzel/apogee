@@ -1,5 +1,5 @@
 import { WebSocketServer } from 'ws'
-import { measure, stableOrbit, system } from '../src/sim.js'
+import { measure, stableOrbit, system } from '../src/flight/sim.js'
 
 const systems = new Map([0.65, 1, 1.25, 'full'].map((scale) => [String(scale), system(scale)]))
 const prefixes = ['Atlas', 'Nova', 'Lyra', 'Vega', 'Juno', 'Orion', 'Luna', 'Astra']

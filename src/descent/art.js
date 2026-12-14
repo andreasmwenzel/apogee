@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random } from '../worlds.js'
+import { random } from '../render/worlds.js'
 
 const ivory = 0xe9e8da,
   black = 0x1c2634,

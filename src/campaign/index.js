@@ -1,4 +1,4 @@
-import { complete } from '../parts.js'
+import { complete } from '../vehicle/parts.js'
 import { render, h } from 'preact'
 import { createBackdrop } from '../orbit-art/index.js'
 import { mount as launch } from '../ascent/index.js'

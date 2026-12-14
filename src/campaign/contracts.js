@@ -1,4 +1,4 @@
-import { parts } from '../parts.js'
+import { parts } from '../vehicle/parts.js'
 
 export const cargo = ['Standard', 'Express', 'Research']
 export function contract(index, mode, clears, config) {

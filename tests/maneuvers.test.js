@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession } from '../src/session.js'
-import { measure, stats, start } from '../src/sim.js'
-import { design } from '../src/parts.js'
-import { predict, period, cost } from '../src/maneuvers.js'
+import { createSession } from '../src/flight/session.js'
+import { measure, stats, start } from '../src/flight/sim.js'
+import { design } from '../src/vehicle/parts.js'
+import { predict, period, cost } from '../src/flight/maneuvers.js'
 
 function setup() {
   const session = createSession()

@@ -1,11 +1,11 @@
 /** @jsxImportSource preact */
-import { flightModes } from '../coach.js'
+import { flightModes } from '../flight/coach.js'
 import { Check, Save, Play, TriangleAlert, Wrench, FolderOpen } from 'lucide'
 import { B, Icon, dist, num, time } from './components.jsx'
-import { spine, partOf } from '../assembly.js'
-import { complete } from '../parts.js'
-import { orbitTarget } from '../sim.js'
-import { performanceAt } from '../session.js'
+import { spine, partOf } from '../vehicle/assembly.js'
+import { complete } from '../vehicle/parts.js'
+import { orbitTarget } from '../flight/sim.js'
+import { performanceAt } from '../flight/session.js'
 
 function Options({ name, values, current }) {
   return (

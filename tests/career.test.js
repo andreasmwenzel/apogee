@@ -1,12 +1,12 @@
-import { design, starter } from '../src/parts.js'
+import { design, starter } from '../src/vehicle/parts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { beginTest, credit, laboratory, unlock, research, surveyed, ranks, projects } from '../src/career.js'
-import { system, start } from '../src/sim.js'
-import { rehearse } from '../src/rehearsal.js'
-import { unlocked } from '../src/program.js'
-import { createSession } from '../src/session.js'
-import { terraSites } from '../src/terra.js'
+import { beginTest, credit, laboratory, unlock, research, surveyed, ranks, projects } from '../src/progress/career.js'
+import { system, start } from '../src/flight/sim.js'
+import { rehearse } from '../src/vehicle/rehearsal.js'
+import { unlocked } from '../src/progress/program.js'
+import { createSession } from '../src/flight/session.js'
+import { terraSites } from '../src/world/terra.js'
 
 function careerDesign(level) {
   if (level <= 1) return design(starter)

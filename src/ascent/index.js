@@ -1,7 +1,7 @@
 import { ascent } from './flight.js'
-import { draw, resize } from '../scene.js'
-import { createSound } from '../sound.js'
-import { clamp } from '../sim.js'
+import { draw, resize } from '../render/scene.js'
+import { createSound } from '../app/sound.js'
+import { clamp } from '../flight/sim.js'
 import './style.css'
 
 let audio

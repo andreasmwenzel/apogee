@@ -1,5 +1,5 @@
 import { firmament } from './horizon.js'
-import { terra } from '../worlds.js'
+import { terra } from '../render/worlds.js'
 
 // Side elevation for browsers without WebGL. Cache the detailed paintwork
 // separately from the sky so the craft still drifts in the foreground.

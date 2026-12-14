@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { system, measure, start, step, defaults, tau } from '../src/sim.js'
+import { system, measure, start, step, defaults, tau } from '../src/flight/sim.js'
 import {
   epochs,
   positions,
@@ -10,9 +10,9 @@ import {
   coordinates,
   obscuration,
   spinPeriod,
-} from '../src/ephemeris.js'
-import { wind } from '../src/rotation.js'
-import { createSession } from '../src/session.js'
+} from '../src/world/ephemeris.js'
+import { wind } from '../src/flight/rotation.js'
+import { createSession } from '../src/flight/session.js'
 const close = (a, b, tolerance = 1e-8) => assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
 test('axial tilt and the direction of spin agree with pad velocity and fixed longitude', () => {
   for (const b of system(1, true).slice(1)) {
@@ -76,10 +76,10 @@ test('unpowered elliptical coast closes after 10 periods within a centimetre', (
   assert.ok(miss < 0.01, 'Miss distance ' + miss + ' m')
 })
 
-import { forecast } from '../src/forecast.js'
-import { geographicMatrix, inertialBasis } from '../src/planet-light.js'
+import { forecast } from '../src/world/forecast.js'
+import { geographicMatrix, inertialBasis } from '../src/render/planet-light.js'
 import { Vector3 } from 'three'
-import { shadowCaster } from '../src/ephemeris.js'
+import { shadowCaster } from '../src/world/ephemeris.js'
 
 test('flight nadir, map longitude and geographic coordinates identify the same terrain', () => {
   const f = start(system('full', true), 2, defaults)

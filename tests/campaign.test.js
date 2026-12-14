@@ -1,11 +1,11 @@
-import { design } from '../src/parts.js'
+import { design } from '../src/vehicle/parts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { logResult, records, reserve, medal } from '../src/campaign/record.js'
 import { handoff } from '../src/campaign/handoff.js'
-import { createSession } from '../src/session.js'
-import { range } from '../src/docking.js'
-import { fieldTarget } from '../src/survey.js'
+import { createSession } from '../src/flight/session.js'
+import { range } from '../src/flight/docking.js'
+import { fieldTarget } from '../src/world/survey.js'
 import { contract } from '../src/campaign/contracts.js'
 
 test('a better intercept carries extra propellant to its landing and nowhere else', () => {

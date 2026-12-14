@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ascent } from '../src/ascent/flight.js'
-import { createSession } from '../src/session.js'
-import { measure } from '../src/sim.js'
+import { createSession } from '../src/flight/session.js'
+import { measure } from '../src/flight/sim.js'
 
 function run(level, act) {
   const game = ascent({}, level)

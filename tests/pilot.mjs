@@ -1,4 +1,4 @@
-import { design } from '../src/parts.js'
+import { design } from '../src/vehicle/parts.js'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import sirv from 'sirv'

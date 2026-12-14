@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rehearse } from '../src/rehearsal.js'
-import { system, start, defaults, stats, spendDeltaV, build } from '../src/sim.js'
+import { rehearse } from '../src/vehicle/rehearsal.js'
+import { system, start, defaults, stats, spendDeltaV, build } from '../src/flight/sim.js'
 
 test('rehearsal reaches the selected orbit on an independent vehicle', () => {
   const bodies = system(1, true)

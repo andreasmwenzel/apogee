@@ -1,9 +1,9 @@
 /** @jsxImportSource preact */
 import { useState } from 'preact/hooks'
 import { Boxes, ChevronRight, Compass, MapPin, Orbit, Plus, Radar, Rocket, RotateCcw, X } from 'lucide'
-import { canPlan } from '../maneuvers.js'
-import { canExchange } from '../rendezvous.js'
-import { measure, stats, system } from '../sim.js'
+import { canPlan } from '../flight/maneuvers.js'
+import { canExchange } from '../fleet/rendezvous.js'
+import { measure, stats, system } from '../flight/sim.js'
 import { B, Icon, dist, num, periapsis, time } from './components.jsx'
 import { planetImage } from './hangar.jsx'
 import './tracking.css'

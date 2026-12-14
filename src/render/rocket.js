@@ -1,0 +1,364 @@
+import { geometry, partOf, radial } from '../vehicle/assembly.js'
+import * as T from 'three'
+import { exhaust } from './exhaust.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { parts, paints } from '../vehicle/parts.js'
+export { paints } from '../vehicle/parts.js'
+const black = '#172238',
+  steel = '#576780',
+  white = '#f3f4ef',
+  grey = '#bac4d1',
+  silver = '#8694a7'
+const tau = Math.PI * 2
+
+function decal(paint, booster) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1024
+  const g = canvas.getContext('2d')
+  g.fillStyle = white
+  g.fillRect(0, 0, 1024, 1024)
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = '#8190a044'
+    g.fillRect(i * 64, 0, 1.6, 1024)
+    for (let j of [11, 1012, 364, 370, 750]) {
+      g.fillStyle = '#71849a72'
+      g.fillRect(0, j, 1024, 1.5)
+      g.fillStyle = steel
+      g.fillRect(i * 64 + 5, j + 5, 2, 2)
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = i * 128 + 5
+    g.fillStyle = '#718199'
+    g.fillRect(x, 798, 15, 5)
+    g.fillStyle = paint
+    g.fillRect(x, 809, 14, 6)
+    for (let j = 0; j < 6; j++) {
+      g.fillStyle = grey
+      g.fillRect(x, 819 + j * 4, 18, 2)
+    }
+  }
+  for (let x of [0, 512, 1024]) {
+    g.save()
+    g.translate(x, 0)
+    if (booster) {
+      g.fillStyle = black
+      g.fillRect(-14, 0, 28, 140)
+      g.fillStyle = paint
+      g.fillRect(-14, 148, 28, 14)
+      g.fillStyle = steel
+      g.fillRect(-12, 726, 24, 70)
+    } else {
+      g.fillStyle = white
+      g.fillRect(-50, 38, 100, 650)
+      g.fillStyle = paint
+      g.beginPath()
+      g.arc(0, 133, 54, 0, tau)
+      g.fill()
+      g.fillStyle = white
+      g.beginPath()
+      g.moveTo(16, 89)
+      g.lineTo(28, 170)
+      g.lineTo(0, 142)
+      g.lineTo(-40, 158)
+      g.fill()
+      g.fillStyle = black
+      g.font = 'bold 75px sans-serif'
+      g.textAlign = 'center'
+      for (let i = 0; i < 6; i++) g.fillText('APOGEE'[i], 0, 291 + i * 76)
+      g.fillRect(-32, 770, 64, 5)
+    }
+    g.restore()
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
+}
+export function rocket(config, count) {
+  const paint = paints[config.paint],
+    body = new T.Group()
+  // Empty slots reserve the attachment location only. No hardware is fitted.
+  const layout = geometry(config, count)
+  let meta = {}
+  const up = new T.Vector3(0, 1, 0)
+  const nozzles = []
+  let tankSkin, boosterSkin
+  let slot = 'engine'
+  const materials = new Map()
+  function part(geometry, color, x, y, z = 0) {
+    if (!materials.has(color))
+      materials.set(
+        color,
+        new T.MeshPhongMaterial({
+          color: color.isTexture ? 0xffffff : color,
+          map: color.isTexture ? color : null,
+          shininess: color === black ? 44 : 18,
+          specular: color === black ? 0x394559 : 0x232323,
+        }),
+      )
+    const obj = new T.Mesh(geometry, materials.get(color))
+    obj.position.set(x, y, z)
+    obj.userData = { ...meta, slot }
+    body.add(obj)
+    return obj
+  }
+  function tube(x, y, r, h, color, top = r) {
+    return part(new T.CylinderGeometry(top, r, h, 80), color, x, y + h / 2)
+  }
+  function box(x, y, z, w, h, d, col) {
+    return part(new T.BoxGeometry(w, h, d), col, x, y, z)
+  }
+  function strip(x, y, r, h, color, n = 48) {
+    for (let i = 0; i < n; i++) {
+      const a = (i * tau) / n
+      box(x + Math.sin(a) * r, y + h / 2, Math.cos(a) * r, 0.026, h, 0.026, color).rotation.y = a
+    }
+  }
+  function engine(x, y, r) {
+    tube(x, y, r, 0.87 * r, black, 0.49 * r)
+    for (let i = 0; i < 6; i++)
+      tube(x, y + i * 0.116 * r, r * (1.03 - i * 0.065), 0.035 * r, i === 0 ? grey : steel)
+    tube(x, y + 0.76 * r, 0.59 * r, 0.2 * r, silver)
+    tube(x, y + 0.96 * r, 0.71 * r, 0.19 * r, black)
+  }
+  function fin(x, y, r, dir, fins) {
+    const previous = slot
+    slot = 'fins'
+    const size = fins.width
+    const shape = new T.Shape()
+    shape.moveTo(0, 0)
+    shape.lineTo(size, -0.2)
+    shape.lineTo(size, 0.56)
+    shape.lineTo(0, fins.height)
+    shape.closePath()
+    const geo = new T.ExtrudeGeometry(shape, {
+      depth: 0.095,
+      bevelThickness: 0.025,
+      bevelSize: 0.02,
+      bevelSegments: 1,
+    })
+    const f = part(geo, paint, x + dir * (r - 0.06), y, -0.05)
+    f.scale.x = dir
+    box(x + dir * (r + size - 0.06), y + 0.2, 0, 0.055, 0.78, 0.15, black)
+    slot = previous
+  }
+  function equipment(mount, y) {
+    slot = 'utility'
+    const { shape } = parts.utility[mount.index],
+      base = body.children.length
+    box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
+    box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
+    if (shape === 'solar' || shape === 'grid') {
+      box(0, 0, 0.63, 0.12, 0.14, 1, steel)
+      box(0, 0, 1.94, 1.4, 0.08, 2.38, shape === 'solar' ? '#244699' : silver)
+      for (let k = 0; k < 8; k++) box(0, 0, 0.8 + k * 0.32, 1.42, 0.106, 0.02, grey)
+      box(0, 0, 1.94, 0.03, 0.1, 2.38, white)
+    } else if (shape === 'dish') {
+      part(new T.CylinderGeometry(0.52, 0.1, 0.34, 32), white, 0, 0, 0.37).rotation.x = Math.PI / 2
+      box(0, 0, 0.68, 0.055, 0.055, 0.46, black)
+      part(new T.SphereGeometry(0.1), paint, 0, 0, 0.9)
+    } else if (shape === 'lamp' || shape === 'lens') {
+      part(new T.CylinderGeometry(0.21, 0.195, 0.25, 20), black, 0, 0, 0.33).rotation.x = Math.PI / 2
+      part(new T.SphereGeometry(0.16), shape === 'lamp' ? paint : '#2094db', 0, 0, 0.43)
+    } else if (shape === 'rod') {
+      box(0, 0.57, 0.3, 0.046, 1.62, 0.046, silver)
+      part(new T.SphereGeometry(0.09), paint, 0, 1.38, 0.3)
+    } else {
+      box(0, 0, 0.29, 0.59, shape === 'bay' ? 0.91 : 0.56, 0.42, shape === 'bay' ? '#cb8c30' : grey)
+      for (const k of [-1, 1]) box(0, k * 0.17, 0.51, 0.59, 0.05, 0.055, black)
+    }
+    for (const mesh of body.children.slice(base)) {
+      mesh.position.z += 1.04
+      mesh.position.y += y
+      mesh.position.applyAxisAngle(new T.Vector3(0, 1, 0), mount.angle)
+      mesh.rotateOnWorldAxis(new T.Vector3(0, 1, 0), mount.angle)
+      mesh.userData.mount = meta.sideIndex
+    }
+  }
+  function sidePart(row, m, angle) {
+    const start = body.children.length
+    const a = partOf(m),
+      y = row.base + 1.23 + row.p.length * m.at
+    slot = m.slot
+    if (slot === 'fins') {
+      const paired = row.n.sides.some(radial) && count >= layout.sideRank
+      fin(0, y - 0.94, paired ? 2.46 : 1.04, 1, a)
+    } else {
+      const r = m.slot === 'tank' ? 0.74 : a.r,
+        x = 1.12 + r
+      const base = Math.max(0.06, row.base - 1.2 + (m.at - 0.5) * row.p.length)
+      const bh = m.slot === 'tank' ? a.length : Math.max(1.2, row.p.length + a.offset)
+      const nozzle = m.slot === 'tank' ? parts.engine[m.engine]?.r * 0.78 : r * 0.8
+      if (nozzle) {
+        meta.branchEngine = m.slot === 'tank'
+        engine(x, base, nozzle)
+        meta.branchEngine = false
+        nozzles.push([x * Math.sin(angle), base, x * Math.cos(angle), nozzle, true])
+      }
+      tube(x, base + 0.69, r * 0.73, 0.31, steel, r)
+      tube(x, base + 1, r, 0.56, black)
+      strip(x, base + 1, r, 0.5, steel, 20)
+      tube(x, base + 1.56, r, bh, (boosterSkin ??= decal(paint, true)))
+      tube(x, base + 1.69, r + 0.01, 0.22, paint)
+      tube(x, base + bh + 1.56, r, 0.2, black)
+      tube(x, base + bh + 1.76, r, 0.6, white, r * 0.82)
+      tube(x, base + bh + 2.36, r * 0.82, 0.9, paint, 0.045)
+      for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
+    }
+    for (const mesh of body.children.slice(start)) {
+      mesh.position.applyAxisAngle(up, angle - Math.PI / 2)
+      mesh.rotateOnWorldAxis(up, angle - Math.PI / 2)
+    }
+  }
+  if (count === 0) tube(0, 0, 1.12, 0.2, black, 1.06)
+  for (const row of layout.rows) {
+    const { n, p, base } = row
+    slot = n.slot
+    let y = base
+    meta = { node: row.i, rank: row.rank }
+
+    if (slot === 'engine' && row !== layout.rows.at(-1)) {
+      tube(0, y, 1.045, 1.2, black)
+      strip(0, y + 0.15, 1.05, 0.87, steel, 48)
+      tube(0, y + 0.06, 1.06, 0.1, paint)
+    } else if (slot === 'engine') {
+      const enginePart = p
+      const { r, bells } = enginePart
+      for (let i = 0; i < bells; i++) {
+        const angle = (tau * i) / bells,
+          x = bells === 1 ? 0 : Math.sin(angle) * 0.65,
+          z = bells === 1 ? 0 : Math.cos(angle) * 0.65
+        const first = body.children.length
+        engine(x, y, r)
+        for (const m of body.children.slice(first)) m.position.z = z
+        if (row === layout.rows.at(-1)) nozzles.push([x, y, z, r])
+      }
+
+      tube(0, y + r, 0.78, 1.2 - r, steel, 1.03)
+    } else if (slot === 'tank') {
+      tube(0, y, 1.052, 0.32, black)
+      tube(0, y + 0.32, 1.06, 0.15, paint)
+      tube(0, y + 0.47, 1.04, 0.76, black)
+      strip(0, y + 0.47, 1.043, 0.75, steel, 60)
+      tube(0, y + 1.23, 1.04, p.length, (tankSkin ??= decal(paint, false)))
+      for (const dir of [-1, 1]) box(0.92 * dir, y + 1.23 + p.length / 2, 0.49, 0.085, p.length, 0.094, grey)
+      y += 1.23 + p.length
+      tube(0, y, 1.055, 0.11, grey)
+      tube(0, y + 0.11, 1.04, 0.22, paint)
+      tube(0, y + 0.33, 1.05, 0.2, black)
+      tube(0, y + 0.53, 1.06, 0.09, silver)
+      for (const [sideIndex, m] of n.sides.entries()) {
+        if (radial(m) && count < layout.sideRank) continue
+        meta = { node: row.i, sideIndex, rank: radial(m) ? layout.sideRank : row.rank }
+        for (let k = 0; k < m.copies; k++) {
+          const angle = m.angle + (k * tau) / m.copies
+          if (radial(m)) meta.side = angle
+          if (m.slot === 'utility') equipment({ ...m, angle }, base + 1.23 + p.length * m.at)
+          else sidePart(row, m, angle)
+        }
+      }
+    } else if (slot === 'upper') {
+      const upper = p
+      if (row === layout.rows.at(-1)) {
+        engine(0, 0, 0.73)
+        nozzles.push([0, 0, 0, 0.73])
+      }
+      tube(0, y, 1.057, 0.18, black)
+      tube(0, y + 0.18, 1.046, upper.length, white)
+      for (let i = 0; i < 12; i++) {
+        const a = (tau * i) / 12
+        if (i % 2 === 0)
+          part(new T.CylinderGeometry(1.05, 1.05, 0.64, 10, 1, true, a - 0.26, 0.52), black, 0, y + 0.53)
+        box(
+          Math.sin(a) * 1.05,
+          y + upper.length * 0.86,
+          Math.cos(a) * 1.05,
+          0.13,
+          0.1,
+          0.024,
+          steel,
+        ).rotation.y = a
+      }
+      tube(0, y + upper.length * 0.7, 1.05, 0.025, silver)
+      tube(0, y + upper.length + 0.18, 1.066, 0.09, silver)
+      y += upper.length + 0.27
+    } else {
+      const pod = p
+      if ([1, 3, 6].includes(config.pod)) {
+        tube(0, y, 1.05, 1.45 * pod.length, white)
+        tube(0, y + pod.length, 1.06, 0.32, paint)
+        part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45)
+        y += 1.45 * pod.length + 1.05
+      } else {
+        const h = pod.length
+        tube(0, y, 1.06, 0.28, black)
+        tube(0, y + 0.28, 1.04, 1.13 * h, white, 0.89)
+        tube(0, y + 0.28 + 1.13 * h, 0.89, 0.54 * h, black, 0.75)
+        for (let i = -1; i <= 1; i++) {
+          const a = i * 0.58
+          part(
+            new T.CylinderGeometry(0.785, 0.88, 0.36 * h, 14, 1, true, a - 0.21, 0.42),
+            i === 1 ? '#7197b8' : '#294568',
+            0,
+            y + 0.28 + 1.4 * h,
+          )
+        }
+        y += 0.28 + 1.67 * h
+        tube(0, y, 0.757, 0.87, white, 0.43)
+        tube(0, y + 0.87, 0.43, 0.24, paint, 0.3)
+        tube(0, y + 1.11, 0.31, 0.17, black, 0.25)
+        tube(0, y + 1.28, 0.25, 0.44, white, 0.04)
+        y += 1.72
+      }
+    }
+  }
+  const y = layout.height
+  // Combine fixed geometry while retaining the raycast slot and separation side.
+  const batches = new Map()
+  for (const piece of body.children) {
+    const slot = piece.userData.slot
+    if (slot === 'utility' || slot === 'fins' || !piece.geometry.index) continue
+    const k = [
+      slot,
+      piece.userData.node,
+      piece.userData.sideIndex,
+      piece.userData.branchEngine,
+      piece.userData.side,
+      piece.material.id,
+    ].join(':')
+    if (!batches.has(k)) batches.set(k, [])
+    batches.get(k).push(piece)
+  }
+  for (const batch of batches.values()) {
+    if (batch.length < 2) continue
+    const geometry = mergeGeometries(
+      batch.map((piece) => {
+        piece.updateMatrix()
+        return piece.geometry.applyMatrix4(piece.matrix)
+      }),
+    )
+    const grouped = new T.Mesh(geometry, batch[0].material)
+    grouped.userData = batch[0].userData
+    for (const piece of batch) {
+      piece.removeFromParent()
+      piece.geometry.dispose()
+    }
+    body.add(grouped)
+  }
+
+  const root = new T.Group()
+  const heightOffset = y / 2
+  const flames = []
+  for (const [x, y, z, r, radial] of nozzles) {
+    const plume = exhaust(r)
+    plume.position.set(x, y - heightOffset, z)
+    plume.visible = false
+    plume.userData.radial = radial
+    root.add(plume)
+    flames.push(plume)
+  }
+  body.position.y = -heightOffset
+  root.add(body)
+  return { root, body, height: y, flames, layout }
+}

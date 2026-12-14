@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession } from '../src/session.js'
-import { replaySnapshot, registry, vesselMode } from '../src/registry.js'
-import { measure, start, stats } from '../src/sim.js'
-import { design } from '../src/parts.js'
-import { coast } from '../src/maneuvers.js'
-import { pump, rendezvousPlans, separation, tankLevels } from '../src/rendezvous.js'
+import { createSession } from '../src/flight/session.js'
+import { replaySnapshot, registry, vesselMode } from '../src/fleet/registry.js'
+import { measure, start, stats } from '../src/flight/sim.js'
+import { design } from '../src/vehicle/parts.js'
+import { coast } from '../src/flight/maneuvers.js'
+import { pump, rendezvousPlans, separation, tankLevels } from '../src/fleet/rendezvous.js'
 
 function orbit() {
   const session = createSession()
