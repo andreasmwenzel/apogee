@@ -26,7 +26,7 @@ export function milestone(event, f) {
   if (event.type === 'landed' && f.b.id === 2 && f.samples.includes(6)) return 3
 }
 export function tier(s) {
-  return s.career ? s.research : 4
+  return s.career ? s.lab.level : Infinity
 }
 export function unlocked(config, level) {
   return available().every(

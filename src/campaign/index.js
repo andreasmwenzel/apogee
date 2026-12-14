@@ -1,3 +1,4 @@
+import { design } from '../parts.js'
 import { render, h } from 'preact'
 import { createBackdrop } from '../orbit-art/index.js'
 import { mount as launch } from '../ascent/index.js'
@@ -13,7 +14,9 @@ import './deck.css'
 const key = 'apogee-expeditions-v1'
 const legs = [launch, dock, land]
 
-export function campaign(s, host) {
+export function campaign(player, host) {
+  // The academy supplies an orbital trainer until the workshop supports one.
+  let s = player
   const shell = document.querySelector('#expedition')
   const canvas = shell.querySelector('canvas')
   const menu = shell.querySelector('#deck')
@@ -42,6 +45,13 @@ export function campaign(s, host) {
     render(h(Deck, { log, state, s, dispatch }), menu)
   }
   function open() {
+    s =
+      player.career && player.lab.level < 4
+        ? Object.assign(Object.create(player), {
+            config: design({ paint: player.config.paint }),
+            name: 'Kestrel · Trainer',
+          })
+        : player
     shell.hidden = false
     document.body.classList.add('expedition')
     main.inert = true

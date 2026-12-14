@@ -277,6 +277,7 @@ export function draw(s, time) {
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
   }
+  if (f?.landed && b.id === 2) return drawField(g, f, w, h)
   if (f?.landed && b.id !== 2) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)

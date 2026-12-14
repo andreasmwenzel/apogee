@@ -183,7 +183,7 @@ export function registry(storage, onFailure = () => {}) {
       active.history.push({
         t: source.t,
         body: source.b.id,
-        text: 'Flight resumed',
+        text: source.fieldTrip ? 'Field survey started' : 'Flight resumed',
         checkpoint: session.snapshot(),
       })
     entries.set(id, active)

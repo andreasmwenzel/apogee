@@ -1,0 +1,226 @@
+dialog[data-kind='program']:has(.researchLab) {
+  width: min(670px, 95vw);
+  padding: clamp(14px, 3vw, 28px);
+  background: linear-gradient(145deg, #10263e, #071222 62%);
+}
+.researchLab {
+  margin: 16px 0 10px;
+}
+.labHead,
+.labNext,
+.labSection,
+.testResults span,
+.programLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.labHead > span,
+.labNext span,
+.programLink span {
+  display: grid;
+  gap: 4px;
+}
+.labHead strong {
+  font-size: clamp(15px, 2vw, 22px);
+  font-weight: 550;
+}
+.labHead > span:last-child,
+.labTrack .known,
+.testResults b {
+  color: #83efcc;
+}
+.labHead small,
+.labNext small:first-child,
+.programLink small {
+  font: 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.labTrack {
+  display: flex;
+  gap: 4px;
+  margin: 17px 0;
+}
+.labTrack button {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 4px;
+  font: 13px var(--mono);
+  background: #8dafff10;
+  color: #97a7c0;
+  border: 1px solid transparent;
+}
+.labTrack button:last-child {
+  flex: 1.65;
+}
+.labTrack [aria-pressed='true'] {
+  border-color: #ffab6c;
+  color: #ffc091;
+  background: #fa95431c;
+}
+.labSection h3 {
+  margin: 0;
+}
+.labSection small,
+.labParts,
+.labNext small {
+  color: #acc0d8;
+  font-size: 13px;
+}
+.labParts {
+  line-height: 1.55;
+  margin: 8px 0;
+}
+.labParts b {
+  color: #fff;
+  margin-right: 8px;
+}
+.labNext,
+.testResults {
+  padding: 13px 15px;
+  border-radius: 9px;
+  background: #071322aa;
+  border: 1px solid #aecff72e;
+  margin-top: 12px;
+}
+.labNext .primary {
+  min-width: 98px;
+}
+.labNext strong {
+  font-size: 17px;
+}
+.labNext small:first-child,
+.programLink small {
+  color: #ffb170;
+}
+.testResults {
+  font-size: 14px;
+}
+.testResults span + span {
+  margin-top: 6px;
+}
+.programLink {
+  background: #07192bd9;
+  border: 1px solid #c4dfff3b;
+  border-radius: 9px;
+  text-align: left;
+  white-space: normal;
+  padding: 12px;
+  font-size: 14px;
+}
+.programLink span {
+  flex: 1;
+}
+.programLink svg:first-child {
+  color: #ffb170;
+}
+.padCareer {
+  position: absolute;
+  bottom: calc(4.7% + 96px);
+  left: var(--rail);
+  display: grid;
+  gap: 8px;
+  width: clamp(235px, 22vw, 315px);
+}
+.padCareer .fieldLink {
+  justify-self: start;
+  background: #071932bd;
+  padding: 9px 14px;
+  font-size: 14px;
+  border: 1px solid #d7eaff38;
+}
+.summary .programLink {
+  width: 100%;
+  margin-top: 14px;
+}
+@media (max-width: 899px), (max-height: 620px) {
+  .padCareer {
+    left: var(--edge);
+    bottom: 95px;
+    width: 200px;
+    gap: 4px;
+  }
+  .padCareer .programLink {
+    font-size: 12px;
+    padding: 7px;
+    gap: 6px;
+  }
+  .padCareer .programLink small {
+    font-size: 9px;
+  }
+  .padCareer .fieldLink {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 550px) {
+  .labTrack button svg {
+    display: none;
+  }
+  .labTrack button {
+    font-size: 11px;
+  }
+  .labNext {
+    padding: 9px;
+  }
+  .labHead small,
+  .labNext small:first-child {
+    font-size: 9px;
+  }
+}
+.inventory .delta {
+  color: #88e8cf;
+}
+.padCareer.free {
+  bottom: calc(4.7% + 180px);
+}
+@media (max-width: 899px), (max-height: 620px) {
+  .padCareer.free {
+    bottom: 96px;
+  }
+}
+@media (max-width: 759px) {
+  .padCareer,
+  .padCareer.free {
+    bottom: 140px;
+    width: 218px;
+  }
+  .padCareer .programLink {
+    min-height: 46px;
+  }
+}
+@media (max-height: 500px) and (max-width: 759px) {
+  .padCareer {
+    bottom: 135px;
+    gap: 2px;
+  }
+  .padCareer .programLink small {
+    display: none;
+  }
+}
+.testStand {
+  width: 100%;
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  font: 15px var(--mono);
+  text-align: left;
+  background: #132a43;
+  padding: 10px;
+}
+.testStand span {
+  display: grid;
+  gap: 4px;
+}
+.testStand small {
+  font: 12px var(--sans);
+  color: #b1c7df;
+}
+.testStand .gain {
+  color: #89e6ca;
+}
+.testStand span + span {
+  text-align: right;
+}

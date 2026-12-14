@@ -1,3 +1,4 @@
+import { terraLandscape } from './terra-landscape.js'
 import { nearbyVessels } from './nearby.js'
 import { hangar } from './hangar.js'
 import { breakup } from './breakup.js'
@@ -26,6 +27,7 @@ function discard(root) {
   root.removeFromParent()
   const materials = new Set()
   root.traverse((node) => {
+    if (node.isInstancedMesh) node.dispose()
     node.geometry?.dispose()
     if (node.material) materials.add(node.material)
   })
@@ -251,7 +253,7 @@ export function viewport(canvas, images) {
       renderer.setSize(w, h, false)
     }
   }
-  let drawSystem
+  let drawSystem, valley, visitor
   function renderMap(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points) {
     size(w, h)
     drawSystem ??= systemScene(renderer, terra)
@@ -262,6 +264,17 @@ export function viewport(canvas, images) {
     const f = s.f,
       build = s.view === 'build',
       cam = s.camera
+    const onTerra = f?.landed && f.b.id === 2
+    if (valley && (!onTerra || visitor !== f)) {
+      valley.dispose()
+      discard(valley.scene)
+      valley = visitor = null
+    }
+    if (onTerra) {
+      visitor = f
+      valley ??= terraLandscape(f)
+      return valley.render(renderer, cam, w, h)
+    }
     const fixed = f ? fixedPosition(f) : null
     const surfaceAngle = f ? Math.atan2(fixed.x, fixed.y) : 0
     const latitude = f ? Math.asin(clamp(fixed.z / m.r, -1, 1)) : 0

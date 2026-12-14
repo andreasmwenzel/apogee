@@ -1,8 +1,11 @@
+import { terraSites } from './terra.js'
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
 export function drawField(g, f, w, h) {
-  const unit = Math.min(w / 25, h / 19)
-  const cx = w / 2,
-    cy = h * 0.67
+  const terra = f.b.id === 2
+  const unit = terra ? Math.min(26, w / 22, h / 24) : Math.min(w / 25, h / 19)
+  const walk = terra && f.eva ? f.walk : { x: 0, z: 0 }
+  const cx = w / 2 - walk.x * unit,
+    cy = h * 0.67 - walk.z * unit * 0.31
   function ellipse(x, y, rx, ry, color) {
     g.fillStyle = color
     g.beginPath()
@@ -73,6 +76,46 @@ export function drawField(g, f, w, h) {
     g.fillStyle = ink
     g.fillRect(-0.26, -1.8, 0.52, 0.88)
   }
+  if (terra) {
+    const sky = g.createLinearGradient(0, 0, 0, h)
+    sky.addColorStop(0, '#678953')
+    sky.addColorStop(1, '#abb961')
+    g.fillStyle = sky
+    g.fillRect(0, 0, w, h)
+    for (const p of terraSites(f))
+      line(cx, cy, cx + unit * p.x, cy + unit * 0.31 * p.z, unit * 1.4, '#bca270')
+    for (let i = Math.floor(walk.x / 7) - 9; i <= walk.x / 7 + 9; i++)
+      for (let j = Math.floor(walk.z / 9) - 16; j <= walk.z / 9 + 16; j++) {
+        const seed = Math.sin(i * 117 + j * 359)
+        const x = i * 7 + 3 * seed,
+          z = j * 9 + seed * 4
+        if (seed < 0 || Math.hypot(x, z) < 6) continue
+        local(x, z, () => {
+          ellipse(0, 0, 1.2, 0.32, '#32472842')
+          if (seed < 0.75) return
+          line(0, 0, 0, -2, 0.22, '#56472c')
+          for (let n = 0; n < 3; n++) {
+            g.fillStyle = ['#194432', '#295943', '#387057'][n]
+            g.beginPath()
+            g.moveTo(-1 + n * 0.2, -0.5 - n)
+            g.lineTo(1 - n * 0.2, -0.5 - n)
+            g.lineTo(0, -2.7 - n)
+            g.fill()
+          }
+        })
+      }
+    for (const p of terraSites(f))
+      local(p.x, p.z, () => {
+        ellipse(0, 0, 1.6, 0.6, '#2c443a68')
+        if (p.kind === 'relay') {
+          line(0, 0, 0, -3, 0.22, ink)
+          ellipse(0, -3, 0.95, 0.42, white)
+        } else {
+          ellipse(0, -0.5, 1, 0.7, p.kind === 'grove' ? '#386437' : p.id === 'quartz' ? '#dfdaee' : '#435461')
+        }
+        ellipse(0, -3.6, 0.22, 0.22, f.findings?.includes(p.id) ? '#75efc4' : orange)
+      })
+  }
   if (f.survey && !f.samples.includes(f.survey.site)) {
     local(f.survey.x, f.survey.z, () => {
       ellipse(0, 0, 1.58, 0.68, '#70ffcd28')
@@ -88,6 +131,12 @@ export function drawField(g, f, w, h) {
     })
   }
   if (f.eva && f.walk.z < 0) local(f.walk.x, f.walk.z, crew)
-  local(0, 0, lander)
+  if (!f.fieldTrip) local(0, 0, lander)
+  else
+    local(0, 0, () => {
+      line(0, 0, 0, -3, 0.12, ink)
+      g.fillStyle = orange
+      g.fillRect(0, -3, 1.44, 0.85)
+    })
   if (f.eva && f.walk.z >= 0) local(f.walk.x, f.walk.z, crew)
 }

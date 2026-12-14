@@ -146,6 +146,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if (k === 'm') action(s.view === 'map' ? 'closeMap' : 'map')
     if (k === ' ' && s.view === 'pad') action(s.f ? 'stage' : 'launch')
     if (!s.f) return
+    if (k === 'e' && s.f.eva && s.f.b.id === 2 && s.view === 'pad') return action('sample')
     if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
     const a = { p: 'pause', t: 'warp', x: 'cut', z: 'max' }[k]
     if (a) action(a)

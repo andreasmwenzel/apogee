@@ -1,5 +1,15 @@
 import { tankLevels, canExchange, rendezvousPlans, separation } from './rendezvous.js'
 import { registry, replaySnapshot } from './registry.js'
+import {
+  beginTest,
+  careerDesign,
+  surveyed,
+  credit as creditScience,
+  laboratory,
+  unlock,
+  research,
+} from './career.js'
+import { Research, TestReport } from './ui/research.jsx'
 import { Tracking } from './ui/tracking.jsx'
 import { campaign } from './campaign/index.js'
 import { trackAscent, impactAdvice, flightModes } from './coach.js'
@@ -47,7 +57,7 @@ import {
   MoveUp,
 } from 'lucide'
 import { clamp, stats, measure, planTransfer } from './sim.js'
-import { draw, resize, chart } from './scene.js'
+import { draw, resize, chart, view } from './scene.js'
 import { num, time, dist } from './ui/components.jsx'
 const $ = (q) => document.querySelector(q)
 const hud = $('#hud'),
@@ -79,9 +89,29 @@ try {
 const inviteScale = [0.65, 1, 1.25, 'full'].find(
   (scale) => String(scale) === new URLSearchParams(location.search).get('scale'),
 )
+const mode = new URLSearchParams(location.search).get('mode')
+const career =
+  mode === 'career' || (!['sandbox', 'campaign'].includes(mode) && (saved.lab ? saved.career : true))
+const lab = laboratory(saved.lab)
+const workshops = saved.workshops ?? { sandbox: { name: saved.name, config: saved.config, site: saved.site } }
+function loadWorkshop(career) {
+  const draft = workshops[career ? 'career' : 'sandbox']
+  const config = draft?.config && design(draft.config)
+  return {
+    config:
+      config && (!career || unlocked(config, lab.level))
+        ? config
+        : career
+          ? careerDesign(lab.level)
+          : design(),
+    site: draft?.site ?? 2,
+    name: draft?.name || (career ? 'Finch I' : 'Kestrel I'),
+  }
+}
+const initial = loadWorkshop(career)
 const s = {
   view: 'pad',
-  scale: inviteScale ?? saved.scale ?? 1,
+  scale: inviteScale ?? (career && !workshops.career ? 1 : saved.scale) ?? 1,
   rotation: saved.rotation ?? true,
   offset: saved.offset ?? epochs.dawn,
   previewTime: 0,
@@ -91,18 +121,17 @@ const s = {
   get following() {
     return chart.following
   },
-  site: saved.site ?? 2,
-  config: design(saved.config),
+  ...initial,
   blueprints: (Array.isArray(saved.blueprints) ? saved.blueprints : [])
     .filter((v) => v && typeof v.name === 'string' && v.config)
     .map((v) => ({ ...v, config: design(v.config) })),
-  name: saved.name || 'Kestrel I',
+
   camera: { azimuth: 0, tilt: 0, zoom: 1 },
-  category: 'pod',
+  category: career ? 'tank' : 'pod',
   search: '',
   past: [],
   future: [],
-  selected: saved.site || 2,
+  selected: initial.site,
   zoom: 1,
   // Older saves wrote the default autopilot flag even if the pilot never chose it.
   pilot: Object.hasOwn(flightModes, saved.pilot) ? saved.pilot : 'manual',
@@ -111,29 +140,19 @@ const s = {
   orbits: saved.orbits || [],
   medals: saved.medals || [],
   science: saved.science || 0,
-  research: saved.research || 1,
-  career: saved.career ?? false,
+  lab,
+  career,
 }
 let session, workshop
 for (const k of ['f', 'bodies', 'warp', 'count', 'pause'])
   Object.defineProperty(s, k, { get: () => session.state[k] })
 const send = (type, value) => session.dispatch({ type, value })
 const save = () => {
-  const {
-    config,
-    name,
-    pilot,
-    scale,
-    rotation,
-    sound,
-    site,
-    best,
-    orbits,
-    medals,
-    science,
-    research,
-    career,
-  } = { ...s, ...workshop }
+  const { config, name, pilot, scale, rotation, sound, site, best, orbits, medals, science, career } = {
+    ...s,
+    ...workshop,
+  }
+  workshops[career ? 'career' : 'sandbox'] = { config, name, site }
   try {
     localStorage.setItem(
       'apogee-v1',
@@ -151,7 +170,8 @@ const save = () => {
         orbits,
         medals,
         science,
-        research,
+        lab,
+        workshops,
         career,
       }),
     )
@@ -226,7 +246,7 @@ function inviteURL(room) {
   url.search = new URLSearchParams({
     room,
     scale: s.scale,
-    mode: document.body.classList.contains('expedition') ? 'campaign' : 'sandbox',
+    mode: document.body.classList.contains('expedition') ? 'campaign' : s.career ? 'career' : 'sandbox',
   })
   return url.href
 }
@@ -283,32 +303,32 @@ function dialog(title, html, kind = '') {
   modal.showModal()
 }
 function program() {
-  const data = savedFlight(),
-    level = s.research,
-    price = [0, 20, 25, 35][level]
+  const data = savedFlight()
   const flight = data?.checkpoint.flight
   dialog(
     'Mission control',
     `
-   ${button('tracking', 'Fleet · F · Switch ships with [ and ]', 'Tracking station · ' + vessels.entries.length + ' flights', 'primary wide', !!s.count)}
-   <p>Build ships, leave them in space and switch between them. Open your fleet with F. Mission goals below are optional.</p>
-   <div class="objectives">${missions.map(([title, description, reward], i) => `<div class="${s.medals.includes(i) ? 'done' : ''}"><b>${s.medals.includes(i) ? '✓' : String(i + 1).padStart(2, '0')}</b><span><strong>${title}</strong><small>${description}</small></span><b>+${reward}</b></div>`).join('')}</div>
-   <p>In orbit, choose Explore moons and transfer to Selene. Switch to Flight after capture for landing guidance.</p>
-   <h3>Research · ${s.science} science</h3>
-   <p>Tier ${level} unlocks ${available(level).length} parts. Sandbox keeps all parts available.</p>
-   <div class="choices">${button('sandbox', 'Sandbox', 'Sandbox', !s.career ? 'on' : '', !!s.f || !!s.count)}${button('career', 'Career', 'Career', s.career ? 'on' : '', !!s.f || !!s.count)}</div>
-   ${price ? button('unlock', 'Research next tier', 'Research tier ' + (level + 1) + ' · ' + price + ' science', 'wide soft', s.science < price) : ''}
+   <div class="choices">${button('career', 'Career', 'Career', s.career ? 'on' : '', !!s.f || !!s.count)}${button('sandbox', 'Sandbox', 'Sandbox', !s.career ? 'on' : '', !!s.f || !!s.count)}</div>
+   ${
+     s.career
+       ? '<div id="research"></div>'
+       : `<p>Sandbox · All ${available().length} parts available · ${s.science} science</p>
+   <div class="objectives">${missions.map(([title, description, reward], i) => `<div class="${s.medals.includes(i) ? 'done' : ''}"><b>${s.medals.includes(i) ? '✓' : String(i + 1).padStart(2, '0')}</b><span><strong>${title}</strong><small>${description}</small></span><b>+${reward}</b></div>`).join('')}</div>`
+   }
+   ${button('tracking', 'Fleet · F · Switch ships with [ and ]', 'Tracking station · ' + vessels.entries.length + ' flights', 'soft wide', !!s.count)}
    <h3>Flight checkpoint</h3>
    <p>${flight ? escapeText(data.name) + ' · ' + s.bodies[flight.body].name + ' · T+ ' + time(flight.t) : 'No checkpoint yet. Save during flight or at touchdown.'}</p>
    <div class="choices">${button('saveFlight', 'Save flight', flight ? 'Overwrite save' : 'Save flight', '', !s.f || !!s.f.end)}${button('loadFlight', 'Load flight', 'Load flight', '', !flight || !!s.count)}</div>
    ${button('close', 'Back', 'Back', 'primary wide')}`,
     'program',
   )
+  if (s.career) mount(element(Research, { s }), $('#research'))
+  modal.scrollTop = 0
 }
 function settings() {
   dialog(
     'Simulation settings',
-    `<div class="choices preferences">${button('help', 'Flight guide', icon(CircleHelp, 16) + ' Guide')}${button('sound', 'Toggle sound', icon(s.sound ? Volume2 : VolumeX, 16) + (s.sound ? ' Sound on' : ' Sound off'))}${button('debug', 'Toggle debug panel', icon(Gauge, 16) + ' Debug · F3', s.debug ? 'on' : '')}</div><h3>Planet scale</h3><p>Terra · ${dist(s.bodies[2].R)} radius · ${num(s.bodies[2].gravity / 9.80665, 2)} g. Full size uses Earth dimensions and needs a high delta-v design.</p>
+    `<div class="choices preferences">${button('help', 'Flight guide', icon(CircleHelp, 16) + ' Guide')}${button('sound', 'Toggle sound', icon(s.sound ? Volume2 : VolumeX, 16) + (s.sound ? ' Sound on' : ' Sound off'))}${button('debug', 'Toggle debug panel', icon(Gauge, 16) + ' Debug · F3', s.debug ? 'on' : '')}</div><h3>Planet scale</h3><p>Terra · ${dist(s.bodies[2].R)} radius · ${num(s.bodies[2].gravity / 9.80665, 2)} g. ${s.career ? 'Career is balanced for Standard. Large and Full size can put research goals beyond early hardware.' : 'Full size uses Earth dimensions and needs a high delta-v design.'}</p>
   <div class="choices">${[0.65, 1, 1.25].map((a, i) => button('scale-' + a, 'Scale ' + a, ['Small', 'Standard', 'Large'][i] + '<small>' + a + '×</small>', s.scale === a ? 'on' : '', !!s.f || !!s.count)).join('')}</div>
   ${button('scale-full', 'Full size', 'Full size · 6,371 km', 'soft wide ' + (s.scale === 'full' ? 'on' : ''), !!s.f || !!s.count)}
   ${s.f || s.count ? '<p>Return to the launchpad to change scale.</p>' : ''}
@@ -327,6 +347,8 @@ function guide() {
   dialog(
     'Flight guide',
     `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
+  <h3>Research</h3><p>Career starts with sounding rockets. The clipboard shows research goals and the hardware in each tier. A flight can return useful data even if it crashes. The vertical test in Flight plan uses full throttle and stages at burnout.</p>
+  <h3>Terra</h3><p>Explore from the spaceport or a landed capsule. Use WASD, the arrows or the walk controls. The map shows your position in white, camp in amber and survey sites in green. Press E or use the field tool within 4 m. Board within 5 m of the capsule.</p>
   <h3>Assembly</h3><p>Choose a category, then drag a part to its highlighted mount or click to install. Surface equipment attaches to the tank at the point you drop it. Drag the model to inspect its sides.</p>
   <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
   <h3>Flight control</h3><p>Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent. Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.</p>
@@ -354,7 +376,7 @@ function guide() {
   <h3>Land and return</h3><p>Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use WASD to explore, sample and board. Relaunch with orbit assist. Return to Terra from a low equatorial orbit, then the capsule separates automatically for entry and opens a parachute. Recover the flight to return to the pad.</p>
   <h3>Manual landing</h3><p>Deploy gear to see radar altitude and surface speed. Touch down upright at less than 8 m/s. For a manual Terra return, lower periapsis into the atmosphere, cut thrust and choose Arm recovery during descent. The capsule will separate automatically. Avoid shallow skips and steep entries.</p>
   <h3>Fleet · F</h3><p>Launch another craft from Fleet. Switch ships with [ or ]. Unattended ships coast and guided transfers continue. Switching cancels armed maneuver burns. Select two ships orbiting the same body to plan a rendezvous.</p>
-  <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Sandbox includes all parts. At the pad, choose Career to unlock equipment with science. Use Standard scale for the stock lunar expedition. Full size needs substantially more fuel.</p>
+  <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Career research uses flight data and Terra surveys. Sandbox has a separate workshop with all parts available. Full size needs substantially more fuel.</p>
   <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
   <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
   <h3>Flight records</h3><p>Highest altitude &nbsp; ${dist(s.best)}<br>Worlds orbited &nbsp; ${s.orbits.map((id) => s.bodies[id].name).join(', ') || 'None yet'}</p>
@@ -388,9 +410,11 @@ function finish() {
     <section>${row(MoveUp, 'Peak altitude', dist(f.peak))}${row(Gauge, 'Final surface speed', num(speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Gauge, 'Peak load', num(f.peakG, 1), 'g')}</section>
     ${s.pilot === 'manual' ? '' : '<p>' + (advice[f.end] ?? 'Review the vehicle and staging plan before launch.') + '</p>'}
     <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>
+    ${s.career ? '<div id="testReport"></div>' + button('researchAfterFlight', 'Research', 'Research · ' + lab.balance + ' science', 'wide ' + (research(lab)?.ready ? 'primary' : 'soft')) : ''}
     ${button('afterCrash', 'Open fleet', 'Fleet · F', 'soft wide')}`,
     'end',
   )
+  if (s.career) mount(element(TestReport, { f }), $('#testReport'))
 }
 function failure() {
   const f = s.f
@@ -410,7 +434,24 @@ let lastFocus,
   lastHUD = 0,
   credit = 0
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+function science(event = {}) {
+  const f = s.f
+  if (!s.career || !f?.testFlight) return
+  const m = measure(f)
+  const earned = creditScience(lab, f, { ...event, altitude: m.alt, spread: m.ap - m.pe })
+  if (!earned.length) return
+  save()
+  notify(
+    event.site
+      ? event.message + ' · +' + earned[0].points + ' science'
+      : earned.map((p) => p.name + ' +' + p.points).join(' · ') + ' science',
+  )
+  sound?.tone(960, 0.18)
+  checkpointFlight()
+  return true
+}
 function reward(award) {
+  if (s.career) return
   if (award === undefined || s.medals.includes(award)) return
   const [title, , points] = missions[award]
   s.medals.push(award)
@@ -544,7 +585,7 @@ function visitVessel(id, command) {
       const kg = vessels.transfer(session, id, command === 'give', Number(modal.querySelector('input').value))
       if (!kg) return notify('No spare fuel or tank space.')
       modal.close()
-      notify(num(kg) + ' kg transferred · ' + other.name)
+      if (!science({ type: 'exchange' })) notify(num(kg) + ' kg transferred · ' + other.name)
       return render()
     }
     const own = tankLevels(f),
@@ -699,7 +740,20 @@ function newSession(checkpoint) {
   s.owned = vessels.objects(s.bodies, session.state.scale)
   let rewardedTick
   session.subscribe((e) => {
+    if (e.type === 'fieldTrip') {
+      if (s.career) {
+        s.f.testFlight = { earned: [], separations: [] }
+        s.f.findings = surveyed(lab)
+      }
+      vessels.begin('Meridian field team', session)
+      checkpointFlight()
+    }
+    if (e.type === 'landed' && s.f.b.id === 2 && s.career) s.f.findings = surveyed(lab)
     if (e.type === 'launch') {
+      if (s.career) {
+        beginTest(lab, s.f)
+        save()
+      }
       const names = new Set(vessels.fleet.map((e) => e.name))
       const base = s.name.replace(/ · [0-9]+$/, '')
       for (let n = 2; names.has(s.name); n++) s.name = base + ' · ' + n
@@ -724,7 +778,7 @@ function newSession(checkpoint) {
         sound?.cue('docked')
       } else notify('Approach complete')
     }
-    if (reward(milestone(e, s.f))) rewardedTick = e.tick
+    if (science(e) || reward(milestone(e, s.f))) rewardedTick = e.tick
     if (s.sound) sound?.cue(e.type)
     if (e.type === 'launch') {
       sound?.tone(880, 0.4)
@@ -876,7 +930,8 @@ function showPlan() {
 }
 function planAction(a) {
   if (a === 'flightPlan') s.trial = null
-  else if (a === 'rehearse') s.trial = rehearse(s.bodies, s.site, s.config)
+  else if (a === 'rehearse')
+    s.trial = rehearse(s.bodies, s.site, s.config, s.career && lab.level < 3 && s.site === 2)
   else if (a === 'storeDesign') {
     const id = s.blueprints.length + 1
     s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config, pilot: s.pilot })
@@ -1011,26 +1066,44 @@ function action(a) {
     return boardFlight(checkpoint, name)
   }
   if (a === 'unlock') {
-    const price = [0, 20, 25, 35][s.research]
-    if (s.science >= price) {
-      s.science -= price
-      s.research++
+    if (s.career && unlock(lab)) {
       save()
       render()
       program()
+      sound?.cue('docked')
     }
     return
   }
   if ((a === 'sandbox' || a === 'career') && !s.f && !s.count) {
-    if (a === 'career' && !unlocked(s.config, s.research))
-      return notify('Fit tier ' + s.research + ' parts or restore the stock vehicle first.')
+    save()
     s.career = a === 'career'
-    s.past = []
-    s.future = []
+    Object.assign(s, loadWorkshop(s.career), {
+      past: [],
+      future: [],
+      search: '',
+      category: s.career ? 'tank' : 'pod',
+    })
+    s.selected = s.site
+    newSession()
     save()
     render()
     program()
     return
+  }
+  if (a === 'fieldTrip' && !s.f && !s.count) {
+    modal.close()
+    s.view = 'pad'
+    resetCamera()
+    send('fieldTrip', { config: s.config })
+    render()
+    return
+  }
+  if (a === 'endSurvey' && s.f?.fieldTrip) {
+    return action('restart')
+  }
+  if (a === 'researchAfterFlight') {
+    action('restart')
+    return program()
   }
   if (a === 'help') return guide()
   if (a === 'settings') return settings()
@@ -1162,7 +1235,7 @@ function action(a) {
       edit({ ...s.config, mounts: s.config.mounts.filter((_, i) => i !== Number(a.slice(7))) })
     if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
     if (a === 'defaults') {
-      edit(design())
+      edit(s.career ? careerDesign(1) : design())
       resetCamera()
     }
     if (a === 'undo' && s.past.length) {
@@ -1229,7 +1302,7 @@ function action(a) {
       if (!send(a, a === 'relaunch' ? s.pilot === 'assist' : undefined))
         return notify('Check fuel and flight conditions.')
     }
-    if (a === 'recover' && f.landed) {
+    if (a === 'recover' && f.landed && !f.eva) {
       if (f.survey && f.b.id === 2 && f.samples.includes(f.survey.site)) {
         const first = expedition.recover(f.survey.site)
         dialog(
@@ -1249,8 +1322,9 @@ function action(a) {
       }
       dialog(
         'Flight recovered',
-        `<p>${escapeText(s.name)} · ${f.b.name}</p><section>${row(Timer, 'Mission time', time(f.t))}${row(Gauge, 'Touchdown', num(f.touchdown.speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Orbit, 'Samples', f.samples.length)}</section>${button('restart', 'Back to launchpad', 'Back to launchpad', 'primary wide')}`,
+        `<p>${escapeText(s.name)} · ${f.b.name}</p><section>${row(Timer, 'Mission time', time(f.t))}${row(Gauge, 'Touchdown', num(f.touchdown.speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Orbit, 'Samples', f.samples.length + (f.fieldSamples ?? 0))}</section>${f.testFlight ? '<div id="testReport"></div>' + button('researchAfterFlight', 'Research', 'Research · ' + lab.balance + ' science', 'soft wide') : ''}${button('restart', 'Back to launchpad', 'Back to launchpad', 'primary wide')}`,
       )
+      if (f.testFlight) mount(element(TestReport, { f }), $('#testReport'))
       return
     }
     if (a === 'moons') {
@@ -1314,6 +1388,7 @@ function frame(now) {
   }
   const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
   if (running) {
+    if (s.f?.eva && s.f.b.id === 2) s.f.walk.bearing = view ? s.camera.azimuth : 0
     credit += dt * 60
     const count = s.count
     while (credit >= 1) {
@@ -1321,6 +1396,7 @@ function frame(now) {
       trackAscent(s.f)
       credit--
     }
+    if (s.f?.testFlight && !s.f.landed && !s.f.end) science()
     if (s.f && vessels.tick(s.f, notify)) s.owned = vessels.objects(s.bodies, s.scale)
     if (now - lastHUD > 60 || (count && !s.count)) {
       paint()
@@ -1337,7 +1413,9 @@ function frame(now) {
   sound?.mix(running ? s.f : null)
   if (tickFleet(!!running)) {
     roomStatus()
-    reward(fleetMilestone(s.fleet, s.f))
+    const formation = fleetMilestone(s.fleet, s.f)
+    if (s.career && formation === 4) science({ type: 'sync' })
+    else reward(formation)
   }
   if (s.view === 'map') {
     if (!s.f && !modal.open && !document.hidden && s.previewRate) {
@@ -1386,7 +1464,7 @@ const expedition = campaign(s, {
   leave(command, checkpoint) {
     if (checkpoint) {
       const { site, scale, offset, rotation, config } = s
-      workshop = { site, scale, offset, rotation, config }
+      workshop = { site, scale, offset, rotation, config, name: s.name }
       newSession({ ...checkpoint, epoch: vessels.clock - checkpoint.flight.t })
       vessels.begin(s.name, session)
       checkpointFlight()

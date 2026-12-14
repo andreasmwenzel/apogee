@@ -44,7 +44,8 @@ export function FlightPlan({ s }) {
     b = s.bodies[s.site],
     p = performanceAt(c, b),
     run = s.trial
-  const base = orbitTarget(b)
+  const base = orbitTarget(b),
+    vertical = s.career && s.lab.level < 3 && s.site === 2
   return (
     <>
       <div class="blueprint">
@@ -84,12 +85,18 @@ export function FlightPlan({ s }) {
             </span>
           </div>
           <h3>02 &nbsp; Ascent</h3>
-          <p>Target apoapsis</p>
-          <Options
-            name="height"
-            values={[1, 1.5, 2].map((n) => [n, dist(n * base)])}
-            current={c.target ?? 1}
-          />
+          {vertical ? (
+            <p>Atmosphere · {dist(b.H)}</p>
+          ) : (
+            <>
+              <p>Target apoapsis</p>
+              <Options
+                name="height"
+                values={[1, 1.5, 2].map((n) => [n, dist(n * base)])}
+                current={c.target ?? 1}
+              />
+            </>
+          )}
           <p>Flight control</p>
           <Options name="pilot" values={Object.entries(flightModes)} current={s.pilot} />
           <small>
@@ -102,7 +109,7 @@ export function FlightPlan({ s }) {
             }
           </small>
           <B a="rehearse" class="soft wide" i={Play}>
-            Rehearse ascent
+            {vertical ? 'Vertical test' : 'Rehearse ascent'}
           </B>
         </section>
         <section>
@@ -118,7 +125,9 @@ export function FlightPlan({ s }) {
               <Trace run={run} />
               <div class="runLegend">
                 <span>Altitude</span>
-                <span>Target {dist(run.target)}</span>
+                <span>
+                  {vertical ? 'Atmosphere' : 'Target'} {dist(run.target)}
+                </span>
               </div>
               <ol>
                 {run.steps.map((step) => (
@@ -134,13 +143,18 @@ export function FlightPlan({ s }) {
                   Peak q<b>{num(run.peakQ / 1000, 1)} kPa</b>
                 </span>
                 <span>
-                  Pe<b>{run.pe < 0 ? 'Suborbital' : dist(run.pe)}</b>
+                  {vertical ? 'Apogee' : 'Pe'}
+                  <b>{vertical ? dist(run.ap) : run.pe < 0 ? 'Suborbital' : dist(run.pe)}</b>
                 </span>
                 <span>
                   Δv left<b>{num(run.steps.at(-1).dv)} m/s</b>
                 </span>
               </div>
-              <small>Simulation with orbit assist. Actual times depend on your inputs.</small>
+              <small>
+                {vertical
+                  ? 'Full thrust · Vertical flight · Separation at burnout'
+                  : 'Simulation with orbit assist. Actual times depend on your inputs.'}
+              </small>
             </>
           ) : (
             <>
@@ -154,8 +168,9 @@ export function FlightPlan({ s }) {
                 ))}
               </ol>
               <small>
-                Rehearse to check staging, coast time and the propellant left for maneuvers. The test uses a
-                separate vehicle.
+                {vertical
+                  ? 'Vertical test estimates peak altitude and burn times without launching.'
+                  : 'Rehearse to check staging, coast time and the propellant left for maneuvers. The test uses a separate vehicle.'}
               </small>
             </>
           )}

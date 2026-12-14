@@ -196,5 +196,6 @@ test('career launch checks both main hardware and attached equipment', () => {
   const camera = { mounts: [{ at: 0.6, angle: 0, index: 0 }] }
   assert.equal(allowed({ engine: 6 }, 1), false)
   assert.equal(allowed({ mounts: [{ ...camera.mounts[0], index: 11 }] }, 1), false)
-  assert.equal(allowed(camera, 1), true)
+  assert.equal(allowed(camera, 1), false)
+  assert.equal(allowed(camera, 4), true)
 })

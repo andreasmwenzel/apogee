@@ -34,7 +34,7 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL('dist/Apogee.html').href)
+  await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const run = (...steps) => page.evaluate((args) => run(...args), steps)
   const records = () =>
     page.evaluate(() =>

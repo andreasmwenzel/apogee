@@ -1,8 +1,18 @@
 # Apogee
 
+## Start a space program
+
+New pilots start in **Career** with Finch I and nine catalog entries. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
+
+**Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
+
+**Explore Terra** starts a field visit from the pad or an EVA after capsule touchdown. Walk with WASD, the arrows or the touch controls. The local map shows your position in white, the starting point in amber and five survey sites in green. Use **E** or the site tool within four metres. Discoveries persist across career trips. Return within five metres to board a capsule. A direct field visit can end anywhere via **Spaceport**.
+
+For unrestricted building, select **Sandbox** in Mission control. Each mode retains its own vehicle. Existing designs from before the career update are in Sandbox.
+
 ## Fly a fleet
 
-The game opens on the launchpad. Edit your vehicle in **Assembly** or press **Space** to launch the stock Kestrel. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
+Press **Space** to launch from the pad. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
 
 **Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
 
@@ -47,7 +57,7 @@ Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file incl
 
 Choose **Assembly** on the launchpad. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
 
-Try a late core ignition on the stock Kestrel. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
+In Sandbox, try a late core ignition on the stock Kestrel. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
 
 The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
@@ -63,9 +73,9 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 ## Return a sample from Selene
 
-Choose **Standard** scale, rotating planets and assisted flight for this trip. For a challenge, open the clipboard in the upper right and choose **Career**. The four expedition objectives and one multiplayer objective award science once each. Spend it in Mission control to unlock the next parts tier.
+Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four. Spend it in Mission control to unlock the next parts tier.
 
-1. Try the stock **Kestrel I** or open **Assembly**. The catalog has 58 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+1. Try the stock **Kestrel I** or open **Assembly**. The catalog has 64 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
 3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
 4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.

@@ -45,11 +45,13 @@ const entries = {
     ['T-48', 48, 5.9],
     ['T-80', 80, 7.7],
     ['T-120', 120, 9.65],
+    ['T-6', 6, 2.4],
+    ['T-9', 9, 2.85],
   ].map(([name, m, length]) => ({
     name,
     fuel: m * 1000,
     length,
-    dry: Math.round(2400 + m * 61),
+    dry: m === 6 ? 1800 : m === 9 ? 2300 : Math.round(2400 + m * 61),
     info: m + ' t propellant',
   })),
   engine: [
@@ -62,6 +64,8 @@ const entries = {
     ['Trident', 2800, 307, 4100, 0.45, 3],
     ['Atlas', 3150, 298, 5000, 0.48, 3],
     ['Tempest', 3800, 284, 5600, 0.37, 5],
+    ['Kite', 300, 185, 800, 0.52],
+    ['Kestrel', 420, 250, 820, 0.56],
   ].map(([name, k, isp, dry, r, bells = 1]) => ({
     name,
     force: k * 1000,
@@ -113,6 +117,8 @@ const entries = {
     ['Pulsar', 21, 425, 340, 2540],
     ['Eclipse', 26, 510, 331, 3260],
     ['Halo', 9, 86, 420, 1570],
+    ['Wisp', 0.95, 62, 235, 540],
+    ['Vela', 2.4, 125, 280, 840],
   ].map(([name, m, k, isp, dry]) => ({
     name,
     fuel: m * 1000,
@@ -137,6 +143,17 @@ const entries = {
     ['Cargo case', 600, 0.22, 'bay'],
   ].map(([name, dry, area, shape]) => ({ name, dry, area, shape, info: dry + ' kg · ' + area + ' m²' })),
 }
+// Preserve the blueprint indices while grouping hardware by flight capability.
+const levels = {
+  pod: [1, 4, 4, 5, 5, 6, 6, 7],
+  tank: [4, 4, 5, 2, 3, 5, 6, 7, 1, 1],
+  engine: [4, 4, 5, 4, 5, 6, 6, 7, 7, 1, 3],
+  boost: [1, 4, 5, 3, 5, 6, 7],
+  fins: [1, 1, 4, 2, 5, 6, 7],
+  upper: [4, 4, 4, 5, 6, 7, 6, 1, 3],
+  utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6],
+}
+export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
 export const parts = Object.fromEntries(
   Object.entries(entries).map(([slot, list]) => [
     slot,
@@ -145,7 +162,7 @@ export const parts = Object.fromEntries(
       slot,
       index,
       id: slot + '-' + p.name.toLowerCase().replaceAll(' ', '-'),
-      tier: 1 + Math.floor(index / 3),
+      tier: levels[slot][index],
     })),
   ]),
 )

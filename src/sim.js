@@ -201,6 +201,8 @@ export function measure(f) {
 export function stage(f) {
   if (f.stages.length < 2) return
   const spent = f.stages.shift()
+  if (f.testFlight)
+    f.testFlight.separations.push({ t: f.t, name: spent.name, fuel: spent.fuel, full: spent.full })
   f.event = spent.name + ' separated'
 }
 export const orbitTarget = (body, config) => Math.max(18000, body.H * 1.4) * (config?.target ?? 1)

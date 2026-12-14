@@ -14,8 +14,9 @@ function fly(auto = true) {
 
 test('catalog IDs, tier gates and valid blueprints', () => {
   const inventory = available()
-  assert.equal(inventory.length, 58)
+  assert.equal(inventory.length, 64)
   assert.equal(new Set(inventory.map((p) => p.id)).size, inventory.length)
+  assert.equal(available(7).length, inventory.length)
   assert.ok(available(1).length < inventory.length)
   for (const p of inventory) {
     const blueprint = install(design(), p, { angle: 0.1, at: 0.5 })

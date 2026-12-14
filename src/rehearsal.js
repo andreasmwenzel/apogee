@@ -1,9 +1,9 @@
-import { start, step, stats, measure, orbitTarget } from './sim.js'
+import { start, stage, step, stats, measure, orbitTarget } from './sim.js'
 import { performanceAt } from './session.js'
 
 // Simulate a separate flight with the production pilot at its normal tick.
 // No UI clock, campaign events or player checkpoint are mutated.
-export function rehearse(bodies, site, config) {
+export function rehearse(bodies, site, config, vertical = false) {
   const b = bodies[site],
     perf = performanceAt(config, b)
   const result = { target: orbitTarget(b, config), ratio: perf.ratio, steps: [], samples: [], peakQ: 0 }
@@ -12,9 +12,28 @@ export function rehearse(bodies, site, config) {
       ...result,
       warning: 'Thrust is below liftoff weight. Reduce fuel, change ignition or fit a stronger engine.',
     }
-  const f = start(bodies, site, config, true)
+  const f = start(bodies, site, config, !vertical)
   const mark = (name) => result.steps.push({ name, t: f.t, alt: measure(f).alt, dv: stats(f.stages).dv })
   mark(config.boost ? (config.airStart ? 'Ignite boosters' : 'Ignite core and boosters') : 'Ignite core')
+  if (vertical) {
+    result.target = b.H
+    result.vertical = true
+    for (let i = 0; i < 60 * 600 && !f.end; i++) {
+      const powered = f.stages[0].fuel > 0
+      step(f, 1 / 60)
+      const m = measure(f)
+      if (i % 60 === 0) result.samples.push(m.alt)
+      result.peakQ = Math.max(result.peakQ, f.q)
+      if (powered && !f.stages[0].fuel) {
+        mark(f.stages[0].name + ' cutoff')
+        if (f.stages.length > 1) stage(f)
+      }
+      if (m.vr < 0) break
+    }
+    result.ap = f.peak
+    mark(f.end || 'Apogee')
+    return result
+  }
   for (let i = 0; i < 60 * 600 && !f.end && f.auto; i++) {
     const old = f.phase,
       n = f.stages.length

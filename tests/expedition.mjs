@@ -50,7 +50,7 @@ try {
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const run = async (...args) => console.log(...args, await p.evaluate((args) => run(...args), args))
   const shot = async (name) => p.screenshot({ path: '/tmp/mission-' + name + '.jpg', quality: 90 })
-  await run('program', 'career', 'close')
+
   if (!process.argv.includes('--navigation')) {
     await run('build', 'category-utility', 'fit-utility-survey-camera', 'pad')
     assert.equal(
@@ -150,7 +150,7 @@ try {
     await run('program')
     await shot('program')
     assert.equal(await p.locator('.objectives .done').count(), 4)
-    await run('unlock', 'unlock', 'unlock', 'close', 'recover', 'restart')
+    await run('close', 'recover', 'restart')
   }
   assert.deepEqual(errors, [])
 } finally {

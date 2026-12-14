@@ -1,6 +1,7 @@
 /** @jsxImportSource preact */
 import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Thermometer, Gauge } from 'lucide'
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
+import { terraSites, closestSite } from '../terra.js'
 import { fieldTarget } from '../survey.js'
 import './survey.css'
 import { Clock } from './flight.jsx'
@@ -57,45 +58,94 @@ function Survey({ f, target }) {
           {target.near ? (target.collected ? 'In range' : 'In reach') : target.distance.toFixed(1) + ' m'}
         </strong>
       </div>
-      <div class="walkPad">
-        {['Up', 'Left', 'Down', 'Right'].map((dir, i) => (
-          <B a={'walk' + dir} label={'Walk ' + dir.toLowerCase()}>
-            {'↑←↓→'[i]}
-          </B>
-        ))}
-      </div>
     </>
+  )
+}
+function FieldMap({ f, site }) {
+  const dots = terraSites(f),
+    scale = 43 / Math.max(90, Math.abs(f.walk.x), Math.abs(f.walk.z))
+  const pos = (n) => 50 + n * scale
+  return (
+    <div class="surveyScreen">
+      <svg viewBox="0 0 100 100" aria-label="Terra survey map">
+        <g stroke="#bceaff38" fill="none" stroke-width=".5">
+          <circle cx="50" cy="50" r="44" />
+          <circle cx="50" cy="50" r="22" />
+          <path d="M50 6V94M6 50H94" />
+        </g>
+        <g transform={'rotate(' + ((f.walk.bearing ?? 0) * 180) / Math.PI + ' 50 50)'}>
+          <path fill="#ffad67" d="M47 53L50 46L53 53Z" />
+          {dots.map((p) => (
+            <circle
+              cx={pos(p.x)}
+              cy={pos(p.z)}
+              r="2.6"
+              stroke="#75efc4"
+              fill={f.findings?.includes(p.id) ? '#75efc4' : '#12333f'}
+            />
+          ))}
+          <circle cx={pos(f.walk.x)} cy={pos(f.walk.z)} r="2.2" fill="white" />
+        </g>
+      </svg>
+      <small>{site?.name ?? 'Survey complete'}</small>
+      <strong>{site ? dist(site.distance) : '5 / 5'}</strong>
+    </div>
+  )
+}
+function WalkPad() {
+  return (
+    <div class="walkPad">
+      {['Up', 'Left', 'Down', 'Right'].map((dir, i) => (
+        <B a={'walk' + dir} label={'Walk ' + dir.toLowerCase()}>
+          {'↑←↓→'[i]}
+        </B>
+      ))}
+    </div>
   )
 }
 export function Surface({ s }) {
   const f = s.f,
-    target = fieldTarget(f),
+    terra = f.b.id === 2,
+    site = terra && f.eva ? closestSite(f) : null,
+    target = terra ? null : fieldTarget(f),
     crew = ![1, 3, 6].includes(f.config.pod)
   return (
     <>
       <Clock s={s} />
+      {terra && f.eva && <FieldMap f={f} site={site} />}
+      {f.eva && <WalkPad />}
       {target && <Survey f={f} target={target} />}
       <div class="panel surfaceLog">
         <div class="status">
           <i />
-          {f.capsule ? 'Recovery zone' : f.eva ? 'Surface EVA' : 'Touchdown'}
+          {f.fieldTrip
+            ? 'Field survey'
+            : f.capsule && !f.eva
+              ? 'Recovery zone'
+              : f.eva
+                ? 'Surface EVA'
+                : 'Touchdown'}
         </div>
         <h2>{f.b.name}</h2>
         <p>
-          {s.pilot !== 'coach'
-            ? f.b.terrain
-            : target
-              ? target.collected
-                ? 'Follow the line back to the lander.'
-                : 'Move the white dot into the green ring with WASD or the arrows.'
-              : f.eva
-                ? 'Explore with WASD or the arrow keys.'
-                : f.survey && !f.capsule
-                  ? 'Relaunch, then choose Return to Terra in orbit.'
-                  : f.b.terrain}
+          {terra && f.eva
+            ? 'Meridian Valley · ' + (f.findings?.length ?? 0) + ' / 5 sites'
+            : s.pilot !== 'coach'
+              ? f.b.terrain
+              : target
+                ? target.collected
+                  ? 'Follow the line back to the lander.'
+                  : 'Move the white dot into the green ring with WASD or the arrows.'
+                : f.eva
+                  ? 'Explore with WASD or the arrow keys.'
+                  : f.survey && !f.capsule
+                    ? 'Relaunch, then choose Return to Terra in orbit.'
+                    : f.b.terrain}
         </p>
         <div class="summaryLine">
-          <small>{f.eva ? 'From lander' : 'Landing speed'}</small>
+          <small>
+            {f.eva ? (f.fieldTrip ? 'From camp' : terra ? 'From capsule' : 'From lander') : 'Landing speed'}
+          </small>
           <b>{f.eva ? dist(Math.hypot(f.walk.x, f.walk.z)) : num(f.touchdown.speed, 2) + ' m/s'}</b>
         </div>
         <div class="summaryLine">
@@ -104,19 +154,33 @@ export function Surface({ s }) {
         </div>
         <div class="summaryLine">
           <small>Samples</small>
-          <b>{f.samples.length}</b>
+          <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
         </div>
         <B a="program" class="soft wide" i={Save}>
           Mission control
         </B>
       </div>
       <div class="surfaceActions group">
-        {!f.capsule && crew && (
-          <B a="eva" class="soft" i={Footprints} disabled={target?.collected && !target.near}>
-            {f.eva ? 'Board' : 'Start EVA'}
+        {f.fieldTrip && (
+          <B a="endSurvey" class="soft">
+            Spaceport
           </B>
         )}
-        {f.eva ? (
+        {!f.fieldTrip && crew && (
+          <B
+            a="eva"
+            class="soft"
+            i={Footprints}
+            disabled={terra ? f.eva && Math.hypot(f.walk.x, f.walk.z) > 5 : target?.collected && !target.near}
+          >
+            {f.eva ? 'Board' : terra ? 'Explore Terra' : 'Start EVA'}
+          </B>
+        )}
+        {terra && f.eva ? (
+          <B a="sample" i={FlaskConical} class="primary" disabled={!site || site.distance > 4}>
+            {site?.action ?? 'Survey complete'}
+          </B>
+        ) : f.eva ? (
           <B
             a="sample"
             i={FlaskConical}

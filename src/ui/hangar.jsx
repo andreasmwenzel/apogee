@@ -1,4 +1,8 @@
 /** @jsxImportSource preact */
+import { useMemo } from 'preact/hooks'
+import { rehearse } from '../rehearsal.js'
+import { Progress } from './research.jsx'
+import { Mountain } from 'lucide'
 import { flightModes } from '../coach.js'
 import {
   Wrench,
@@ -157,7 +161,17 @@ export function Pad({ s }) {
         </B>
         <B a="details" i={s.details ? ChevronUp : ChevronDown} label="Toggle specifications" class="toggle" />
       </div>
-      {!s.count && (
+      {!s.count && !s.details && (
+        <div class={'padCareer' + (s.career ? '' : ' free')}>
+          {s.career && <Progress s={s} />}
+          {s.site === 2 && (
+            <B a="fieldTrip" i={Mountain} class="fieldLink">
+              Explore Terra
+            </B>
+          )}
+        </div>
+      )}
+      {!s.count && !s.career && (
         <B a="flightPlan" class="objective" label="Flight plan">
           <Icon i={Orbit} size={23} />
           <span>
@@ -274,18 +288,53 @@ function Mini({ part }) {
     </svg>
   )
 }
+function Stand({ s }) {
+  const { bodies, site, config, past } = s
+  const last = past.at(-1)
+  const test = useMemo(() => rehearse(bodies, site, config, true), [bodies, site, config])
+  const previous = useMemo(() => last && rehearse(bodies, site, last, true), [bodies, site, last])
+  if (!test.ap) return null
+  const change = test.ap - previous?.ap
+  return (
+    <B class="testStand" a="flightPlan" label="Vertical test · Open flight plan">
+      <span>
+        <small>Vertical test</small>
+        <strong>{dist(test.ap)}</strong>
+      </span>
+      {Number.isFinite(change) && Math.abs(change) > 1 ? (
+        <span>
+          <small>Change</small>
+          <b class={change > 0 ? 'gain' : ''}>
+            {change > 0 ? '+' : ''}
+            {dist(change)}
+          </b>
+        </span>
+      ) : (
+        <span>
+          <small>Core burn</small>
+          <b>{num(test.steps[1].t, 1)} s</b>
+        </span>
+      )}
+    </B>
+  )
+}
 const all = available()
 export function Assembly({ s }) {
   const stats = performanceAt(s.config, s.bodies[s.site])
   const list = s.search
     ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
-    : parts[s.category]
+    : [...parts[s.category]]
+  if (s.career) list.sort((a, b) => a.tier - b.tier)
   return (
     <>
       <div class="panel library">
         <div class="title">
           <h2>
-            Parts <small>{all.length}</small>
+            Parts{' '}
+            <small>
+              {s.career ? available(tier(s)).length + '/' : ''}
+              {all.length}
+            </small>
           </h2>
           <B a="defaults" label="Restore stock parts" i={RotateCcw} />
         </div>
@@ -315,6 +364,11 @@ export function Assembly({ s }) {
           <div class="inventory" key={s.category}>
             {list.map((p) => {
               const on = s.config[p.slot] === p.index
+              const alt =
+                s.career && !on && p.slot !== 'utility' && p.tier <= tier(s)
+                  ? performanceAt({ ...s.config, [p.slot]: p.index }, s.bodies[s.site])
+                  : null
+              const change = (n, d) => (n > 0 ? '+' : '') + n.toFixed(d)
               return (
                 <B
                   key={p.id}
@@ -328,6 +382,11 @@ export function Assembly({ s }) {
                   <span>
                     <strong>{p.name}</strong>
                     <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+                    {alt && (
+                      <small class="delta">
+                        {change(alt.dv - stats.dv, 0)} m/s · {change(alt.ratio - stats.ratio, 2)} TWR
+                      </small>
+                    )}
                   </span>
                   <span class="grip">
                     <Icon i={on ? Check : GripVertical} size={14} />
@@ -348,6 +407,8 @@ export function Assembly({ s }) {
       </div>
       <div class="panel summary">
         <Vehicle s={s} stats={stats} build />
+        {s.career && s.site === 2 && s.lab.level < 3 && <Stand s={s} />}
+        {s.career && <Progress s={s} />}
         <h3>Stage sequence</h3>
         <StageList stack={stats.stack} />
         {s.config.mounts.length > 0 && (
