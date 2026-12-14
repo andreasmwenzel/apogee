@@ -90,3 +90,22 @@ test('In sync needs two coasts at the same world within one percent of the short
   fleet.sharing = false
   assert.equal(fleetMilestone(fleet, f), undefined)
 })
+
+test('room pilots see completed scores and drop them on departure', { timeout: 3000 }, async (t) => {
+  const join = await relay(t)
+  const pilot = join()
+  const hello = await pilot.read()
+  const watcher = join()
+  await watcher.read()
+  await pilot.read()
+  pilot.ws.send(JSON.stringify({ type: 'score', course: 2, points: 86 }))
+  const { score } = await watcher.read()
+  assert.equal(score.name, hello.callsign)
+  assert.equal(score.scores[2], 86)
+  const late = join()
+  await late.read()
+  assert.equal((await late.read()).pilot.scores[2], 86)
+  await watcher.read()
+  pilot.ws.close()
+  assert.deepEqual((await watcher.read()).pilot.scores, [])
+})

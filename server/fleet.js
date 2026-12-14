@@ -48,6 +48,8 @@ export function serveFleet(server) {
         name: prefix + ' ' + String(number).padStart(2, '0'),
         orbit: null,
       }
+      const scores = Array(9).fill(0)
+      pilot.scores = scores
       function broadcast(data) {
         for (const other of room.keys()) if (ws !== other) send(other, data)
       }
@@ -57,12 +59,13 @@ export function serveFleet(server) {
       ws.on('close', () => {
         room.delete(ws)
         if (!room.size) rooms.delete(key)
-        else broadcast({ count: room.size, pilot: { ...pilot, orbit: null } })
+        else broadcast({ count: room.size, pilot: { ...pilot, orbit: null, scores: [] } })
       })
       room.set(ws, pilot)
       send(ws, { callsign: pilot.name, count: room.size })
       for (const other of room.values()) {
-        if (other.orbit) send(ws, { pilot: other, age: performance.now() - other.received })
+        if (other.orbit || other.scores.some(Boolean))
+          send(ws, { pilot: other, age: performance.now() - other.received })
       }
       broadcast({ count: room.size })
 
@@ -79,6 +82,23 @@ export function serveFleet(server) {
           orbit = JSON.parse(data)
         } catch {
           return ws.close(1007)
+        }
+        if (orbit?.type === 'score') {
+          const { course, points } = orbit
+          if (
+            !Number.isInteger(course) ||
+            course < 0 ||
+            course >= scores.length ||
+            !Number.isInteger(points) ||
+            points < 1 ||
+            points > 100
+          )
+            return ws.close(1008)
+          if (points > scores[course]) {
+            scores[course] = points
+            broadcast({ score: { name: pilot.name, scores } })
+          }
+          return
         }
         if (orbit !== null && !validOrbit(orbit, systems.get(scale))) return ws.close(1008)
         pilot.orbit = orbit

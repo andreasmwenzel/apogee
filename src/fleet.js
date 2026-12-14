@@ -32,6 +32,7 @@ export function connectFleet(s) {
     callsign: '',
     sharing: false,
     peers: [],
+    scores: new Map(),
   }
   s.fleet = fleet
 
@@ -45,6 +46,7 @@ export function connectFleet(s) {
   function reset() {
     socket?.close()
     socket = null
+    fleet.scores.clear()
     Object.assign(fleet, { status: 'offline', count: 0, callsign: '', sharing: false, peers: [] })
     changed = true
   }
@@ -59,13 +61,16 @@ export function connectFleet(s) {
     changed = true
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return
-      const { callsign, count, pilot, age } = JSON.parse(data)
+      const { callsign, count, pilot, age, score } = JSON.parse(data)
       if (callsign) {
         fleet.callsign = callsign
         fleet.status = 'online'
       }
       if (count) fleet.count = count
+      if (score) fleet.scores.set(score.name, score.scores)
       if (pilot) {
+        if (pilot.scores?.some(Boolean)) fleet.scores.set(pilot.name, pilot.scores)
+        else fleet.scores.delete(pilot.name)
         const i = fleet.peers.findIndex((p) => p.id === pilot.id)
         if (pilot.orbit) fleet.peers[i < 0 ? fleet.peers.length : i] = ship(pilot, s.bodies, age)
         else if (i >= 0) fleet.peers.splice(i, 1)
@@ -110,6 +115,13 @@ export function connectFleet(s) {
     const repaint = changed
     changed = false
     return repaint
+  }
+  tick.submit = (course, points) => {
+    if (socket?.readyState !== WebSocket.OPEN) return
+    const scores = fleet.scores.get(fleet.callsign) ?? Array(9).fill(0)
+    scores[course] = Math.max(scores[course], points)
+    fleet.scores.set(fleet.callsign, scores)
+    socket.send(JSON.stringify({ type: 'score', course, points }))
   }
   tick.join = (name) => {
     if (!enabled || typeof name !== 'string' || !slug.test(name)) return false
