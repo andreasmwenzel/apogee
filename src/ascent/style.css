@@ -1,0 +1,456 @@
+.ascentHUD {
+  --accent: #ffb360;
+  --safe: #75f0c9;
+  --metal: #afc8da;
+  --edge: clamp(16px, 3vw, 62px);
+  --mono: 'Space Mono', monospace;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  pointer-events: auto;
+  color: #f5f9fa;
+  background: linear-gradient(180deg, #030d21b8, transparent 22%, transparent 58%, #010a18df);
+  text-shadow: 0 1px 6px #02071299;
+}
+.ascentHUD .a-cover[hidden],
+.ascentHUD .a-controls button[hidden] {
+  display: none;
+}
+.ascentHUD :is(small, .a-chapter, .a-clock, .a-steps, .a-labels) {
+  color: var(--metal);
+  font: 12px/1.4 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.ascentHUD button {
+  border-radius: 6px;
+  color: inherit;
+  background: #0c1b2cd9;
+  border: 1px solid #a6c7e252;
+  min-height: 46px;
+  padding: 0 20px;
+  gap: 14px;
+  font-size: 17px;
+  font-weight: 630;
+  touch-action: none;
+  cursor: pointer;
+}
+.ascentHUD button:hover {
+  filter: brightness(1.2);
+}
+.ascentHUD button:active {
+  scale: 0.975;
+}
+.ascentHUD kbd {
+  font: 12px var(--mono);
+  letter-spacing: 0.08em;
+  display: inline-block;
+  border: 1px solid #d5e7fe75;
+  border-radius: 4px;
+  padding: 4px 8px;
+  line-height: 1.1;
+}
+.ascentHUD .a-strip {
+  position: absolute;
+  inset: var(--edge) var(--edge) auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ascentHUD .a-chapter {
+  color: var(--accent);
+}
+.ascentHUD .a-name {
+  font-size: 23px;
+  letter-spacing: -0.02em;
+  font-weight: 630;
+  max-width: 27vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ascentHUD .a-pause {
+  padding: 0;
+  width: 46px;
+}
+.ascentHUD .a-steps {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  gap: 5px;
+}
+.ascentHUD .a-steps span {
+  display: block;
+  padding: 10px 15px;
+  color: #c6d5e8;
+  border-bottom: 2px solid #bed2e04f;
+}
+.ascentHUD .a-steps i {
+  font-style: normal;
+  opacity: 0.78;
+}
+.ascentHUD .a-steps .current {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: linear-gradient(transparent, #ffb36018);
+}
+.ascentHUD .a-steps .done {
+  border-color: var(--safe);
+  color: var(--safe);
+}
+.ascentHUD .a-data,
+.ascentHUD .a-plan {
+  position: absolute;
+  top: 42%;
+  translate: 0 -50%;
+  background: linear-gradient(90deg, #061422ce, #0614228c);
+  border-left: 2px solid #badaea66;
+  padding: 16px 20px;
+}
+.ascentHUD .a-data {
+  left: var(--edge);
+  width: 178px;
+}
+.ascentHUD .a-plan {
+  right: var(--edge);
+  width: 230px;
+  overflow: hidden;
+  border-left: none;
+  border-right: 2px solid #badaea66;
+}
+.ascentHUD .a-plan svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  margin-top: 10px;
+  background: repeating-linear-gradient(0deg, #bfdafe2b 0 1px, transparent 1px 25%);
+}
+.ascentHUD .a-sky {
+  fill: #87c3e53d;
+  stroke: #b5d6ee;
+}
+.ascentHUD .a-goal {
+  stroke: var(--accent);
+  stroke-dasharray: 5 4;
+}
+.ascentHUD .a-trace {
+  fill: none;
+  stroke-width: 2.5;
+  stroke: var(--safe);
+}
+.ascentHUD .a-current {
+  fill: white;
+  stroke: #081e36;
+}
+.ascentHUD .a-clock {
+  color: var(--accent);
+  border-bottom: 1px solid #dae6f040;
+  padding-bottom: 10px;
+}
+.ascentHUD .a-data small {
+  display: block;
+  font-size: 11px;
+  margin-top: 11px;
+}
+.ascentHUD .a-data strong {
+  display: block;
+  font: 21px var(--mono);
+  letter-spacing: -0.05em;
+}
+.ascentHUD .a-meter {
+  height: 3px;
+  margin-top: 7px;
+  background: #ffffff30;
+}
+.ascentHUD .a-meter i {
+  display: block;
+  background: var(--safe);
+  height: 100%;
+  transform-origin: left;
+}
+.ascentHUD .a-count {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  translate: -50% -50%;
+  font:
+    800 clamp(76px, 10vw, 130px) 'Orbitron Variable',
+    sans-serif;
+  text-shadow: 0 3px 45px #041127;
+}
+.ascentHUD .a-bottom {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  width: min(610px, 94vw);
+  text-align: center;
+  display: grid;
+  gap: 12px;
+}
+.ascentHUD .a-guide {
+  background: linear-gradient(135deg, #0b192be8, #030c18ed);
+  border: 1px solid #d6eaff33;
+  border-radius: 10px;
+  padding: 16px 24px;
+  box-shadow: 0 10px 36px #030b182e;
+}
+.ascentHUD .a-status {
+  color: var(--accent);
+}
+.ascentHUD.a-good .a-status {
+  color: var(--safe);
+}
+.ascentHUD .a-tip {
+  display: block;
+  font-size: clamp(17px, 1.55vw, 23px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-weight: 570;
+  margin-top: 5px;
+}
+.ascentHUD .a-tape {
+  padding-top: 15px;
+  touch-action: none;
+}
+.ascentHUD[data-phase='climb'] .a-tape {
+  cursor: ew-resize;
+}
+.ascentHUD .a-axis {
+  position: relative;
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg, #becddd66 0 1px, transparent 1px 2.5%) bottom/100% 40% no-repeat,
+    repeating-linear-gradient(90deg, #becddd73 0 1px, transparent 1px 10%),
+    #effaff0b;
+  border-block: 1px solid #ffffff33;
+}
+.ascentHUD .a-band {
+  height: 100%;
+  position: absolute;
+  top: 0;
+  background: #67fac958;
+  border-inline: 2px solid var(--safe);
+}
+.ascentHUD .a-needle {
+  position: absolute;
+  inset: -4px auto;
+  width: 3px;
+  translate: -50%;
+  background: #fff;
+  box-shadow: 0 0 8px #ddefff88;
+}
+.ascentHUD .a-needle:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  border: 7px solid transparent;
+  border-top-color: white;
+}
+.ascentHUD .a-labels {
+  margin-top: 7px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.ascentHUD .a-labels b {
+  color: white;
+  font-weight: 400;
+}
+.ascentHUD .a-controls {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.ascentHUD .a-controls button {
+  min-height: 50px;
+  min-width: 110px;
+}
+.ascentHUD .a-controls .a-action,
+.ascentHUD .a-resume {
+  background: var(--accent);
+  color: #161310;
+  min-width: 225px;
+  box-shadow: 0 0 30px #ffb36021;
+}
+.ascentHUD .a-action kbd {
+  border-color: #111b2c75;
+}
+.ascentHUD.a-good .a-action {
+  background: var(--safe);
+}
+.ascentHUD.a-danger .a-guide {
+  border-color: #ff745c;
+  box-shadow: 0 0 20px #ff745c38;
+}
+.ascentHUD.a-danger .a-status {
+  color: #ff9777;
+}
+.ascentHUD:not([data-phase='climb']) :is(.a-left, .a-right),
+.ascentHUD.a-stage :is(.a-left, .a-right, .a-tape),
+.ascentHUD:is([data-phase='ready'], [data-phase='countdown'], [data-phase='end'])
+  :is(.a-tape, .a-data, .a-plan),
+.ascentHUD:is([data-phase='countdown'], [data-phase='end']) .a-controls {
+  display: none;
+}
+.ascentHUD .a-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #030914ba;
+  backdrop-filter: blur(10px);
+  overflow: auto;
+  padding: 16px;
+}
+.ascentHUD .a-cover > div {
+  width: min(420px, 100%);
+  background: #081321ee;
+  padding: 26px;
+  border: 1px solid #b8d8ed42;
+  border-radius: 12px;
+}
+.ascentHUD .a-cover p {
+  line-height: 1.5;
+  color: #c2d6e6;
+  margin-block: 12px 22px;
+}
+.ascentHUD .a-cover h2 {
+  font-size: 28px;
+  margin-top: 5px;
+}
+.ascentHUD .a-cover button {
+  width: 100%;
+  margin-top: 8px;
+}
+@media (max-width: 940px) {
+  .ascentHUD .a-plan {
+    display: none;
+  }
+  .ascentHUD .a-steps span {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .ascentHUD .a-data {
+    width: 145px;
+    padding: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .ascentHUD .a-name {
+    font-size: 17px;
+  }
+  .ascentHUD .a-pause {
+    min-height: 36px;
+    width: 36px;
+  }
+  .ascentHUD .a-steps {
+    position: static;
+    translate: none;
+  }
+  .ascentHUD .a-steps i {
+    display: none;
+  }
+  .ascentHUD .a-steps span {
+    padding: 6px 3px;
+    font-size: 10px;
+  }
+  .ascentHUD .a-chapter {
+    font-size: 10px;
+  }
+  .ascentHUD .a-data {
+    left: 3%;
+    top: 78px;
+    translate: none;
+    width: 94%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px;
+    text-align: center;
+    border: none;
+    border-radius: 6px;
+  }
+  .ascentHUD .a-data small {
+    grid-row: 1;
+    font-size: 9px;
+    margin: 0;
+    letter-spacing: 0.04em;
+  }
+  .ascentHUD .a-data strong {
+    font-size: clamp(12px, 3.4vw, 16px);
+  }
+  .ascentHUD .a-clock,
+  .ascentHUD .a-meter {
+    display: none;
+  }
+  .ascentHUD .a-bottom {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .ascentHUD .a-guide {
+    padding: 10px 13px;
+  }
+  .ascentHUD .a-status {
+    font-size: 10px;
+  }
+}
+@media (max-height: 610px) {
+  .ascentHUD {
+    --edge: 10px;
+  }
+  .ascentHUD .a-plan,
+  .ascentHUD .a-data,
+  .ascentHUD .a-steps {
+    display: none;
+  }
+  .ascentHUD .a-bottom {
+    bottom: 6px;
+    gap: 6px;
+    display: flex;
+    align-items: end;
+    width: 96vw;
+  }
+  .ascentHUD .a-guide {
+    flex: 1;
+    padding: 8px 15px;
+  }
+  .ascentHUD .a-controls button {
+    min-width: 72px;
+    padding: 0 10px;
+  }
+  .ascentHUD .a-controls kbd {
+    display: none;
+  }
+  .ascentHUD .a-tape {
+    padding-top: 8px;
+  }
+  .ascentHUD .a-labels {
+    margin-top: 4px;
+  }
+  .ascentHUD .a-tip {
+    font-size: 15px;
+  }
+  .ascentHUD .a-status {
+    font-size: 10px;
+  }
+}
+.ascentHUD .a-plan small {
+  font-size: 11px;
+}
+.ascentHUD .a-plan .a-goalLabel {
+  color: var(--accent);
+}
+.ascentHUD .a-history {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
+.ascentHUD .a-trace {
+  stroke-dasharray: 4 3;
+}
