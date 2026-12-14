@@ -1,3 +1,5 @@
+import { missions, fleetMilestone } from '../src/program.js'
+import { period } from '../src/maneuvers.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -70,4 +72,21 @@ test('invalid packets and trajectories never reach the map', { timeout: 3000 }, 
     assert.equal(departure.pilot.orbit, null)
     assert.equal(departure.count, 1)
   }
+})
+
+test('In sync needs two coasts at the same world within one percent of the shorter period', () => {
+  const f = { b: terra, x: 0, y: orbit[2], z: 0, vx: orbit[4], vy: 0, vz: 0 }
+  const peer = { b: terra, duration: period(f) }
+  const fleet = { sharing: true, peers: [peer] }
+  assert.equal(missions[fleetMilestone(fleet, f)][0], 'In sync')
+  for (const factor of [0.989, 1.011]) {
+    peer.duration = period(f) * factor
+    assert.equal(fleetMilestone(fleet, f), undefined)
+  }
+  peer.duration = period(f)
+  peer.b = system()[6]
+  assert.equal(fleetMilestone(fleet, f), undefined)
+  peer.b = terra
+  fleet.sharing = false
+  assert.equal(fleetMilestone(fleet, f), undefined)
 })

@@ -20,7 +20,7 @@ import { rehearse } from './rehearsal.js'
 import { Flight, Diagnostics } from './ui/flight.jsx'
 import { Chart } from './ui/map.jsx'
 import { navball } from './ui/navball.js'
-import { missions, milestone, savedFlight, storeFlight, tier, unlocked } from './program.js'
+import { missions, fleetMilestone, milestone, savedFlight, storeFlight, tier, unlocked } from './program.js'
 import { createSession } from './session.js'
 import { design, available, install } from './parts.js'
 import { bindControls } from './controls.js'
@@ -186,6 +186,15 @@ function header() {
 }
 function roomStatus() {
   const { status, callsign, count, room } = s.fleet
+  const params = new URLSearchParams(location.search)
+  if (
+    location.protocol !== 'file:' &&
+    room &&
+    params.has('scale') &&
+    params.get('scale') !== String(s.scale)
+  ) {
+    history.replaceState(null, '', inviteURL(room))
+  }
   const online = status === 'online'
   const label = online ? count + ' online' : status === 'offline' ? 'Offline' : 'Connecting'
   const link = $('.roomLink')
@@ -210,12 +219,13 @@ function flightRoom() {
     `
     <p id="roomStatus"></p>
     <p>Open the System Map to follow other pilots in green. Your ship appears in a stable orbit with the engines off. Each pilot controls their own clock.</p>
+    <p>Earn 15 science together. Match orbital periods within 1% around the same world. Try the same target altitude in Flight plan.</p>
     ${
       offline
         ? '<p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>'
         : `<h3>Invite a pilot</h3>
       <p>Anyone with this link can join your room at the same planet scale.</p>
-      <input readonly aria-label="Invite link" value="${escapeText(inviteURL(room))}">
+      <input readonly aria-label="Invite link" value="${room ? escapeText(inviteURL(room)) : ''}">
       ${button('copyInvite', 'Copy invite link', 'Copy invite link', 'primary wide', !room)}
       <h3>Switch rooms</h3>
       <form><input required aria-label="Room code" placeholder="Enter a room code" maxlength="32" pattern="[a-zA-Z0-9_\\-]+" title="Use letters, digits, hyphens or underscores">
@@ -374,6 +384,14 @@ let lastFocus,
   lastHUD = 0,
   credit = 0
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+function reward(award) {
+  if (award === undefined || s.medals.includes(award)) return
+  const [title, , points] = missions[award]
+  s.medals.push(award)
+  s.science += points
+  notify(title + ' · +' + points + ' science')
+  save()
+}
 function newSession(checkpoint) {
   session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
   s.traffic = createTraffic(s.bodies)
@@ -382,13 +400,7 @@ function newSession(checkpoint) {
       notify(e.message)
       sound?.tone(740, 0.13)
     }
-    const award = milestone(e, s.f)
-    if (award !== undefined && !s.medals.includes(award)) {
-      s.medals.push(award)
-      s.science += missions[award][2]
-      notify(missions[award][0] + ' · +' + missions[award][2] + ' science')
-      save()
-    }
+    reward(milestone(e, s.f))
     if (s.sound) sound?.cue(e.type)
     if (e.type === 'launch') {
       sound?.tone(880, 0.4)
@@ -957,7 +969,10 @@ function frame(now) {
     if (s.breakup >= 2.25) finish()
   }
   sound?.mix(running ? s.f : null)
-  if (tickFleet(!!running)) roomStatus()
+  if (tickFleet(!!running)) {
+    roomStatus()
+    reward(fleetMilestone(s.fleet, s.f))
+  }
   if (s.view === 'map') {
     if (!s.f && !modal.open && !document.hidden && s.previewRate) {
       s.previewTime += elapsed * s.previewRate

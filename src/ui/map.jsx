@@ -12,6 +12,7 @@ import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, F
 import { planTransfer, measure, rad } from '../sim.js'
 import { Clock, transferStatus } from './flight.jsx'
 import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.jsx'
+import { periodGap } from '../program.js'
 import { planetImage } from './hangar.jsx'
 function Fleet({ fleet, selected }) {
   if (fleet.status !== 'online')
@@ -52,7 +53,8 @@ function Fleet({ fleet, selected }) {
   )
 }
 
-function ObjectInfo({ object }) {
+function ObjectInfo({ object, flight }) {
+  const gap = object.kind === 'pilot' ? periodGap(flight, object) : Infinity
   const m = orbitReadout(object)
   const kind = object.id === 'active' ? 'Active vehicle' : object.kind
   const rate = object.rate === 0 ? 'Paused' : num(object.rate) + '×'
@@ -101,6 +103,11 @@ function ObjectInfo({ object }) {
           {num(m.inclination / rad, 1)}°
         </Row>
       </div>
+      {Number.isFinite(gap) && (
+        <div class="periodGap">
+          {gap <= 0.01 ? 'In sync' : 'Period difference'} · {num(gap * 100, 2)}%
+        </div>
+      )}
       <B a={'inspect-' + object.b.id} i={Globe2} class="wide soft">
         View {object.b.name}
       </B>
@@ -164,7 +171,7 @@ export function Chart({ s, editNode }) {
             </optgroup>
           </select>
           {object ? (
-            <ObjectInfo object={object} />
+            <ObjectInfo object={object} flight={s.fleet?.sharing ? f : null} />
           ) : (
             <>
               <div class="planetInfo">

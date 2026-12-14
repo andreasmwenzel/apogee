@@ -62,3 +62,8 @@
     gap: 6px;
   }
 }
+.periodGap {
+  margin: 6px 0;
+  color: #96ffd2;
+  font-size: 13px;
+}

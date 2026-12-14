@@ -252,6 +252,7 @@ body[data-view='pad']:not(.flying) {
   }
 }
 dialog[data-kind='room'] input {
+  margin: 0;
   width: 100%;
   min-width: 0;
   background: #081322;
@@ -263,9 +264,15 @@ dialog[data-kind='room'] input {
   user-select: text;
 }
 dialog[data-kind='room'] form {
+  margin: 10px 0;
   display: flex;
   gap: 8px;
 }
 dialog[data-kind='room'] .wide {
   margin-top: 10px;
+}
+@media (max-height: 670px) {
+  .vehicle.expanded ~ .objective {
+    display: none;
+  }
 }
