@@ -1,10 +1,23 @@
 # Apogee
 
+## Fly together
+
+With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
+
+1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+2. Leave Orbit assist on, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
+3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
+4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
+
+The default room is public on that server. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
+
+## Fly offline
+
 Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file includes code, artwork and fonts and can run offline. Enable WebGL 2 for 3D flight and surface picking. Without it, the game uses a simplified flight view, click-to-fit controls and a software-rendered rotating map.
 
 ## Build, rehearse and fly
 
-Use the boxes in the upper left to enter **Assembly**. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
+Choose **Assembly** on the launchpad. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
 
 Try a late core ignition on the stock Kestrel. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
 
@@ -22,7 +35,7 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 ## Return a sample from Selene
 
-Choose **Standard** scale, rotating planets and assisted flight for this trip. For a challenge, open the clipboard in the upper right and choose **Career**. The four objectives award science once each. Spend it in Mission control to unlock the next parts tier.
+Choose **Standard** scale, rotating planets and assisted flight for this trip. For a challenge, open the clipboard in the upper right and choose **Career**. The four expedition objectives and one multiplayer objective award science once each. Spend it in Mission control to unlock the next parts tier.
 
 1. Try the stock **Kestrel I** or open **Assembly**. The catalog has 58 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
@@ -109,10 +122,10 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
 
-- `npm run dev` starts Vite.
+- `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
-- `npm run test:browser` builds and checks rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
+- `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.mjs` captures desktop and mobile views under `/tmp` after a build.
 

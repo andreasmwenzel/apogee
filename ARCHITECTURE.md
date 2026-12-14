@@ -60,10 +60,15 @@ The session emits countdown, cancelled, launch, staged, orbit, encounter, transf
 
 Preact renders the hangar, instruments, flight controls and world inspector in [src/ui](src/ui). Three.js renders persistent meshes, the camera, orbital globes and detached stages in [viewport.js](src/viewport.js). [spaceport.js](src/spaceport.js) batches static launch-site geometry. [horizon.js](src/horizon.js) samples the sky using the view direction. Below Terra’s horizon the shader intersects each camera ray with a sphere and samples the coast in launch-site coordinates. Local geometry, camera height and the sphere radius use a common scene scale. Orbital albedo, atmospheric haze and the local shore share one ray-sphere intersection. [surface.js](src/surface.js) supplies the rotating terrain height to radar, collision, camera clearance and the mesh in [hardware.js](src/hardware.js). Terra’s procedural shore uses a spherical collision surface. The vehicle, deck, shadows, plumes and panorama share the same camera. Surface drops use a raycast transformed to tank-local coordinates. [map.js](src/map.js) computes world positions, projects orbital paths and handles the map camera independently of physics. [scene.js](src/scene.js) composes the layers.
 
-## Future network host
+## Shared orbits
 
-The [framework tests](tests/framework.test.js) replay identical commands after a JSON checkpoint and restore a mid-transfer session. Version 1 snapshots contain IDs for the gravity source and transfer target. Restore only trusted snapshots. A production host needs authenticated players, validated command envelopes, ordering and tick assignment, a shared universe clock, an explicit policy for pause and warp, and reconciliation against authoritative snapshots. Separate sessions today have independent time and cannot interact. Cross-platform bitwise determinism is not guaranteed.
+[The relay](server/fleet.js) handles WebSocket upgrades at `/fleet` on the same host as the game. The Vite plugins and [production server](server/start.js) use the same handler. A room and planet scale identify a group of up to 32 sockets. Each connection owns one server assigned callsign and one optional orbit. Empty rooms disappear. A server restart clears all rooms.
 
+[The client](src/fleet.js) publishes a body ID, position in meters, velocity in meters per second and clock rate twice per second during a stable coast. A pause sends a zero rate. Thrust or loss of the orbit sends JSON `null`. The server rejects invalid scales, nonfinite numbers, unbound orbits and paths that reach the atmosphere or leave the body's sphere of influence. It trusts the client to simulate the flight. Room codes provide grouping without authentication.
+
+The receiver propagates the last state with [coast](src/maneuvers.js) for up to one second at the sender's rate. Each viewer places the resulting orbit around the parent in their own system. Network latency and independent clocks limit position accuracy. [In sync](src/program.js) compares periods relative to the shorter one, independent of the ships' positions. Peer states never enter saves or collision physics.
+
+Run `node tests/multiplayer.mjs` after building to exercise two browser sessions against a local relay. [Framework tests](tests/framework.test.js) cover checkpoint restoration. Only restore trusted snapshots.
 
 ## Camera behavior
 
