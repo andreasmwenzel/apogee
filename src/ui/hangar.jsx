@@ -35,7 +35,8 @@ import {
   HardDrive,
 } from 'lucide'
 import { Conditions } from './light.jsx'
-import { B, Icon, Row, num, Zoom } from './components.jsx'
+import { orbitTarget } from '../sim.js'
+import { B, Icon, Row, num, Zoom, dist } from './components.jsx'
 import { globe } from '../worlds.js'
 import { parts, groups, paintNames, paints, available } from '../parts.js'
 import { tier } from '../program.js'
@@ -112,12 +113,24 @@ export function Pad({ s }) {
         </B>
       )}
       <div class={'panel vehicle ' + (s.details ? 'expanded' : '')}>
+        <div class="designation">
+          <i /> {s.career ? 'Career' : 'Sandbox'} / Vehicle
+        </div>
         <Vehicle s={s} stats={stats} />
         <B a="build" i={Wrench} label="Edit vehicle" class="soft wide" disabled={!!s.count}>
           Edit vehicle
         </B>
         <B a="details" i={s.details ? ChevronUp : ChevronDown} label="Toggle specifications" class="toggle" />
       </div>
+      {!s.count && (
+        <B a="flightPlan" class="objective" label="Review orbit target">
+          <Icon i={Orbit} size={23} />
+          <span>
+            <small>{s.auto ? 'Orbit assist' : 'Manual flight'}</small>
+            {b.name} orbit · {dist(orbitTarget(b, s.config))}
+          </span>
+        </B>
+      )}
       <div class="dock">
         <B a="map" label="Choose launch site" class="location">
           <img src={planetImage(b)} alt="" />
@@ -150,7 +163,11 @@ export function Pad({ s }) {
         )}
         <Zoom s={s} />
       </div>
-      {s.count > 0 && <div class="counter">{Math.ceil(s.count / 60)}</div>}
+      {s.count > 0 && (
+        <div class="counter" key={Math.ceil(s.count / 60)}>
+          {Math.ceil(s.count / 60)}
+        </div>
+      )}
     </>
   )
 }

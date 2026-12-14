@@ -11,6 +11,7 @@ import './style.css'
 import './cockpit.css'
 import './observatory.css'
 import './simulator.css'
+import './launchpad.css'
 import { render as mount, h as element } from 'preact'
 import { Assembly, Pad } from './ui/hangar.jsx'
 import { FlightPlan } from './ui/plan.jsx'
@@ -162,7 +163,13 @@ function header() {
     ['map', Orbit, 'System Map'],
   ]
     .map(([id, i, title]) =>
-      button(id, title, icon(i, 17), s.view === id ? 'selected' : '', s.count || (id === 'build' && !!s.f)),
+      button(
+        id,
+        title,
+        icon(i, 17) + '<span>' + title + '</span>',
+        s.view === id ? 'selected' : '',
+        s.count || (id === 'build' && !!s.f),
+      ),
     )
     .join('')
   $('aside').innerHTML =
