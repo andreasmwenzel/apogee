@@ -10,7 +10,7 @@ const server = createServer(sirv('dist'))
 serveFleet(server)
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
-const url = 'http://127.0.0.1:' + server.address().port + '/'
+const url = 'http://127.0.0.1:' + server.address().port + '/?mode=campaign'
 try {
   const observer = await browser.newPage()
   await observer.goto(url)

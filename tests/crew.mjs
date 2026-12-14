@@ -38,7 +38,7 @@ try {
     }
   })
   for (const leg of [1, 2]) {
-    await page.goto(pathToFileURL('dist/Apogee.html').href)
+    await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=campaign')
     const text = await page.evaluate((leg) => {
       document.querySelector('[data-chapter="' + leg + '"]').click()
       document.querySelector('[data-play]').click()

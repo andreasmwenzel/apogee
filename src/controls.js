@@ -88,6 +88,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
   })
   document.addEventListener('keydown', (e) => {
+    if ($('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f') return action('afterCrash')
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if ($('dialog').open || e.target.matches('input:not([type=range]),select,[contenteditable]') || e.altKey)
       return
@@ -139,6 +140,8 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     }
     if (e.repeat) return
+    if (k === '[' || k === ']') return action(k === '[' ? 'previousShip' : 'nextShip')
+    if (k === 'f') return action('tracking')
     if (k === '0') action('resetZoom')
     if (k === 'm') action(s.view === 'map' ? 'closeMap' : 'map')
     if (k === ' ' && s.view === 'pad') action(s.f ? 'stage' : 'launch')

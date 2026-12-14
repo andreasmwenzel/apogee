@@ -1,3 +1,6 @@
+import { tankLevels, canExchange, rendezvousPlans, separation } from './rendezvous.js'
+import { registry, replaySnapshot } from './registry.js'
+import { Tracking } from './ui/tracking.jsx'
 import { campaign } from './campaign/index.js'
 import { trackAscent, impactAdvice } from './coach.js'
 import { connectFleet } from './fleet.js'
@@ -28,7 +31,7 @@ import { design, available, install } from './parts.js'
 import { bindControls } from './controls.js'
 import {
   Users,
-  Compass,
+  Satellite,
   ClipboardList,
   Rocket,
   Orbit,
@@ -182,7 +185,14 @@ function header() {
     .join('')
   const lobby = s.view === 'pad' && !s.f && !s.count
   $('aside').innerHTML =
-    (!s.f && !s.count && s.view !== 'map' ? ui('missions', Compass, 'Expeditions') : '') +
+    (!s.count
+      ? button(
+          'tracking',
+          'Fleet · F · Switch ships with [ and ]',
+          icon(Satellite, 18) + '<span>Fleet</span>',
+          'trackingLink',
+        )
+      : '') +
     (lobby ? button('room', 'Multiplayer', icon(Users, 17) + '<span></span>', 'roomLink') : '') +
     ui('program', ClipboardList, 'Mission control') +
     ui('settings', Settings, 'Settings')
@@ -279,7 +289,8 @@ function program() {
   dialog(
     'Mission control',
     `
-   <p>Launch from Terra with a crew pod. Reach Selene, collect a sample and bring it home.</p>
+   ${button('tracking', 'Fleet · F · Switch ships with [ and ]', 'Tracking station · ' + vessels.entries.length + ' flights', 'primary wide', !!s.count)}
+   <p>Build ships, leave them in space and switch between them. Open your fleet with F. Mission goals below are optional.</p>
    <div class="objectives">${missions.map(([title, description, reward], i) => `<div class="${s.medals.includes(i) ? 'done' : ''}"><b>${s.medals.includes(i) ? '✓' : String(i + 1).padStart(2, '0')}</b><span><strong>${title}</strong><small>${description}</small></span><b>+${reward}</b></div>`).join('')}</div>
    <p>In orbit, choose Explore moons and transfer to Selene. Switch to Flight after capture for landing guidance.</p>
    <h3>Research · ${s.science} science</h3>
@@ -338,6 +349,7 @@ function guide() {
   <h3>Maneuver nodes</h3><p>In a stable orbit, press M and click the cyan path or select Add maneuver. Drag the gold diamond to change the time, or choose Ap or Pe. Prograde speeds you up, normal tilts the orbital plane and radial out pushes away from the planet. Enter negative values to reverse direction. Circularize calculates the burn for a circular orbit at the node. The dashed gold path predicts the result up to impact or escape, ignoring drag and other bodies. Add next burn queues up to six maneuvers. Each new timer starts after the previous burn. Warp &amp; burn resumes flight and spends fuel at each marker. Cancel burn stops guidance and keeps the plan.</p>
   <h3>Land and return</h3><p>Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use WASD to explore, sample and board. Relaunch with orbit assist. Return to Terra from a low equatorial orbit, then the capsule separates automatically for entry and opens a parachute. Recover the flight to return to the pad.</p>
   <h3>Manual landing</h3><p>Deploy gear to see radar altitude and surface speed. Touch down upright at less than 8 m/s. For a manual Terra return, lower periapsis into the atmosphere, cut thrust and choose Arm recovery during descent. The capsule will separate automatically. Avoid shallow skips and steep entries.</p>
+  <h3>Fleet · F</h3><p>Launch another craft from Fleet. Switch ships with [ or ]. Unattended ships coast and guided transfers continue. Switching cancels armed maneuver burns. Select two ships orbiting the same body to plan a rendezvous.</p>
   <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Sandbox includes all parts. At the pad, choose Career to unlock equipment with science. Use Standard scale for the stock lunar expedition. Full size needs substantially more fuel.</p>
   <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
   <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
@@ -371,7 +383,8 @@ function finish() {
     <p>${escapeText(s.name)} · ${f.b.name} · T+ ${time(f.t)}</p>
     <section>${row(MoveUp, 'Peak altitude', dist(f.peak))}${row(Gauge, 'Final surface speed', num(speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Gauge, 'Peak load', num(f.peakG, 1), 'g')}</section>
     <p>${advice[f.end] ?? 'Review the vehicle and staging plan before launch.'}</p>
-    <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>`,
+    <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>
+    ${button('afterCrash', 'Open fleet', 'Fleet · F', 'soft wide')}`,
     'end',
   )
 }
@@ -402,15 +415,308 @@ function reward(award) {
   save()
   return true
 }
+let storage
+try {
+  storage = window.localStorage
+} catch {}
+const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
+let autosave = 0
+function checkpointFlight() {
+  vessels.store(session)
+  autosave = performance.now() + 5000
+}
+function openTracking() {
+  if (s.count || s.f?.end) return
+  checkpointFlight()
+  modal.dataset.kind = 'tracking'
+  modal.replaceChildren()
+  const root = document.createElement('div')
+  modal.append(root)
+  mount(element(Tracking, { s, entries: vessels.entries, activeId: vessels.active?.id }), root)
+  modal.showModal()
+}
+function park(terminal) {
+  vessels.park(session, terminal)
+  if (workshop) {
+    Object.assign(s, workshop)
+    workshop = null
+  }
+  Object.assign(s, {
+    view: 'pad',
+    editingNode: false,
+    controls: false,
+    clean: false,
+    objectId: null,
+    lightPanel: false,
+    conditions: false,
+    minimap: false,
+    breakup: null,
+  })
+  credit = 0
+  modal.close()
+  resetCamera()
+}
+function returnToPort(designSource, build) {
+  park()
+  if (designSource) {
+    const { name, checkpoint } = designSource
+    const { config, origin } = checkpoint.flight
+    Object.assign(s, {
+      name,
+      config: design(config),
+      site: origin,
+      scale: checkpoint.scale,
+      rotation: checkpoint.rotation,
+      offset: checkpoint.offset,
+    })
+  }
+  if (build || vessels.fleet.some((entry) => entry.name === s.name)) {
+    const base = s.name.replace(/ · [0-9]+$/, '')
+    let i = 1
+    const names = new Set(vessels.entries.map((e) => e.name))
+    while (names.has(s.name)) s.name = base.slice(0, 16) + ' · ' + ++i
+  }
+  s.past = []
+  s.future = []
+  newSession()
+  save()
+  action(build ? 'build' : 'pad')
+}
+function boardFlight(checkpoint, name, existing = false) {
+  if (!existing) park()
+  workshop ??= {
+    site: s.site,
+    scale: s.scale,
+    offset: s.offset,
+    rotation: s.rotation,
+    config: s.config,
+    name: s.name,
+    past: s.past,
+    future: s.future,
+  }
+  newSession(existing ? checkpoint : replaySnapshot(checkpoint, vessels.clock))
+  if (!existing) {
+    vessels.begin(name, session)
+    s.owned = vessels.objects(s.bodies, s.scale)
+  }
+  Object.assign(s, {
+    config: s.f.config,
+    site: s.f.origin,
+    scale: session.state.scale,
+    rotation: session.state.rotation,
+    offset: session.state.offset,
+    name,
+    view: 'pad',
+    past: [],
+    future: [],
+  })
+  session.state.steer = session.state.trim = session.state.yaw = session.state.bank = 0
+  send('pause', true)
+  const interrupted = s.f.meeting
+  if (interrupted) {
+    send('removeNode')
+    delete s.f.meeting
+    session.state.warp = 1
+  }
+  checkpointFlight()
+  resetCamera()
+  render()
+  if (interrupted) {
+    const target = s.owned.find((o) => o.id === interrupted)
+    if (target?.mode === 'coast' && target.b === s.f.b) visitVessel(interrupted, 'replan')
+    else notify('Rendezvous cancelled · Target no longer in orbit here')
+  } else notify(name + ' · Paused · Resume to fly')
+}
+function visitVessel(id, command) {
+  const other = s.owned.find((o) => o.id === id)
+  const f = s.f
+  if (!other || !f || f.b !== other.b || !canPlan(f) || f.node) return
+  const target = other.at(f.t)
+  const name = escapeText(other.name)
+  const { range, speed } = separation(f, target)
+  if (canExchange(f, other)) {
+    if (command === 'give' || command === 'receive') {
+      const kg = vessels.transfer(session, id, command === 'give', Number(modal.querySelector('input').value))
+      if (!kg) return notify('No spare fuel or tank space.')
+      modal.close()
+      notify(num(kg) + ' kg transferred · ' + other.name)
+      return render()
+    }
+    const own = tankLevels(f),
+      remote = tankLevels(target)
+    const capacity = Math.max(
+      Math.min(own.fuel, remote.full - remote.fuel),
+      Math.min(remote.fuel, own.full - own.fuel),
+    )
+    dialog(
+      'Formation with ' + name,
+      '<p>' +
+        dist(range) +
+        ' separation · ' +
+        num(speed, 2) +
+        ' m/s relative. Transfer fuel between attached tanks within 100 m and below 1 m/s.</p><section>' +
+        row(Flame, escapeText(s.name), num(own.fuel) + ' / ' + num(own.full), 'kg') +
+        row(Flame, name, num(remote.fuel) + ' / ' + num(remote.full), 'kg') +
+        '</section><h3>Fuel to transfer · <output>' +
+        Math.min(1000, Math.floor(capacity)) +
+        '</output> kg</h3><input aria-label="Fuel in kilograms" type="range" min="0" max="' +
+        Math.floor(capacity) +
+        '" value="' +
+        Math.min(1000, Math.floor(capacity)) +
+        '">' +
+        '<div class="choices">' +
+        button(
+          'give-' + id,
+          'Send fuel',
+          'Send fuel',
+          'soft',
+          own.fuel < 1 || remote.full - remote.fuel < 1,
+        ) +
+        button(
+          'receive-' + id,
+          'Receive fuel',
+          'Receive fuel',
+          'primary',
+          remote.fuel < 1 || own.full - own.fuel < 1,
+        ) +
+        '</div>' +
+        button('take-' + id, 'Fly other vessel', 'Fly ' + name, 'wide soft'),
+      'formation',
+    )
+    const input = modal.querySelector('input')
+    input.oninput = () => (modal.querySelector('output').value = input.value)
+    return
+  }
+  const plans = rendezvousPlans(f, target)
+  if (command === 'fast' || command === 'economy') {
+    const plan = plans[command === 'fast' ? 1 : 0]
+    if (!plan || plan.dv > stats(f.stages).dv) return
+    f.node = plan.node
+    if (!send('execute')) {
+      delete f.node
+      return notify('No safe approach. Try a different orbit.')
+    }
+    f.meeting = id
+    modal.close()
+    s.editingNode = false
+    s.view = 'pad'
+    checkpointFlight()
+    return render()
+  }
+  const dv = stats(f.stages).dv
+  dialog(
+    'Rendezvous with ' + name,
+    (command === 'replan'
+      ? '<p>Flight interrupted. The target may have moved. Choose a new approach before burning.</p>'
+      : '') +
+      '<p>' +
+      dist(range) +
+      ' away · ' +
+      num(dv) +
+      ' m/s available. Three burns will bring you alongside for fuel transfer. Cancel the maneuver to fly manually.</p>' +
+      (plans.length
+        ? plans
+            .map(
+              (plan, i) =>
+                '<section>' +
+                row(Timer, i ? 'Fast approach' : 'Lowest fuel', time(plan.eta)) +
+                row(Flame, 'Cost', num(plan.dv, 1), 'm/s') +
+                button(
+                  (i ? 'fast-' : 'economy-') + id,
+                  i ? 'Fly fast approach' : 'Fly economical approach',
+                  plan.dv > dv
+                    ? 'Insufficient fuel'
+                    : 'Start rendezvous · ' + plan.turns + (plan.turns === 1 ? ' lap' : ' laps'),
+                  (i ? 'soft' : 'primary') + ' wide',
+                  plan.dv > dv,
+                ) +
+                '</section>',
+            )
+            .join('')
+        : '<p>No safe path from this orbit. Move clear of the atmosphere and moon orbits first.</p>'),
+    'formation',
+  )
+}
+function fleetAction(a) {
+  if (a === 'tracking') return openTracking()
+  if (a === 'previousShip' || a === 'nextShip') {
+    const ships = vessels.fleet.sort((a, b) => a.number - b.number)
+    if (!ships.length || (ships.length === 1 && vessels.active)) return openTracking()
+    const current = ships.indexOf(vessels.active)
+    const next =
+      current < 0
+        ? ships.at(-1)
+        : ships[(current + ships.length + (a === 'nextShip' ? 1 : -1)) % ships.length]
+    return fleetAction('take-' + next.id)
+  }
+  if (a === 'spaceCenter' || a === 'newCraft') return returnToPort(null, a === 'newCraft')
+  const [op, id, index] = a.split('-')
+  if (['visit', 'give', 'receive', 'economy', 'fast'].includes(op)) return visitVessel(id, op)
+  const entry = vessels.find(id)
+  if (!entry) return
+  if (op === 'locate') {
+    modal.close()
+    openMap()
+    selectTarget(vessels.active === entry ? 'active' : id, 'inspect', true)
+    return render()
+  }
+  if (!unlocked(entry.checkpoint.flight.config, tier(s)))
+    return notify('Switch to Sandbox to use these parts.')
+  if (op === 'repeat') return returnToPort(entry, true)
+  if (op === 'revisit') {
+    const point = entry.history[index]?.checkpoint
+    if (point) return boardFlight(point, entry.name + ' · Replay')
+  }
+  if (op === 'take') {
+    if (vessels.active === entry) {
+      modal.close()
+      return action('pad')
+    }
+    if (['lost', 'retired', 'recovered'].includes(entry.mode)) return
+    const cancelled = s.f?.node?.armed
+    park()
+    const checkpoint = vessels.take(id)
+    boardFlight(checkpoint, entry.name, true)
+    if (cancelled) notify('Previous burn cancelled · ' + entry.name + ' paused')
+  }
+}
 function newSession(checkpoint) {
-  session = createSession({ scale: s.scale, rotation: s.rotation, offset: s.offset, checkpoint })
+  session = createSession({
+    scale: s.scale,
+    rotation: s.rotation,
+    offset: s.offset,
+    epoch: vessels.clock,
+    checkpoint,
+  })
+  s.hangarFlights = vessels.fleet
   s.traffic = createTraffic(s.bodies)
+  s.owned = vessels.objects(s.bodies, session.state.scale)
   let rewardedTick
   session.subscribe((e) => {
+    if (e.type === 'launch') {
+      const names = new Set(vessels.fleet.map((e) => e.name))
+      const base = s.name.replace(/ · [0-9]+$/, '')
+      for (let n = 2; names.has(s.name); n++) s.name = base + ' · ' + n
+      vessels.begin(s.name)
+    }
+    const arrived = e.type === 'burn' && !s.f.node && s.f.meeting
+    if (arrived || e.type === 'nodeRemoved') delete s.f.meeting
+    vessels.record(e, session)
+    if (['launch', 'landed', 'docked', 'orbit', 'ended', 'sample', 'burn'].includes(e.type))
+      checkpointFlight()
     if (e.type === 'launch' || e.type === 'staged') trackAscent(s.f)
     if (e.message && e.tick !== rewardedTick) {
       notify(e.message)
       sound?.tone(740, 0.13)
+    }
+    if (arrived) {
+      const other = s.owned.find((o) => o.id === arrived)
+      if (canExchange(s.f, other)) {
+        notify('Formation with ' + other.name + ' · Ready to transfer fuel')
+        s.camera.zoom = s.zoom = 0.62
+        s.camera.azimuth = 0.24
+        sound?.cue('docked')
+      } else notify('Approach complete · Check separation on the map')
     }
     if (reward(milestone(e, s.f))) rewardedTick = e.tick
     if (s.sound) sound?.cue(e.type)
@@ -661,7 +967,18 @@ function action(a) {
     if (modal.open) settings()
     return
   }
-  if (a === 'missions' && !s.f && !s.count) return expedition.open()
+  if (
+    !s.count &&
+    !s.f?.end &&
+    /^(previousShip$|nextShip$|tracking$|newCraft$|spaceCenter$|take-|revisit-|repeat-|locate-|visit-|give-|receive-|economy-|fast-)/.test(
+      a,
+    )
+  )
+    return fleetAction(a)
+  if (a === 'missions' && !s.f && !s.count) {
+    modal.close()
+    return expedition.open()
+  }
   if (a === 'room') return flightRoom()
   if (a === 'copyInvite') return copyInvite()
   if (a === 'publicRoom') return joinRoom('public')
@@ -684,23 +1001,7 @@ function action(a) {
     const { checkpoint, name } = data
     if (!unlocked(checkpoint.flight.config, tier(s)))
       return notify('Switch to Sandbox at the pad to load this craft.')
-    newSession(checkpoint)
-    Object.assign(s, {
-      config: s.f.config,
-      site: s.f.origin,
-      scale: session.state.scale,
-      rotation: session.state.rotation,
-      offset: session.state.offset,
-      name,
-      view: 'pad',
-      past: [],
-      future: [],
-    })
-    send('pause', true)
-    resetCamera()
-    modal.close()
-    render()
-    return
+    return boardFlight(checkpoint, name)
   }
   if (a === 'unlock') {
     const price = [0, 20, 25, 35][s.research]
@@ -875,6 +1176,10 @@ function action(a) {
     s.details = false
     s.zoom = 1
   }
+  if (a === 'afterCrash') {
+    action('restart')
+    return openTracking()
+  }
   if (a === 'revise' || a === 'retry') {
     action('restart')
     return action(a === 'revise' ? 'build' : 'launch')
@@ -884,10 +1189,7 @@ function action(a) {
     return expedition.open()
   }
   if (a === 'restart') {
-    if (workshop) {
-      Object.assign(s, workshop)
-      workshop = null
-    }
+    park(s.f?.end ? 'lost' : s.f?.landed ? 'recovered' : 'retired')
     s.breakup = null
     document.body.classList.remove('breaking')
     if (s.f) s.best = Math.max(s.best, s.f.peak)
@@ -906,6 +1208,12 @@ function action(a) {
     }
     if (a === 'hideNode') s.editingNode = false
     if (a === 'atAp' || a === 'atPe') return editNode('angle', a === 'atAp' ? Math.PI : 0)
+    if (a === 'disarm' && f.meeting) {
+      send('removeNode')
+      delete f.meeting
+      notify('Rendezvous cancelled · Coasting')
+      return render()
+    }
     if (['removeNode', 'appendNode', 'execute', 'disarm', 'circularize'].includes(a)) send(a)
     if (
       ['gear', 'entry', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'].includes(a)
@@ -1004,10 +1312,12 @@ function frame(now) {
       trackAscent(s.f)
       credit--
     }
+    if (s.f && vessels.tick(s.f, notify)) s.owned = vessels.objects(s.bodies, s.scale)
     if (now - lastHUD > 60 || (count && !s.count)) {
       paint()
       lastHUD = now
     }
+    if (s.f && now > autosave) checkpointFlight()
     dirty = true
   } else credit = 0
   if (s.breakup != null && s.breakup < 2.25) {
@@ -1068,7 +1378,9 @@ const expedition = campaign(s, {
     if (checkpoint) {
       const { site, scale, offset, rotation, config } = s
       workshop = { site, scale, offset, rotation, config }
-      newSession(checkpoint)
+      newSession({ ...checkpoint, epoch: vessels.clock - checkpoint.flight.t })
+      vessels.begin(s.name, session)
+      checkpointFlight()
       Object.assign(s, {
         scale: session.state.scale,
         offset: session.state.offset,
@@ -1097,6 +1409,7 @@ modal.addEventListener('click', (e) => {
 window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
+  checkpointFlight()
   if (s.f) {
     s.best = Math.max(s.best, s.f.peak)
     save()
@@ -1112,5 +1425,5 @@ window.addEventListener('load', layout)
 document.fonts.ready.then(layout)
 layout()
 render()
-if (new URLSearchParams(location.search).get('mode') !== 'sandbox') expedition.open()
+if (new URLSearchParams(location.search).get('mode') === 'campaign') expedition.open()
 requestAnimationFrame(frame)

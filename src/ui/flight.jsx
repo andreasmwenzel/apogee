@@ -26,6 +26,7 @@ import {
   Navigation2,
 } from 'lucide'
 import { OrbitPanel, SunStatus } from './light.jsx'
+import { canExchange, separation } from '../rendezvous.js'
 import { canDock, range } from '../docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
 import { manualCue, pitchGuide } from '../coach.js'
@@ -132,12 +133,25 @@ export function Flight({ s }) {
       ? (f.node.armed ? 'Burn' : 'Node') + ' in ' + time(Math.ceil(f.node.at - f.t))
       : transferStatus(f),
     hold = f.hold || (f.align ? 'prograde' : 'free')
+  const partner = s.owned?.find((o) => canExchange(f, o))
   const cue = manualCue(f, m)
   const surface = m.alt < f.b.H || f.gear
   if (f.landed) return <Surface s={s} />
   return (
     <>
       <Clock s={s} />
+      {partner && (
+        <>
+          <span class="shipTag" id="ownTag">
+            {s.name}
+            <small>In control</small>
+          </span>
+          <B class="shipTag" id="otherTag" a={'take-' + partner.id} label={'Fly ' + partner.name}>
+            {partner.name}
+            <small>{dist(separation(f, partner.at(f.t)).range)} · Switch</small>
+          </B>
+        </>
+      )}
       <div class="panel instruments">
         <div class="status">
           <i />
@@ -222,6 +236,11 @@ export function Flight({ s }) {
               <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
                 {status || flightTip(f)}
               </small>
+            )}
+            {partner && (
+              <B a={'visit-' + partner.id} class="primary wide" i={Orbit}>
+                Transfer fuel
+              </B>
             )}
             {f.node ? (
               <B a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>

@@ -1,5 +1,13 @@
 # Extending Apogee
 
+## Fleet and time
+
+[The registry](src/registry.js) owns one record per flight under `apogee-vessel-v1-<id>`. A flight has a session snapshot, the world time at which it was saved and a chronological event log. Resuming an event allocates a new flight ID. Taking control of an existing ship preserves its ID. The browser stores records separately so the frame loop only writes changed vessels at save time.
+
+World time equals the active session’s epoch plus the vehicle’s elapsed flight time. A new launch starts its elapsed clock at zero. When the pilot switches ships, the registry advances stable orbits analytically, rotates landed craft with the ground and places docked craft at Meridian. For a guided transfer the registry runs the flight integrator up to the foreground clock, including sphere changes, fuel consumption and capture. The session returns to analytical coasting on arrival. A suspended manual burn retains its control state and mission time. Boarding it sets a new epoch so the planets stay on the shared clock.
+
+[Rendezvous planning](src/rendezvous.js) compares transfer ellipses and phasing laps at the intersection of two orbital planes. Each option compiles to three ordinary maneuver nodes. A switch during the approach invalidates those nodes because the target can move independently. A fuel transfer checks relative speed and range again at execution, then updates the tanks and logs of both vessels.
+
 ## One flight session
 
 [session.js](src/session.js) runs without a DOM, Three.js or a browser clock. One session owns one vehicle. The host advances it at 60 ticks per real second. Under time warp, a tick consumes more simulation time and subdivides the integration steps. Only an unpowered, high-altitude coast uses larger steps.

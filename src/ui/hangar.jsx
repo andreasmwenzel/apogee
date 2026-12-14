@@ -107,6 +107,39 @@ export function Pad({ s }) {
   return (
     <>
       <Conditions s={s} />
+      {!s.count && !s.conditions && s.hangarFlights?.length > 0 && (
+        <section class="padFleet panel">
+          <B a="tracking" i={Satellite}>
+            Fleet · {s.hangarFlights.length}
+            <kbd>F</kbd>
+          </B>
+          {s.hangarFlights.slice(0, 3).map(({ id, name, mode, checkpoint }) => {
+            const body = s.bodies[checkpoint.flight.body]
+            return (
+              <B key={id} a={'take-' + id} label={'Fly ' + name}>
+                <img alt="" src={planetImage(body)} />
+                <span>
+                  {name}
+                  <small>
+                    {body.name} ·{' '}
+                    {
+                      {
+                        coast: 'In orbit',
+                        transit: 'In transit',
+                        ballistic: 'Coasting',
+                        surface: 'Landed',
+                        docked: 'Docked',
+                        suspended: 'Paused',
+                      }[mode]
+                    }
+                  </small>
+                </span>
+              </B>
+            )
+          })}
+        </section>
+      )}
+
       {!s.count && (
         <B a="flightPlan" class="openPlan group" i={ClipboardList}>
           Flight plan

@@ -2,6 +2,7 @@
 // Keep the selected object visible even during an occultation.
 const colors = {
   ship: '#8ddcff',
+  owned: '#ffbf73',
   pilot: '#69ffb2',
   station: '#78f4d1',
   probe: '#adbaff',
@@ -13,7 +14,7 @@ function glyph(g, kind) {
   if (kind === 'station') {
     g.rect(-3, -4, 6, 8)
     for (const x of [-8, 5]) g.rect(x, -3, 3, 6)
-  } else if (kind === 'ship' || kind === 'pilot') {
+  } else if (kind === 'owned' || kind === 'ship' || kind === 'pilot') {
     g.moveTo(0, -7)
     g.lineTo(5, 5)
     g.lineTo(0, 3)
@@ -46,7 +47,7 @@ function glyph(g, kind) {
 }
 export function drawTraffic(g, traffic, behind, label, nodes, s) {
   const visible = []
-  const rank = (p) => (p.selected ? 2 : p.kind === 'pilot' ? 1 : 0)
+  const rank = (p) => (p.selected ? 2 : p.kind === 'pilot' || p.kind === 'owned' ? 1 : 0)
   for (const p of traffic.sort((a, b) => rank(b) - rank(a) || a.depth - b.depth)) {
     const hidden = behind(p)
     if (
@@ -77,9 +78,9 @@ export function drawTraffic(g, traffic, behind, label, nodes, s) {
     }
     glyph(g, p.kind)
     g.restore()
-    const named = p.solar || ['pilot', 'station', 'ship', 'asteroid'].includes(p.kind)
+    const named = p.solar || ['owned', 'pilot', 'station', 'ship', 'asteroid'].includes(p.kind)
     if (p.selected || (!s.editingNode && named))
-      p.tag = label(p.x, p.y - (p.kind === 'pilot' ? 19 : 15), p.name, color)
+      p.tag = label(p.x, p.y - (p.kind === 'pilot' || p.kind === 'owned' ? 19 : 15), p.name, color)
     visible.push(p)
   }
   return visible

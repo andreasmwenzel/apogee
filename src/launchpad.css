@@ -276,3 +276,79 @@ dialog[data-kind='room'] .wide {
     display: none;
   }
 }
+.trackingLink span {
+  display: none;
+}
+.trackingLink svg {
+  color: #ffbd71;
+}
+@media (min-width: 1160px) and (min-height: 560px) {
+  body[data-view='pad']:not(.flying) header aside .trackingLink {
+    width: auto;
+    padding: 0 13px;
+    font-size: 15px;
+  }
+  body[data-view='pad']:not(.flying) .trackingLink span {
+    display: inline;
+  }
+}
+@media (max-width: 365px) {
+  .cockpit header :is(nav, aside) button {
+    padding: 0 3px;
+  }
+}
+dialog[data-kind='formation'] input[type='range'] {
+  width: 100%;
+  margin: 14px 0;
+  accent-color: #ff984e;
+}
+dialog[data-kind='formation'] .wide {
+  margin-top: 10px;
+}
+.padFleet {
+  display: none;
+}
+@media (min-width: 900px) and (min-height: 640px) {
+  .padFleet.panel {
+    display: grid;
+    position: absolute;
+    top: calc(190px + var(--rail));
+    right: var(--rail);
+    width: 210px;
+    padding: 6px;
+    gap: 2px;
+    background: #041329cc;
+  }
+  .padFleet button {
+    justify-content: flex-start;
+    text-align: left;
+    padding: 9px;
+    gap: 10px;
+    height: auto;
+    min-width: 0;
+  }
+  .padFleet button:first-child {
+    color: #ffc083;
+    font: 13px var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+  }
+  .padFleet kbd {
+    margin-left: auto;
+  }
+  .padFleet img {
+    width: 31px;
+  }
+  .padFleet span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 14px;
+  }
+  .padFleet small {
+    display: block;
+    color: #a8bdd6;
+    font-size: 12px;
+    margin-top: 4px;
+  }
+}

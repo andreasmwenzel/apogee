@@ -63,7 +63,7 @@ export function mapCamera() {
       m = s.f && measure(s.f)
     const object = objects.find((o) => o.id === key)
     let fit = b.R * 2.2
-    if (object?.kind === 'pilot') {
+    if (object?.kind === 'pilot' || (object?.owned && object.mode !== 'surface')) {
       // Frame the full ellipse while keeping the other pilot under the reticle.
       const { ap, pe } = measure(object.state)
       fit = 2 * b.R + ap + pe
@@ -441,7 +441,11 @@ export function mapCamera() {
       const radius = Math.hypot(o.state.x, o.state.y, o.state.z) / frame.span
       if (!selected && (radius * v.scale < 13 || local(p.x, p.y).length() > radius + 12)) continue
       const resolved = radius < 16 && radius * rect.radius > 42 && o.b.id !== 0
-      if (selected || (!s.editingNode && (o.kind === 'pilot' || resolved))) {
+      if (
+        o.vertices.length > 0 &&
+        o.mode !== 'surface' &&
+        (selected || (!s.editingNode && (o.owned || o.kind === 'pilot' || resolved)))
+      ) {
         let path = o.vertices
         if (radius >= 16) {
           // Sample the arc around the vehicle so its orbit still passes
@@ -453,14 +457,21 @@ export function mapCamera() {
         }
         orbits.push({
           id: o.id,
-          traffic: o.kind,
+          traffic: o.owned ? 'owned' : o.kind,
           selected,
-          arc: path.map((q) => local(p.x + q.x, p.y + q.y, q.z)),
+          arc: path.filter(Boolean).map((q) => local(p.x + q.x, p.y + q.y, q.z)),
         })
       }
       if (v.depth > camera.near && v.x >= 0 && v.x < rect.w && v.y >= 0 && v.y < rect.h) {
         if (o.kind === 'pilot') placed.push({ x: v.x, y: v.y, width: 24 })
-        traffic.push({ ...v, id: o.id, name: o.name, kind: o.kind, solar: o.b.id === 0, selected })
+        traffic.push({
+          ...v,
+          id: o.id,
+          name: o.name,
+          kind: o.owned ? 'owned' : o.kind,
+          solar: o.b.id === 0,
+          selected,
+        })
       }
     }
     for (const b of s.bodies) {

@@ -7,6 +7,7 @@ import { WorldClock, PreviewClock } from './light.jsx'
 import { Grid2x2, Sun, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide'
 import { Maneuver } from './maneuver.jsx'
 import { routeEstimate } from '../routes.js'
+import { canExchange, separation } from '../rendezvous.js'
 import { canPlan } from '../maneuvers.js'
 import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, Focus } from 'lucide'
 import { planTransfer, measure, rad } from '../sim.js'
@@ -56,7 +57,8 @@ function Fleet({ fleet, selected }) {
 function ObjectInfo({ object, flight }) {
   const gap = object.kind === 'pilot' ? periodGap(flight, object) : Infinity
   const m = orbitReadout(object)
-  const kind = object.id === 'active' ? 'Active vehicle' : object.kind
+  const kind =
+    object.id === 'active' ? 'Active vehicle' : object.owned ? 'My fleet · ' + object.mode : object.kind
   const rate = object.rate === 0 ? 'Paused' : num(object.rate) + '×'
   const icon = {
     pilot: Radio,
@@ -81,7 +83,7 @@ function ObjectInfo({ object, flight }) {
         <Row i={MoveUp} label="Altitude">
           {dist(m.alt)}
         </Row>
-        {object.kind === 'pilot' && (
+        {(object.kind === 'pilot' || (object.owned && object.mode !== 'surface')) && (
           <>
             <Row i={MoveUp} label="Apoapsis">
               {dist(m.ap)}
@@ -108,6 +110,11 @@ function ObjectInfo({ object, flight }) {
           {gap <= 0.01 ? 'In sync' : 'Period difference'} · {num(gap * 100, 2)}%
         </div>
       )}
+      {object.owned && (
+        <B class="primary wide" i={Rocket} a={'take-' + object.id}>
+          Fly this craft
+        </B>
+      )}
       <B a={'inspect-' + object.b.id} i={Globe2} class="wide soft">
         View {object.b.name}
       </B>
@@ -120,6 +127,7 @@ export function Chart({ s, editNode }) {
     parent = b.parent ? s.bodies[b.parent] : null
   const objects = mapObjects(s, mapTime(s))
   const object = objects.find((o) => o.id === s.objectId)
+  const pair = object?.owned && object.mode === 'coast' && f?.b === object.b && canPlan(f) && !f.node
   const plan = f && !object && b.id !== 0 && (planTransfer(f, b) || routeEstimate(f, b)),
     m = f && measure(f)
   return (
@@ -152,6 +160,15 @@ export function Chart({ s, editNode }) {
                 ))}
               </optgroup>
             )}
+            {!!s.owned?.length && (
+              <optgroup label="My fleet">
+                {s.owned.map((o) => (
+                  <option value={o.id}>
+                    #{o.number} · {o.name} · {o.b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             <optgroup label="Worlds">
               {s.bodies.map((p) => (
                 <option value={p.id}>
@@ -162,7 +179,7 @@ export function Chart({ s, editNode }) {
             </optgroup>
             <optgroup label="Orbital traffic">
               {objects
-                .filter((o) => o.id !== 'active' && o.kind !== 'pilot')
+                .filter((o) => !o.owned && o.id !== 'active' && o.kind !== 'pilot')
                 .map((o) => (
                   <option value={o.id}>
                     {o.name} · {o.b.name}
@@ -231,7 +248,13 @@ export function Chart({ s, editNode }) {
               Traffic
             </B>
           </div>
-          {canPlan(f) && (
+          {pair && (
+            <B a={'visit-' + object.id} class="primary wide" i={Navigation}>
+              {canExchange(f, object) ? 'Transfer fuel' : 'Rendezvous'} ·{' '}
+              {dist(separation(f, object.state).range)}
+            </B>
+          )}
+          {canPlan(f) && !pair && (
             <B a="maneuver" i={Diamond} class="wide soft planButton">
               {f.node ? (f.node.armed ? 'Burn in progress' : 'Edit maneuver') : 'Add maneuver'}
             </B>
@@ -250,7 +273,7 @@ export function Chart({ s, editNode }) {
             </>
           )}
           {f ? (
-            <B a="track" class={plan || f.transfer ? 'soft wide' : 'primary wide'} i={Navigation}>
+            <B a="track" class={pair || plan || f.transfer ? 'soft wide' : 'primary wide'} i={Navigation}>
               Track vehicle
             </B>
           ) : (

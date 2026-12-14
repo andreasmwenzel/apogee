@@ -10,10 +10,11 @@
     "dev": "vite",
     "build": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
-    "test:browser": "npm run build && npm run test:campaign && node tests/multiplayer.mjs && node tests/traffic.mjs && node tests/sortie.mjs && node tests/revision.mjs && node tests/daylight.mjs && node tests/map-rotation.mjs && node tests/map-rotation.mjs --software && node tests/camera.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/assembly.mjs && node tests/offline.mjs && node tests/transfer.mjs && npm run test:mission",
+    "test:browser": "npm run build && npm run test:world && npm run test:campaign && node tests/multiplayer.mjs && node tests/traffic.mjs && node tests/sortie.mjs && node tests/revision.mjs && node tests/daylight.mjs && node tests/map-rotation.mjs && node tests/map-rotation.mjs --software && node tests/camera.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/assembly.mjs && node tests/offline.mjs && node tests/transfer.mjs && npm run test:mission",
     "test:mission": "node tests/expedition.mjs && node tests/expedition.mjs --navigation && node tests/expedition.mjs --mobile",
     "start": "node server/start.js",
-    "test:campaign": "node tests/pilot.mjs && node tests/crew.mjs"
+    "test:campaign": "node tests/pilot.mjs && node tests/crew.mjs",
+    "test:world": "node tests/world.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1210,3 +1210,44 @@ dialog[data-kind='program'] .wide {
     max-height: 45%;
   }
 }
+.shipTag {
+  position: absolute;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: 165px;
+  padding: 6px 10px;
+  transform: translate(-50%, 32px);
+  text-align: center;
+  border-radius: 7px;
+  background: #05162ac9;
+  border: 1px solid #aec9ef38;
+  color: white;
+  font:
+    600 14px 'Inter Tight Variable',
+    sans-serif;
+}
+.shipTag[hidden],
+.shipTag:not([style]) {
+  display: none;
+}
+.shipTag small {
+  font: 11px var(--mono);
+  color: #8fe0ff;
+}
+#otherTag {
+  transform: translate(-50%, calc(-100% - 32px));
+  border-color: #ffbd7170;
+}
+#otherTag small {
+  color: #ffbd71;
+}
+@media (max-width: 650px) {
+  .shipTag {
+    font-size: 11px;
+    max-width: 102px;
+  }
+  .shipTag small {
+    font-size: 9px;
+  }
+}

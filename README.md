@@ -1,8 +1,21 @@
 # Apogee
 
-## Expeditions
+## Fly a fleet
 
-Start with **First light** on Selene. Each route has three playable chapters. Pick a chapter to practise it or follow **Next mission** through all three. Open the vehicle name to edit your rocket. The compass returns to the expedition deck from the workshop or launchpad.
+The game opens on the launchpad. Edit your vehicle in **Assembly** or press **Space** to launch the stock Kestrel. After liftoff, press **T** three times to speed up the flight. Orbit assist handles the climb unless you take over.
+
+1. Press **F** and choose **New craft**. Change the design, name or paint, then launch. Your first ship is still in the world.
+2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
+3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
+4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
+
+While you fly, ships in stable orbits coast, landed ships stay on the surface and docked ships follow Meridian. Guided transfers keep flying, including fuel use for departure and capture. Free trajectories can cross into another world’s gravity. Unarmed nodes stay editable and roll forward each orbit. Switching ships cancels an armed maneuver, leaving the ship to coast. The game suspends powered manual flight and low approaches. Suspended ships stay on the map and in Fleet. The map shows ships at the current system scale.
+
+Your fleet and mission logs are saved in this browser on this site. The offline file and the server have separate storage. Each mission keeps up to ten playable events, including its starting point.
+
+## Training expeditions
+
+On the launchpad, open **Fleet → Training** and start with **First light** on Selene. Each route has three playable chapters. Pick a chapter to practise it or follow **Next mission** through all three. Open the vehicle name to edit your rocket.
 
 - **Ascent** — Press Space for ignition. Steer with A and D or drag the pitch scale. Separate empty stages with Space. During coast, watch the ignition window. Hold Space for insertion and release inside the speed band. **Continue in orbit** carries this flight into the simulator.
 - **Docking** — Translate with WASD or the arrow keys. Space accelerates and X brakes. Lateral jets arrest drift on release. Closing speed persists. On Ember and Frost, compare the remaining range with the braking distance and track the rotating port. **Board Meridian** lets you refuel and undock.
@@ -17,7 +30,7 @@ Open the trophy for personal bests and the room standings. The room keeps scores
 
 With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
 
-1. Choose **Free flight**, then open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
 2. Leave Orbit assist on, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
@@ -101,6 +114,8 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | Drag the vehicle view | Orbit the camera in assembly, on the pad or in flight |
 | Wheel, pinch or + / − | Zoom, from 0.12× to 4× in flight |
 | 0 | Reset the vehicle view, or return to the system overview or active orbit on the map |
+| F | Open Fleet and mission logs |
+| [ / ] | Switch to the previous or next ship |
 | F3 | Toggle live diagnostics in any view |
 | V | Toggle flight telemetry |
 | H | Hide or restore flight instruments |
@@ -138,6 +153,7 @@ Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
+- `npm run test:world` flies two ships through switching, replanning, fuel transfer, reloading and revisiting a launch against the current build.
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.mjs` captures desktop and mobile views under `/tmp` after a build.
