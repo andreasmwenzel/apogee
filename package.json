@@ -11,7 +11,8 @@
     "build": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
     "test:browser": "npm run build && node tests/traffic.mjs && node tests/sortie.mjs && node tests/revision.mjs && node tests/daylight.mjs && node tests/map-rotation.mjs && node tests/map-rotation.mjs --software && node tests/camera.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/assembly.mjs && node tests/offline.mjs && node tests/transfer.mjs && npm run test:mission",
-    "test:mission": "node tests/expedition.mjs && node tests/expedition.mjs --navigation && node tests/expedition.mjs --mobile"
+    "test:mission": "node tests/expedition.mjs && node tests/expedition.mjs --navigation && node tests/expedition.mjs --mobile",
+    "start": "node server/start.js"
   },
   "keywords": [],
   "author": "",
@@ -23,7 +24,9 @@
     "@fontsource/space-mono": "^5.3.1",
     "lucide": "^1.90.0",
     "preact": "^11.3.0",
-    "three": "^0.187.0"
+    "sirv": "^3.0.2",
+    "three": "^0.187.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "playwright": "^1.66.0",
