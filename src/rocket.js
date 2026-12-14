@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { exhaust } from './exhaust.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { parts, paints } from './parts.js'
 export { paints } from './parts.js'
@@ -320,29 +321,17 @@ export function rocket(config, count) {
     }
     body.add(grouped)
   }
+  const root = new T.Group()
+  const heightOffset = y / 2
   const flames = []
   for (const [x, y, z, r] of nozzles) {
-    const plume = new T.Group()
-    for (const [width, length, color, opacity] of [
-      [1.14, 6.8, 0xff7836, 0.36],
-      [0.93, 5.25, 0xffc764, 0.76],
-      [0.72, 3.5, 0xfffce3, 1],
-    ]) {
-      const bell = new T.Mesh(
-        new T.ConeGeometry(width * r, length * r, 24),
-        new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
-      )
-      bell.rotation.z = Math.PI
-      bell.position.y = -length * r * 0.5
-      plume.add(bell)
-    }
-    plume.position.set(x, y, z)
+    const plume = exhaust(r)
+    plume.position.set(x, y - heightOffset, z)
     plume.visible = false
-    body.add(plume)
+    root.add(plume)
     flames.push(plume)
   }
-  body.position.y = -y / 2
-  const root = new T.Group()
+  body.position.y = -heightOffset
   root.add(body)
   return { root, body, height: y, anchors, flames, tankHeight: height }
 }

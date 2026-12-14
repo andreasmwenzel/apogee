@@ -11,6 +11,7 @@ import { systemScene } from './map-scene.js'
 import { spaceport } from './spaceport.js'
 import { horizon } from './horizon.js'
 import * as T from 'three'
+import { padSteam } from './exhaust.js'
 import { rocket } from './rocket.js'
 import { random, terra } from './worlds.js'
 import { clamp, tau } from './sim.js'
@@ -95,39 +96,15 @@ export function viewport(canvas, images) {
   scene.add(sky.mesh, port.site)
   for (const o of port.site.children) o.castShadow = o.receiveShadow = true
   port.tower.material.transparent = true
-  const smoke = new T.Points(
-    new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * 60), 3)),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { t: { value: 0 }, size: { value: 1 }, opacity: { value: 1 } },
-      vertexShader: `
-      uniform float t,size;
-      varying float age;
-      void main(){
-        age=fract(position.x+t*.41);
-        vec4 v=modelViewMatrix*vec4(vec3(cos(position.y)*age*16.,age*position.z*5.,sin(position.y)*age*16.),1.);
-        gl_PointSize=size*(.85+age*position.z*3.)/max(.1,-v.z);
-        gl_Position=projectionMatrix*v;
-      }`,
-      fragmentShader: `
-      varying float age;
-      uniform float opacity;
-      void main(){
-        float r=length(gl_PointCoord-.5);
-        gl_FragColor=vec4(mix(vec3(1.,.9,.73),vec3(.86,.84,.8),age),(1.-smoothstep(.08,.5,r))*(1.-age)*.65*opacity);
-      }`,
-    }),
-  )
-  smoke.frustumCulled = false
-  scene.add(smoke)
+  const smoke = padSteam()
+  const ignition = new T.PointLight(0xff873d, 0, 17)
+  scene.add(smoke, ignition)
   const aftermath = breakup(scene)
   const skyLight = new T.HemisphereLight(0xd7e9ff, 0x788db8, 1)
   const sun = new T.DirectionalLight(0xffefd6, 3)
   const fill = new T.DirectionalLight(0xc0dcff, 0.6)
   const rim = new T.DirectionalLight(0xffb367, 2.4)
   rim.position.set(4, 2, -4)
-  fill.position.set(-4, 1, 3)
   scene.add(platform, skyLight, sun, fill, rim)
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 145 })
   sun.shadow.camera.updateProjectionMatrix()
@@ -137,7 +114,6 @@ export function viewport(canvas, images) {
   const rng = random(814),
     stars = [],
     starlight = []
-  for (let i = 0; i < 60; i++) smoke.geometry.attributes.position.setXYZ(i, rng(), rng() * tau, rng())
   for (let i = 0; i < 11200; i++) {
     const point = new T.Vector3().setFromSphericalCoords(36000, Math.acos(rng() * 2 - 1), tau * rng())
     stars.push(point.x, point.y, point.z)
@@ -364,12 +340,19 @@ export function viewport(canvas, images) {
     }
     ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
     ship.root.rotateY((f?.bank || 0) + padView)
+    ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
+    ignition.intensity = f?.thrust ? f.throttle * (95 + 7 * Math.sin(f.t * 42)) : 0
     for (const [i, flame] of ship.flames.entries()) {
       const booster = ship.count === 3 && i >= ship.flames.length - 2
       flame.visible =
         !!f?.thrust &&
         (ship.count !== 3 || (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
-      if (flame.visible) flame.scale.y = Math.sqrt(f.throttle) * (0.98 + 0.1 * Math.sin(f.t * 41 + i))
+      if (flame.visible) {
+        const u = flame.material.uniforms
+        u.clock.value = (f.t % 60) * 8 + i * 2
+        u.power.value = f.throttle * (0.98 + 0.05 * Math.sin(f.t * 41 + i))
+        u.expansion.value = f.b.H ? 1 - Math.exp(-6 * altitudeRatio) : 1
+      }
     }
     depot.visible = false
     if (f?.b.id === 2 && f.orbit) {
@@ -483,7 +466,10 @@ export function viewport(canvas, images) {
     sun.intensity = light.visibility * exposure * (3.7 - 0.8 * dusk)
     sun.color.set(0xfff6e8).lerp(new T.Color(0xffa461), dusk * 0.84)
     skyLight.intensity = 0.22 + (1 - stars) * (0.22 + 0.87 * day) + stars * 0.17 * day
-    fill.intensity = 0
+    // Reflected daylight from the planet fills the underside of the craft.
+    if (build || local || rocky) fill.position.set(-4, 1, 3)
+    else fill.position.set(0, -1, 0)
+    fill.intensity = (stars * day * 1.05) / (planetDistance * planetDistance)
     rim.intensity = 0
     if (build) {
       sun.position.set(50, 30, 36)
@@ -494,8 +480,8 @@ export function viewport(canvas, images) {
       skyLight.intensity = 1.54
     } else if (local) {
       // Floodlights at Meridian keep night launches readable.
-      fill.intensity = 1.1 + (1 - day) * 1.2
-      rim.intensity = 0.65 + (1 - day) * 1.4
+      fill.intensity = 1.45 + (1 - day) * 1.2
+      rim.intensity = 1.55 + (1 - day) * 1.4
     } else if (rocky) fill.intensity = 0.46
     sun.castShadow = !build && light.visibility > 0.01 && (radar < 70 || stars > 0.5)
     const shadowSize = stars > 0.5 ? 12 : 32
@@ -533,9 +519,10 @@ export function viewport(canvas, images) {
       smoke.position.copy(platform.position)
       smoke.position.y += 0.72
       const u = smoke.material.uniforms
-      u.size.value = h * renderer.getPixelRatio() * 3.8
+      u.size.value = h * renderer.getPixelRatio() * 4.45
+      u.day.value = day
       u.opacity.value = f ? 1 - clamp((alt - 40) / 60) : 1 - s.count / 60
-      u.t.value = f?.t ?? 1 - s.count / 60
+      u.t.value = f ? f.t + 0.64 : (1 - s.count / 60) * 0.64
     }
     field.position.copy(camera.position)
     field.visible = !build && (stars > 0 || nightSky > 0.01)

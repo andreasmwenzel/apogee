@@ -158,7 +158,14 @@ export function draw(s, time) {
     const blend = (from, to) => (from == null ? to : from + (to - from) * cam.ease)
     cam.framing = blend(cam.framing, height / (scale * ship.height * h))
     cam.center = blend(cam.center, f?.landed ? 0.49 : f?.chute ? 0.64 : center / h)
-    view.render(s, w, h, w / 2, h * cam.center, cam.framing * scale * h, alt, m)
+    let x = w / 2,
+      y = h * cam.center
+    if (f?.thrust && !reduced.matches) {
+      const shake = f.throttle * (2.6 * Math.exp(-alt / 26) + 0.8 * clamp(f.q / 30000))
+      x += shake * (0.6 * Math.sin(f.t * 38) + 0.4 * Math.cos(f.t * 67))
+      y += shake * (Math.sin(f.t * 49) + 0.35 * Math.sin(f.t * 79))
+    }
+    view.render(s, w, h, x, y, cam.framing * scale * h, alt, m)
     return
   }
   const skyFade = ease((alt - 50) / 470)
