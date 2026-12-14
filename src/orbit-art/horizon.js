@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { terra, random } from '../worlds.js'
+import { terra, random } from '../render/worlds.js'
 
 export function firmament() {
   const c = document.createElement('canvas')

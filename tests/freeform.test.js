@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parts, emptyDesign, design, complete, build } from '../src/parts.js'
-import { drop, geometry, place, quickPoint, spine, compose } from '../src/assembly.js'
-import { unlocked } from '../src/program.js'
-import { start, system, stage, stats, spendDeltaV } from '../src/sim.js'
+import { parts, emptyDesign, design, complete, build } from '../src/vehicle/parts.js'
+import { drop, geometry, place, quickPoint, spine, compose } from '../src/vehicle/assembly.js'
+import { unlocked } from '../src/progress/program.js'
+import { start, system, stage, stats, spendDeltaV } from '../src/flight/sim.js'
 const [pod] = parts.pod,
   small = parts.tank[8],
   large = parts.tank[9],

@@ -1,10 +1,10 @@
 /** @jsxImportSource preact */
 import { useMemo } from 'preact/hooks'
-import { rehearse } from '../rehearsal.js'
+import { rehearse } from '../vehicle/rehearsal.js'
 import { Progress } from './research.jsx'
-import { spine, partOf, hardware, problem, quickPoint, place } from '../assembly.js'
+import { spine, partOf, hardware, problem, quickPoint, place } from '../vehicle/assembly.js'
 import { Mountain, Plus, Copy } from 'lucide'
-import { flightModes } from '../coach.js'
+import { flightModes } from '../flight/coach.js'
 import {
   Wrench,
   ClipboardList,
@@ -41,12 +41,12 @@ import {
   HardDrive,
 } from 'lucide'
 import { Conditions } from './light.jsx'
-import { orbitTarget } from '../sim.js'
+import { orbitTarget } from '../flight/sim.js'
 import { B, Icon, Row, num, Zoom, dist } from './components.jsx'
-import { globe } from '../worlds.js'
-import { parts, groups, paintNames, paints, available, complete } from '../parts.js'
-import { tier } from '../program.js'
-import { performanceAt } from '../session.js'
+import { globe } from '../render/worlds.js'
+import { parts, groups, paintNames, paints, available, complete } from '../vehicle/parts.js'
+import { tier } from '../progress/program.js'
+import { performanceAt } from '../flight/session.js'
 import { StageList } from './flight.jsx'
 
 const symbols = {

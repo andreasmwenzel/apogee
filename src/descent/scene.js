@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { craft, outpost, surface } from './art.js'
-import { random } from '../worlds.js'
+import { random } from '../render/worlds.js'
 
 function sky(color) {
   const globe = new T.Mesh(

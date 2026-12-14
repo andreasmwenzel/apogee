@@ -1,7 +1,7 @@
-import { createSession, performanceAt } from '../session.js'
-import { clamp, measure, rad, stats } from '../sim.js'
-import { epochs } from '../ephemeris.js'
-import { design } from '../parts.js'
+import { createSession, performanceAt } from '../flight/session.js'
+import { clamp, measure, rad, stats } from '../flight/sim.js'
+import { epochs } from '../world/ephemeris.js'
+import { design } from '../vehicle/parts.js'
 
 export const routes = [
   { altitude: 70000, offset: epochs.dawn, width: 10, tolerance: 13 },

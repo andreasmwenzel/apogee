@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random } from '../worlds.js'
+import { random } from '../render/worlds.js'
 
 const tau = Math.PI * 2
 const ivory = 0xeeeae1,

@@ -1,6 +1,5 @@
 import { advance, alignment, approach } from './flight.js'
 import { instrument } from './station.js'
-import './style.css'
 
 const keys = {
   ArrowUp: 'up',

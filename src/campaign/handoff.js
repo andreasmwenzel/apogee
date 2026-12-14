@@ -1,8 +1,8 @@
-import { createSession } from '../session.js'
-import { station } from '../docking.js'
-import { start } from '../sim.js'
-import { rotateLanded } from '../rotation.js'
-import { epochs } from '../ephemeris.js'
+import { createSession } from '../flight/session.js'
+import { station } from '../flight/docking.js'
+import { start } from '../flight/sim.js'
+import { rotateLanded } from '../flight/rotation.js'
+import { epochs } from '../world/ephemeris.js'
 
 // Training continues with the player’s own upper stage.
 export function handoff(index, result, config) {

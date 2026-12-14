@@ -11,10 +11,6 @@ import {
   MoveUp,
   Wind,
   Gauge,
-  RotateCcw,
-  Play,
-  Pause,
-  FastForward,
   Layers,
   ChevronLeft,
   ChevronRight,
@@ -25,34 +21,16 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
-import { timeToAngle } from '../maneuvers.js'
-import { OrbitPanel, SunStatus } from './light.jsx'
-import { canExchange, separation } from '../rendezvous.js'
-import { canDock, range } from '../docking.js'
+import { timeToAngle } from '../flight/maneuvers.js'
+import { Clock } from './clock.jsx'
+import { canExchange, separation } from '../fleet/rendezvous.js'
+import { canDock, range } from '../flight/docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
-import { manualCue, pitchGuide } from '../coach.js'
-import '../coach.css'
-import { relative, surfaceMotion } from '../rotation.js'
-import { terrainAt } from '../surface.js'
-import { measure, rad, stats, orbitTarget } from '../sim.js'
+import { manualCue, pitchGuide } from '../flight/coach.js'
+import { relative, surfaceMotion } from '../flight/rotation.js'
+import { terrainAt } from '../world/surface.js'
+import { measure, rad, stats, orbitTarget } from '../flight/sim.js'
 import { periapsis, B, Icon, Row, num, dist, time, Zoom } from './components.jsx'
-const frozen = (f) => f.landed || f.docked
-export function Clock({ s }) {
-  return (
-    <>
-      <div class="flightBar group">
-        <B a="pause" i={s.pause ? Play : Pause} label={s.pause ? 'Resume' : 'Pause'} />
-        <span id="clock">T+ {time(s.f.t)}</span>
-        <B a="warp" label="Cycle time warp" disabled={frozen(s.f)}>
-          {s.warp}× <Icon i={FastForward} size={16} />
-        </B>
-        <SunStatus s={s} />
-        <B a="revert" i={RotateCcw} label="Revert flight" />
-      </div>
-      <OrbitPanel s={s} />
-    </>
-  )
-}
 export const transferStatus = (f) =>
   f.transfer &&
   f.transfer.target.name +

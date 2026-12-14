@@ -1,4 +1,4 @@
-import { complete } from '../parts.js'
+import { complete } from '../vehicle/parts.js'
 import { render, h } from 'preact'
 import { createBackdrop } from '../orbit-art/index.js'
 import { mount as launch } from '../ascent/index.js'
@@ -9,7 +9,6 @@ import { records, logResult, reserve } from './record.js'
 import { handoff } from './handoff.js'
 import { contract, cargo } from './contracts.js'
 import { score } from './score.js'
-import './deck.css'
 
 const key = 'apogee-expeditions-v1'
 const legs = [launch, dock, land]

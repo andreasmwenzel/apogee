@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { available, install, parts, design, build, emptyDesign, complete } from '../src/parts.js'
-import { createSession } from '../src/session.js'
-import { measure, stats, start, step, system, rad } from '../src/sim.js'
+import { available, install, parts, design, build, emptyDesign, complete } from '../src/vehicle/parts.js'
+import { createSession } from '../src/flight/session.js'
+import { measure, stats, start, step, system, rad } from '../src/flight/sim.js'
 import { projection } from '../src/ui/navball.js'
 
 function fly(auto = true) {

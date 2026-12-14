@@ -1,7 +1,7 @@
-import { renderScale } from '../render-scale.js'
+import { renderScale } from '../render/render-scale.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random, terra } from '../worlds.js'
+import { random, terra } from '../render/worlds.js'
 
 const tau = 2 * Math.PI
 

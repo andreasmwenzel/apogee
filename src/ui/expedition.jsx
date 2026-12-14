@@ -1,11 +1,10 @@
 /** @jsxImportSource preact */
 import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Thermometer, Gauge } from 'lucide'
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
-import { terraSites, closestSite } from '../terra.js'
-import { fieldTarget } from '../survey.js'
-import './survey.css'
-import { Clock } from './flight.jsx'
-import { canReturn, canLand, canRecover, canDeployGear } from '../expedition.js'
+import { terraSites, closestSite } from '../world/terra.js'
+import { fieldTarget } from '../world/survey.js'
+import { Clock } from './clock.jsx'
+import { canReturn, canLand, canRecover, canDeployGear } from '../flight/expedition.js'
 
 export function FlightActions({ f, director }) {
   return (

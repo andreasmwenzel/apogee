@@ -1,4 +1,3 @@
-import './descent.css'
 import { advance, approach, ignition, projectedX, impactTime } from './flight.js'
 import { makeView } from './scene.js'
 

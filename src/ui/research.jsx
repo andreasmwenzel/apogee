@@ -2,9 +2,8 @@
 import { useState } from 'preact/hooks'
 import { Check, Lock, FlaskConical, ChevronRight, Mountain } from 'lucide'
 import { B, Icon, dist } from './components.jsx'
-import { available } from '../parts.js'
-import { ranks, projects, research, projectById } from '../career.js'
-import './research.css'
+import { available } from '../vehicle/parts.js'
+import { ranks, projects, research, projectById } from '../progress/career.js'
 
 export function Progress({ s }) {
   const { lab } = s

@@ -1,4 +1,4 @@
-import { design } from '../src/parts.js'
+import { design } from '../src/vehicle/parts.js'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'

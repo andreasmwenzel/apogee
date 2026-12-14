@@ -1,0 +1,77 @@
+import * as T from 'three'
+import { rocket } from './rocket.js'
+import { legs } from './hardware.js'
+import { fixedPosition } from '../flight/rotation.js'
+
+// Parked vessels share the active craft's local east, up and south frame.
+// Cache by registry object, since taking control creates a fresh orbital seed.
+export function nearbyVessels(scene, scale, discard) {
+  const models = new Map()
+  return function update(s, m, height) {
+    if (!s.owned?.length && !models.size) return
+    const f = s.f
+    const world = f?.b ?? s.bodies[s.site]
+    const close = []
+    if (s.view !== 'build')
+      for (const object of s.owned ?? []) {
+        if (object.b !== world || ['impact', 'suspended'].includes(object.mode)) continue
+        if (!f && object.mode !== 'surface') continue
+        const flight = object.at(f?.t ?? 0)
+        let offset
+        if (object.mode === 'surface') {
+          const p = fixedPosition(flight)
+          const q = f ? fixedPosition(f) : { x: 0, y: world.R, z: 0 }
+          const dx = p.x - q.x,
+            dy = p.y - q.y,
+            dz = p.z - q.z
+          if (Math.hypot(dx, dy, dz) > 2000) continue
+          const lon = Math.atan2(q.x, q.y)
+          const lat = Math.atan2(q.z, Math.hypot(q.x, q.y))
+          const radial = dx * Math.sin(lon) + dy * Math.cos(lon)
+          offset = new T.Vector3(
+            dx * Math.cos(lon) - dy * Math.sin(lon),
+            radial * Math.cos(lat) + dz * Math.sin(lat),
+            dz * Math.cos(lat) - radial * Math.sin(lat),
+          )
+        } else {
+          const dx = flight.x - f.x,
+            dy = flight.y - f.y,
+            dz = flight.z - f.z
+          if (Math.hypot(dx, dy, dz) > 2000) continue
+          offset = new T.Vector3(
+            dx * m.ex + dy * m.ey,
+            dx * m.ux + dy * m.uy + dz * m.uz,
+            -dx * m.nx - dy * m.ny - dz * m.nz,
+          )
+        }
+        const distance = offset.length()
+        // Two snapshots at the same berth or pad should not z-fight.
+        if (distance < 6) continue
+        close.push({ object, flight, offset, distance })
+      }
+    close.sort((a, b) => a.distance - b.distance)
+    const visible = close.slice(0, 6)
+    for (const [object, craft] of models) {
+      if (!visible.some((item) => item.object === object)) {
+        discard(craft.root)
+        models.delete(object)
+      }
+    }
+    for (const { object, flight, offset } of visible) {
+      let craft = models.get(object)
+      if (!craft) {
+        craft = rocket(flight.config, flight.capsule ? 0 : flight.stages.length)
+        if (flight.gear) legs(craft.body)
+        for (const flame of craft.flames) flame.visible = false
+        craft.body.children.forEach((o) => (o.castShadow = o.isMesh))
+        models.set(object, craft)
+        scene.add(craft.root)
+      }
+      craft.root.position.copy(offset).multiplyScalar(scale)
+      if (flight.landed) craft.root.position.y += (craft.height - height) / 2
+      craft.root.rotation.set(0, flight.yaw || 0, -(flight.pitch || 0), 'YZX')
+      craft.root.rotateY(flight.bank || 0)
+    }
+    if (f?.orbit) return visible.find((item) => item.object.mode === 'coast' && item.distance <= 100)
+  }
+}

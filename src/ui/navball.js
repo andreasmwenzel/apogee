@@ -1,4 +1,4 @@
-import { rad, tau, clamp } from '../sim.js'
+import { rad, tau, clamp } from '../flight/sim.js'
 // Project a local east/north/up direction into the pilot's view.
 export function projection(f) {
   const cp = Math.cos(f.pitch),

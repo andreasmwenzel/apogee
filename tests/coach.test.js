@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { impactAdvice, manualCue, pitchGuide, trackAscent } from '../src/coach.js'
-import { measure, stage, start, step, system } from '../src/sim.js'
-import { design } from '../src/parts.js'
+import { impactAdvice, manualCue, pitchGuide, trackAscent } from '../src/flight/coach.js'
+import { measure, stage, start, step, system } from '../src/flight/sim.js'
+import { design } from '../src/vehicle/parts.js'
 
 function launch(target = 1) {
   const f = start(system(1, true), 2, design({ target }), false)
