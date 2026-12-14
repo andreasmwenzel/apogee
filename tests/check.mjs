@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
@@ -9,7 +10,8 @@ try {
   p.on('console', (m) => {
     if (['error', 'warning'].includes(m.type())) console.log(m.text())
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const shot = async (name) => {
     await p.waitForTimeout(550)
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 90 })
@@ -31,7 +33,7 @@ try {
   await p.waitForTimeout(1000)
   await shot('near3')
   await click('pad')
-  await click('launch')
+  for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
   await p.waitForSelector('#pitch', { timeout: 10000 })
   await shot('fly3')
   for (let i = 0; i < 3; i++) await p.keyboard.press('t')

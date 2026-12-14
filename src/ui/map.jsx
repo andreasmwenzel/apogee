@@ -1,22 +1,73 @@
 /** @jsxImportSource preact */
-import { Lock, LockOpen, Satellite, RadioTower, Rocket, Timer } from 'lucide'
+import { Lock, LockOpen, Satellite, RadioTower, Rocket, Timer, Radio, Users, MoveDown } from 'lucide'
+import '../fleet-map.css'
 import { mapObjects, orbitReadout } from '../sandbox.js'
 import { mapTime } from '../ephemeris.js'
 import { WorldClock, PreviewClock } from './light.jsx'
 import { Grid2x2, Sun, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide'
 import { Maneuver } from './maneuver.jsx'
 import { routeEstimate } from '../routes.js'
+import { canExchange, separation } from '../rendezvous.js'
 import { canPlan } from '../maneuvers.js'
 import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, Focus } from 'lucide'
 import { planTransfer, measure, rad } from '../sim.js'
 import { Clock, transferStatus } from './flight.jsx'
 import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.jsx'
+import { periodGap } from '../program.js'
 import { planetImage } from './hangar.jsx'
-function ObjectInfo({ object }) {
+function Fleet({ fleet, selected }) {
+  if (fleet.status !== 'online')
+    return (
+      <div class="fleetStatus">
+        <Icon i={Radio} size={15} />
+        {fleet.status === 'connecting' ? 'Connecting to pilots' : 'Offline flight'}
+      </div>
+    )
+  return (
+    <div class="fleet">
+      <div class="fleetStatus online">
+        <Icon i={fleet.sharing ? Radio : Users} size={15} />
+        <strong>{fleet.callsign}</strong>
+        {fleet.sharing && <b>Sharing</b>}
+        <span>{fleet.count} online</span>
+      </div>
+      {fleet.peers.length > 0 ? (
+        <div class="fleetRoster" aria-label="Pilots in orbit">
+          {fleet.peers.map((peer) => (
+            <B
+              key={peer.id}
+              a={'inspect-' + peer.id}
+              i={Navigation}
+              size={14}
+              aria-pressed={selected === peer.id}
+              label={'Follow ' + peer.name + ' around ' + peer.b.name}
+            >
+              {peer.name}
+              <span>{peer.b.name}</span>
+            </B>
+          ))}
+        </div>
+      ) : (
+        <small>{fleet.sharing ? 'No other pilots in orbit' : 'Orbits appear while pilots coast.'}</small>
+      )}
+    </div>
+  )
+}
+
+function ObjectInfo({ object, flight }) {
+  const gap = object.kind === 'pilot' ? periodGap(flight, object) : Infinity
   const m = orbitReadout(object)
-  const icon = { ship: Rocket, station: RadioTower, asteroid: Orbit, relay: Satellite, probe: Satellite }[
-    object.kind
-  ]
+  const kind =
+    object.id === 'active' ? 'Active vehicle' : object.owned ? 'My fleet · ' + object.mode : object.kind
+  const rate = object.rate === 0 ? 'Paused' : num(object.rate) + '×'
+  const icon = {
+    pilot: Radio,
+    ship: Rocket,
+    station: RadioTower,
+    asteroid: Orbit,
+    relay: Satellite,
+    probe: Satellite,
+  }[object.kind]
   return (
     <>
       <div class="planetInfo craftInfo">
@@ -24,7 +75,7 @@ function ObjectInfo({ object }) {
         <div>
           <h1>{object.name}</h1>
           <small>
-            {object.id === 'active' ? 'Active vehicle' : object.kind} · {object.b.name}
+            {kind === 'pilot' ? 'Live orbit · ' + rate : kind} · {object.b.name}
           </small>
         </div>
       </div>
@@ -32,6 +83,16 @@ function ObjectInfo({ object }) {
         <Row i={MoveUp} label="Altitude">
           {dist(m.alt)}
         </Row>
+        {(object.kind === 'pilot' || (object.owned && object.mode !== 'surface')) && (
+          <>
+            <Row i={MoveUp} label="Apoapsis">
+              {dist(m.ap)}
+            </Row>
+            <Row i={MoveDown} label="Periapsis">
+              {dist(m.pe)}
+            </Row>
+          </>
+        )}
         <Row i={Navigation} label="Speed">
           {num(m.v)} m/s
         </Row>
@@ -44,6 +105,16 @@ function ObjectInfo({ object }) {
           {num(m.inclination / rad, 1)}°
         </Row>
       </div>
+      {Number.isFinite(gap) && (
+        <div class="periodGap">
+          {gap <= 0.01 ? 'In sync' : 'Period difference'} · {num(gap * 100, 2)}%
+        </div>
+      )}
+      {object.owned && (
+        <B class="primary wide" i={Rocket} a={'take-' + object.id}>
+          Fly this craft
+        </B>
+      )}
       <B a={'inspect-' + object.b.id} i={Globe2} class="wide soft">
         View {object.b.name}
       </B>
@@ -56,12 +127,13 @@ export function Chart({ s, editNode }) {
     parent = b.parent ? s.bodies[b.parent] : null
   const objects = mapObjects(s, mapTime(s))
   const object = objects.find((o) => o.id === s.objectId)
+  const pair = object?.owned && object.mode === 'coast' && f?.b === object.b && canPlan(f) && !f.node
   const plan = f && !object && b.id !== 0 && (planTransfer(f, b) || routeEstimate(f, b)),
     m = f && measure(f)
   return (
     <>
       {f?.node && s.editingNode ? (
-        <Maneuver f={f} edit={editNode} />
+        <Maneuver f={f} edit={editNode} coached={s.pilot === 'coach'} />
       ) : (
         <div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
           <B
@@ -79,6 +151,24 @@ export function Chart({ s, editNode }) {
           </div>
           <select aria-label="Focus world or vehicle" id="world" value={object?.id ?? b.id}>
             {f && <option value="active">{s.name} · Active vehicle</option>}
+            {s.fleet?.peers.length > 0 && (
+              <optgroup label="Live pilots">
+                {s.fleet.peers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} · {o.b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {!!s.owned?.length && (
+              <optgroup label="My fleet">
+                {s.owned.map((o) => (
+                  <option value={o.id}>
+                    #{o.number} · {o.name} · {o.b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             <optgroup label="Worlds">
               {s.bodies.map((p) => (
                 <option value={p.id}>
@@ -89,7 +179,7 @@ export function Chart({ s, editNode }) {
             </optgroup>
             <optgroup label="Orbital traffic">
               {objects
-                .filter((o) => o.id !== 'active')
+                .filter((o) => !o.owned && o.id !== 'active' && o.kind !== 'pilot')
                 .map((o) => (
                   <option value={o.id}>
                     {o.name} · {o.b.name}
@@ -98,7 +188,7 @@ export function Chart({ s, editNode }) {
             </optgroup>
           </select>
           {object ? (
-            <ObjectInfo object={object} />
+            <ObjectInfo object={object} flight={s.fleet?.sharing ? f : null} />
           ) : (
             <>
               <div class="planetInfo">
@@ -158,7 +248,13 @@ export function Chart({ s, editNode }) {
               Traffic
             </B>
           </div>
-          {canPlan(f) && (
+          {pair && (
+            <B a={'visit-' + object.id} class="primary wide" i={Navigation}>
+              {canExchange(f, object) ? 'Transfer fuel' : 'Rendezvous'} ·{' '}
+              {dist(separation(f, object.state).range)}
+            </B>
+          )}
+          {canPlan(f) && !pair && (
             <B a="maneuver" i={Diamond} class="wide soft planButton">
               {f.node ? (f.node.armed ? 'Burn in progress' : 'Edit maneuver') : 'Add maneuver'}
             </B>
@@ -177,7 +273,7 @@ export function Chart({ s, editNode }) {
             </>
           )}
           {f ? (
-            <B a="track" class={plan || f.transfer ? 'soft wide' : 'primary wide'} i={Navigation}>
+            <B a="track" class={pair || plan || f.transfer ? 'soft wide' : 'primary wide'} i={Navigation}>
               Track vehicle
             </B>
           ) : (
@@ -192,6 +288,7 @@ export function Chart({ s, editNode }) {
               </B>
             )
           )}
+          {s.fleet && <Fleet fleet={s.fleet} selected={s.objectId} />}
         </div>
       )}
       <div class="mapTools group">

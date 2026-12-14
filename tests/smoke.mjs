@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -8,7 +9,8 @@ p.on('pageerror', (e) => errors.push(e.message))
 p.on('console', (e) => {
   if (e.type() === 'error') console.error(e.text())
 })
-await p.goto(pathToFileURL('dist/Apogee.html').href, { waitUntil: 'networkidle' })
+await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox', { waitUntil: 'networkidle' })
+await assemble(p)
 const shot = async (name) => {
   await p.waitForTimeout(350)
   await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
@@ -32,7 +34,7 @@ await shot('mbuild')
 await click('pad')
 await p.setViewportSize({ width: 1366, height: 768 })
 await shot('pad2')
-await click('launch')
+for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
 await p.waitForTimeout(4850)
 await shot('fly')
 await click('warp')

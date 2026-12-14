@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -33,7 +34,8 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href)
+  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(page)
   const play = (...args) => page.evaluate((args) => play(...args), args)
   const shot = (name) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   await play(0, 'build', 100)
@@ -43,7 +45,15 @@ try {
   await play('recall-0', 'height-1.5', 'rehearse', 100)
   await shot('plan')
   assert.match(await page.locator('#flightPlan').innerText(), /Orbit established/)
-  await play('pilot-0', 'acceptPlan', 100, 'launch', ...Array(12).fill(250), ...Array(8).fill(250), 'cut')
+  await play(
+    'pilot-manual',
+    'acceptPlan',
+    100,
+    'launch',
+    ...Array(12).fill(250),
+    ...Array(8).fill(250),
+    'cut',
+  )
   for (let i = 0; i < 25; i++) {
     await play(250)
     if (await page.locator('.breaking').count()) break
@@ -60,7 +70,7 @@ try {
   assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
   await play(
     'flightPlan',
-    'pilot-1',
+    'pilot-assist',
     'acceptPlan',
     'launch',
     ...Array(12).fill(250),

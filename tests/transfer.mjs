@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -8,7 +9,8 @@ p.on('pageerror', (e) => errors.push(e.message))
 p.on('console', (e) => {
   if (e.type() === 'error') console.error(e.text())
 })
-await p.goto(pathToFileURL('dist/Apogee.html').href, { waitUntil: 'networkidle' })
+await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox', { waitUntil: 'networkidle' })
+await assemble(p)
 const shot = async (name) => {
   await p.waitForTimeout(350)
   await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
@@ -18,7 +20,7 @@ const click = (a) =>
     .locator('[data-do="' + a + '"]')
     .first()
     .click({ timeout: 12000 })
-await click('launch')
+for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
 await p.waitForSelector('[data-do=warp]')
 for (let i = 0; i < 3; i++) await click('warp')
 await p.waitForSelector('[data-do=moons]')

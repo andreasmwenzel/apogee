@@ -1,0 +1,81 @@
+.surveyScreen {
+  position: absolute;
+  right: var(--edge);
+  top: 70px;
+  width: 154px;
+  padding: 10px;
+  background: #061324e6;
+  border: var(--rule);
+  border-radius: 9px;
+  text-align: center;
+}
+.surveyScreen svg,
+.surveyScreen strong {
+  display: block;
+}
+.surveyScreen small {
+  color: #8af2cf;
+}
+.surveyScreen strong {
+  font: 17px var(--mono);
+}
+.walkPad {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--edge);
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 4px;
+}
+.walkPad button {
+  height: 46px;
+  background: #091728eb;
+  color: #fff;
+  border: var(--line);
+  font-size: 22px;
+  touch-action: none;
+}
+.walkPad button:active {
+  background: #296376;
+}
+.walkPad button:first-child {
+  grid-column: 2;
+}
+.walkPad button:nth-child(2) {
+  grid-column: 1;
+}
+@media (max-width: 760px) {
+  .surveyScreen {
+    top: 62px;
+    width: 116px;
+    padding: 6px;
+  }
+  .surveyScreen small {
+    font-size: 11px;
+  }
+  .surveyScreen strong {
+    font-size: 14px;
+  }
+  .walkPad {
+    bottom: calc(75px + var(--edge));
+    grid-template-columns: repeat(3, 40px);
+  }
+  .walkPad button {
+    height: 40px;
+  }
+  .cockpit:has(.walkPad) .flightZoom {
+    display: none;
+  }
+}
+@media (max-height: 545px) {
+  .cockpit:has(.walkPad) .surfaceLog {
+    display: none;
+  }
+  .surveyScreen {
+    width: 106px;
+    top: 60px;
+  }
+  .walkPad {
+    bottom: var(--edge);
+  }
+}

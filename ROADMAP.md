@@ -6,6 +6,7 @@ Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, l
 
 ## Delivered
 
+- [x] Share stable coasts in public and invite rooms. Track live pilots on the system map and match orbital periods for science.
 - [x] Preserve the original [offline build](releases/Apogee-classic.html).
 - [x] Model rotating air, axial tilt, full-size distances, attitude response, entry heating, finite thermal protection, load failure and ground-relative landing speed.
 - [x] Project the coast and orbital surface on one curved horizon. Add cloud density sampling, limb haze, varying terrain, contact shadows and camera clearance checks.
@@ -30,6 +31,6 @@ Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, l
 2. Add finite-duration node burns, more realistic control actuators and independent damage per part. Check guidance with low-thrust craft and high-inclination departure orbits.
 3. Add port alignment, manual docking and more vehicles. Extend utility parts with an electrical budget and independent science experiments.
 4. Expand the four-objective campaign with contracts and multiple save slots.
-5. Introduce a server-owned timeline, validated player commands, shared warp rules and snapshot reconciliation before multiplayer play.
+5. Introduce a server-owned timeline, validated player commands, shared warp rules and snapshot reconciliation for future docking between players.
 
 See the [flight guide](README.md) for controls and the [extension guide](ARCHITECTURE.md) for module boundaries, scientific references and model assumptions.

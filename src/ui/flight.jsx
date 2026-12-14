@@ -25,10 +25,14 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
+import { timeToAngle } from '../maneuvers.js'
 import { OrbitPanel, SunStatus } from './light.jsx'
+import { canExchange, separation } from '../rendezvous.js'
 import { canDock, range } from '../docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
-import { relative } from '../rotation.js'
+import { manualCue, pitchGuide } from '../coach.js'
+import '../coach.css'
+import { relative, surfaceMotion } from '../rotation.js'
 import { terrainAt } from '../surface.js'
 import { measure, rad, stats, orbitTarget } from '../sim.js'
 import { periapsis, B, Icon, Row, num, dist, time, Zoom } from './components.jsx'
@@ -60,7 +64,7 @@ export function StageList({ stack }) {
   return (
     <div class="stack">
       {stack.map((st, i) => (
-        <div class={'stageRow ' + (i ? '' : 'current')} key={st.name}>
+        <div class={'stageRow ' + (i ? '' : 'current')} key={stack.length - i}>
           <span>{String(stack.length - i).padStart(2, '0')}</span>
           <div>
             <label id={i === 0 ? 'stageName' : null}>
@@ -90,6 +94,53 @@ function assistTip(f) {
   if (f.phase === 'Gravity turn') return 'Turning east · Target ' + dist(target)
   return 'Climbing · Target ' + dist(target)
 }
+function Motion({ f, m }) {
+  const horizontal = m.alt < f.b.H || f.gear ? surfaceMotion(f, m).horizontal : m.horizontal
+  const ap = Number.isFinite(m.ap) && m.horizontal > 0.001 && m.vr > 0 ? timeToAngle(f, Math.PI) : null
+  return (
+    <div class="motion">
+      <span>
+        Vertical <b>{num(m.vr, 1)} m/s</b>
+      </span>
+      <span>
+        Horizontal <b>{num(horizontal, 1)} m/s</b>
+      </span>
+      {ap !== null && (
+        <span>
+          Time to Ap <b>{time(ap)}</b>
+        </span>
+      )}
+    </div>
+  )
+}
+function PilotCue({ f, cue }) {
+  const { title, pitch, prompt, urgent } = cue
+  const { error, projected, steer } = pitchGuide(f, pitch ?? 0)
+  const offset = (value) => Math.max(-48, Math.min(48, value * 2))
+  return (
+    <div id="tip" class={'pilotCue' + (urgent ? ' urgent' : '')}>
+      <div>
+        <strong aria-live="polite">{title}</strong>
+        {pitch !== undefined && <span>Target {pitch}°</span>}
+      </div>
+      {pitch !== undefined && (
+        <div class="cueControls">
+          <B a="ccw" label="Hold to pitch left · A" class={steer < 0 ? 'correct' : ''}>
+            A
+          </B>
+          <div class="pitchTrack" aria-hidden="true">
+            <i style={{ left: 50 + offset(projected) + '%' }} />
+            <b style={{ left: 50 + offset(error) + '%' }} />
+          </div>
+          <B a="cw" label="Hold to pitch right · D" class={steer > 0 ? 'correct' : ''}>
+            D
+          </B>
+        </div>
+      )}
+      <span>{prompt}</span>
+    </div>
+  )
+}
 export function Flight({ s }) {
   const f = s.f,
     m = measure(f),
@@ -97,11 +148,26 @@ export function Flight({ s }) {
       ? (f.node.armed ? 'Burn' : 'Node') + ' in ' + time(Math.ceil(f.node.at - f.t))
       : transferStatus(f),
     hold = f.hold || (f.align ? 'prograde' : 'free')
+  const partner = s.owned?.find((o) => canExchange(f, o))
+  const cue = s.pilot === 'coach' && manualCue(f, m)
+  const director = s.director || s.pilot === 'assist' || f.auto
   const surface = m.alt < f.b.H || f.gear
   if (f.landed) return <Surface s={s} />
   return (
     <>
       <Clock s={s} />
+      {partner && (
+        <>
+          <span class="shipTag" id="ownTag">
+            {s.name}
+            <small>In control</small>
+          </span>
+          <B class="shipTag" id="otherTag" a={'take-' + partner.id} label={'Fly ' + partner.name}>
+            {partner.name}
+            <small>{dist(separation(f, partner.at(f.t)).range)} · Switch</small>
+          </B>
+        </>
+      )}
       <div class="panel instruments">
         <div class="status">
           <i />
@@ -177,19 +243,30 @@ export function Flight({ s }) {
           </div>
         ) : (
           <>
-            <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
-              Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
-            </B>
-            <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
-              {status ||
-                (f.auto
-                  ? assistTip(f)
-                  : f.orbit
-                    ? 'Stable orbit'
-                    : !f.stages[0].fuel
-                      ? 'Stage empty'
-                      : 'Manual flight')}
-            </small>
+            {s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node && (
+              <B a="director" i={Target} aria-expanded={director}>
+                Flight director <Icon i={director ? ChevronUp : ChevronDown} size={14} />
+              </B>
+            )}
+            {director && !f.transfer && !f.node && (
+              <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
+                Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
+              </B>
+            )}
+            {cue ? (
+              <PilotCue cue={cue} f={f} />
+            ) : status || f.auto ? (
+              <small id="tip" class="activeGuidance">
+                {status || assistTip(f)}
+              </small>
+            ) : (
+              <Motion f={f} m={m} />
+            )}
+            {partner && (
+              <B a={'visit-' + partner.id} class="primary wide" i={Orbit}>
+                Transfer fuel
+              </B>
+            )}
             {f.node ? (
               <B a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>
                 {f.node.armed ? 'Cancel burn' : 'Edit maneuver'}
@@ -198,13 +275,13 @@ export function Flight({ s }) {
               <B a="abort" class="soft wide">
                 Stop guidance
               </B>
-            ) : f.orbit && !f.auto && f.b.children.length && f.b.id ? (
+            ) : director && f.orbit && !f.auto && f.b.children.length && f.b.id ? (
               <B a="moons" i={Orbit} class="soft wide">
                 Explore moons
               </B>
             ) : null}
-            <FlightActions f={f} />
-            {canDock(f) && (
+            <FlightActions f={f} director={director} />
+            {director && canDock(f) && (
               <B a="dock" class="soft wide" i={Target}>
                 Dock at Meridian
               </B>

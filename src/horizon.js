@@ -212,7 +212,15 @@ export function horizon(images) {
       // projecting an extra cloud texture into the sky.
       vec2 detail=(n.xy+n.z*vec2(.31,.76));
       float textureDetail=terrain(detail*320.)+.45*terrain(detail*1780.);
-      color+=.18*textureDetail;
+      color+=.24*textureDetail;
+      // Broken high clouds above the denser weather layer. Anchor the
+      // streaks in geographic space so they move with the ground track.
+      if(ground.y>.012*radius){
+        vec2 front=detail*102.+vec2(4.,-2.)*terrain(detail*43.);
+        float vapor=terrain(front*vec2(1.6,4.5))+.44*textureDetail;
+        float cover=smoothstep(.075,.39,vapor)*smoothstep(.012,.065,ground.y/radius);
+        color=mix(color,vec3(.91,.96,1.),cover*.83);
+      }
       color+=vec3(.06,.08,.095)*smoothstep(.18,.32,textureDetail);
       float glint=pow(max(0.,dot(reflect(d,localNormal),sunlight)),90.);
       color+=vec3(.55,.47,.28)*glint*smoothstep(.05,.25,color.b-color.r);

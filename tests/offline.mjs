@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
@@ -9,7 +10,8 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const shot = async (name) => {
     await p.waitForTimeout(350)
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 90 })
@@ -65,6 +67,8 @@ try {
   await click('restart')
   await click('build')
   await click('defaults')
+  assert.equal(await p.locator('.emptyBay').count(), 1)
+  await click('undo')
   await click('pad')
   await click('map')
   await p.selectOption('select', '2')

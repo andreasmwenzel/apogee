@@ -53,7 +53,7 @@ function ComponentInput({ axis, label, node, edit }) {
   )
 }
 
-export function Maneuver({ f, edit }) {
+export function Maneuver({ f, edit, coached }) {
   const legs = sequence(f)
   const {
     cursor,
@@ -157,13 +157,15 @@ export function Maneuver({ f, edit }) {
           </B>
         )}
       </div>
-      <small class="burnHint">
-        {armed
-          ? 'Guidance will burn at the gold marker.'
-          : legs.length > 1
-            ? 'Editing the last burn. Set the coast time after the previous burn, or snap to Ap or Pe. Δv includes all burns.'
-            : 'Drag the gold marker to retime. Use negative values to reverse each direction.'}
-      </small>
+      {coached && (
+        <small class="burnHint">
+          {armed
+            ? 'Guidance will burn at the gold marker.'
+            : legs.length > 1
+              ? 'Editing the last burn. Set the coast time after the previous burn, or snap to Ap or Pe. Δv includes all burns.'
+              : 'Drag the gold marker to retime. Use negative values to reverse each direction.'}
+        </small>
+      )}
     </div>
   )
 }

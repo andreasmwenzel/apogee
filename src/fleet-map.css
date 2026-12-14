@@ -1,0 +1,69 @@
+.fleetStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #bad7ff26;
+  color: #9eb6cb;
+  font-size: 12px;
+}
+.fleetStatus.online svg,
+.fleetStatus b,
+.fleetRoster svg {
+  color: #69ffb2;
+}
+.fleetStatus strong {
+  color: #e9f4ff;
+  font-weight: 580;
+}
+.fleetStatus span,
+.fleetRoster span {
+  margin-left: auto;
+}
+.fleet small {
+  display: block;
+  color: #9eb6cb;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.fleetRoster {
+  display: grid;
+  gap: 3px;
+  max-height: 137px;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin-top: 7px;
+}
+.fleetRoster button {
+  justify-content: flex-start;
+  padding: 0 8px;
+  background: #73ffb80a;
+  color: #c8ffe2;
+}
+.fleetRoster span {
+  color: #afc6db;
+  font-size: 12px;
+}
+.fleetRoster button:is(:hover, [aria-pressed='true']) {
+  background: #68fba527;
+}
+@media (max-width: 759px) {
+  .fleetStatus {
+    margin-top: 7px;
+    padding-top: 7px;
+  }
+  .fleetRoster {
+    display: flex;
+    max-height: none;
+  }
+  .fleetRoster button {
+    flex: none;
+    gap: 6px;
+  }
+}
+.periodGap {
+  margin: 6px 0;
+  color: #96ffd2;
+  font-size: 13px;
+}

@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -24,7 +25,8 @@ try {
     }
     localStorage.setItem('apogee-v1', JSON.stringify({ auto: false, rotation: false }))
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const readings = await p.evaluate(() => {
     const press = (a) => document.querySelector('[data-do=' + a + ']').click()
     press('launch')

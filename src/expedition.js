@@ -13,7 +13,7 @@ export function canDeployGear(f) {
   return manualFlight(f) && ![0, 2, 4].includes(f.b.id)
 }
 export function canRecover(f) {
-  if (!manualFlight(f) || f.b.id !== 2 || f.throttle) return false
+  if (!manualFlight(f) || f.b.id !== 2 || (f.throttle && stats(f.stages).thrust > 0)) return false
   const m = measure(f)
   return m.pe < f.b.H && m.vr < 0 && m.alt > 600
 }
@@ -58,7 +58,7 @@ function departure(f) {
   const target = home.R + home.H * 0.47
   const exit = moon.rate * moon.D - Math.sqrt((2 * home.mu * target) / (moon.D * (target + moon.D)))
   const v = Math.sqrt(exit ** 2 + 2 * moon.mu * (1 / m.r - 1 / moon.soi))
-  const probe = { ...f, stages: structuredClone(f.stages), guidance: null }
+  const probe = { ...f, testFlight: undefined, stages: structuredClone(f.stages), guidance: null }
   if (!setTangent(probe, v)) return null
   while (probe.b === moon && probe.t - f.t < 50000 && !probe.end) step(probe, 1)
   if (probe.b !== home) return null
@@ -69,6 +69,7 @@ function departure(f) {
 }
 export function startGuide(f, action) {
   if (action === 'entry' && canRecover(f)) {
+    f.throttle = 0
     f.guidance = 'Homebound'
   } else if (action === 'land' && canLand(f)) {
     f.guidance = 'Braking'

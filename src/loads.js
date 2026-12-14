@@ -1,3 +1,4 @@
+import { parallel } from './assembly.js'
 import { sunlight, terraFlux } from './ephemeris.js'
 
 // One exterior temperature for the vehicle. Average insolation over a
@@ -22,7 +23,7 @@ export function loads(f, rho, speed, dt) {
   const flux = 1.74e-4 * Math.sqrt(rho / nose) * speed ** 3
   f.heatFlux = flux
   const temp = f.temperature
-  const cooling = 1 + 0.2 * (f.stages.at(-2)?.radiators ?? 0)
+  const cooling = 1 + 0.2 * (f.stages[parallel(f.stages[0]) ? 1 : 0]?.radiators ?? 0)
   const radiation = cooling * 0.82 * 5.67e-8 * temp ** 4
   const capacity = f.capsule ? 15800 : 22000
   let energy = (flux + externalHeat(f, rho) - radiation) * dt

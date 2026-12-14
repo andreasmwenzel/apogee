@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -33,7 +34,8 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href)
+  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(page)
   const play = (...args) => page.evaluate((args) => play(...args), args)
   const shot = (name) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   async function hullBrightness() {
@@ -98,7 +100,18 @@ try {
   await shot('noon')
   await play('epoch-dawn', 100)
   await shot('morning')
-  await play('conditions', 'launch', ...Array(12).fill(250), 'warp', 'warp', 'warp', ...Array(34).fill(250))
+  await play(
+    'conditions',
+    'flightPlan',
+    'pilot-assist',
+    'acceptPlan',
+    'launch',
+    ...Array(12).fill(250),
+    'warp',
+    'warp',
+    'warp',
+    ...Array(34).fill(250),
+  )
   await shot('orbit')
   const sunlit = await hullBrightness()
   await play('lighting', 100)

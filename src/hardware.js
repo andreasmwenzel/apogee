@@ -56,32 +56,85 @@ export function parachute() {
 }
 
 export function astronaut() {
-  const g = new T.Group(),
-    white = 0xf1f3ee,
-    ink = 0x253348
-  const box = (root, x, y, z, w, h, d, color) => piece(root, new T.BoxGeometry(w, h, d), color, x, y, z)
-  box(g, 0, 0.72, 0, 0.41, 0.49, 0.31, white)
-  box(g, 0, 0.77, -0.21, 0.37, 0.53, 0.18, 0x788898)
-  box(g, 0, 0.79, 0.17, 0.25, 0.17, 0.04, ink)
-  box(g, 0, 0.8, 0.204, 0.15, 0.047, 0.02, 0x95eaff)
-  piece(g, new T.SphereGeometry(0.254, 32, 20), white, 0, 1.13, 0)
-  const visor = piece(g, new T.SphereGeometry(0.225, 32, 18), 0xac6221, 0, 1.14, 0.082)
-  visor.scale.y = 0.78
-  visor.material.shininess = 90
-  for (const side of [-1, 1]) {
-    const leg = new T.Group()
-    leg.position.set(side * 0.108, 0.51, 0)
-    box(leg, 0, -0.22, 0, 0.18, 0.44, 0.23, white)
-    box(leg, 0, -0.24, 0, 0.186, 0.063, 0.24, ink)
-    box(leg, 0, -0.45, 0.035, 0.195, 0.12, 0.31, ink)
-    g.add(leg)
-    const arm = box(g, side * 0.28, 0.73, 0, 0.135, 0.41, 0.2, white)
-    arm.rotation.z = side * 0.18
-    box(g, side * 0.274, 0.8, 0, 0.148, 0.075, 0.213, 0xff6122)
-    box(g, side * 0.31, 0.503, 0.02, 0.145, 0.135, 0.18, ink)
-    leg.name = 'boot' + side
+  const root = new T.Group()
+  const white = 0xf5f6ef,
+    slate = 0x53637a,
+    ink = 0x17263e,
+    orange = 0xff661e
+  const box = (parent, x, y, z, w, h, d, color) => piece(parent, new T.BoxGeometry(w, h, d), color, x, y, z)
+  const fit = (parent, x, y, z, w, h, d, color) => {
+    const mesh = piece(parent, new T.SphereGeometry(1, 20, 14), color, x, y, z)
+    mesh.scale.set(w, h, d)
+    return mesh
   }
-  return g
+  const ring = (parent, y, radius, height, color) =>
+    piece(parent, new T.CylinderGeometry(radius, radius, height, 24), color, 0, y, 0)
+  const suit = new T.Group()
+  root.add(suit)
+  fit(suit, 0, 0.69, 0, 0.24, 0.135, 0.18, ink)
+  fit(suit, 0, 0.91, 0, 0.255, 0.3, 0.196, white)
+  ring(suit, 1.115, 0.215, 0.062, ink)
+  ring(suit, 1.14, 0.217, 0.028, orange)
+  // Life support pack with oxygen bottles, a folded antenna and a reflective stripe.
+  box(suit, 0, 0.915, -0.225, 0.36, 0.5, 0.19, slate)
+  box(suit, 0, 0.94, -0.329, 0.32, 0.39, 0.038, white)
+  box(suit, 0, 0.965, -0.352, 0.32, 0.08, 0.015, orange)
+  box(suit, 0.13, 1.246, -0.236, 0.019, 0.24, 0.016, ink)
+  box(suit, 0, 0.966, 0.195, 0.29, 0.162, 0.051, ink)
+  box(suit, 0, 0.98, 0.223, 0.19, 0.057, 0.007, 0x91ecff)
+  for (const x of [-0.09, 0, 0.09]) box(suit, x, 0.916, 0.223, 0.054, 0.018, 0.009, orange)
+  fit(suit, 0, 1.355, 0, 0.285, 0.277, 0.264, white)
+  fit(suit, 0, 1.347, 0.093, 0.28, 0.222, 0.227, ink)
+  const visor = fit(suit, 0, 1.35, 0.109, 0.259, 0.199, 0.225, 0xe79027)
+  visor.material.shininess = 82
+  visor.material.specular.setHex(0xffdfae)
+  const glint = fit(suit, -0.099, 1.448, 0.284, 0.072, 0.011, 0.013, 0xffedd1)
+  glint.rotation.z = 0.26
+  const limbs = []
+  for (const side of [-1, 1]) {
+    fit(suit, side * 0.277, 1.328, -0.026, 0.031, 0.108, 0.101, slate)
+    fit(suit, side * 0.176, 0.913, -0.246, 0.055, 0.205, 0.091, white)
+    const thigh = new T.Group(),
+      calf = new T.Group(),
+      arm = new T.Group()
+    thigh.position.set(side * 0.124, 0.647, 0)
+    calf.position.y = -0.274
+    arm.position.set(side * 0.295, 1.037, 0)
+    suit.add(thigh, arm)
+    thigh.add(calf)
+    fit(thigh, 0, -0.124, 0, 0.116, 0.199, 0.125, white)
+    ring(thigh, -0.168, 0.124, 0.042, orange)
+    fit(calf, 0, -0.032, 0, 0.108, 0.112, 0.121, slate)
+    fit(calf, 0, -0.165, 0, 0.112, 0.143, 0.12, white)
+    fit(calf, 0, -0.292, 0.042, 0.116, 0.076, 0.158, ink)
+    box(calf, 0, -0.35, 0.045, 0.22, 0.044, 0.28, slate)
+    fit(arm, 0, -0.063, 0, 0.107, 0.152, 0.124, white)
+    ring(arm, -0.093, 0.108, 0.057, orange)
+    fit(arm, 0, -0.21, 0, 0.085, 0.076, 0.086, ink)
+    fit(arm, 0, -0.292, 0.036, 0.093, 0.121, 0.098, white)
+    fit(arm, 0, -0.426, 0.101, 0.083, 0.084, 0.085, ink)
+    arm.rotation.z = side * 0.155
+    limbs.push({ side, arm, thigh, calf })
+  }
+  let lastPace = 0,
+    stride = 0
+  function walk(pace, heading, ease) {
+    const walking = pace !== lastPace
+    lastPace = pace
+    stride += ((walking ? 1 : 0) - stride) * ease
+    const turn = heading - root.rotation.y
+    root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease
+    suit.position.y = 0.036 * stride * Math.cos(2 * pace) - 0.036 * stride
+    suit.rotation.y = 0.075 * stride * Math.sin(pace)
+    suit.rotation.x = 0.082 * stride
+    for (const { side, arm, thigh, calf } of limbs) {
+      const swing = side * stride * Math.sin(pace)
+      arm.rotation.x = 0.44 * swing - 0.14
+      thigh.rotation.x = -0.53 * swing - 0.17 * stride
+      calf.rotation.x = 0.52 * stride * Math.max(0, side * Math.cos(pace))
+    }
+  }
+  return { root, walk }
 }
 
 export function landscapePatch(b, m, scale) {
@@ -154,35 +207,27 @@ export function landscapePatch(b, m, scale) {
   return g
 }
 
-export function orbitalStation() {
-  const g = new T.Group()
-  const white = 0xf3eee4,
-    ink = 0x26354b,
-    grey = 0x839bad
-  const box = (x, y, z, w, h, d, color) => piece(g, new T.BoxGeometry(w, h, d), color, x, y, z)
-  const tube = (y, r, h, color) => piece(g, new T.CylinderGeometry(r, r, h, 32), color, 0, y, 0)
-  tube(0.45, 1.14, 4, white)
-  for (const y of [-1.34, 1.25, 2.2]) tube(y, 1.17, 0.21, ink)
-  tube(-1.86, 0.69, 0.75, grey)
-  tube(-2.38, 0.52, 0.4, ink)
-  tube(-2.67, 0.59, 0.21, 0xffad48)
-  tube(2.65, 0.85, 0.4, grey)
-  box(0, 0.3, 0, 15, 0.44, 0.44, grey)
-  for (const side of [-1, 1]) {
-    const hab = tube(0.3, 0.71, 2.6, white)
-    hab.rotation.z = Math.PI / 2
-    hab.position.x = side * 2.4
-    box(side * 4.8, 0.3, 0, 0.5, 0.74, 0.7, ink)
-    for (const dir of [-1, 1]) {
-      const x = side * 7.7,
-        y = 0.3 + dir * 2.67
-      box(x, y, 0, 5.18, 4.6, 0.095, grey)
-      for (let i = -2; i <= 2; i++)
-        for (let j = -2; j <= 2; j++) {
-          box(x + i * 1.02, y + j * 0.9, 0.065, 0.98, 0.86, 0.08, (i + j) % 2 ? 0x19437c : 0x244c93)
-        }
-    }
-    strut(g, [0, 2, 0], [side * 5.8, 0.3, 0], 0.062, grey)
+export function surveyMarker() {
+  const root = new T.Group()
+  const stone = piece(root, new T.DodecahedronGeometry(0.52, 0), 0xc19778, 0, 0.27, 0)
+  stone.scale.set(1.5, 0.9, 0.87)
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.38
+    piece(
+      root,
+      new T.DodecahedronGeometry(0.17 + 0.02 * i, 0),
+      0x9c806e,
+      Math.cos(a) * 0.73,
+      0.11,
+      Math.sin(a) * 0.8,
+    )
   }
-  return g
+  const signal = new T.MeshBasicMaterial({ color: 0x6affd3 })
+  const halo = new T.Mesh(new T.RingGeometry(1.53, 1.62, 64), signal)
+  halo.rotation.x = -Math.PI / 2
+  halo.position.y = 0.05
+  const diamond = new T.Mesh(new T.OctahedronGeometry(0.22), signal)
+  diamond.position.y = 1.42
+  root.add(halo, diamond)
+  return { root, stone, diamond }
 }

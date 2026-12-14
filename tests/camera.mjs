@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -10,7 +11,8 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const click = (a) =>
     p
       .locator('[data-do="' + a + '"]:visible')

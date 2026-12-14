@@ -1,10 +1,12 @@
+import { closestSite } from './terra.js'
+import { fieldTarget } from './survey.js'
 import { planRoute, routeDt, routeStep } from './routes.js'
 import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js'
 import { rotateLanded } from './rotation.js'
 import { unlocked } from './program.js'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.js'
-import { design } from './parts.js'
+import { design, complete, emptyDesign } from './parts.js'
 import {
   stableOrbit,
   system,
@@ -28,11 +30,17 @@ export function performanceAt(config, body) {
 
 // The only clock and command processor for a flight. No wall clock, controls,
 // rendering or persistence here. Every tick advances exactly 1/60 real seconds.
-export function createSession({ scale = 1, rotation = false, offset = 0, checkpoint } = {}) {
+export function createSession({ scale = 1, rotation = false, offset = 0, epoch = 0, checkpoint } = {}) {
   offset = checkpoint ? (checkpoint.offset ?? 0) : offset
   const bodies = system(checkpoint?.scale ?? scale, checkpoint?.rotation ?? rotation, offset)
+  epoch = checkpoint?.epoch ?? epoch
+  for (const b of bodies.slice(1)) {
+    b.epoch = epoch
+    b.phase += b.rate * epoch
+  }
   const state = {
     bodies,
+    epoch,
     offset,
     rotation: checkpoint?.rotation ?? rotation,
     scale: checkpoint?.scale ?? scale,
@@ -104,6 +112,21 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
   }
   function dispatch({ type, value }) {
     const f = state.f
+    if (type === 'fieldTrip') {
+      if (f || state.count) return false
+      state.f = start(bodies, 2, value.config, false, true)
+      Object.assign(state.f, {
+        fieldTrip: true,
+        landed: true,
+        eva: true,
+        walk: { x: 3, z: 0, pace: 0 },
+        phase: 'Field survey',
+        throttle: 0,
+        touchdown: { speed: 0 },
+      })
+      emit('fieldTrip')
+      return true
+    }
     if (type === 'launch') {
       if (
         f ||
@@ -114,8 +137,9 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         [0, 4].includes(value.site)
       )
         return false
-      const config = design(value.config)
-      if (!unlocked(config, value.tier ?? 4)) return false
+      if (!complete(value.config)) return false
+      const config = design({ ...emptyDesign(), ...value.config })
+      if (!complete(config) || !unlocked(config, value.tier ?? Infinity)) return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
       state.pending = { site: value.site, config, auto: value.auto !== false }
       state.count = 180
@@ -135,7 +159,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
       return true
     }
     if (f.landed && !['pause', 'relaunch', 'eva', 'sample'].includes(type)) return false
-    if (f.capsule && !['pause', 'warp'].includes(type)) return false
+    if (f.capsule && !f.landed && !['pause', 'warp'].includes(type)) return false
     switch (type) {
       case 'dock': {
         if (!canDock(f)) return false
@@ -159,6 +183,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         f.vz += f.z * 0.04
         delete f.dock
         f.phase = 'In orbit'
+        emit('undock', { message: 'Undocked · Drifting clear of Meridian' })
         break
       }
       case 'refuel': {
@@ -190,24 +215,38 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         Object.assign(f, {
           landed: false,
           gear: false,
-          auto: true,
+          auto: value !== false,
           throttle: 1,
           phase: 'Ascent',
           yaw: 0,
           bank: 0,
         })
         state.pause = false
-        state.warp = 10
+        state.warp = f.auto ? 10 : 1
         emit('liftoff')
         break
-      case 'eva':
-        if (!f.landed || f.capsule || [1, 3, 6].includes(f.config.pod)) return false
+      case 'eva': {
+        if (!f.landed || f.fieldTrip || [1, 3, 6].includes(f.config.pod)) return false
+        if (f.b.id === 2 && f.eva && Math.hypot(f.walk.x, f.walk.z) > 5) return false
+        const target = fieldTarget(f)
+        if (target?.collected && !target.near) return false
         f.eva = !f.eva
         state.steer = state.trim = 0
         f.walk = { x: 3, z: 0, pace: 0 }
         break
+      }
       case 'sample':
+        if (f.eva && f.b.id === 2) {
+          const site = closestSite(f)
+          if (!site || site.distance > 4) return false
+          f.findings ??= []
+          f.findings.push(site.id)
+          f.fieldSamples = (f.fieldSamples ?? 0) + 1
+          emit('sample', { message: site.finding, site: site.id })
+          return true
+        }
         if (!f.eva || f.samples.includes(f.b.id)) return false
+        if (fieldTarget(f)?.near === false) return false
         f.samples.push(f.b.id)
         emit('sample', { message: f.b.name + ' sample secured' })
         break
@@ -373,7 +412,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
     }
     return true
   }
-  function tick() {
+  function tick(limit = Infinity) {
     if (state.pause || state.f?.end) return
     state.tick++
     if (state.count) {
@@ -399,16 +438,22 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         const walk = f.walk,
           speed = Math.hypot(state.steer, state.trim)
         if (speed && !state.pause) {
-          walk.x = clamp(walk.x + state.steer * 0.022, -12, 12)
-          walk.z = clamp(walk.z - state.trim * 0.022, -12, 12)
-          walk.pace += 0.1
-          walk.heading = Math.atan2(state.steer, -state.trim)
+          const terra = f.b.id === 2
+          const extent = terra ? 140 : 12
+          const stride = terra ? 0.085 / Math.max(1, speed) : 0.022
+          const a = walk.bearing ?? 0
+          const dx = state.steer * Math.cos(a) - state.trim * Math.sin(a)
+          const dz = -state.steer * Math.sin(a) - state.trim * Math.cos(a)
+          walk.x = clamp(walk.x + dx * stride, -extent, extent)
+          walk.z = clamp(walk.z + dz * stride, -extent, extent)
+          walk.pace += terra ? 0.19 : 0.1
+          walk.heading = Math.atan2(dx, dz)
         }
       }
       return
     }
     f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
-    let remaining = state.warp / 60
+    let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
       const auto = f.auto,
         n = f.stages.length,
@@ -484,6 +529,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
       if (f.landed) {
         state.warp = 1
         state.steer = state.trim = state.bank = state.yaw = 0
+        if (f.b.id === 2) f.fieldAngle = measure(f).angle
         emit('landed', f.touchdown)
         break
       }

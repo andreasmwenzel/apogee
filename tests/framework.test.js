@@ -1,21 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { available, install, parts, design, build } from '../src/parts.js'
+import { available, install, parts, design, build, emptyDesign, complete } from '../src/parts.js'
 import { createSession } from '../src/session.js'
 import { measure, stats, start, step, system, rad } from '../src/sim.js'
 import { projection } from '../src/ui/navball.js'
 
 function fly(auto = true) {
   const session = createSession()
-  session.dispatch({ type: 'launch', value: { site: 2, auto } })
+  session.dispatch({ type: 'launch', value: { site: 2, auto, config: design() } })
   for (let i = 0; i < 180; i++) session.tick()
   return session
 }
 
+test('launch rejects partial drafts without supplying missing hardware', () => {
+  const session = createSession()
+  const launch = (config) => session.dispatch({ type: 'launch', value: { site: 2, config } })
+  assert.equal(launch(), false)
+  assert.equal(launch({}), false)
+  const draft = emptyDesign()
+  for (const slot of ['pod', 'tank', 'upper', 'engine']) {
+    assert.equal(complete(draft), false)
+    assert.equal(launch(draft), false)
+    assert.deepEqual(design(JSON.parse(JSON.stringify(draft))), draft)
+    draft[slot] = 0
+  }
+  assert.equal(launch(draft), true)
+  assert.deepEqual(session.state.pending.config, draft)
+})
+
 test('catalog IDs, tier gates and valid blueprints', () => {
   const inventory = available()
-  assert.equal(inventory.length, 58)
+  assert.equal(inventory.length, 64)
   assert.equal(new Set(inventory.map((p) => p.id)).size, inventory.length)
+  assert.equal(available(7).length, inventory.length)
   assert.ok(available(1).length < inventory.length)
   for (const p of inventory) {
     const blueprint = install(design(), p, { angle: 0.1, at: 0.5 })

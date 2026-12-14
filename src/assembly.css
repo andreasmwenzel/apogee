@@ -1,0 +1,161 @@
+[data-view='build'] {
+  --axis: 52%;
+}
+#hud .emptyBay,
+#hud #attachmentNodes,
+#hud #attachmentNodes i,
+#hud #part-ghost * {
+  pointer-events: none;
+}
+.emptyBay,
+.buildTools {
+  position: absolute;
+  left: var(--axis);
+  translate: -50%;
+  text-align: center;
+}
+.emptyBay {
+  top: 47%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  color: #dfebf9;
+  font-size: 14px;
+  text-shadow: 0 2px 5px #051424;
+}
+.emptyBay svg {
+  width: 76px;
+  height: 76px;
+  padding: 22px;
+  border-radius: 50%;
+  border: 1px dashed #ffb073;
+  color: #ffc78f;
+  background: #0715239c;
+  box-shadow: 0 0 0 9px #ffbc7212;
+}
+.emptyBay span {
+  background: #071625b8;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+.buildTools {
+  top: var(--edge);
+  display: flex;
+  align-items: center;
+  padding: 4px 7px;
+  gap: 7px;
+}
+.buildTools button {
+  font-size: 13px;
+  color: #ffc08a;
+  min-height: 30px;
+  padding: 3px 6px;
+}
+.buildTools small {
+  padding: 0 6px 0 12px;
+  border-left: var(--line);
+  font: 11px var(--mono);
+  color: #c4d3e3;
+}
+.stackParts button[data-source] {
+  touch-action: none;
+  cursor: grab;
+  min-width: 0;
+  text-align: left;
+}
+.stackParts button[data-source]:hover {
+  background: #d4eaff1a;
+}
+.stackParts button span {
+  flex: 1;
+}
+.stackParts .branch {
+  padding-left: 13px;
+  border-left: 1px solid #86dacb50;
+  margin-left: 14px;
+}
+.stackParts .branch button:first-child {
+  font-size: 12px;
+  white-space: normal;
+  justify-content: flex-start;
+  color: #94e2d2;
+}
+#attachmentNodes i {
+  position: absolute;
+  translate: -50% -50%;
+  z-index: 4;
+  box-shadow:
+    0 0 0 4px #072c37a8,
+    0 0 18px #57ffcc98;
+  background: #13493eaa;
+  width: 21px;
+  height: 21px;
+  border: 2px solid #97ffcb;
+  border-radius: 50%;
+}
+#attachmentNodes i.snap {
+  background: #9dffce;
+  box-shadow:
+    0 0 0 4px #19293999,
+    0 0 26px #3efca1;
+}
+#attachmentNodes i[data-node^='Replace'] {
+  border-color: #ffbb72;
+  width: 13px;
+  height: 13px;
+  background: #865c35a6;
+}
+#mount-target.valid {
+  width: 46px;
+  height: 46px;
+  background: #2cff9d21;
+}
+#part-ghost:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  translate: none;
+  max-width: 155px;
+  background: #0b1c32f2;
+  border-width: 1px;
+}
+#part-ghost svg {
+  flex: none;
+  width: 32px;
+  height: 42px;
+}
+#part-ghost.valid {
+  color: #aaffd9;
+}
+@media (max-width: 999px) {
+  [data-view='build'] {
+    --axis: 68%;
+  }
+}
+@media (max-width: 759px) {
+  [data-view='build'] {
+    --axis: 50%;
+  }
+  .emptyBay {
+    top: 26%;
+  }
+  .buildTools {
+    top: 4px;
+    max-width: 95%;
+    padding: 2px 6px;
+  }
+  .buildTools small {
+    font-size: 10px;
+  }
+  .buildTools button {
+    font-size: 11px;
+    min-height: 24px;
+  }
+  .emptyBay svg {
+    width: 54px;
+    height: 54px;
+    padding: 14px;
+  }
+}

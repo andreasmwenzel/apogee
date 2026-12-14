@@ -1,3 +1,7 @@
+import { geometry, radial, partOf, parallel } from './assembly.js'
+import { paints, parts } from './parts.js'
+import { canExchange } from './rendezvous.js'
+import { drawField } from './field-art.js'
 import { clamp, measure, tau } from './sim.js'
 import { viewport } from './viewport.js'
 import { mapCamera } from './map.js'
@@ -44,26 +48,128 @@ export function resize() {
   g.imageSmoothingQuality = 'high'
 }
 
-// Minimal fallback for machines without a WebGL 2 context.
+// Canvas profile for browsers that cannot create a WebGL 2 context.
 function fallback(s, x, y, height) {
-  const f = s.f,
-    scale = height / 17
+  const { f } = s
+  const config = s.preview ?? s.config
+  const paint = paints[config.paint]
+  const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
+  const { height: length, rows, sideRank } = geometry(config, count)
+  const scale = height / length
   g.save()
   g.translate(x, y)
   g.rotate(f?.pitch || 0)
   g.scale(scale, scale)
-  for (const dx of s.config.boost && (!f || f.stages.length === 3) ? [-1.7, 1.7, 0] : [0]) {
-    const top = dx ? -2 : -8
-    g.fillStyle = '#dce4f3'
-    g.fillRect(dx - 0.7, top, 1.4, 8 - top)
-    g.fillStyle = '#ef7132'
-    g.fillRect(dx - 0.7, top + 1, 1.4, 0.7)
-    g.fillStyle = '#273549'
-    g.fillRect(dx - 0.7, 6, 1.4, 0.8)
-    if (f?.thrust) {
-      g.fillStyle = 'orange'
-      g.fillRect(dx - 0.42, 8, 0.86, 3 * f.throttle)
+  g.translate(0, -length / 2)
+  function shell(cx, top, bottom, r, tip = r, color = '#eef2fa') {
+    g.beginPath()
+    g.moveTo(cx - tip, top)
+    g.lineTo(cx + tip, top)
+    g.lineTo(cx + r, bottom)
+    g.lineTo(cx - r, bottom)
+    g.closePath()
+    g.fillStyle = color
+    g.fill()
+    const shade = g.createLinearGradient(cx - r, 0, cx + r, 0)
+    shade.addColorStop(0, '#112447bb')
+    shade.addColorStop(0.3, '#33518655')
+    shade.addColorStop(0.72, '#fffad922')
+    shade.addColorStop(0.95, '#ffcc8c55')
+    shade.addColorStop(1, '#3f293768')
+    g.fillStyle = shade
+    g.fill()
+  }
+  function engine(cx, r, side = false) {
+    for (let i = 0; i < 6; i++) {
+      const radius = r * (0.55 + i * 0.09)
+      shell(
+        cx,
+        length - 0.9 + i * 0.15,
+        length - 0.74 + i * 0.15,
+        radius,
+        radius - 0.07,
+        i % 2 ? '#273043' : '#485670',
+      )
     }
+    if (!f?.thrust) return
+    if (parallel(f.stages[0]) && (side ? !f.stages[0].fuel : f.stages[0].airStart || !f.stages[1].fuel))
+      return
+    const y = length + 1 + f.throttle * 4
+    const flame = g.createLinearGradient(0, length, 0, y)
+    flame.addColorStop(0, '#ffffe8')
+    flame.addColorStop(0.25, '#ffcf77')
+    flame.addColorStop(1, '#ff481900')
+    g.fillStyle = flame
+    g.beginPath()
+    g.moveTo(cx - r, length)
+    g.lineTo(cx + r, length)
+    g.lineTo(cx, y)
+    g.fill()
+    glow(cx, length, r * 2, '#ffb73dcc')
+  }
+  const ink = '#14213a'
+  for (const { n, p, base, top } of rows) {
+    const a = length - top,
+      b = length - base
+    if (n.slot === 'engine') {
+      if (base > 0) shell(0, a, b, 1.045, 1.045, '#384459')
+      else engine(0, p.r)
+      shell(0, a, a + 0.34, 1)
+    }
+    if (n.slot === 'upper') {
+      shell(0, a, b, 1)
+      shell(0, b - 0.56, b, 1, 1, ink)
+      for (let j = -2; j <= 2; j++) shell(j * 0.38, b - 0.99, b - 0.57, 0.13, 0.13, ink)
+      if (base === 0.81) engine(0, 0.73)
+    }
+    if (n.slot !== 'tank') continue
+    shell(0, a, b, 1)
+    shell(0, a + 0.1, a + 0.35, 1, 1, paint)
+    shell(0, b - 1.18, b, 1, 1, ink)
+    shell(0, b - 0.55, b - 0.32, 1, 1, paint)
+    g.fillStyle = ink
+    g.font = 'bold .38px sans-serif'
+    g.textAlign = 'center'
+    Array.from('APOGEE').forEach((letter, i) =>
+      g.fillText(letter, 0, a + 0.98 + i * Math.min(0.45, p.length / 6)),
+    )
+    for (const m of n.sides) {
+      if (radial(m) && count < sideRank) continue
+      for (let k = 0; k < m.copies; k++) {
+        const angle = m.angle + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
+        const pos = b - 1.23 - p.length * m.at
+        if (m.slot === 'utility') {
+          if (Math.cos(angle) > -0.15)
+            shell(Math.sin(angle) * 1.15, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
+        } else if (m.slot === 'fins') {
+          const r = partOf(m).width
+          shell(Math.sin(angle) * (1 + r / 2), pos - partOf(m).height + 0.95, pos + 0.95, r / 2, 0.04, paint)
+        } else if (Math.cos(angle) > -0.65) {
+          const cx = Math.sin(angle) * 1.85
+          const end = length - Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length)
+          const start =
+            end - (m.slot === 'tank' ? partOf(m).length : Math.max(1.2, p.length + partOf(m).offset)) - 1.6
+          shell(cx, start - 1.65, start, 0.7, 0.04, paint)
+          shell(cx, start, end - 0.78, 0.7)
+          shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
+          if (m.slot === 'boost' || m.engine != null) {
+            g.save()
+            g.translate(0, end - length)
+            engine(cx, 0.51, true)
+            g.restore()
+          }
+        }
+      }
+    }
+  }
+  const pod = rows.find((r) => r.n.slot === 'pod')?.size
+  if (pod) {
+    shell(0, 0, 0.72, 0.4, 0.045)
+    shell(0, 0.68, 1, 0.56, 0.4, paint)
+    shell(0, 1, pod - 0.26, 1, 0.56)
+    shell(0, 1.62, 2.11, 0.83, 0.75, ink)
+    for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
+    shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
   }
   g.restore()
 }
@@ -97,7 +203,7 @@ export function draw(s, time) {
   const f = s.f,
     b = f?.b || s.bodies[s.site],
     compact = w < 760
-  const ship = view?.model(s) ?? { height: 17 }
+  const ship = view?.model(s) ?? geometry(s.preview ?? s.config, f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
     const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
@@ -118,7 +224,8 @@ export function draw(s, time) {
       g.lineTo(w, i)
     }
     g.stroke()
-    const height = h * (compact ? 0.381 : 0.698) * s.camera.zoom
+    const height = h * (compact ? 0.345 : 0.67) * s.camera.zoom * Math.min(1, ship.height / 9)
+    if (!s.preview) s.bay = { x, y, unit: height / ship.height }
     g.strokeStyle = '#accdf151'
     g.setLineDash([6, 5])
     g.beginPath()
@@ -137,7 +244,7 @@ export function draw(s, time) {
   const flightSize = f ? ease(f.t / 1.6) : 0
   const baseH =
     Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
-  const shipH = (baseH * ship.height) / 17.3
+  const shipH = baseH * Math.min(1, ship.height / 17.3)
   const lifted = f ? ease(f.t / 1.6) : 0
   const padY =
     h * (compact ? 0.75 : 0.819) +
@@ -148,7 +255,7 @@ export function draw(s, time) {
     const cam = s.camera
     cam.ease = !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7)
     lastView = time
-    const framing = f?.landed ? 0.42 : f?.chute ? 0.145 : ship.count <= 1 ? 0.245 : null
+    const framing = f?.landed ? 0.42 : f?.chute ? 0.145 : ship.count <= 1 && ship.height < 8 ? 0.245 : null
     const height = framing ? Math.min(h * framing, w * 0.6) * scale : shipH * (1 - 0.285 * flying)
     const center =
       (h * (compact ? 0.47 : 0.46) - lifted * h * 0.036) * (1 - flying) +
@@ -158,7 +265,14 @@ export function draw(s, time) {
     const blend = (from, to) => (from == null ? to : from + (to - from) * cam.ease)
     cam.framing = blend(cam.framing, height / (scale * ship.height * h))
     cam.center = blend(cam.center, f?.landed ? 0.49 : f?.chute ? 0.64 : center / h)
-    view.render(s, w, h, w / 2, h * cam.center, cam.framing * scale * h, alt, m)
+    let x = w / 2,
+      y = h * cam.center
+    if (f?.thrust && !reduced.matches) {
+      const shake = f.throttle * (2.6 * Math.exp(-alt / 26) + 0.8 * clamp(f.q / 30000))
+      x += shake * (0.6 * Math.sin(f.t * 38) + 0.4 * Math.cos(f.t * 67))
+      y += shake * (Math.sin(f.t * 49) + 0.35 * Math.sin(f.t * 79))
+    }
+    view.render(s, w, h, x, y, cam.framing * scale * h, alt, m)
     return
   }
   const skyFade = ease((alt - 50) / 470)
@@ -184,6 +298,13 @@ export function draw(s, time) {
       W = H * 1.78
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
+  }
+  if (f?.landed && b.id === 2) return drawField(g, f, w, h)
+  if (f?.landed && b.id !== 2) {
+    landscape(g, b, w, h, false)
+    if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
+    drawField(g, f, w, h)
+    return
   }
   const lift = (alt * shipH) / 49,
     follow = Math.max(0, lift - h * 0.022)
@@ -232,7 +353,23 @@ export function draw(s, time) {
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
   const center = lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
-  fallback(s, w / 2, center, height)
+  const partner = s.owned?.find((o) => canExchange(f, o))
+  if (partner) {
+    const other = partner.at(f.t)
+    const gap = Math.min(w * 0.13, height * 0.7)
+    for (const [id, ship, side] of [
+      ['ownTag', s, -1],
+      ['otherTag', { f: other, config: other.config }, 1],
+    ]) {
+      const x = w / 2 + side * gap
+      fallback(ship, x, center, gap * 1.32)
+      const tag = document.getElementById(id)
+      if (tag) {
+        tag.style.left = x + 'px'
+        tag.style.top = center + 'px'
+      }
+    }
+  } else fallback(s, w / 2, center, height)
   if (f && alt < 90 && f.thrust) smoke(padY + follow, t, Math.min(f.t * 5, 1), scale)
   if (s.count && s.count < 1) smoke(padY, time, 1 - s.count, scale)
 }
