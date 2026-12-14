@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
@@ -24,6 +25,7 @@ try {
       .first()
       .click()
   await pilot.goto('http://127.0.0.1:' + server.address().port + '/?mode=sandbox')
+  await assemble(pilot)
   await click(pilot, 'room')
   await pilot.getByLabel('Room code').fill('test-flight')
   await pilot.getByLabel('Room code').press('Enter')
@@ -33,6 +35,7 @@ try {
   const link = await pilot.getByLabel('Invite link', { exact: true }).inputValue()
   await observer.addInitScript(() => localStorage.setItem('apogee-v1', JSON.stringify({ scale: 1.25 })))
   await observer.goto(link)
+  await assemble(observer)
   await pilot.getByText(/2 online · [0-9]/).waitFor()
   await click(pilot, 'close')
   await click(observer, 'map')

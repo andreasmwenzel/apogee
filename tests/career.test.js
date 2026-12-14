@@ -1,22 +1,19 @@
+import { design, starter } from '../src/parts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  beginTest,
-  careerDesign,
-  credit,
-  laboratory,
-  unlock,
-  research,
-  surveyed,
-  ranks,
-  projects,
-} from '../src/career.js'
+import { beginTest, credit, laboratory, unlock, research, surveyed, ranks, projects } from '../src/career.js'
 import { system, start } from '../src/sim.js'
 import { rehearse } from '../src/rehearsal.js'
 import { unlocked } from '../src/program.js'
 import { createSession } from '../src/session.js'
 import { terraSites } from '../src/terra.js'
 
+function careerDesign(level) {
+  if (level <= 1) return design(starter)
+  if (level === 2) return design({ ...starter, tank: 3 })
+  if (level === 3) return design({ ...starter, tank: 4, engine: 10, upper: 8, boost: 3 })
+  return design()
+}
 test('Finch can approach the edge of space by trading fins for mass, then reach orbit with new hardware', () => {
   const worlds = system(1, true)
   const test = (config) => rehearse(worlds, 2, config, true)

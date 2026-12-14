@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -24,6 +25,7 @@ try {
     }
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   await p.evaluate(() => {
     for (const action of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch'])
       document.querySelector('[data-do="' + action + '"]').click()

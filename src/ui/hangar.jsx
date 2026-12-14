@@ -43,10 +43,11 @@ import { Conditions } from './light.jsx'
 import { orbitTarget } from '../sim.js'
 import { B, Icon, Row, num, Zoom, dist } from './components.jsx'
 import { globe } from '../worlds.js'
-import { parts, groups, paintNames, paints, available } from '../parts.js'
+import { parts, groups, paintNames, paints, available, complete, requiredSlots } from '../parts.js'
 import { tier } from '../program.js'
 import { performanceAt } from '../session.js'
 import { StageList } from './flight.jsx'
+const labels = { pod: 'Command', upper: 'Upper stage', tank: 'Fuel tank', engine: 'Engine' }
 const symbols = {
   pod: Box,
   tank: Cylinder,
@@ -72,43 +73,52 @@ export function planetImage(b) {
   return images.get(b.id)
 }
 function Vehicle({ s, stats, build }) {
-  const { ratio, thrust, mass, dv, stack } = stats
+  const { ratio, thrust, mass, dv, stack } = stats ?? {}
   return (
     <>
       <div class="title">
         <h1>{s.name}</h1>
         <B a="name" i={Pencil} label="Rename vehicle" />
       </div>
-      <div class={'status ' + (ratio <= 1 ? 'bad' : '')}>
-        <i />
-        {ratio > 1 ? 'Ready for launch' : 'Insufficient thrust'}
-      </div>
-      <section>
-        <Row i={Weight} label="Total mass">
-          {num(mass / 1000, 1)} <small>t</small>
-        </Row>
-        <Row i={Flame} label="Thrust">
-          {num(thrust / 1000)} <small>kN</small>
-        </Row>
-        <Row i={Gauge} label="Delta-v">
-          {num(dv)} <small>m/s</small>
-        </Row>
-        {build ? (
-          <Row i={MoveUp} label="Liftoff TWR">
-            {num(ratio, 2)}
-          </Row>
-        ) : (
-          <Row i={Layers} label="Stages">
-            {stack.length}
-          </Row>
-        )}
-      </section>
+      {!stats ? (
+        <div class="status draftStatus">
+          <i />
+          {requiredSlots.filter((k) => s.config[k] != null).length} / 4 components
+        </div>
+      ) : (
+        <>
+          <div class={'status ' + (ratio <= 1 ? 'bad' : '')}>
+            <i />
+            {ratio > 1 ? 'Ready for launch' : 'Insufficient thrust'}
+          </div>
+          <section>
+            <Row i={Weight} label="Total mass">
+              {num(mass / 1000, 1)} <small>t</small>
+            </Row>
+            <Row i={Flame} label="Thrust">
+              {num(thrust / 1000)} <small>kN</small>
+            </Row>
+            <Row i={Gauge} label="Delta-v">
+              {num(dv)} <small>m/s</small>
+            </Row>
+            {build ? (
+              <Row i={MoveUp} label="Liftoff TWR">
+                {num(ratio, 2)}
+              </Row>
+            ) : (
+              <Row i={Layers} label="Stages">
+                {stack.length}
+              </Row>
+            )}
+          </section>
+        </>
+      )}
     </>
   )
 }
 export function Pad({ s }) {
   const b = s.bodies[s.site],
-    stats = performanceAt(s.config, b)
+    stats = complete(s.config) ? performanceAt(s.config, b) : null
   return (
     <>
       <Conditions s={s} />
@@ -198,7 +208,11 @@ export function Pad({ s }) {
             </small>
           </span>
         </B>
-        {s.count ? (
+        {!stats ? (
+          <B a="build" i={Wrench} class="primary launch">
+            Assembly
+          </B>
+        ) : s.count ? (
           <B a="cancel" class="soft launch">
             Cancel launch
           </B>
@@ -292,7 +306,10 @@ function Stand({ s }) {
   const { bodies, site, config, past } = s
   const last = past.at(-1)
   const test = useMemo(() => rehearse(bodies, site, config, true), [bodies, site, config])
-  const previous = useMemo(() => last && rehearse(bodies, site, last, true), [bodies, site, last])
+  const previous = useMemo(
+    () => last && complete(last) && rehearse(bodies, site, last, true),
+    [bodies, site, last],
+  )
   if (!test.ap) return null
   const change = test.ap - previous?.ap
   return (
@@ -320,7 +337,7 @@ function Stand({ s }) {
 }
 const all = available()
 export function Assembly({ s }) {
-  const stats = performanceAt(s.config, s.bodies[s.site])
+  const stats = complete(s.config) ? performanceAt(s.config, s.bodies[s.site]) : null
   const list = s.search
     ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
     : [...parts[s.category]]
@@ -336,7 +353,7 @@ export function Assembly({ s }) {
               {all.length}
             </small>
           </h2>
-          <B a="defaults" label="Restore stock parts" i={RotateCcw} />
+          <B a="defaults" label="Clear vehicle" i={RotateCcw} />
         </div>
         <label class="search">
           <Icon i={Search} size={15} />
@@ -363,9 +380,10 @@ export function Assembly({ s }) {
           </div>
           <div class="inventory" key={s.category}>
             {list.map((p) => {
-              const on = s.config[p.slot] === p.index
+              const on =
+                s.config[p.slot] === p.index && !(p.index === 0 && ['boost', 'fins'].includes(p.slot))
               const alt =
-                s.career && !on && p.slot !== 'utility' && p.tier <= tier(s)
+                stats && s.career && !on && p.slot !== 'utility' && p.tier <= tier(s)
                   ? performanceAt({ ...s.config, [p.slot]: p.index }, s.bodies[s.site])
                   : null
               const change = (n, d) => (n > 0 ? '+' : '') + n.toFixed(d)
@@ -407,10 +425,30 @@ export function Assembly({ s }) {
       </div>
       <div class="panel summary">
         <Vehicle s={s} stats={stats} build />
-        {s.career && s.site === 2 && s.lab.level < 3 && <Stand s={s} />}
+        {stats && s.career && s.site === 2 && s.lab.level < 3 && <Stand s={s} />}
         {s.career && <Progress s={s} />}
-        <h3>Stage sequence</h3>
-        <StageList stack={stats.stack} />
+        <h3>Vehicle stack</h3>
+        <div class="stackParts">
+          {requiredSlots.map((k) => (
+            <div>
+              <B a={'category-' + k} i={symbols[k]} class={s.category === k ? 'selected' : ''}>
+                {parts[k][s.config[k]]?.name ?? labels[k]}
+              </B>
+              {s.config[k] != null && <B a={'detach-' + k} label={'Remove ' + labels[k]} i={X} size={14} />}
+            </div>
+          ))}
+        </div>
+        {stats && (
+          <>
+            <h3>Stage sequence</h3>
+            <StageList stack={stats.stack} />
+          </>
+        )}
+        {!stats && s.site === 2 && (
+          <B a="fieldTrip" class="soft wide" i={Mountain}>
+            Explore Terra
+          </B>
+        )}
         {s.config.mounts.length > 0 && (
           <div class="attachments">
             <h3>Surface mounts</h3>
@@ -430,6 +468,23 @@ export function Assembly({ s }) {
           </B>
         </div>
       )}
+      {!stats && !s.dragPart && (
+        <div class="emptyMounts">
+          {requiredSlots.map(
+            (k) =>
+              s.config[k] == null && (
+                <B
+                  a={'category-' + k}
+                  class={'socket ' + k + (s.category === k ? ' active' : '')}
+                  i={symbols[k]}
+                >
+                  <span>{labels[k]}</span>
+                  <b>+</b>
+                </B>
+              ),
+          )}
+        </div>
+      )}
       {s.dragPart && <div class="buildHint">{s.dragPart.name}</div>}
       <div class="buildBottom">
         <div class="group">
@@ -438,12 +493,18 @@ export function Assembly({ s }) {
         </div>
         <Zoom s={s} />
         <B a="flightPlan" i={ClipboardList} class="soft planBuild" label="Flight plan">
-          Flight plan
+          {stats ? 'Flight plan' : 'Blueprints'}
         </B>
         <span>
-          TWR <b>{num(stats.ratio, 2)}</b>
+          {stats ? (
+            <>
+              TWR <b>{num(stats.ratio, 2)}</b>
+            </>
+          ) : (
+            requiredSlots.filter((k) => s.config[k] != null).length + ' / 4'
+          )}
         </span>
-        <B a="pad" i={Check} class="primary">
+        <B a="pad" i={Check} class="primary" disabled={!stats}>
           To launchpad
         </B>
       </div>

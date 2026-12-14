@@ -77,10 +77,11 @@ function decal(paint, booster) {
 export function rocket(config, count) {
   const paint = paints[config.paint],
     body = new T.Group()
-  const enginePart = parts.engine[config.engine],
+  // Empty slots reserve the attachment location only. No hardware is fitted.
+  const enginePart = parts.engine[config.engine] ?? { r: 0.55, bells: 0 },
     booster = parts.boost[config.boost],
-    pod = parts.pod[config.pod],
-    upper = parts.upper[config.upper]
+    pod = parts.pod[config.pod] ?? { length: 1 },
+    upper = parts.upper[config.upper] ?? { length: 1.35 }
   const nozzles = [],
     anchors = {}
   let slot = 'engine'
@@ -143,7 +144,7 @@ export function rocket(config, count) {
     slot = previous
   }
   let y = 0
-  const height = parts.tank[config.tank].length
+  const height = parts.tank[config.tank]?.length ?? 3
   if (count > 1) {
     const { r, bells } = enginePart
     for (let i = 0; i < bells; i++) {
@@ -321,6 +322,7 @@ export function rocket(config, count) {
     }
     body.add(grouped)
   }
+  for (const piece of body.children) if (config[piece.userData.slot] === null) piece.visible = false
   const root = new T.Group()
   const heightOffset = y / 2
   const flames = []

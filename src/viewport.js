@@ -632,7 +632,7 @@ export function viewport(canvas, images) {
   function pick(x, y) {
     if (!ship) return
     ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera)
-    const hit = ray.intersectObject(ship.body, true)[0]
+    const hit = ray.intersectObject(ship.body, true).find((h) => h.object.visible)
     if (!hit) return
     const local = ship.body.worldToLocal(hit.point)
     return {

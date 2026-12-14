@@ -178,6 +178,11 @@ export const available = (tier = Infinity) =>
   Object.values(parts)
     .flat()
     .filter((p) => p.tier <= tier)
+export const requiredSlots = ['pod', 'upper', 'tank', 'engine']
+export function emptyDesign() {
+  return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint: 0, mounts: [] }
+}
+export const complete = (c) => !!c && requiredSlots.every((k) => Number.isInteger(c[k]) && parts[k][c[k]])
 export function design(input = {}) {
   const c = { ...defaults }
   if ([50, 75].includes(input.fill)) c.fill = input.fill
@@ -186,6 +191,8 @@ export function design(input = {}) {
   for (const [slot, options] of Object.entries(catalogue)) {
     if (Number.isInteger(input[slot]) && options[input[slot]]) c[slot] = input[slot]
   }
+  // Old flight checkpoints omit some slots. Explicit nulls belong to unfinished drafts.
+  for (const slot of requiredSlots) if (input[slot] === null) c[slot] = null
   c.mounts = (Array.isArray(input.mounts) ? input.mounts : [])
     .filter(
       (m) =>
@@ -202,6 +209,7 @@ export function design(input = {}) {
   return c
 }
 export function install(config, part, point) {
+  if (part.slot === 'utility' && config.tank == null) return
   if (part.slot !== 'utility') return { ...config, [part.slot]: part.index }
   if (!point || config.mounts.length >= 12) return
   const { angle, at } = point

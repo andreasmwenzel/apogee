@@ -1,14 +1,6 @@
 import { tankLevels, canExchange, rendezvousPlans, separation } from './rendezvous.js'
 import { registry, replaySnapshot } from './registry.js'
-import {
-  beginTest,
-  careerDesign,
-  surveyed,
-  credit as creditScience,
-  laboratory,
-  unlock,
-  research,
-} from './career.js'
+import { beginTest, surveyed, credit as creditScience, laboratory, unlock, research } from './career.js'
 import { Research, TestReport } from './ui/research.jsx'
 import { Tracking } from './ui/tracking.jsx'
 import { campaign } from './campaign/index.js'
@@ -37,7 +29,7 @@ import { Chart } from './ui/map.jsx'
 import { navball } from './ui/navball.js'
 import { missions, fleetMilestone, milestone, savedFlight, storeFlight, tier, unlocked } from './program.js'
 import { createSession } from './session.js'
-import { design, available, install } from './parts.js'
+import { design, available, install, emptyDesign, complete, starter } from './parts.js'
 import { bindControls } from './controls.js'
 import {
   Users,
@@ -96,21 +88,25 @@ const lab = laboratory(saved.lab)
 const workshops = saved.workshops ?? { sandbox: { name: saved.name, config: saved.config, site: saved.site } }
 function loadWorkshop(career) {
   const draft = workshops[career ? 'career' : 'sandbox']
-  const config = draft?.config && design(draft.config)
+  let config = draft?.config && design(draft.config)
+  // Retire the automatically saved stock vehicles from older builds. Custom builds,
+  // saved blueprints and mission checkpoints are independent of this migration.
+  if (
+    config &&
+    !draft.manual &&
+    draft.name === (career ? 'Finch I' : 'Kestrel I') &&
+    JSON.stringify(config) === JSON.stringify(design(career ? starter : {}))
+  )
+    config = null
   return {
-    config:
-      config && (!career || unlocked(config, lab.level))
-        ? config
-        : career
-          ? careerDesign(lab.level)
-          : design(),
+    config: config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(),
     site: draft?.site ?? 2,
-    name: draft?.name || (career ? 'Finch I' : 'Kestrel I'),
+    name: (config && draft?.name) || 'Untitled',
   }
 }
 const initial = loadWorkshop(career)
 const s = {
-  view: 'pad',
+  view: complete(initial.config) ? 'pad' : 'build',
   scale: inviteScale ?? (career && !workshops.career ? 1 : saved.scale) ?? 1,
   rotation: saved.rotation ?? true,
   offset: saved.offset ?? epochs.dawn,
@@ -127,7 +123,7 @@ const s = {
     .map((v) => ({ ...v, config: design(v.config) })),
 
   camera: { azimuth: 0, tilt: 0, zoom: 1 },
-  category: career ? 'tank' : 'pod',
+  category: 'pod',
   search: '',
   past: [],
   future: [],
@@ -152,7 +148,7 @@ const save = () => {
     ...s,
     ...workshop,
   }
-  workshops[career ? 'career' : 'sandbox'] = { config, name, site }
+  workshops[career ? 'career' : 'sandbox'] = { config, name, site, manual: true }
   try {
     localStorage.setItem(
       'apogee-v1',
@@ -503,6 +499,8 @@ function park(terminal) {
 }
 function returnToPort(designSource, build) {
   park()
+  if (build && !designSource)
+    Object.assign(s, { config: emptyDesign(), name: 'Untitled', category: 'pod', search: '' })
   if (designSource) {
     const { name, checkpoint } = designSource
     const { config, origin } = checkpoint.flight
@@ -911,6 +909,7 @@ function edit(config) {
 function fit(part, point) {
   if (s.view !== 'build') return
   if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')
+  if (part.slot === 'utility' && s.config.tank == null) return notify('Surface mounts require a tank.')
   if (part.slot === 'utility' && !point) {
     const positions = [0.6, 0.36, 0.81, 0.16].flatMap((at) =>
       [0, Math.PI, Math.PI / 4, -Math.PI / 4].map((angle) => ({ at, angle: angle + s.camera.azimuth })),
@@ -929,6 +928,7 @@ function showPlan() {
   mount(element(FlightPlan, { s }), $('#flightPlan'))
 }
 function planAction(a) {
+  if (!complete(s.config) && !['flightPlan', 'toWorkshop'].includes(a) && !a.startsWith('recall-')) return
   if (a === 'flightPlan') s.trial = null
   else if (a === 'rehearse')
     s.trial = rehearse(s.bodies, s.site, s.config, s.career && lab.level < 3 && s.site === 2)
@@ -1081,8 +1081,9 @@ function action(a) {
       past: [],
       future: [],
       search: '',
-      category: s.career ? 'tank' : 'pod',
+      category: 'pod',
     })
+    if (!complete(s.config)) s.view = 'build'
     s.selected = s.site
     newSession()
     save()
@@ -1235,8 +1236,15 @@ function action(a) {
       edit({ ...s.config, mounts: s.config.mounts.filter((_, i) => i !== Number(a.slice(7))) })
     if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
     if (a === 'defaults') {
-      edit(s.career ? careerDesign(1) : design())
+      edit(emptyDesign())
+      s.search = ''
+      s.category = 'pod'
       resetCamera()
+    }
+    if (a.startsWith('detach-')) {
+      const slot = a.slice(7)
+      if (['pod', 'tank', 'engine', 'upper'].includes(slot))
+        edit({ ...s.config, [slot]: null, ...(slot === 'tank' ? { mounts: [] } : {}) })
     }
     if (a === 'undo' && s.past.length) {
       s.future.push(s.config)
@@ -1249,6 +1257,7 @@ function action(a) {
       save()
     }
   }
+  if (a === 'launch' && !s.f && !complete(s.config)) return action('build')
   if (
     a === 'launch' &&
     !s.f &&

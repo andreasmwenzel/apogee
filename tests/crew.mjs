@@ -1,3 +1,4 @@
+import { design } from '../src/parts.js'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -38,6 +39,10 @@ try {
     }
   })
   for (const leg of [1, 2]) {
+    await page.addInitScript(
+      (c) => localStorage.setItem('apogee-v1', JSON.stringify({ config: c, name: 'Academy' })),
+      design(),
+    )
     await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=campaign')
     const text = await page.evaluate((leg) => {
       document.querySelector('[data-chapter="' + leg + '"]').click()

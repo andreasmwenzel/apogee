@@ -20,7 +20,7 @@ export function contract(index, mode, clears, config) {
   const seed = clears + mode * 71 + index * 31
   const noise = (n) => Math.sin(seed * 17.1 + n * 56.7)
   const variant = clears || mode
-  const mass = parts.pod[config.pod].dry
+  const mass = parts.pod[config.pod]?.dry ?? 2900
   const trim = Math.max(-0.08, Math.min(0.08, (2900 - mass) / 25000))
   return {
     mode,

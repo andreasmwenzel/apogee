@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -9,6 +10,7 @@ p.on('console', (e) => {
   if (e.type() === 'error') console.error(e.text())
 })
 await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox', { waitUntil: 'networkidle' })
+await assemble(p)
 const shot = async (name) => {
   await p.waitForTimeout(350)
   await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })

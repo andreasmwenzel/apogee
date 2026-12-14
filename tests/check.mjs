@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
@@ -10,6 +11,7 @@ try {
     if (['error', 'warning'].includes(m.type())) console.log(m.text())
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const shot = async (name) => {
     await p.waitForTimeout(550)
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 90 })

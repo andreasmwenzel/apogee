@@ -1,4 +1,4 @@
-import { available, design, starter } from './parts.js'
+import { available } from './parts.js'
 
 // Each research gate combines one flight result with a science budget.
 // Side projects let players choose how to fund the next set of hardware.
@@ -58,12 +58,6 @@ export function unlock(lab) {
   lab.balance -= next.cost
   lab.level++
   return true
-}
-export function careerDesign(level) {
-  if (level <= 1) return design(starter)
-  if (level === 2) return design({ ...starter, tank: 3 })
-  if (level === 3) return design({ ...starter, tank: 4, engine: 10, upper: 8, boost: 3 })
-  return design()
 }
 export function beginTest(lab, f) {
   f.testFlight = { number: ++lab.launches, earned: [], separations: [], previous: lab.best }

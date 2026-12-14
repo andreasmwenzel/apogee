@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -7,6 +8,7 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
   const btn = (a) => p.locator('[data-do="' + a + '"]:visible').first()
   const click = (a) => btn(a).click({ timeout: 12000 })
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('apogee-v1'))?.config)

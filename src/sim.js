@@ -108,14 +108,14 @@ function parallelBudget(stages, mass, requested = Infinity) {
   }
   return total + stats(stack.slice(1)).dv
 }
-export function start(bodies, id, config, auto = true) {
+export function start(bodies, id, config, auto = true, onFoot = false) {
   const b = bodies[id]
   return {
     b,
     bodies,
     config,
-    stages: build(config),
-    podMass: parts.pod[config.pod].dry,
+    stages: onFoot ? [] : build(config),
+    podMass: onFoot ? 0 : parts.pod[config.pod].dry,
     origin: id,
     temperature: 285,
     peakHeat: 285,

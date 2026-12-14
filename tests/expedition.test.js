@@ -18,7 +18,7 @@ function until(s, cond) {
 }
 function launch(scale = 1) {
   const s = createSession({ rotation: true, scale, offset: epochs.dawn })
-  send(s, 'launch', { site: 2 })
+  send(s, 'launch', { site: 2, config: defaults })
   until(s, (f) => !!f)
   assert.equal(relative(s.state.f).v, 0)
   for (let i = 0; i < 3; i++) send(s, 'warp')
@@ -136,7 +136,7 @@ test('manual descending flight can arm recovery after a deorbit burn', () => {
 test('manual landing requires upright gear and low ground-relative speed', () => {
   for (const angle of [0, Math.PI / 2]) {
     const s = createSession()
-    send(s, 'launch', { site: 6, auto: false })
+    send(s, 'launch', { site: 6, auto: false, config: defaults })
     until(s, (f) => !!f)
     const f = s.state.f
     f.pitch = angle
@@ -192,7 +192,8 @@ test('a deployed canopy inflates at the same rate under static and rotating air'
 
 test('career launch checks both main hardware and attached equipment', () => {
   const s = createSession()
-  const allowed = (config, tier) => s.dispatch({ type: 'launch', value: { site: 2, config, tier } })
+  const allowed = (config, tier) =>
+    s.dispatch({ type: 'launch', value: { site: 2, config: { ...defaults, ...config }, tier } })
   const camera = { mounts: [{ at: 0.6, angle: 0, index: 0 }] }
   assert.equal(allowed({ engine: 6 }, 1), false)
   assert.equal(allowed({ mounts: [{ ...camera.mounts[0], index: 11 }] }, 1), false)

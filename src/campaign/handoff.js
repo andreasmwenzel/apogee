@@ -1,18 +1,16 @@
 import { createSession } from '../session.js'
-import { design } from '../parts.js'
 import { station } from '../docking.js'
 import { start } from '../sim.js'
 import { rotateLanded } from '../rotation.js'
 import { epochs } from '../ephemeris.js'
 
-// The station shuttle and the surface return module have their own tanks.
-// Their crew cabin and engines are the stock orbital stage.
-export function handoff(index, result, paint) {
+// Training continues with the player’s own upper stage.
+export function handoff(index, result, config) {
   if (result.checkpoint) return result.checkpoint
   const level = Math.floor(index / 3)
   const surface = result.touchdown
   const session = createSession({ rotation: true, offset: epochs.noon })
-  const f = start(session.state.bodies, surface ? 6 + level : 2, design({ paint }), false)
+  const f = start(session.state.bodies, surface ? 6 + level : 2, config, false)
   session.state.f = f
   f.origin = 2
   f.achieved = true

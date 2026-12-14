@@ -1,3 +1,4 @@
+import { design } from '../src/parts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { logResult, records, reserve, medal } from '../src/campaign/record.js'
@@ -22,7 +23,7 @@ test('a better intercept carries extra propellant to its landing and nowhere els
 })
 
 test('capture leads to a docked, refuellable ship on the station orbit', () => {
-  const session = createSession({ checkpoint: handoff(1, { score: 81 }, 0) })
+  const session = createSession({ checkpoint: handoff(1, { score: 81 }, design()) })
   const f = session.state.f
   assert.ok(f.docked)
   for (let i = 0; i < 240; i++) session.tick()
@@ -35,7 +36,7 @@ test('capture leads to a docked, refuellable ship on the station orbit', () => {
 for (const level of [0, 1, 2])
   test('survey, board and bring home surface material from ' + ['Selene', 'Ember', 'Frost'][level], () => {
     const result = { score: 93, touchdown: { x: 2, vx: 0, vy: -1.6, remaining: 0.22, time: 14 } }
-    const session = createSession({ checkpoint: handoff(level * 3 + 2, result, 0) })
+    const session = createSession({ checkpoint: handoff(level * 3 + 2, result, design()) })
     const f = session.state.f
     const command = (type, value) => session.dispatch({ type, value })
     assert.ok(f.landed && f.eva)

@@ -2,7 +2,7 @@
 import { flightModes } from '../coach.js'
 import { Check, Save, Play, TriangleAlert, Wrench, FolderOpen } from 'lucide'
 import { B, Icon, dist, num, time } from './components.jsx'
-import { parts } from '../parts.js'
+import { parts, complete } from '../parts.js'
 import { orbitTarget } from '../sim.js'
 import { performanceAt } from '../session.js'
 
@@ -40,6 +40,23 @@ function Trace({ run }) {
   )
 }
 export function FlightPlan({ s }) {
+  if (!complete(s.config))
+    return (
+      <>
+        <h3>Saved designs</h3>
+        {!s.blueprints.length && <p>No saved designs</p>}
+        <div class="files">
+          {s.blueprints.map((v, i) => (
+            <B a={'recall-' + i} i={FolderOpen}>
+              {v.name}
+            </B>
+          ))}
+        </div>
+        <B class="soft wide" a="toWorkshop" i={Wrench}>
+          Assembly
+        </B>
+      </>
+    )
   const c = s.config,
     b = s.bodies[s.site],
     p = performanceAt(c, b),

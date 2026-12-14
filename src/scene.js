@@ -52,9 +52,9 @@ function fallback(s, x, y, height) {
   const { f, config } = s
   const paint = paints[config.paint]
   const count = f?.capsule ? 0 : (f?.stages.length ?? (config.boost ? 3 : 2))
-  const core = count > 1 ? parts.tank[config.tank].length + 2 : 0
-  const upper = count ? parts.upper[config.upper].length + 0.6 : 0
-  const pod = parts.pod[config.pod].length * 1.65 + 1.7
+  const core = count > 1 ? (parts.tank[config.tank]?.length ?? 3) + 2 : 0
+  const upper = count ? (parts.upper[config.upper]?.length ?? 1.35) + 0.6 : 0
+  const pod = (parts.pod[config.pod]?.length ?? 1) * 1.65 + 1.7
   const length = core + upper + pod
   const scale = height / (f ? 17 : length)
   g.save()
@@ -125,31 +125,35 @@ function fallback(s, x, y, height) {
       const r = 1 + parts.fins[config.fins].width
       shell(0, length - 3, length - 0.96, r, 0.88, paint)
     }
-    shell(0, start, length - 1, 1)
-    for (const t of [0.02, 0.06, 0.54, 0.92])
-      shell(0, start + core * t, start + core * t + 0.04, 1.01, 1.01, '#8997aa')
-    shell(0, length - 2.2, length - 1, 1.01, 1.01, ink)
-    shell(0, length - 2.5, length - 2.22, 1, 1, paint)
-    g.fillStyle = ink
-    g.font = 'bold .4px sans-serif'
-    g.textAlign = 'center'
-    Array.from('APOGEE').forEach((letter, i) => g.fillText(letter, 0, start + 1.48 + i * 0.45))
-    glow(0, start + 0.93, 0.2, paint + 'ff')
-    engine(0, 0.78)
+    if (config.tank != null) {
+      shell(0, start, length - 1, 1)
+      for (const t of [0.02, 0.06, 0.54, 0.92])
+        shell(0, start + core * t, start + core * t + 0.04, 1.01, 1.01, '#8997aa')
+      shell(0, length - 2.2, length - 1, 1.01, 1.01, ink)
+      shell(0, length - 2.5, length - 2.22, 1, 1, paint)
+      g.fillStyle = ink
+      g.font = 'bold .4px sans-serif'
+      g.textAlign = 'center'
+      Array.from('APOGEE').forEach((letter, i) => g.fillText(letter, 0, start + 1.48 + i * 0.45))
+      glow(0, start + 0.93, 0.2, paint + 'ff')
+    }
+    if (config.engine != null) engine(0, 0.78)
   }
-  if (count) {
+  if (count && config.upper != null) {
     const base = pod + upper
     shell(0, pod, base - 0.44, 1)
     shell(0, base - 0.46, base, 1, 1, ink)
     shell(0, pod + 0.44, pod + 0.54, 1, 1, '#8595ae')
     for (let j = -2; j <= 2; j++) shell(j * 0.38, base - 1, base - 0.45, 0.13, 0.13, ink)
   }
-  shell(0, 0, 0.72, 0.4, 0.045)
-  shell(0, 0.68, 1, 0.56, 0.4, paint)
-  shell(0, 1, pod - 0.26, 1, 0.56)
-  shell(0, 1.62, 2.11, 0.83, 0.75, ink)
-  for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
-  shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
+  if (config.pod != null) {
+    shell(0, 0, 0.72, 0.4, 0.045)
+    shell(0, 0.68, 1, 0.56, 0.4, paint)
+    shell(0, 1, pod - 0.26, 1, 0.56)
+    shell(0, 1.62, 2.11, 0.83, 0.75, ink)
+    for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
+    shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
+  }
   g.restore()
 }
 function glow(x, y, r, color) {

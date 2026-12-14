@@ -1,3 +1,4 @@
+import { assemble, referenceStack } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -35,6 +36,7 @@ try {
     }
   })
   await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(page)
   const run = (...steps) => page.evaluate((args) => run(...args), steps)
   const records = () =>
     page.evaluate(() =>
@@ -63,12 +65,15 @@ try {
     localStorage.setItem('apogee-v1', JSON.stringify({ auto: true }))
   })
   await page.reload()
+  await assemble(page)
   await run('flightPlan')
   assert.equal(await page.locator('[data-do=pilot-manual]').getAttribute('aria-pressed'), 'true')
   await run('pilot-assist', 'acceptPlan', ...orbit, 'tracking')
   const [one] = await records()
   assert.equal(one.mode, 'coast')
-  await run('newCraft', 'paint-2', 'pad', ...orbit, 'tracking')
+  await run('newCraft')
+  assert.equal(await page.locator('.socket').count(), 4)
+  await run(...referenceStack, 'paint-2', 'pad', ...orbit, 'tracking')
   const [, two] = await records()
   assert.equal(two.mode, 'coast')
   assert.notEqual(one.name, two.name)

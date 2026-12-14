@@ -104,7 +104,7 @@ test('background flight crosses into Selene orbit with the same capture and cloc
   const db = storage()
   const world = registry(db)
   const a = createSession()
-  a.dispatch({ type: 'launch', value: { site: 2, config: {} } })
+  a.dispatch({ type: 'launch', value: { site: 2, config: design() } })
   for (let i = 0; i < 12000; i++) a.tick()
   assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
   for (let i = 0; i < 3000 && a.state.f.transfer?.leg === 'Wait'; i++) a.tick()
@@ -113,7 +113,7 @@ test('background flight crosses into Selene orbit with the same capture and cloc
   const id = world.active.id
   world.park(a)
   const b = createSession({ epoch: world.clock })
-  b.dispatch({ type: 'launch', value: { site: 2, config: {} } })
+  b.dispatch({ type: 'launch', value: { site: 2, config: design() } })
   for (let i = 0; i < 12000; i++) b.tick()
   world.begin('Relay')
   const before = world.objects(b.state.bodies, 1)[0]
@@ -167,7 +167,7 @@ test('an unused maneuver remains editable after several laps and an armed burn c
 
 test('an unguided lunar intercept crosses spheres in the background, and a later replay rotates with Selene', () => {
   const a = createSession()
-  a.dispatch({ type: 'launch', value: { site: 2, config: {} } })
+  a.dispatch({ type: 'launch', value: { site: 2, config: design() } })
   for (let i = 0; i < 12000; i++) a.tick()
   assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
   for (let i = 0; i < 3000 && a.state.f.transfer?.leg === 'Wait'; i++) a.tick()

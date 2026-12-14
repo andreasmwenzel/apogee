@@ -1,3 +1,4 @@
+import { assemble } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -34,6 +35,7 @@ try {
     }
   })
   await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(page)
   const play = (...args) => page.evaluate((args) => play(...args), args)
   const shot = (name) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   await play(0, 'settings', 'debug', 100)

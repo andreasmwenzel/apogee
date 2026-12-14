@@ -1,3 +1,4 @@
+import { design } from '../src/parts.js'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import sirv from 'sirv'
@@ -33,6 +34,10 @@ try {
       for (const cb of queue) cb(now)
     }
   })
+  await page.addInitScript(
+    (c) => localStorage.setItem('apogee-v1', JSON.stringify({ config: c, name: 'Academy' })),
+    design(),
+  )
   await page.goto(url)
   await page.evaluate(() => advance())
   await observer

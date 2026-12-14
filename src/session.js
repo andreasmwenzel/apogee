@@ -6,7 +6,7 @@ import { rotateLanded } from './rotation.js'
 import { unlocked } from './program.js'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.js'
-import { design } from './parts.js'
+import { design, complete, emptyDesign } from './parts.js'
 import {
   stableOrbit,
   system,
@@ -114,7 +114,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
     const f = state.f
     if (type === 'fieldTrip') {
       if (f || state.count) return false
-      state.f = start(bodies, 2, design({ ...value.config, pod: 0 }), false)
+      state.f = start(bodies, 2, value.config, false, true)
       Object.assign(state.f, {
         fieldTrip: true,
         landed: true,
@@ -137,8 +137,9 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         [0, 4].includes(value.site)
       )
         return false
-      const config = design(value.config)
-      if (!unlocked(config, value.tier ?? Infinity)) return false
+      if (!complete(value.config)) return false
+      const config = design({ ...emptyDesign(), ...value.config })
+      if (!complete(config) || !unlocked(config, value.tier ?? Infinity)) return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
       state.pending = { site: value.site, config, auto: value.auto !== false }
       state.count = 180

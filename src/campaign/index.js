@@ -1,4 +1,4 @@
-import { design } from '../parts.js'
+import { complete } from '../parts.js'
 import { render, h } from 'preact'
 import { createBackdrop } from '../orbit-art/index.js'
 import { mount as launch } from '../ascent/index.js'
@@ -14,9 +14,7 @@ import './deck.css'
 const key = 'apogee-expeditions-v1'
 const legs = [launch, dock, land]
 
-export function campaign(player, host) {
-  // The academy supplies an orbital trainer until the workshop supports one.
-  let s = player
+export function campaign(s, host) {
   const shell = document.querySelector('#expedition')
   const canvas = shell.querySelector('canvas')
   const menu = shell.querySelector('#deck')
@@ -45,13 +43,6 @@ export function campaign(player, host) {
     render(h(Deck, { log, state, s, dispatch }), menu)
   }
   function open() {
-    s =
-      player.career && player.lab.level < 4
-        ? Object.assign(Object.create(player), {
-            config: design({ paint: player.config.paint }),
-            name: 'Kestrel · Trainer',
-          })
-        : player
     shell.hidden = false
     document.body.classList.add('expedition')
     main.inert = true
@@ -124,6 +115,7 @@ export function campaign(player, host) {
     if (s.sound && window.AudioContext) music ??= score()
     music?.active(s.sound)
     if (s.sound) music?.play(command === 'play' ? 'start' : 'select')
+    if (command === 'play' && !complete(s.config)) command = 'build'
     if (command === 'play') return play()
     if (command === 'room') return host.room()
     if (command === 'full') return host.full()
@@ -145,7 +137,7 @@ export function campaign(player, host) {
       document.body.classList.remove('expedition')
       main.inert = false
       music?.active(false)
-      const checkpoint = command === 'continue' ? handoff(state.index, state.report, s.config.paint) : null
+      const checkpoint = command === 'continue' ? handoff(state.index, state.report, s.config) : null
       state.report = null
       host.leave(command, checkpoint)
       return

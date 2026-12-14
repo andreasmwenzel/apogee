@@ -2,7 +2,7 @@
 
 ## Start a space program
 
-New pilots start in **Career** with Finch I and nine catalog entries. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
+New pilots start in **Career** with an empty assembly bay and nine catalog entries. Choose a command module, upper stage, fuel tank and engine in any order. Fins, boosters and surface equipment are optional. **Clear vehicle** empties the stack and can be undone. **Blueprints** opens saved designs. Unfinished drafts persist across reloads. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
 
 **Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
 
@@ -16,7 +16,7 @@ Press **Space** to launch from the pad. **Manual** is the default. You control t
 
 **Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
 
-1. Press **F** and choose **New craft**. Change the design, name or paint, then launch. Your first ship is still in the world.
+1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship is still in the world.
 2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
 3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
 4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
@@ -57,7 +57,7 @@ Open [Apogee.html](dist/Apogee.html) directly in a modern browser. The file incl
 
 Choose **Assembly** on the launchpad. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
 
-In Sandbox, try a late core ignition on the stock Kestrel. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
+In Sandbox, try a late core ignition on the example vehicle below. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
 
 The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
@@ -73,9 +73,9 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 ## Return a sample from Selene
 
-Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four. Spend it in Mission control to unlock the next parts tier.
+Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
 
-1. Try the stock **Kestrel I** or open **Assembly**. The catalog has 64 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 64 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
 3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
 4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.
@@ -91,7 +91,7 @@ The design, settings, site and records are saved locally when browser storage is
 - **Docking** works in a low, nearly circular, eastward Terra orbit. Choose **Dock at Meridian** and watch the approach range. Transfer fuel from the station’s finite depot, then undock.
 - **Interplanetary flight** starts in a low orbit around a planet. Open the map and use the world selector. The transfer dialog estimates a departure window, coast duration and fuel budget. The planner assumes nearly coplanar orbits. A satellite along the way can still change the flight.
 - **Manual moon landing** requires deployed gear, a nearly upright craft and less than 8 m/s ground speed. The gear switches to radar altitude. For manual Terra recovery, lower periapsis into the atmosphere, cut thrust and select **Arm recovery** while descending above 600 m.
-- **Full size** in Settings uses an Earth-sized Terra and longer distances. The stock rocket can reach low Terra orbit and recover in this mode. Use Standard for the stock lunar expedition.
+- **Full size** in Settings uses an Earth-sized Terra and longer distances. The example rocket can reach low Terra orbit and recover in this mode. Use Standard for the lunar expedition.
 
 ## Reading Orbit Assist
 

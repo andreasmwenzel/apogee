@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { complete as assembled } from '../parts.js'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -272,7 +273,8 @@ export function Deck({ state, log, s, dispatch }) {
             )}
             <div class="deckActions">
               <button class="flyNow" data-play="" onClick={() => dispatch('play')}>
-                {['Fly ascent', 'Begin docking', 'Fly descent'][leg]} <Icon i={ArrowRight} size={21} />
+                {assembled(s.config) ? ['Fly ascent', 'Begin docking', 'Fly descent'][leg] : 'Build vehicle'}{' '}
+                <Icon i={ArrowRight} size={21} />
               </button>
               <button class="ghostAction" onClick={() => dispatch('sandbox')}>
                 <Icon i={Orbit} size={20} />
