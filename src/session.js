@@ -29,11 +29,17 @@ export function performanceAt(config, body) {
 
 // The only clock and command processor for a flight. No wall clock, controls,
 // rendering or persistence here. Every tick advances exactly 1/60 real seconds.
-export function createSession({ scale = 1, rotation = false, offset = 0, checkpoint } = {}) {
+export function createSession({ scale = 1, rotation = false, offset = 0, epoch = 0, checkpoint } = {}) {
   offset = checkpoint ? (checkpoint.offset ?? 0) : offset
   const bodies = system(checkpoint?.scale ?? scale, checkpoint?.rotation ?? rotation, offset)
+  epoch = checkpoint?.epoch ?? epoch
+  for (const b of bodies.slice(1)) {
+    b.epoch = epoch
+    b.phase += b.rate * epoch
+  }
   const state = {
     bodies,
+    epoch,
     offset,
     rotation: checkpoint?.rotation ?? rotation,
     scale: checkpoint?.scale ?? scale,
@@ -160,6 +166,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
         f.vz += f.z * 0.04
         delete f.dock
         f.phase = 'In orbit'
+        emit('undock', { message: 'Undocked · Drifting clear of Meridian' })
         break
       }
       case 'refuel': {
@@ -378,7 +385,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
     }
     return true
   }
-  function tick() {
+  function tick(limit = Infinity) {
     if (state.pause || state.f?.end) return
     state.tick++
     if (state.count) {
@@ -413,7 +420,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, checkpo
       return
     }
     f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
-    let remaining = state.warp / 60
+    let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
       const auto = f.auto,
         n = f.stages.length,

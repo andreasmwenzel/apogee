@@ -5,7 +5,7 @@ import { canGuide } from './expedition.js'
 export function station(f, t = f.t) {
   const radius = 1.22 * f.b.R,
     rate = Math.sqrt(f.b.mu / radius ** 3)
-  const a = 0.81 + t * rate,
+  const a = 0.81 + (t + (f.b.epoch ?? 0)) * rate,
     x = Math.sin(a) * radius,
     y = Math.cos(a) * radius
   return { x, y, vx: rate * y, vy: -rate * x, radius, rate, a }
@@ -99,8 +99,8 @@ export function dockStep(f, dt) {
   if (f.b.id !== 2 || f.end) return abort(f)
   f.phase = f.guidance
 }
-export function dockedTick(f) {
-  f.t += 1 / 60
+export function dockedTick(f, dt = 1 / 60) {
+  f.t += dt
   const p = station(f),
     o = f.dock.offset,
     angle = p.a - o.a,
