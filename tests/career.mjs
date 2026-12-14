@@ -1,3 +1,4 @@
+import { installFlightDriver } from './flight-driver.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -9,33 +10,8 @@ try {
     errors.push(e.message)
     console.log(e.message)
   })
-  await page.addInitScript(() => {
-    let q = [],
-      now
-    window.requestAnimationFrame = (fn) => q.push(fn)
-    window.run = (...steps) => {
-      for (const step of steps) {
-        if (typeof step === 'number') {
-          now ??= performance.now()
-          for (let i = 0; i < step; i++) {
-            now += 250
-            const calls = q
-            q = []
-            calls.forEach((fn) => fn(now))
-          }
-        } else {
-          const root = document.querySelector('dialog[open]') || document
-          const btn = [
-            ...root.querySelectorAll(step.startsWith('.') ? step : '[data-do="' + step + '"]'),
-          ].find((b) => b.getClientRects().length)
-          if (!btn || btn.disabled) throw Error(step + ' unavailable ' + document.body.innerText.slice(-500))
-          btn.click()
-        }
-      }
-    }
-  })
+  const run = await installFlightDriver(page)
   await page.goto(pathToFileURL('dist/Apogee.html').href)
-  const run = (...steps) => page.evaluate((args) => run(...args), steps)
   const lab = () => page.evaluate(() => JSON.parse(localStorage['apogee-v1']).lab)
   await run(2)
   assert.equal(await page.locator('.emptyBay').count(), 1)
