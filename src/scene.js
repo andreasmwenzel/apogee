@@ -1,3 +1,5 @@
+import { paints, parts } from './parts.js'
+import { canExchange } from './rendezvous.js'
 import { drawField } from './field-art.js'
 import { clamp, measure, tau } from './sim.js'
 import { viewport } from './viewport.js'
@@ -45,27 +47,109 @@ export function resize() {
   g.imageSmoothingQuality = 'high'
 }
 
-// Minimal fallback for machines without a WebGL 2 context.
+// Canvas profile for browsers that cannot create a WebGL 2 context.
 function fallback(s, x, y, height) {
-  const f = s.f,
-    scale = height / 17
+  const { f, config } = s
+  const paint = paints[config.paint]
+  const count = f?.capsule ? 0 : (f?.stages.length ?? (config.boost ? 3 : 2))
+  const core = count > 1 ? parts.tank[config.tank].length + 2 : 0
+  const upper = count ? parts.upper[config.upper].length + 0.6 : 0
+  const pod = parts.pod[config.pod].length * 1.65 + 1.7
+  const length = core + upper + pod
+  const scale = height / (f ? 17 : length)
   g.save()
   g.translate(x, y)
   g.rotate(f?.pitch || 0)
   g.scale(scale, scale)
-  for (const dx of s.config.boost && (!f || f.stages.length === 3) ? [-1.7, 1.7, 0] : [0]) {
-    const top = dx ? -2 : -8
-    g.fillStyle = '#dce4f3'
-    g.fillRect(dx - 0.7, top, 1.4, 8 - top)
-    g.fillStyle = '#ef7132'
-    g.fillRect(dx - 0.7, top + 1, 1.4, 0.7)
-    g.fillStyle = '#273549'
-    g.fillRect(dx - 0.7, 6, 1.4, 0.8)
-    if (f?.thrust) {
-      g.fillStyle = 'orange'
-      g.fillRect(dx - 0.42, 8, 0.86, 3 * f.throttle)
+  g.translate(0, -length / 2)
+  function shell(cx, top, bottom, r, tip = r, color = '#eef2fa') {
+    g.beginPath()
+    g.moveTo(cx - tip, top)
+    g.lineTo(cx + tip, top)
+    g.lineTo(cx + r, bottom)
+    g.lineTo(cx - r, bottom)
+    g.closePath()
+    g.fillStyle = color
+    g.fill()
+    const shade = g.createLinearGradient(cx - r, 0, cx + r, 0)
+    shade.addColorStop(0, '#112447bb')
+    shade.addColorStop(0.3, '#33518655')
+    shade.addColorStop(0.72, '#fffad922')
+    shade.addColorStop(0.95, '#ffcc8c55')
+    shade.addColorStop(1, '#3f293768')
+    g.fillStyle = shade
+    g.fill()
+  }
+  function engine(cx, r) {
+    for (let i = 0; i < 6; i++) {
+      const radius = r * (0.55 + i * 0.09)
+      shell(
+        cx,
+        length - 0.9 + i * 0.15,
+        length - 0.74 + i * 0.15,
+        radius,
+        radius - 0.07,
+        i % 2 ? '#273043' : '#485670',
+      )
+    }
+    if (!f?.thrust) return
+    const y = length + 1 + f.throttle * 4
+    const flame = g.createLinearGradient(0, length, 0, y)
+    flame.addColorStop(0, '#ffffe8')
+    flame.addColorStop(0.25, '#ffcf77')
+    flame.addColorStop(1, '#ff481900')
+    g.fillStyle = flame
+    g.beginPath()
+    g.moveTo(cx - r, length)
+    g.lineTo(cx + r, length)
+    g.lineTo(cx, y)
+    g.fill()
+    glow(cx, length, r * 2, '#ffb73dcc')
+  }
+  const ink = '#14213a'
+  if (count === 3) {
+    for (const side of [-1, 1]) {
+      const cx = side * 1.68
+      const start = pod + upper - 0.5
+      shell(cx, start - 1.5, start, 0.64, 0.08)
+      shell(cx, start, length - 0.9, 0.64)
+      shell(cx, start + 0.18, start + 0.52, 0.65, 0.65, paint)
+      shell(cx, length - 1.7, length - 0.9, 0.66, 0.66, ink)
+      shell(cx, start + 0.65, length - 2, 0.08, 0.08, ink)
+      engine(cx, 0.55)
     }
   }
+  if (core) {
+    const start = pod + upper
+    if (config.fins) {
+      const r = 1 + parts.fins[config.fins].width
+      shell(0, length - 3, length - 0.96, r, 0.88, paint)
+    }
+    shell(0, start, length - 1, 1)
+    for (const t of [0.02, 0.06, 0.54, 0.92])
+      shell(0, start + core * t, start + core * t + 0.04, 1.01, 1.01, '#8997aa')
+    shell(0, length - 2.2, length - 1, 1.01, 1.01, ink)
+    shell(0, length - 2.5, length - 2.22, 1, 1, paint)
+    g.fillStyle = ink
+    g.font = 'bold .4px sans-serif'
+    g.textAlign = 'center'
+    Array.from('APOGEE').forEach((letter, i) => g.fillText(letter, 0, start + 1.48 + i * 0.45))
+    glow(0, start + 0.93, 0.2, paint + 'ff')
+    engine(0, 0.78)
+  }
+  if (count) {
+    const base = pod + upper
+    shell(0, pod, base - 0.44, 1)
+    shell(0, base - 0.46, base, 1, 1, ink)
+    shell(0, pod + 0.44, pod + 0.54, 1, 1, '#8595ae')
+    for (let j = -2; j <= 2; j++) shell(j * 0.38, base - 1, base - 0.45, 0.13, 0.13, ink)
+  }
+  shell(0, 0, 0.72, 0.4, 0.045)
+  shell(0, 0.68, 1, 0.56, 0.4, paint)
+  shell(0, 1, pod - 0.26, 1, 0.56)
+  shell(0, 1.62, 2.11, 0.83, 0.75, ink)
+  for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
+  shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
   g.restore()
 }
 function glow(x, y, r, color) {
@@ -246,7 +330,23 @@ export function draw(s, time) {
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
   const center = lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
-  fallback(s, w / 2, center, height)
+  const partner = s.owned?.find((o) => canExchange(f, o))
+  if (partner) {
+    const other = partner.at(f.t)
+    const gap = Math.min(w * 0.13, height * 0.7)
+    for (const [id, ship, side] of [
+      ['ownTag', s, -1],
+      ['otherTag', { f: other, config: other.config }, 1],
+    ]) {
+      const x = w / 2 + side * gap
+      fallback(ship, x, center, gap * 1.32)
+      const tag = document.getElementById(id)
+      if (tag) {
+        tag.style.left = x + 'px'
+        tag.style.top = center + 'px'
+      }
+    }
+  } else fallback(s, w / 2, center, height)
   if (f && alt < 90 && f.thrust) smoke(padY + follow, t, Math.min(f.t * 5, 1), scale)
   if (s.count && s.count < 1) smoke(padY, time, 1 - s.count, scale)
 }
