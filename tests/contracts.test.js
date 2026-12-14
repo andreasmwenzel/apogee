@@ -71,3 +71,12 @@ for (const [level, name] of routes.entries())
       }
     })
   }
+
+test('cargo thresholds agree with the numbers pilots read back at the end of a flight', () => {
+  const job = (index, mode) => contract(index, mode, 0, design())
+  assert.equal(job(5, 1).met({ success: true, touchdown: { remaining: 0.128 } }), true)
+  assert.equal(job(5, 1).met({ success: true, touchdown: { remaining: 0.124 } }), false)
+  assert.equal(job(1, 1).met({ success: true, duration: 10.03 }), true)
+  assert.equal(job(7, 2).met({ success: true, offset: 0.254 }), true)
+  assert.equal(job(7, 2).met({ success: true, offset: 0.256 }), false)
+})

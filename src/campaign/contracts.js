@@ -31,9 +31,15 @@ export function contract(index, mode, clears, config) {
     rate: variant ? noise(2) : 0,
     met(result) {
       if (!mode || !result.success) return false
-      if (mode === 1)
-        return [result.turn >= turn, result.duration <= speed, result.touchdown?.remaining * 100 >= fuel][leg]
-      return [result.dv >= 4000, result.offset <= precision, Math.abs(result.touchdown?.x) <= center][leg]
+      // Score at debrief precision so a displayed 13% meets a 13% objective.
+      if (mode === 1) {
+        if (leg === 0) return result.turn >= turn
+        if (leg === 1) return Number(result.duration.toFixed(1)) <= speed
+        return Math.round(result.touchdown.remaining * 100) >= fuel
+      }
+      if (leg === 0) return Math.round(result.dv) >= 4000
+      if (leg === 1) return Number(result.offset.toFixed(2)) <= precision
+      return Number(Math.abs(result.touchdown.x).toFixed(1)) <= center
     },
   }
 }
