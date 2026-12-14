@@ -9,7 +9,7 @@ try {
   p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text())
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const shot = async (name) => {
     await p.waitForTimeout(350)
     await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 90 })

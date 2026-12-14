@@ -23,7 +23,7 @@ try {
       .locator('[data-do="' + action + '"]:visible')
       .first()
       .click()
-  await pilot.goto('http://127.0.0.1:' + server.address().port)
+  await pilot.goto('http://127.0.0.1:' + server.address().port + '/?mode=sandbox')
   await click(pilot, 'room')
   await pilot.getByLabel('Room code').fill('test-flight')
   await pilot.getByLabel('Room code').press('Enter')

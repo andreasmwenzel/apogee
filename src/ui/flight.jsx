@@ -28,6 +28,8 @@ import {
 import { OrbitPanel, SunStatus } from './light.jsx'
 import { canDock, range } from '../docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
+import { manualCue, pitchGuide } from '../coach.js'
+import '../coach.css'
 import { relative } from '../rotation.js'
 import { terrainAt } from '../surface.js'
 import { measure, rad, stats, orbitTarget } from '../sim.js'
@@ -90,6 +92,39 @@ function assistTip(f) {
   if (f.phase === 'Gravity turn') return 'Turning east · Target ' + dist(target)
   return 'Climbing · Target ' + dist(target)
 }
+function flightTip(f) {
+  if (f.auto) return assistTip(f)
+  if (f.orbit) return f.throttle ? 'X · Cut thrust to coast' : 'Stable orbit'
+  return f.stages[0].fuel ? 'Manual flight' : 'Stage empty'
+}
+function PilotCue({ f, cue }) {
+  const { title, pitch, prompt, urgent } = cue
+  const { error, projected, steer } = pitchGuide(f, pitch ?? 0)
+  const offset = (value) => Math.max(-48, Math.min(48, value * 2))
+  return (
+    <div id="tip" class={'pilotCue' + (urgent ? ' urgent' : '')}>
+      <div>
+        <strong aria-live="polite">{title}</strong>
+        {pitch !== undefined && <span>Target {pitch}°</span>}
+      </div>
+      {pitch !== undefined && (
+        <div class="cueControls">
+          <B a="ccw" label="Hold to pitch left · A" class={steer < 0 ? 'correct' : ''}>
+            A
+          </B>
+          <div class="pitchTrack" aria-hidden="true">
+            <i style={{ left: 50 + offset(projected) + '%' }} />
+            <b style={{ left: 50 + offset(error) + '%' }} />
+          </div>
+          <B a="cw" label="Hold to pitch right · D" class={steer > 0 ? 'correct' : ''}>
+            D
+          </B>
+        </div>
+      )}
+      <span>{prompt}</span>
+    </div>
+  )
+}
 export function Flight({ s }) {
   const f = s.f,
     m = measure(f),
@@ -97,6 +132,7 @@ export function Flight({ s }) {
       ? (f.node.armed ? 'Burn' : 'Node') + ' in ' + time(Math.ceil(f.node.at - f.t))
       : transferStatus(f),
     hold = f.hold || (f.align ? 'prograde' : 'free')
+  const cue = manualCue(f, m)
   const surface = m.alt < f.b.H || f.gear
   if (f.landed) return <Surface s={s} />
   return (
@@ -180,16 +216,13 @@ export function Flight({ s }) {
             <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
               Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
             </B>
-            <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
-              {status ||
-                (f.auto
-                  ? assistTip(f)
-                  : f.orbit
-                    ? 'Stable orbit'
-                    : !f.stages[0].fuel
-                      ? 'Stage empty'
-                      : 'Manual flight')}
-            </small>
+            {cue ? (
+              <PilotCue cue={cue} f={f} />
+            ) : (
+              <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
+                {status || flightTip(f)}
+              </small>
+            )}
             {f.node ? (
               <B a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>
                 {f.node.armed ? 'Cancel burn' : 'Edit maneuver'}

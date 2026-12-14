@@ -77,7 +77,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
   })
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('.planner input')) return
+    if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if ($('dialog').open || e.target.matches('input:not([type=range]),select,[contenteditable]') || e.altKey)
       return
     const k = e.key.toLowerCase()

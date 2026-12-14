@@ -1,0 +1,629 @@
+#deck {
+  pointer-events: none;
+}
+body.expedition {
+  background: #030812;
+  & > header,
+  & main > :not(canvas) {
+    display: none;
+  }
+  & main {
+    pointer-events: none;
+    visibility: hidden;
+  }
+  &[data-sortie='ascent'] main {
+    visibility: visible;
+  }
+}
+#expedition,
+#expedition > div,
+#mission,
+.deck {
+  position: absolute;
+  inset: 0;
+}
+#expedition {
+  isolation: isolate;
+  z-index: 20;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+#mission {
+  isolation: isolate;
+}
+#expedition > [hidden] {
+  display: none;
+}
+#expedition > canvas {
+  cursor: grab;
+}
+#expedition > canvas:active {
+  cursor: grabbing;
+}
+.deck {
+  --amber: #ffb05f;
+  --mist: #b7c9de;
+  --mint: #78f2d4;
+  --px: clamp(30px, 5.4vw, 140px);
+  --py: clamp(18px, 4.4vh, 64px);
+  pointer-events: none;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: var(--py) var(--px) calc(var(--py) * 1.25);
+  color: #fff;
+  background:
+    linear-gradient(90deg, #02071196, transparent 63%), linear-gradient(0deg, #020812f7, transparent 40%);
+  & button {
+    pointer-events: auto;
+    border-radius: 5px;
+    color: inherit;
+    letter-spacing: 0.01em;
+  }
+  & button:hover {
+    background-color: #cfe7ff19;
+    color: white;
+  }
+  & button:active {
+    transform: scale(0.978);
+  }
+  & button:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 4px;
+  }
+  & h1 {
+    font-size: clamp(60px, min(7.65vw, 12vh), 146px);
+    letter-spacing: -0.058em;
+    line-height: 1.03;
+    font-weight: 620;
+    margin: 0.16em 0 0.24em;
+    text-wrap: balance;
+  }
+  & p {
+    font-size: clamp(16px, 1.28vw, 23px);
+    line-height: 1.52;
+    color: #c7d5e6;
+    letter-spacing: 0.005em;
+    max-width: 26em;
+    margin: 0;
+  }
+  & .bonus {
+    color: var(--mint);
+    font-weight: 530;
+    margin-top: 12px;
+    font-size: 15px;
+  }
+}
+.deckTop,
+.wordmark,
+.deckTools,
+.deckActions,
+.routeTabs,
+.routeSelector,
+.award,
+.personal,
+.deckLabel,
+.standing {
+  display: flex;
+  align-items: center;
+}
+.deckTop,
+.routeSelector,
+.standing {
+  justify-content: space-between;
+}
+.wordmark {
+  gap: 14px;
+  font:
+    800 clamp(18px, 1.55vw, 29px) 'Orbitron Variable',
+    sans-serif;
+  letter-spacing: 0.23em;
+}
+.wordmark img {
+  width: 2.1em;
+}
+.deckTools {
+  gap: 7px;
+}
+.deckTools button {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  color: #dceafa;
+  border-radius: 50%;
+}
+.deckTools .deckPilots {
+  width: auto;
+  padding: 0 16px;
+  border: 1px solid #c1deff40;
+  background: #09101f88;
+  border-radius: 30px;
+  margin-right: 14px;
+  font-size: 14px;
+}
+.deckPilots svg {
+  color: var(--mint);
+}
+.deckCenter {
+  align-self: center;
+  max-width: 47%;
+  padding: 3vh 0;
+  position: relative;
+}
+.deckLabel,
+.chapterTabs small,
+.readback small {
+  font: 12px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mist);
+}
+.deckLabel {
+  color: var(--amber);
+  gap: 14px;
+}
+.deckLabel i {
+  display: block;
+  width: 36px;
+  height: 2px;
+  background: currentColor;
+}
+.deckActions {
+  gap: 12px;
+  margin-top: clamp(20px, 3.7vh, 48px);
+}
+.deckActions button {
+  height: clamp(48px, 6.7vh, 72px);
+  font-size: clamp(15px, 1.24vw, 22px);
+  padding-inline: clamp(18px, 1.9vw, 34px);
+  font-weight: 600;
+  gap: 12px;
+}
+.deck .flyNow {
+  justify-content: space-between;
+  gap: 30px;
+  background: linear-gradient(115deg, #ffbe71, #ff933d);
+  color: #150f09;
+  box-shadow:
+    inset 0 1px #ffda9a,
+    0 7px 36px #f8701d25;
+  font-weight: 700;
+}
+.deck .flyNow:hover {
+  color: #120d08;
+  background: linear-gradient(115deg, #ffce91, #ffa04a);
+  box-shadow: 0 5px 38px #ff882f55;
+}
+.deck .flyNow svg {
+  transition: translate 0.24s;
+}
+.deck .flyNow:hover svg {
+  translate: 4px;
+}
+.ghostAction {
+  border: 1px solid #ddecff50;
+  background: #0d1b2b88;
+}
+.routeSelector {
+  border-bottom: 1px solid #aac3ed42;
+  margin-bottom: clamp(10px, 1.9vh, 24px);
+}
+.routeTabs {
+  gap: clamp(18px, 2.3vw, 45px);
+}
+.routeTabs button,
+.deck .vehicleChoice {
+  padding: 0 2px 12px;
+  font-weight: 570;
+  font-size: clamp(14px, 1.12vw, 20px);
+  position: relative;
+  color: #bfcee3;
+}
+.routeTabs button[aria-pressed='true'] {
+  background: none;
+  color: white;
+}
+.routeTabs button[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--amber);
+}
+.routeTabs svg {
+  color: var(--mint);
+}
+.deck .vehicleChoice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 17vw;
+}
+.chapterTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(10px, 1.25vw, 24px);
+}
+.chapterTabs button {
+  border: 1px solid #aecbef3d;
+  background: linear-gradient(110deg, #102136cd, #08101ed9);
+  height: clamp(84px, 12vh, 150px);
+  justify-content: flex-start;
+  text-align: left;
+  gap: clamp(8px, 1.1vw, 24px);
+  padding: 0 clamp(10px, 1.5vw, 32px);
+  backdrop-filter: blur(12px);
+  position: relative;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+.chapterTabs button:hover {
+  border-color: #cce3ffad;
+  transform: translateY(-3px);
+}
+.chapterTabs button[aria-pressed='true'] {
+  border-color: #ffb35f;
+  background: linear-gradient(110deg, #3c2e24ee, #131b27ed);
+  color: white;
+}
+.chapterTabs button[aria-pressed='true']:before {
+  content: '';
+  background: var(--amber);
+  position: absolute;
+  inset: 25% auto 25% -1px;
+  width: 3px;
+}
+.chapterTabs button[aria-pressed='true'] :is(.emblem, small) {
+  color: var(--amber);
+}
+.chapterTabs .emblem {
+  width: clamp(51px, 5.5vw, 100px);
+  color: #abc4e0;
+}
+.chapterTabs small {
+  font-size: clamp(10px, 0.78vw, 14px);
+  letter-spacing: 0.1em;
+  display: block;
+  margin-bottom: 7px;
+}
+.chapterTabs strong {
+  font-size: clamp(21px, 1.85vw, 36px);
+  letter-spacing: -0.018em;
+  font-weight: 585;
+}
+.chapterTabs button > :last-child {
+  margin-left: auto;
+  color: #b6c7dc;
+}
+.chapterTabs button .personal {
+  color: var(--mint);
+  font: 14px var(--mono);
+  gap: 4px;
+}
+.deck.after {
+  background:
+    linear-gradient(90deg, #040a17f5 5%, #060c1bc4 46%, transparent 78%),
+    linear-gradient(0deg, #010611d9, transparent 40%);
+}
+.after .flightStrip {
+  display: none;
+}
+.after .deckCenter {
+  max-width: min(55%, 800px);
+}
+.debrief h1 {
+  font-size: clamp(38px, min(5.3vw, 9vh), 90px);
+  margin-block: 0.28em;
+}
+.debrief p {
+  max-width: 34em;
+}
+.readback {
+  display: flex;
+  margin: clamp(16px, 3.5vh, 48px) 0 18px;
+  gap: clamp(20px, 3vw, 60px);
+}
+.readback strong {
+  display: block;
+  font-size: clamp(20px, 2vw, 38px);
+  margin-top: 5px;
+  font-weight: 560;
+}
+.award {
+  color: var(--amber);
+  gap: 8px;
+  font-weight: 600;
+  font-size: 18px;
+}
+.award span {
+  font-size: 14px;
+  color: var(--mist);
+  font-weight: 450;
+  margin-left: 12px;
+}
+.deck .continueOrbit {
+  margin-top: 10px;
+  color: #c9e2ff;
+  padding: 0;
+}
+.bookScrim {
+  position: absolute;
+  inset: 0;
+  background: #020815aa;
+  backdrop-filter: blur(9px);
+  pointer-events: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+.logbook {
+  background: #0d192bee;
+  width: min(495px, 100vw);
+  padding: clamp(18px, 3vw, 40px);
+  overflow-y: auto;
+  border-left: 1px solid #b5cffc42;
+}
+.logbook .deckLabel {
+  margin: 22px 0 8px;
+}
+.logbook p,
+.logbook > small {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.bookRoute button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto 16px;
+  text-align: left;
+  border-bottom: 1px solid #bbd1ff22;
+  border-radius: 0;
+  padding: 0;
+  min-height: 43px;
+}
+.bookRoute button span + span {
+  font-size: 13px;
+  color: var(--mist);
+}
+.bookRoute strong,
+.standing strong {
+  color: var(--mint);
+  font-weight: 540;
+}
+.standing {
+  padding: 9px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deckCenter,
+  .logbook {
+    animation: deckEnter 0.45s cubic-bezier(0.15, 0.76, 0.18, 1);
+  }
+  @keyframes deckEnter {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+}
+@media (max-height: 670px) and (min-width: 761px) {
+  .deck {
+    --py: 14px;
+    --px: 4vw;
+  }
+  .deckCenter {
+    padding: 10px 0;
+    max-width: 50%;
+  }
+  .deck h1 {
+    font-size: clamp(36px, 9vh, 58px);
+  }
+  .deck p {
+    font-size: 15px;
+  }
+  .deckActions {
+    margin-top: 16px;
+  }
+  .chapterTabs button {
+    height: 72px;
+  }
+  .after .deckCenter {
+    max-width: 70%;
+  }
+  .readback {
+    margin: 12px 0;
+  }
+}
+@media (max-width: 900px) {
+  .chapterTabs .emblem {
+    width: 42px;
+  }
+  .chapterTabs button > svg:last-child {
+    display: none;
+  }
+  .deckTools {
+    gap: 2px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .deck {
+    --px: 5vw;
+    --py: max(14px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, #030711 20%, #030817ed 47%, transparent 68%);
+  }
+  .deckTop .wordmark {
+    gap: 6px;
+    font-size: 14px;
+    letter-spacing: 0.14em;
+  }
+  .deckTools button {
+    width: 33px;
+    height: 34px;
+  }
+  .deckTools .deckPilots {
+    margin-right: 3px;
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .deckTools button[title='Full screen'] {
+    display: none;
+  }
+  .deckCenter {
+    max-width: 100%;
+    align-self: end;
+    padding: 0 0 2.7vh;
+  }
+  .deckLabel {
+    font-size: 10px;
+  }
+  .deck h1 {
+    font-size: clamp(38px, 6.6vh, 72px);
+    margin: 0.13em 0;
+  }
+  .deck p {
+    font-size: clamp(14px, 1.87vh, 19px);
+    line-height: 1.4;
+    max-width: 31em;
+  }
+  .deckActions {
+    margin: 2.15vh 0 0;
+    gap: 9px;
+  }
+  .deckActions button {
+    flex: auto;
+    height: 48px;
+    padding: 0 12px;
+    gap: 8px;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .chapterTabs {
+    gap: 7px;
+  }
+  .chapterTabs button {
+    height: clamp(76px, 11vh, 118px);
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    padding: 0;
+  }
+  .chapterTabs button .emblem {
+    width: 44px;
+  }
+  .chapterTabs small {
+    display: none;
+  }
+  .chapterTabs strong {
+    font-size: 16px;
+  }
+  .chapterTabs button .personal {
+    position: absolute;
+    right: 3px;
+    top: 2px;
+    font-size: 10px;
+  }
+  .personal svg {
+    display: none;
+  }
+  .routeTabs {
+    gap: 15px;
+  }
+  .routeTabs button,
+  .deck .vehicleChoice {
+    font-size: 13px;
+    padding-bottom: 6px;
+  }
+  .deck .vehicleChoice {
+    gap: 4px;
+  }
+  .after {
+    background: linear-gradient(0deg, #030711 44%, #030817cc 73%, transparent) !important;
+  }
+  .after .deckCenter {
+    max-width: 100%;
+    padding-bottom: 4vh;
+  }
+  .after h1 {
+    font-size: 38px;
+  }
+  .readback {
+    gap: 18px;
+    justify-content: space-between;
+  }
+  .readback small {
+    font-size: 10px;
+  }
+  .readback strong {
+    font-size: 18px;
+  }
+  .award {
+    font-size: 16px;
+  }
+  .deck .bonus {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 525px) {
+  .deck {
+    --px: 3vw;
+    --py: 8px;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  .deck h1 {
+    font-size: 32px;
+    margin: 5px 0;
+  }
+  .deck .wordmark {
+    font-size: 14px;
+  }
+  .deck p {
+    font-size: 13px;
+    max-width: 35em;
+  }
+  .deck .deckCenter {
+    max-width: 65%;
+    padding: 6px 0;
+  }
+  .deckActions {
+    margin-top: 8px;
+  }
+  .deckActions button {
+    height: 37px;
+    font-size: 14px;
+    gap: 8px;
+  }
+  .deckLabel {
+    font-size: 10px;
+  }
+  .chapterTabs button {
+    height: 42px;
+  }
+  .chapterTabs .emblem,
+  .chapterTabs small {
+    display: none;
+  }
+  .chapterTabs strong {
+    font-size: 15px;
+  }
+  .routeSelector {
+    margin-bottom: 4px;
+  }
+  .routeTabs button,
+  .deck .vehicleChoice {
+    padding-bottom: 3px;
+    min-height: 27px;
+  }
+  .readback {
+    margin: 9px 0;
+  }
+  .debrief .bonus {
+    margin-top: 4px;
+  }
+  .debrief .continueOrbit {
+    margin-top: 2px;
+  }
+}

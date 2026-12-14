@@ -33,7 +33,7 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL('dist/Apogee.html').href)
+  await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const run = (...args) => page.evaluate((a) => run(...a), args)
   const shot = (name) => page.screenshot({ path: '/tmp/traffic-' + name + '.jpg', quality: 91 })
   const select = async (value) => {

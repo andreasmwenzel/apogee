@@ -22,7 +22,7 @@ function ship({ id, name, orbit }, bodies, age = 0) {
   }
 }
 
-export function connectFleet(s) {
+export function connectFleet(s, active = () => s) {
   const room = new URLSearchParams(location.search).get('room') ?? 'public'
   const enabled = ['http:', 'https:'].includes(location.protocol)
   const fleet = {
@@ -51,7 +51,7 @@ export function connectFleet(s) {
     changed = true
   }
   function connect() {
-    scale = s.scale
+    scale = active().scale
     const url = new URL('/fleet', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.search = new URLSearchParams({ room: fleet.room, scale })
@@ -72,7 +72,7 @@ export function connectFleet(s) {
         if (pilot.scores?.some(Boolean)) fleet.scores.set(pilot.name, pilot.scores)
         else fleet.scores.delete(pilot.name)
         const i = fleet.peers.findIndex((p) => p.id === pilot.id)
-        if (pilot.orbit) fleet.peers[i < 0 ? fleet.peers.length : i] = ship(pilot, s.bodies, age)
+        if (pilot.orbit) fleet.peers[i < 0 ? fleet.peers.length : i] = ship(pilot, active().bodies, age)
         else if (i >= 0) fleet.peers.splice(i, 1)
       }
       changed = true
@@ -85,7 +85,8 @@ export function connectFleet(s) {
   }
   function publish(running, now) {
     if (socket?.readyState !== WebSocket.OPEN) return
-    const f = s.f
+    const flight = active()
+    const f = flight.f
     const sharing =
       !!f?.orbit && !f.thrust && !f.throttle && !f.end && !f.landed && stableOrbit(f.b, measure(f))
     if (sharing !== fleet.sharing) {
@@ -95,7 +96,7 @@ export function connectFleet(s) {
       if (!sharing) socket.send('null')
     }
     if (!sharing) return
-    const rate = running && !document.hidden ? s.warp : 0
+    const rate = running && !document.hidden ? flight.warp : 0
     if (now < nextSend && rate === lastRate && f.b === lastBody) return
     socket.send(JSON.stringify([f.b.id, f.x, f.y, f.z, f.vx, f.vy, f.vz, rate]))
     nextSend = rate ? now + 500 : Infinity
@@ -109,7 +110,7 @@ export function connectFleet(s) {
   function tick(running = !s.pause) {
     if (!enabled || !fleet.room) return false
     const now = performance.now()
-    if (socket && s.scale !== scale) reset()
+    if (socket && active().scale !== scale) reset()
     if (!socket && now >= nextTry) connect()
     publish(running, now)
     const repaint = changed

@@ -1,3 +1,5 @@
+import { campaign } from './campaign/index.js'
+import { trackAscent, impactAdvice } from './coach.js'
 import { connectFleet } from './fleet.js'
 import { createSound } from './sound.js'
 import { createTraffic, mapObjects } from './sandbox.js'
@@ -26,6 +28,7 @@ import { design, available, install } from './parts.js'
 import { bindControls } from './controls.js'
 import {
   Users,
+  Compass,
   ClipboardList,
   Rocket,
   Orbit,
@@ -179,6 +182,7 @@ function header() {
     .join('')
   const lobby = s.view === 'pad' && !s.f && !s.count
   $('aside').innerHTML =
+    (!s.f && !s.count && s.view !== 'map' ? ui('missions', Compass, 'Expeditions') : '') +
     (lobby ? button('room', 'Multiplayer', icon(Users, 17) + '<span></span>', 'roomLink') : '') +
     ui('program', ClipboardList, 'Mission control') +
     ui('settings', Settings, 'Settings')
@@ -208,7 +212,11 @@ function roomStatus() {
 }
 function inviteURL(room) {
   const url = new URL(location.pathname, location.href)
-  url.search = new URLSearchParams({ room, scale: s.scale })
+  url.search = new URLSearchParams({
+    room,
+    scale: s.scale,
+    mode: document.body.classList.contains('expedition') ? 'campaign' : 'sandbox',
+  })
   return url.href
 }
 function flightRoom() {
@@ -342,11 +350,12 @@ function finish() {
   const speed = surfaceMotion(f, measure(f)).v
   const advice = {
     Impact:
-      f.peak < 500
+      impactAdvice(f) ??
+      (f.peak < 500
         ? 'Check liftoff thrust and keep the engines running until you have clearance.'
         : f.achieved
           ? 'Slow down relative to the ground. Check recovery gear before descent.'
-          : 'Raise the low point above the atmosphere. Burn along your velocity near apoapsis.',
+          : 'Raise the low point above the atmosphere. Burn along your velocity near apoapsis.'),
     'Thermal failure': 'Try a shallower entry. Reduce speed before reaching dense air.',
     'Structural failure':
       f.q > 100000
@@ -398,6 +407,7 @@ function newSession(checkpoint) {
   s.traffic = createTraffic(s.bodies)
   let rewardedTick
   session.subscribe((e) => {
+    if (e.type === 'launch' || e.type === 'staged') trackAscent(s.f)
     if (e.message && e.tick !== rewardedTick) {
       notify(e.message)
       sound?.tone(740, 0.13)
@@ -651,6 +661,7 @@ function action(a) {
     if (modal.open) settings()
     return
   }
+  if (a === 'missions' && !s.f && !s.count) return expedition.open()
   if (a === 'room') return flightRoom()
   if (a === 'copyInvite') return copyInvite()
   if (a === 'publicRoom') return joinRoom('public')
@@ -952,12 +963,20 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000)
   const dt = Math.min(0.25, elapsed)
   last = now
+  if (expedition.active) {
+    const changed = tickFleet(!!sortie?.f && !sortie.pause)
+    if (changed) roomStatus()
+    expedition.frame(now, changed)
+    requestAnimationFrame(frame)
+    return
+  }
   const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
   if (running) {
     credit += dt * 60
     const count = s.count
     while (credit >= 1) {
       session.tick()
+      trackAscent(s.f)
       credit--
     }
     if (now - lastHUD > 60 || (count && !s.count)) {
@@ -1006,7 +1025,35 @@ function layout() {
   dirty = true
 }
 newSession()
-const tickFleet = connectFleet(s)
+let sortie
+const tickFleet = connectFleet(s, () => sortie ?? s)
+const expedition = campaign(s, {
+  onFlight: (state) => {
+    sortie = state
+  },
+  submit: tickFleet.submit,
+  room: flightRoom,
+  sound: () => action('sound'),
+  full: () => action('full'),
+  leave(command, checkpoint) {
+    if (checkpoint) {
+      newSession(checkpoint)
+      Object.assign(s, {
+        scale: session.state.scale,
+        offset: session.state.offset,
+        rotation: session.state.rotation,
+        site: s.f.origin,
+        config: s.f.config,
+        view: 'pad',
+      })
+      send('pause', true)
+      resetCamera()
+      render()
+      notify('Orbit secured · Resume to fly or open the system map')
+    } else action(command === 'build' ? 'build' : 'pad')
+    layout()
+  },
+})
 bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: () => (dirty = true) })
 modal.addEventListener('close', () => {
   if (s.f?.end) action('restart')
@@ -1032,4 +1079,5 @@ window.addEventListener('load', layout)
 document.fonts.ready.then(layout)
 layout()
 render()
+if (new URLSearchParams(location.search).get('mode') !== 'sandbox') expedition.open()
 requestAnimationFrame(frame)

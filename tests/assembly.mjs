@@ -6,7 +6,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 1366, height: 800 }, offline: true })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const btn = (a) => p.locator('[data-do="' + a + '"]:visible').first()
   const click = (a) => btn(a).click({ timeout: 12000 })
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('apogee-v1'))?.config)

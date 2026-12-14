@@ -33,7 +33,7 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href)
+  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
   const play = (...args) => page.evaluate((args) => play(...args), args)
   const shot = (name) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   await play(0, 'build', 100)

@@ -8,7 +8,7 @@ p.on('pageerror', (e) => errors.push(e.message))
 p.on('console', (e) => {
   if (e.type() === 'error') console.error(e.text())
 })
-await p.goto(pathToFileURL('dist/Apogee.html').href, { waitUntil: 'networkidle' })
+await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox', { waitUntil: 'networkidle' })
 const shot = async (name) => {
   await p.waitForTimeout(350)
   await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })

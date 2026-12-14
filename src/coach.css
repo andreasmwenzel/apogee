@@ -1,0 +1,59 @@
+.pilotCue > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+}
+.pilotCue strong {
+  color: #84f3ca;
+  font-weight: 600;
+  font-size: 13px;
+}
+.pilotCue.urgent strong {
+  color: #ffb662;
+}
+.pilotCue > span {
+  display: block;
+  padding-top: 2px;
+}
+.pilotCue .cueControls button {
+  padding: 0;
+  width: 34px;
+  flex: none;
+  color: #bad7ec;
+  background: #92ade820;
+  touch-action: none;
+}
+.pilotCue .cueControls button.correct {
+  background: #ffc074;
+  color: #102039;
+}
+.pitchTrack {
+  position: relative;
+  height: 6px;
+  flex: 1;
+  background: #0d1524;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #bbcff431;
+}
+.pitchTrack::before,
+.pitchTrack i,
+.pitchTrack b {
+  position: absolute;
+  content: '';
+  inset: 0 40%;
+  background: #64d7b9;
+}
+.pitchTrack i,
+.pitchTrack b {
+  inset: -5px auto;
+  width: 3px;
+  translate: -50% 0;
+  background: white;
+  box-shadow: 0 1px 3px #071b28;
+}
+.pitchTrack i {
+  inset-block: -2px;
+  background: #ffb662;
+}

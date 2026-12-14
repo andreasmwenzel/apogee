@@ -23,7 +23,7 @@ try {
       }
     }
   })
-  await p.goto(pathToFileURL('dist/Apogee.html').href)
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await p.evaluate(() => {
     document.querySelector('[data-do=launch]').click()
     advance(12)
