@@ -6,7 +6,7 @@ import './survey.css'
 import { Clock } from './flight.jsx'
 import { canReturn, canLand, canRecover, canDeployGear } from '../expedition.js'
 
-export function FlightActions({ f }) {
+export function FlightActions({ f, director }) {
   return (
     <>
       {canDeployGear(f) && (
@@ -19,12 +19,12 @@ export function FlightActions({ f }) {
           Arm recovery
         </B>
       )}
-      {canLand(f) && (
+      {director && canLand(f) && (
         <B a="land" i={Flag} class="primary wide">
           Land on {f.b.name}
         </B>
       )}
-      {canReturn(f) && (
+      {director && canReturn(f) && (
         <B a="return" class="soft wide" i={Globe2}>
           {f.b.id === 2 ? 'Deorbit & recover' : 'Return to Terra'}
         </B>
@@ -52,9 +52,9 @@ function Survey({ f, target }) {
           <circle cx={x} cy={y} r="6" stroke="#72ffd9" fill="#68f5be40" />
           <circle cx={px} cy={py} r="3" fill="white" />
         </svg>
-        <small>{target.collected ? 'Return to lander' : f.survey.material}</small>
+        <small>{target.collected ? 'Lander' : f.survey.material}</small>
         <strong>
-          {target.near ? (target.collected ? 'Board now' : 'In reach') : target.distance.toFixed(1) + ' m'}
+          {target.near ? (target.collected ? 'In range' : 'In reach') : target.distance.toFixed(1) + ' m'}
         </strong>
       </div>
       <div class="walkPad">
@@ -82,15 +82,17 @@ export function Surface({ s }) {
         </div>
         <h2>{f.b.name}</h2>
         <p>
-          {target
-            ? target.collected
-              ? 'Follow the line back to the lander.'
-              : 'Move the white dot into the green ring with WASD or the arrows.'
-            : f.eva
-              ? 'Explore with WASD or the arrow keys.'
-              : f.survey && !f.capsule
-                ? 'Relaunch, then choose Return to Terra in orbit.'
-                : f.b.terrain}
+          {s.pilot !== 'coach'
+            ? f.b.terrain
+            : target
+              ? target.collected
+                ? 'Follow the line back to the lander.'
+                : 'Move the white dot into the green ring with WASD or the arrows.'
+              : f.eva
+                ? 'Explore with WASD or the arrow keys.'
+                : f.survey && !f.capsule
+                  ? 'Relaunch, then choose Return to Terra in orbit.'
+                  : f.b.terrain}
         </p>
         <div class="summaryLine">
           <small>{f.eva ? 'From lander' : 'Landing speed'}</small>

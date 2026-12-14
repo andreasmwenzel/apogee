@@ -78,6 +78,8 @@ try {
         fly(4200, '+KeyA +KeyS')
         fly(100, '-KeyA -KeyS')
         act('eva')
+        for (const key of ['settings', 'assist', 'close'])
+          document.querySelector('[data-do="' + key + '"]').click()
         act('relaunch')
         act('warp')
         fly(8500)

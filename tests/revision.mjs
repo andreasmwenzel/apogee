@@ -43,7 +43,15 @@ try {
   await play('recall-0', 'height-1.5', 'rehearse', 100)
   await shot('plan')
   assert.match(await page.locator('#flightPlan').innerText(), /Orbit established/)
-  await play('pilot-0', 'acceptPlan', 100, 'launch', ...Array(12).fill(250), ...Array(8).fill(250), 'cut')
+  await play(
+    'pilot-manual',
+    'acceptPlan',
+    100,
+    'launch',
+    ...Array(12).fill(250),
+    ...Array(8).fill(250),
+    'cut',
+  )
   for (let i = 0; i < 25; i++) {
     await play(250)
     if (await page.locator('.breaking').count()) break
@@ -60,7 +68,7 @@ try {
   assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
   await play(
     'flightPlan',
-    'pilot-1',
+    'pilot-assist',
     'acceptPlan',
     'launch',
     ...Array(12).fill(250),

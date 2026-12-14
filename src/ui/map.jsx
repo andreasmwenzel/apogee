@@ -133,7 +133,7 @@ export function Chart({ s, editNode }) {
   return (
     <>
       {f?.node && s.editingNode ? (
-        <Maneuver f={f} edit={editNode} />
+        <Maneuver f={f} edit={editNode} coached={s.pilot === 'coach'} />
       ) : (
         <div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
           <B

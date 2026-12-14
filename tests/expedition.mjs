@@ -58,7 +58,7 @@ try {
       1,
     )
   }
-  await run('launch', 12, 'warp', 'warp', 'warp', 34)
+  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 34)
   if (mobile) {
     // The narrow-screen fallback uses a 2D vehicle and the same Preact
     // instruments as the 3D view. Check for controls covered by panels.

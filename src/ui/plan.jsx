@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { flightModes } from '../coach.js'
 import { Check, Save, Play, TriangleAlert, Wrench, FolderOpen } from 'lucide'
 import { B, Icon, dist, num, time } from './components.jsx'
 import { parts } from '../parts.js'
@@ -90,18 +91,15 @@ export function FlightPlan({ s }) {
             current={c.target ?? 1}
           />
           <p>Flight control</p>
-          <Options
-            name="pilot"
-            values={[
-              [1, 'Orbit assist'],
-              [0, 'Manual'],
-            ]}
-            current={Number(s.auto)}
-          />
+          <Options name="pilot" values={Object.entries(flightModes)} current={s.pilot} />
           <small>
-            {s.auto
-              ? 'Assist handles steering, throttle and stage separation.'
-              : 'Use Space to separate stages. Follow the rehearsal times as a guide.'}
+            {
+              {
+                manual: 'Direct control · No flight cues',
+                coach: 'Manual control with Terra ascent cues',
+                assist: 'Automatic steering, throttle and staging',
+              }[s.pilot]
+            }
           </small>
           <B a="rehearse" class="soft wide" i={Play}>
             Rehearse ascent

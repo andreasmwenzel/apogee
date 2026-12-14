@@ -25,7 +25,8 @@ try {
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await p.evaluate(() => {
-    document.querySelector('[data-do=launch]').click()
+    for (const action of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch'])
+      document.querySelector('[data-do="' + action + '"]').click()
     advance(12)
     for (let i = 0; i < 3; i++) document.querySelector('[data-do=warp]').click()
   })

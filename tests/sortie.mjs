@@ -100,7 +100,19 @@ try {
       if (block[i] > 220 && block[i + 1] > 155 && block[i + 2] < 230) area++
     return area
   })
-  await play('pad', 100, 'launch', ...Array(12).fill(250), 'warp', 'warp', 'warp', ...Array(4).fill(250))
+  await play(
+    'pad',
+    100,
+    'flightPlan',
+    'pilot-assist',
+    'acceptPlan',
+    'launch',
+    ...Array(12).fill(250),
+    'warp',
+    'warp',
+    'warp',
+    ...Array(4).fill(250),
+  )
   await shot('climb')
   // In the original climb the orange cloud tower occupied this clear sky patch.
   const frame = await page.screenshot({ clip: { x: 470, y: 160, width: 80, height: 100 } })

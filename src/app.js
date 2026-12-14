@@ -2,7 +2,7 @@ import { tankLevels, canExchange, rendezvousPlans, separation } from './rendezvo
 import { registry, replaySnapshot } from './registry.js'
 import { Tracking } from './ui/tracking.jsx'
 import { campaign } from './campaign/index.js'
-import { trackAscent, impactAdvice } from './coach.js'
+import { trackAscent, impactAdvice, flightModes } from './coach.js'
 import { connectFleet } from './fleet.js'
 import { createSound } from './sound.js'
 import { createTraffic, mapObjects } from './sandbox.js'
@@ -104,7 +104,8 @@ const s = {
   future: [],
   selected: saved.site || 2,
   zoom: 1,
-  auto: saved.auto ?? true,
+  // Older saves wrote the default autopilot flag even if the pilot never chose it.
+  pilot: Object.hasOwn(flightModes, saved.pilot) ? saved.pilot : 'manual',
   sound: saved.sound ?? true,
   best: saved.best || 0,
   orbits: saved.orbits || [],
@@ -121,7 +122,7 @@ const save = () => {
   const {
     config,
     name,
-    auto,
+    pilot,
     scale,
     rotation,
     sound,
@@ -139,7 +140,7 @@ const save = () => {
       JSON.stringify({
         config,
         name,
-        auto,
+        pilot,
         scale,
         rotation,
         blueprints: s.blueprints,
@@ -314,8 +315,10 @@ function settings() {
   ${button('room', 'Multiplayer', 'Multiplayer', 'soft wide')}
   <h3>Planet rotation</h3><p>Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital velocity above the atmosphere.</p>
   <div class="choices">${button('rotateOn', 'Rotating', 'Rotating', s.rotation ? 'on' : '', !!s.f || !!s.count)}${button('rotateOff', 'Static', 'Static', s.rotation ? '' : 'on', !!s.f || !!s.count)}</div>
-  <h3>Orbit assist</h3><p>Climb, turn east, coast with the engines off, then burn to raise the low point of the orbit. Steering or throttle input takes over.</p>
-  <div class="choices">${button('manual', 'Manual flight', 'Manual', !s.auto ? 'on' : '')}${button('assist', 'Assisted flight', 'Assisted', s.auto ? 'on' : '')}</div>
+  <h3>Flight control</h3>
+  <div class="choices">${Object.entries(flightModes)
+    .map(([key, label]) => button(key, label, label, s.pilot === key ? 'on' : '', !!s.count))
+    .join('')}</div>
   ${button('close', 'Done', 'Done', 'primary wide')}`,
     'settings',
   )
@@ -326,6 +329,7 @@ function guide() {
     `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
   <h3>Assembly</h3><p>Choose a category, then drag a part to its highlighted mount or click to install. Surface equipment attaches to the tank at the point you drop it. Drag the model to inspect its sides.</p>
   <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
+  <h3>Flight control</h3><p>Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent. Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.</p>
   <h3>Reach orbit</h3><p>Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis) above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast to the top and burn horizontally until your periapsis also clears it.</p>
   <div class="keys">${[
     ['Space', 'Launch / separate stage'],
@@ -382,7 +386,7 @@ function finish() {
     `
     <p>${escapeText(s.name)} · ${f.b.name} · T+ ${time(f.t)}</p>
     <section>${row(MoveUp, 'Peak altitude', dist(f.peak))}${row(Gauge, 'Final surface speed', num(speed, 1), 'm/s')}${row(Flame, 'Peak temperature', num(f.peakHeat), 'K')}${row(Gauge, 'Peak load', num(f.peakG, 1), 'g')}</section>
-    <p>${advice[f.end] ?? 'Review the vehicle and staging plan before launch.'}</p>
+    ${s.pilot === 'manual' ? '' : '<p>' + (advice[f.end] ?? 'Review the vehicle and staging plan before launch.') + '</p>'}
     <div class="choices">${button('restart', 'Return to launchpad', 'Launchpad', 'soft')}${button('retry', 'Retry launch', 'Retry', 'soft')}${button('revise', 'Return to assembly', 'Edit vehicle', 'primary')}</div>
     ${button('afterCrash', 'Open fleet', 'Fleet · F', 'soft wide')}`,
     'end',
@@ -526,7 +530,7 @@ function boardFlight(checkpoint, name, existing = false) {
     if (target?.mode === 'coast' && target.b === s.f.b) visitVessel(interrupted, 'replan')
     else notify('Rendezvous cancelled · Target no longer in orbit here')
   } else if (vessels.active.mode === 'impact') notify(name + ' · Impact course · Paused at 1×')
-  else notify(name + ' · Paused · Resume to fly')
+  else notify(name + ' · Paused')
 }
 function visitVessel(id, command) {
   const other = s.owned.find((o) => o.id === id)
@@ -689,6 +693,7 @@ function newSession(checkpoint) {
     epoch: vessels.clock,
     checkpoint,
   })
+  s.director = false
   s.hangarFlights = vessels.fleet
   s.traffic = createTraffic(s.bodies)
   s.owned = vessels.objects(s.bodies, session.state.scale)
@@ -713,11 +718,11 @@ function newSession(checkpoint) {
     if (arrived) {
       const other = s.owned.find((o) => o.id === arrived)
       if (canExchange(s.f, other)) {
-        notify('Formation with ' + other.name + ' · Ready to transfer fuel')
+        notify('Formation with ' + other.name)
         s.camera.zoom = s.zoom = 0.62
         s.camera.azimuth = 0.24
         sound?.cue('docked')
-      } else notify('Approach complete · Check separation on the map')
+      } else notify('Approach complete')
     }
     if (reward(milestone(e, s.f))) rewardedTick = e.tick
     if (s.sound) sound?.cue(e.type)
@@ -874,13 +879,13 @@ function planAction(a) {
   else if (a === 'rehearse') s.trial = rehearse(s.bodies, s.site, s.config)
   else if (a === 'storeDesign') {
     const id = s.blueprints.length + 1
-    s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config, auto: s.auto })
+    s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config, pilot: s.pilot })
   } else if (a.startsWith('recall-')) {
     const v = s.blueprints[Number(a.slice(7))]
     if (!unlocked(v.config, tier(s))) return alertDesign()
     edit(design(v.config))
     s.name = v.name.replace(/ #\d+$/, '')
-    s.auto = v.auto
+    s.pilot = Object.hasOwn(flightModes, v.pilot) ? v.pilot : 'manual'
     s.trial = null
   } else if (a === 'toWorkshop' || a === 'acceptPlan') {
     modal.close()
@@ -889,7 +894,7 @@ function planAction(a) {
   } else {
     const [name, value] = a.split('-'),
       n = Number(value)
-    if (name === 'pilot') s.auto = !!n
+    if (name === 'pilot' && Object.hasOwn(flightModes, value)) s.pilot = value
     else {
       const key = { height: 'target', ignite: 'airStart', fill: 'fill' }[name]
       if (!key) return
@@ -923,6 +928,7 @@ function action(a) {
   if (a === 'inspector') s.minimap = !s.minimap
   if (a.startsWith('select-') || a === 'moons' || a === 'map') s.minimap = false
   if (a === 'worldData') s.worldData = !s.worldData
+  if (a === 'director') s.director = !s.director
   if (a === 'controls') s.controls = !s.controls
   if (a === 'cinema' && s.f) s.clean = !s.clean
   if (a === 'pause' || a === 'restart' || a === 'launch' || a === 'map') s.clean = false
@@ -1055,15 +1061,16 @@ function action(a) {
     render()
     return
   }
-  if (a.startsWith('scale-') || a === 'manual' || a === 'assist') {
+  if (a.startsWith('scale-') || Object.hasOwn(flightModes, a)) {
     if (a.startsWith('scale-')) {
       if (s.f || s.count) return
       s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
       newSession()
       if (s.view === 'map') focus(s.mapMode, true)
     } else {
-      s.auto = a === 'assist'
-      if (s.f) send('pilot', s.auto)
+      s.pilot = a
+      s.director = false
+      if (s.f && !s.f.landed && !s.f.docked && !s.f.transfer && !s.f.guidance) send('pilot', a === 'assist')
     }
     settings()
     save()
@@ -1172,7 +1179,7 @@ function action(a) {
   if (
     a === 'launch' &&
     !s.f &&
-    send('launch', { site: s.site, config: s.config, auto: s.auto, tier: tier(s) })
+    send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) })
   ) {
     s.details = false
     s.zoom = 1
@@ -1219,7 +1226,8 @@ function action(a) {
     if (
       ['gear', 'entry', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'].includes(a)
     ) {
-      if (!send(a)) return notify('Check fuel and flight conditions.')
+      if (!send(a, a === 'relaunch' ? s.pilot === 'assist' : undefined))
+        return notify('Check fuel and flight conditions.')
     }
     if (a === 'recover' && f.landed) {
       if (f.survey && f.b.id === 2 && f.samples.includes(f.survey.site)) {

@@ -18,7 +18,7 @@ const click = (a) =>
     .locator('[data-do="' + a + '"]')
     .first()
     .click({ timeout: 12000 })
-await click('launch')
+for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
 await p.waitForSelector('[data-do=warp]')
 for (let i = 0; i < 3; i++) await click('warp')
 await p.waitForSelector('[data-do=moons]')

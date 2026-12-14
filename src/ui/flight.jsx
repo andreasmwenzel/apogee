@@ -25,13 +25,14 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
+import { timeToAngle } from '../maneuvers.js'
 import { OrbitPanel, SunStatus } from './light.jsx'
 import { canExchange, separation } from '../rendezvous.js'
 import { canDock, range } from '../docking.js'
 import { FlightActions, Surface, LoadPanel } from './expedition.jsx'
 import { manualCue, pitchGuide } from '../coach.js'
 import '../coach.css'
-import { relative } from '../rotation.js'
+import { relative, surfaceMotion } from '../rotation.js'
 import { terrainAt } from '../surface.js'
 import { measure, rad, stats, orbitTarget } from '../sim.js'
 import { periapsis, B, Icon, Row, num, dist, time, Zoom } from './components.jsx'
@@ -93,10 +94,24 @@ function assistTip(f) {
   if (f.phase === 'Gravity turn') return 'Turning east · Target ' + dist(target)
   return 'Climbing · Target ' + dist(target)
 }
-function flightTip(f) {
-  if (f.auto) return assistTip(f)
-  if (f.orbit) return f.throttle ? 'X · Cut thrust to coast' : 'Stable orbit'
-  return f.stages[0].fuel ? 'Manual flight' : 'Stage empty'
+function Motion({ f, m }) {
+  const horizontal = m.alt < f.b.H || f.gear ? surfaceMotion(f, m).horizontal : m.horizontal
+  const ap = Number.isFinite(m.ap) && m.horizontal > 0.001 && m.vr > 0 ? timeToAngle(f, Math.PI) : null
+  return (
+    <div class="motion">
+      <span>
+        Vertical <b>{num(m.vr, 1)} m/s</b>
+      </span>
+      <span>
+        Horizontal <b>{num(horizontal, 1)} m/s</b>
+      </span>
+      {ap !== null && (
+        <span>
+          Time to Ap <b>{time(ap)}</b>
+        </span>
+      )}
+    </div>
+  )
 }
 function PilotCue({ f, cue }) {
   const { title, pitch, prompt, urgent } = cue
@@ -134,7 +149,8 @@ export function Flight({ s }) {
       : transferStatus(f),
     hold = f.hold || (f.align ? 'prograde' : 'free')
   const partner = s.owned?.find((o) => canExchange(f, o))
-  const cue = manualCue(f, m)
+  const cue = s.pilot === 'coach' && manualCue(f, m)
+  const director = s.director || s.pilot === 'assist' || f.auto
   const surface = m.alt < f.b.H || f.gear
   if (f.landed) return <Surface s={s} />
   return (
@@ -227,15 +243,24 @@ export function Flight({ s }) {
           </div>
         ) : (
           <>
-            <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
-              Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
-            </B>
+            {s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node && (
+              <B a="director" i={Target} aria-expanded={director}>
+                Flight director <Icon i={director ? ChevronUp : ChevronDown} size={14} />
+              </B>
+            )}
+            {director && !f.transfer && !f.node && (
+              <B a="auto" i={Target} label="Toggle orbit assist" class={f.auto ? 'on' : ''}>
+                Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
+              </B>
+            )}
             {cue ? (
               <PilotCue cue={cue} f={f} />
-            ) : (
-              <small id="tip" class={f.auto || status ? 'activeGuidance' : ''}>
-                {status || flightTip(f)}
+            ) : status || f.auto ? (
+              <small id="tip" class="activeGuidance">
+                {status || assistTip(f)}
               </small>
+            ) : (
+              <Motion f={f} m={m} />
             )}
             {partner && (
               <B a={'visit-' + partner.id} class="primary wide" i={Orbit}>
@@ -250,13 +275,13 @@ export function Flight({ s }) {
               <B a="abort" class="soft wide">
                 Stop guidance
               </B>
-            ) : f.orbit && !f.auto && f.b.children.length && f.b.id ? (
+            ) : director && f.orbit && !f.auto && f.b.children.length && f.b.id ? (
               <B a="moons" i={Orbit} class="soft wide">
                 Explore moons
               </B>
             ) : null}
-            <FlightActions f={f} />
-            {canDock(f) && (
+            <FlightActions f={f} director={director} />
+            {director && canDock(f) && (
               <B a="dock" class="soft wide" i={Target}>
                 Dock at Meridian
               </B>

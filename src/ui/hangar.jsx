@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { flightModes } from '../coach.js'
 import {
   Wrench,
   ClipboardList,
@@ -157,11 +158,15 @@ export function Pad({ s }) {
         <B a="details" i={s.details ? ChevronUp : ChevronDown} label="Toggle specifications" class="toggle" />
       </div>
       {!s.count && (
-        <B a="flightPlan" class="objective" label="Review orbit target">
+        <B a="flightPlan" class="objective" label="Flight plan">
           <Icon i={Orbit} size={23} />
           <span>
-            <small>{s.auto ? 'Orbit assist' : 'Manual flight'}</small>
-            {b.name} orbit · {dist(orbitTarget(b, s.config))}
+            <small>{flightModes[s.pilot]}</small>
+            {s.pilot === 'manual'
+              ? b.H
+                ? 'Atmosphere · ' + dist(b.H)
+                : 'Gravity · ' + num(b.gravity, 2) + ' m/s²'
+              : b.name + ' orbit · ' + dist(orbitTarget(b, s.config))}
           </span>
         </B>
       )}
@@ -364,13 +369,7 @@ export function Assembly({ s }) {
           </B>
         </div>
       )}
-      <div class="buildHint">
-        {s.dragPart
-          ? 'Drop ' + s.dragPart.name + ' on the highlighted mount'
-          : s.category === 'utility'
-            ? 'Drag equipment onto the tank skin'
-            : 'Drag parts to fit · Drag empty space to orbit'}
-      </div>
+      {s.dragPart && <div class="buildHint">{s.dragPart.name}</div>}
       <div class="buildBottom">
         <div class="group">
           <B a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />

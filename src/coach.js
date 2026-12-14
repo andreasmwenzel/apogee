@@ -1,5 +1,7 @@
 import { G0, clamp, measure, orbitTarget, rad, stats, wrap } from './sim.js'
 
+export const flightModes = { manual: 'Manual', coach: 'Coached', assist: 'Orbit assist' }
+
 const km = (m) => (m / 1000).toFixed(1) + ' km'
 const outbound = (f) => f?.origin === 2 && f.b.id === 2 && !f.achieved && !f.capsule
 

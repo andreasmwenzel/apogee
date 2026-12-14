@@ -1251,3 +1251,32 @@ dialog[data-kind='program'] .wide {
     font-size: 9px;
   }
 }
+.guidance .motion {
+  display: grid;
+  gap: 5px;
+  margin-top: 11px;
+  font-size: 12px;
+  color: #b3c8df;
+}
+.motion span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.motion b {
+  font: 11px var(--mono);
+  color: #edf6ff;
+}
+.guidance [data-do='director'] svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 600px), (max-height: 600px) {
+  .guidance .motion {
+    margin-top: 5px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .motion b {
+    font-size: 10px;
+  }
+}

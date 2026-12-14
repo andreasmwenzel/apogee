@@ -198,14 +198,14 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         Object.assign(f, {
           landed: false,
           gear: false,
-          auto: true,
+          auto: value !== false,
           throttle: 1,
           phase: 'Ascent',
           yaw: 0,
           bank: 0,
         })
         state.pause = false
-        state.warp = 10
+        state.warp = f.auto ? 10 : 1
         emit('liftoff')
         break
       case 'eva': {

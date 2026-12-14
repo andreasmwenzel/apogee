@@ -98,7 +98,18 @@ try {
   await shot('noon')
   await play('epoch-dawn', 100)
   await shot('morning')
-  await play('conditions', 'launch', ...Array(12).fill(250), 'warp', 'warp', 'warp', ...Array(34).fill(250))
+  await play(
+    'conditions',
+    'flightPlan',
+    'pilot-assist',
+    'acceptPlan',
+    'launch',
+    ...Array(12).fill(250),
+    'warp',
+    'warp',
+    'warp',
+    ...Array(34).fill(250),
+  )
   await shot('orbit')
   const sunlit = await hullBrightness()
   await play('lighting', 100)
