@@ -260,6 +260,20 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if (k === ' ' && s.view === 'pad') return action(s.f?.eva ? 'jump' : s.f ? 'stage' : 'launch')
     if (!s.f) return
     if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
+    // Accept the shifted characters too, since Left Shift also raises throttle.
+    const warp = {
+      '.': 'warpUp',
+      '>': 'warpUp',
+      ',': 'warpDown',
+      '<': 'warpDown',
+      '/': 'warpStop',
+      '?': 'warpStop',
+    }[k]
+    if (warp) {
+      // Firefox opens its quick find bar on slash.
+      e.preventDefault()
+      return action(warp)
+    }
     const a = { p: 'pause', t: 'warp', x: 'cut', z: 'max' }[k]
     if (a) action(a)
   })

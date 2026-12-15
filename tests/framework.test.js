@@ -134,3 +134,37 @@ test('a manual vertical climb has the same motion at 1× and 25×', () => {
   warped.tick()
   assert.ok(Math.abs((measure(f).vr - m.vr) * 60 - expected) < 0.01)
 })
+
+test('time warp steps up and down without wrapping', () => {
+  const s = fly(false)
+  const warp = (value) => {
+    s.dispatch({ type: 'warp', value })
+    return s.state.warp
+  }
+  assert.equal(warp('down'), 1)
+  assert.deepEqual(
+    Array.from({ length: 4 }, () => warp('up')),
+    [5, 10, 25, 25],
+  )
+  assert.equal(warp('down'), 10)
+  assert.equal(warp(1), 1)
+
+  const f = s.state.f
+  f.throttle = 0
+  f.y = f.b.R + f.b.H + 50000
+  f.x = f.z = 0
+  s.state.warp = 2000
+  assert.equal(warp('up'), 5000)
+  assert.equal(warp('up'), 5000)
+  assert.equal(warp('down'), 1000)
+  s.state.warp = 250
+  assert.equal(warp('down'), 100)
+  // Thrust limits the available rates but leaves slowing down possible.
+  s.state.warp = 250
+  f.throttle = 1
+  assert.equal(warp('up'), 250)
+  assert.equal(warp('down'), 25)
+
+  f.docked = true
+  assert.equal(s.dispatch({ type: 'warp', value: 'up' }), false)
+})

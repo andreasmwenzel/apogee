@@ -111,6 +111,8 @@ export function flightAction(a, { s, send, notify, render, focus, editNode, expe
     return
   }
   if (['abort', 'pause', 'warp', 'stage', 'jump', 'wheels'].includes(a)) send(a)
+  if (a === 'warpUp' || a === 'warpDown') send('warp', a === 'warpUp' ? 'up' : 'down')
+  if (a === 'warpStop') send('warp', 1)
   if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)
   if (a === 'auto') send('pilot', !f.auto)
   if (a.startsWith('hold-')) send('hold', a.slice(5))
