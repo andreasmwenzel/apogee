@@ -120,3 +120,12 @@ test('crossing the heading seam takes the short turn and a blocked explorer stop
   assert.ok(stopped.stride < 1e-8)
   assert.equal(advance(2).phase, stopped.phase)
 })
+
+test('the Terran keeps the moving joints and visor within a 40 mesh budget', () => {
+  const rig = astronaut('terran')
+  let meshes = 0
+  rig.root.traverse((node) => {
+    if (node.isMesh) meshes++
+  })
+  assert.ok(meshes <= 40)
+})

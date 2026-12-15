@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { legs } from './eva-motion.js'
 import { crewMember } from '../crew.js'
 
@@ -14,7 +15,8 @@ const { sin, cos, PI } = Math
 function model() {
   const paints = new Map()
   const sphere = new T.SphereGeometry(1, 32, 24)
-  const detail = new T.SphereGeometry(1, 16, 12)
+  const joint = new T.SphereGeometry(1, 22, 16)
+  const detail = new T.SphereGeometry(1, 14, 10)
   function add(parent, obj, x, y, z) {
     obj.position.set(x, y, z)
     parent.add(obj)
@@ -32,7 +34,8 @@ function model() {
     return add(parent, mesh, x, y, z)
   }
   function oval(parent, color, x, y, z, w, h, d) {
-    const mesh = part(parent, Math.max(w, h, d) < 0.11 ? detail : sphere, color, x, y, z)
+    const size = Math.max(w, h, d)
+    const mesh = part(parent, size < 0.11 ? detail : size < 0.24 ? joint : sphere, color, x, y, z)
     mesh.scale.set(w, h, d)
     return mesh
   }
@@ -45,16 +48,48 @@ function model() {
     return part(parent, new T.TubeGeometry(path, 20, r, 8), color, 0, 0, 0)
   }
   const light = (color) => new T.MeshBasicMaterial({ color })
-  return { part, group, oval, box, band, arc, light }
+  // Each joint moves independently. Bake only the solid paint on that
+  // joint, keeping the visor, lights, eyes and jet effects separate.
+  function finish(root) {
+    const paint = new T.MeshPhongMaterial({ vertexColors: true, shininess: 26, specular: 0x232837 })
+    const groups = []
+    root.traverse((node) => {
+      if (node.isGroup) groups.push(node)
+    })
+    for (const parent of groups) {
+      const pieces = parent.children.filter(
+        (mesh) => mesh.isMesh && mesh.material.isMeshPhongMaterial && !mesh.material.emissive.getHex(),
+      )
+      if (pieces.length < 2) continue
+      const shapes = pieces.map((mesh) => {
+        mesh.updateMatrix()
+        const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix)
+        const n = geo.attributes.position.count
+        if (!geo.index) geo.setIndex(Array.from({ length: n }, (_, i) => i))
+        const rgb = new Float32Array(n * 3)
+        for (let i = 0; i < rgb.length; i += 3) mesh.material.color.toArray(rgb, i)
+        geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+        mesh.removeFromParent()
+        return geo
+      })
+      part(parent, mergeGeometries(shapes), paint, 0, 0, 0)
+    }
+  }
+  return { part, group, oval, box, band, arc, light, finish }
 }
 
-// Reflect a stylised horizon in the gold faceplate. Both shells use the
-// view-space surface normal so the highlights move as the player orbits.
+// Anchor the reflected horizon and the sun to the world as the camera orbits.
+// A second scene render for the curved visor would be expensive on laptops.
 function lens(clear) {
   return new T.ShaderMaterial({
     transparent: clear,
     depthWrite: !clear,
-    uniforms: { clearShell: { value: clear } },
+    uniforms: {
+      clearShell: { value: clear },
+      sun: { value: new T.Vector3(-0.6, 0.7, 0.3).normalize() },
+      daylight: { value: 1 },
+      atmosphere: { value: 1 },
+    },
     vertexShader: `
       varying vec3 n, eye;
       void main(){
@@ -66,16 +101,21 @@ function lens(clear) {
     fragmentShader: `
       varying vec3 n, eye;
       uniform bool clearShell;
+      uniform vec3 sun;
+      uniform float daylight, atmosphere;
       void main(){
         vec3 N = normalize(n), V = normalize(eye);
-        vec3 R = reflect(-V,N);
+        vec3 R = transpose(mat3(viewMatrix)) * reflect(-V,N);
         float edge = pow(1.-clamp(dot(N,V),0.,1.), 3.);
-        float y = R.y + .09 + .045*sin(R.x*9.) + .013*sin(41.*R.x);
+        float y = R.y + .055 + .045*sin(R.x*9.+R.z*4.) + .013*sin(41.*R.x+R.z*16.);
         vec3 sky = mix(vec3(1.,.60,.12),vec3(.38,.088,.012),smoothstep(.05,1.,y));
         vec3 ground = mix(vec3(.022,.009,.016),vec3(.86,.25,.02),smoothstep(0.,1.,-y));
+        sky = mix(vec3(.012,.017,.046),sky,atmosphere*daylight);
+        ground *= .23 + .77*daylight;
         vec3 c = mix(ground,sky,smoothstep(-.02,.03,y)) + edge * vec3(.9,.78,.55);
-        float shine = smoothstep(.925,.982,dot(R,normalize(vec3(-.62,.76,.25))));
-        shine += .7*smoothstep(.98,.998,dot(R,normalize(vec3(.74,.51,-.4))));
+        float facing = max(0.,dot(R,sun));
+        float shine = daylight*(.45*pow(facing,22.) + 2.2*smoothstep(.985,.999,facing));
+        shine += .42*smoothstep(.987,.999,dot(R,normalize(vec3(.74,.51,-.4))));
         if(clearShell) c = vec3(.38,.87,1.);
         gl_FragColor = vec4(c + shine,clearShell ? .06 + edge*.85 + shine*.75 : 1.);
         #include <colorspace_fragment>
@@ -88,7 +128,18 @@ function helmet(m, head, accent) {
   oval(head, pearl, 0, 0.01, -0.032, 0.359, 0.354, 0.332)
   oval(head, graphite, 0, 0, 0.055, 0.361, 0.314, 0.283)
   oval(head, ink, 0, 0, 0.092, 0.358, 0.3, 0.28)
-  oval(head, lens(false), 0, 0, 0.147, 0.337, 0.267, 0.271)
+  const visor = lens(false)
+  oval(head, visor, 0, 0, 0.147, 0.337, 0.267, 0.271)
+  // A painted centre stripe follows the crown and wraps around the back.
+  for (const [width, color, offset] of [
+    [0.112, graphite, 0.003],
+    [0.071, accent, 0.005],
+  ]) {
+    const stripe = new T.SphereGeometry(1, 40, 4, 0, 2 * PI, PI / 2 - width, 2 * width)
+    stripe.rotateZ(PI / 2)
+    stripe.scale(0.359 + offset, 0.354 + offset, 0.332 + offset)
+    m.part(head, stripe, color, 0, 0.01, -0.032)
+  }
   for (const s of sides) {
     const hub = group(head, s * 0.346, -0.018, -0.031)
     hub.rotation.z = (-s * PI) / 2
@@ -101,6 +152,7 @@ function helmet(m, head, accent) {
   }
   box(head, graphite, 0, -0.035, -0.35, 0.26, 0.101, 0.04)
   for (const x of [-0.075, 0, 0.075]) box(head, accent, x, -0.035, -0.374, 0.044, 0.033, 0.012)
+  return visor.uniforms
 }
 
 function alien(m, head, body, { id, skin, accent }, motion) {
@@ -482,13 +534,14 @@ export function astronaut(id) {
   const motion = []
   const floating = member.id === 'luma'
   torso(m, body, member, motion)
-  if (member.id === 'terran') helmet(m, head, member.accent)
-  else alien(m, head, body, member, motion)
+  const visor = member.id === 'terran' ? helmet(m, head, member.accent) : null
+  if (!visor) alien(m, head, body, member, motion)
   for (const s of sides) {
     arm(m, body, member, s, false, motion)
     if (member.id === 'helion') arm(m, body, member, s, true, motion)
     if (!floating) leg(m, pelvis, member, s, motion)
   }
+  m.finish(root)
   function walk(p, ground) {
     const { heading, t, rise, turn, drive, lean, bank, look, breath, air, ascent, reach, impact } = p
     const stance = floating ? { bob: p.hover } : legs(p, ground)
@@ -503,5 +556,11 @@ export function astronaut(id) {
     const pose = { ...p, ...stance }
     for (const move of motion) move(pose)
   }
-  return { id: member.id, root, walk }
+  function illuminate(direction, daylight, atmosphere) {
+    if (!visor) return
+    visor.sun.value.copy(direction).normalize()
+    visor.daylight.value = daylight
+    visor.atmosphere.value = atmosphere ? 1 : 0
+  }
+  return { id: member.id, root, walk, illuminate }
 }

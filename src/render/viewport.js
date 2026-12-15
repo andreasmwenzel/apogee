@@ -520,6 +520,7 @@ export function viewport(canvas, images) {
     const primaryLight = sunlight(s.bodies, primary, t, null, points)
     const ray = localVector(light, m)
     const day = T.MathUtils.smoothstep(ray.y, -0.16, 0.24)
+    crew?.illuminate(ray, day * light.visibility, primary.id === 2)
     // Exposure adapts between inner and outer planets. Direct illumination
     // still falls to zero in umbra. Hangar lights are confined to assembly.
     const exposure = clamp((s.bodies[2].D / light.distance) ** 0.34, 0.52, 1.35)
