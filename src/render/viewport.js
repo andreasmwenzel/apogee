@@ -13,7 +13,8 @@ import { outpost } from '../descent/art.js'
 import { approach as descent } from '../descent/flight.js'
 import { fixedPosition } from '../flight/rotation.js'
 import { fieldTarget } from '../world/survey.js'
-import { surveyMarker, astronaut, parachute, landscapePatch } from './hardware.js'
+import { astronaut } from './astronaut.js'
+import { surveyMarker, parachute, landscapePatch } from './hardware.js'
 import { hasTerrain, terrainAt, elevation as groundLevel } from '../world/surface.js'
 import { systemScene } from '../map/map-scene.js'
 import { terraSites } from '../world/terra.js'
@@ -84,8 +85,8 @@ export function viewport(canvas, images) {
     camera = new T.PerspectiveCamera(32, 1, 0.12, 120000)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  const crew = astronaut(),
-    canopy = parachute()
+  let crew
+  const canopy = parachute()
   let depot, base, baseId
   const wake = new T.Mesh(
     new T.ConeGeometry(1.35, 5, 48, 1, true),
@@ -98,7 +99,7 @@ export function viewport(canvas, images) {
     }),
   )
   const beacon = surveyMarker()
-  scene.add(crew.root, canopy, wake, beacon.root)
+  scene.add(canopy, wake, beacon.root)
   let patch, patchBody
   let bay, loose
   const platform = turntable()
@@ -204,6 +205,17 @@ export function viewport(canvas, images) {
       discard(valley.root)
       valley = null
     }
+    if (crew && (!f?.eva || crew.id !== s.explorer)) {
+      discard(crew.root)
+      crew = null
+    }
+    // Keep the full figure between the radar and walk controls in portrait.
+    const evaZoom = w < h && !s.clean ? Math.min(cam.zoom, 0.96, (2.35 * w) / h) : cam.zoom
+    if (f?.eva) {
+      crew ??= astronaut(s.explorer)
+      if (crew.root.parent !== scene) scene.add(crew.root)
+      if (!onTerra) crew.walk(f.walk, f.t, Math.min(1, (cam.ease ?? 1) * 1.6))
+    }
     const fixed = f ? fixedPosition(f) : null
     const surfaceAngle = f ? Math.atan2(fixed.x, fixed.y) : 0
     const latitude = f ? Math.asin(clamp(fixed.z / m.r, -1, 1)) : 0
@@ -295,7 +307,6 @@ export function viewport(canvas, images) {
       beacon.diamond.rotation.y = f.t
       beacon.diamond.position.y = 1.45 + 0.12 * Math.sin(f.t * 3)
     }
-    crew.root.visible = !!f?.eva
     const aim = new T.Vector3()
     const companion = updateNearby(s, m, ship.height)
     if (companion) {
@@ -305,12 +316,11 @@ export function viewport(canvas, images) {
     port.lift.visible = port.bridge.visible = port.piston.visible = false
     if (onTerra && f.eva) {
       valley.followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight })
-    } else if (crew.root.visible) {
-      const { x, z, pace, heading } = f.walk
+    } else if (crew) {
+      const { x, z } = f.walk
       crew.root.position.set(x, surfaceHeight(x, z), z)
-      crew.walk(pace, heading || 0, Math.min(1, (cam.ease ?? 1) * 1.6))
       const target = crew.root.position.clone().add(new T.Vector3(0, 1.02, 0))
-      camera.position.multiplyScalar(0.42).add(target)
+      camera.position.setLength(clamp(8.6 / evaZoom, 4.1, 42)).add(target)
       aim.copy(target)
     }
     // A camera can be above the landing point but inside an uphill slope.
@@ -522,6 +532,9 @@ export function viewport(canvas, images) {
       // Floodlights at Meridian keep night launches readable.
       fill.intensity = 1.45 + (1 - day) * 1.2
       rim.intensity = 1.55 + (1 - day) * 1.4
+    } else if (crew) {
+      fill.intensity = 1.15
+      rim.intensity = 1.2
     } else if (rocky) fill.intensity = 0.46
     sun.castShadow = !build && light.visibility > 0.01 && (radar < 70 || stars > 0.5)
     const shadowSize = stars > 0.5 ? 12 : 32

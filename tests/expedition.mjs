@@ -103,6 +103,8 @@ try {
     await checkControls()
     await run('eva', 1)
     await checkControls()
+    await run('crewPrev', 1)
+    assert.equal(await p.locator('.crewPicker b').textContent(), 'Luma')
   } else if (process.argv.includes('--navigation')) {
     await run('program', 'saveFlight', 'close', 'dock', 22)
     await shot('station')
@@ -134,6 +136,10 @@ try {
     await shot('terrain')
     await run('resetZoom', 1)
     await run('eva', 1)
+    for (const name of ['Nacre', 'Vesper', 'Helion', 'Luma']) {
+      await run('crewNext', 1)
+      assert.equal(await p.locator('.crewPicker b').textContent(), name)
+    }
     await p.keyboard.down('d')
     await run(4)
     await p.keyboard.up('d')
@@ -141,7 +147,9 @@ try {
     await shot('eva')
     await run('program', 'saveFlight', 'close')
     await p.reload()
-    await run('program', 'loadFlight', 'pause', 'eva', 'relaunch', 'warp', 32)
+    await run('program', 'loadFlight', 'pause')
+    assert.equal(await p.locator('.crewPicker b').textContent(), 'Luma')
+    await run('eva', 'relaunch', 'warp', 32)
     await shot('ascent')
     await run('return', 55)
     await shot('entry')

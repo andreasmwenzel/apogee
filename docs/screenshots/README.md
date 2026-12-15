@@ -1,6 +1,6 @@
 # Apogee in flight
 
-[Vehicle assembly](#vehicle-assembly) · [Career and Terra](#career-and-terra) · [Flight and docking](#flight-and-docking) · [Fleet and multiplayer](#fleet-and-multiplayer) · [Selene and beyond](#selene-and-beyond) · [Expeditions](#expeditions)
+[Vehicle assembly](#vehicle-assembly) · [Career and Terra](#career-and-terra) · [EVA crew](#eva-crew) · [Flight and docking](#flight-and-docking) · [Fleet and multiplayer](#fleet-and-multiplayer) · [Selene and beyond](#selene-and-beyond) · [Expeditions](#expeditions)
 
 Open any screenshot for the full view. Atmospheric entry, Ares and the four expedition scenes come from earlier playtests.
 
@@ -20,6 +20,18 @@ Open any screenshot for the full view. Atmospheric entry, Ares and the four expe
 | [![Vertical test and burn trace](07-test-flight.jpg)](07-test-flight.jpg)<br>Vertical test and burn trace | [![Meridian launchpad](08-launchpad.jpg)](08-launchpad.jpg)<br>Meridian launchpad |
 | [![Career research and science](09-research.jpg)](09-research.jpg)<br>Career research and science | [![Meridian Valley on Terra](10-terra.jpg)](10-terra.jpg)<br>Meridian Valley on Terra |
 | [![Approaching the basalt outcrop](11-sampling.jpg)](11-sampling.jpg)<br>Approaching the basalt outcrop | [![Science from a core sample](12-samples.jpg)](12-samples.jpg)<br>Science from a core sample |
+
+## EVA crew
+
+Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. Drag to orbit the camera, scroll to zoom and press **H** to hide the instruments.
+
+| Meridian Valley, Terra | Selene highlands |
+|---|---|
+| [![Terran on Terra](terra-terran.jpg)](terra-terran.jpg)<br>Terran | [![Terran on Selene](selene-terran.jpg)](selene-terran.jpg)<br>Gold visor and pressure suit |
+| [![Nacre on Terra](terra-nacre.jpg)](terra-nacre.jpg)<br>Nacre | [![Nacre on Selene](selene-nacre.jpg)](selene-nacre.jpg)<br>Coral gills inside a clear helmet |
+| [![Vesper on Terra](terra-vesper.jpg)](terra-vesper.jpg)<br>Vesper | [![Vesper on Selene](selene-vesper.jpg)](selene-vesper.jpg)<br>Twitching ears and a curling tail |
+| [![Helion on Terra](terra-helion.jpg)](terra-helion.jpg)<br>Helion | [![Helion on Selene](selene-helion.jpg)](selene-helion.jpg)<br>Four arms and a crown of solar spines |
+| [![Luma on Terra](terra-luma.jpg)](terra-luma.jpg)<br>Luma | [![Luma on Selene](selene-luma.jpg)](selene-luma.jpg)<br>Floating bell and luminous tendrils |
 
 ## Flight and docking
 

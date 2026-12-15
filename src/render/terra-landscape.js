@@ -298,7 +298,7 @@ export function terraLandscape(sites, pad) {
   const sight = new T.Raycaster()
   function followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight }) {
     const ride = f.fieldTrip && egress(f, ship.layout, reduced.matches)
-    const { x, z, pace, heading } = f.walk
+    const { x, z } = f.walk
     const progress = ride ? ride.follow : 1
     const lift = ride?.height || 0
     const ground = (x, z) => {
@@ -308,8 +308,8 @@ export function terraLandscape(sites, pad) {
     crew.root.position.set(ride ? ride.x : x, ground(x, z) + lift, z)
     const crossing = ride && ride.step < 1
     crew.walk(
-      crossing ? ride.step * tau : pace,
-      crossing ? Math.PI / 2 : heading || 0,
+      crossing ? { pace: ride.step * tau, heading: Math.PI / 2 } : f.walk,
+      f.t,
       Math.min(1, cam.ease * 1.6),
     )
     if (lift) {

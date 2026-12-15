@@ -1,3 +1,4 @@
+import { crewMember } from '../crew.js'
 import { terraSites } from '../world/terra.js'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.js'
 // Shared orthographic projection for launch and EVA on Canvas.
@@ -70,15 +71,15 @@ function drawApron(g, x, y, unit) {
   g.restore()
 }
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
-export function drawField(g, f, w, h, pad) {
+export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
   const terra = f.b.id === 2
   const ride = pad?.ride
   const follow = pad?.launch ? 0 : (ride?.follow ?? 1)
   const unit = terra
     ? pad.unit * (1 - follow) + Math.min(35, w / 15, h / 20) * follow
-    : Math.min(w / 25, h / 19)
+    : f.eva ? Math.min(w / 6, h / 5, Math.min(w / 13, h / 14) * Math.max(0.56, zoom)) : Math.min(w / 25, h / 19)
   const port = pad?.launch ? { x: 0, z: 0 } : terra && portOffset(f)
-  const walk = terra && f.eva ? f.walk : { x: 0, z: 0 }
+  const walk = f.eva ? f.walk : { x: 0, z: 0 }
   const depth = terra ? 0.21 : 0.31
   const cx = w / 2 - walk.x * unit * follow,
     cy = (pad?.y ?? 0) * (1 - follow) + (h * 0.67 + ((ride?.height || 0) - walk.z * depth) * unit) * follow
@@ -108,22 +109,98 @@ export function drawField(g, f, w, h, pad) {
     white = '#f3f5fa',
     orange = '#f79239'
   function crew() {
+    const { id, suit, accent, skin } = crewMember(explorer)
     const step = Math.sin(f.walk.pace) * 0.15
-    ellipse(-0.21, 0, 0.64, 0.16, '#11162480')
-    for (const side of [-1, 1]) {
-      line(side * 0.15, -0.68, side * (0.14 + step), -0.08, 0.23, white)
-      line(side * (0.14 + step), -0.11, side * (0.14 + step), -0.06, 0.25, ink)
-      line(side * 0.32, -1.1, side * (0.39 - step * 0.5), -0.6, 0.17, white)
-      line(side * 0.32, -1.07, side * 0.33, -1, 0.18, orange)
+    ellipse(-0.12, 0, 0.57, 0.125, '#11162480')
+    if (id === 'luma') {
+      g.translate(0, -0.08 - 0.066 * Math.sin(f.t * 3))
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 0.116 + 0.065 * Math.sin(f.t * 3 + i)
+        line(i * 0.086, -0.73, x, -0.21, 0.068, skin)
+        ellipse(x, -0.21, 0.046, 0.066, accent)
+      }
     }
-    g.fillStyle = white
-    g.fillRect(-0.265, -1.28, 0.53, 0.71)
+    if (id === 'vesper') {
+      g.beginPath()
+      g.moveTo(0.12, -0.69)
+      g.bezierCurveTo(0.68, -0.18, 0.84, -0.37, 0.74, -0.81)
+      g.strokeStyle = skin
+      g.lineWidth = 0.15
+      g.stroke()
+      ellipse(0.74, -0.82, 0.09, 0.13, '#eadbff')
+    }
+    for (const side of [-1, 1]) {
+      const foot = side * (0.154 + step * 0.56)
+      if (id !== 'luma') {
+        line(side * 0.15, -0.71, foot, -0.12, 0.237, suit)
+        ellipse(foot, -0.105, 0.14, 0.096, ink)
+        ellipse(side * 0.15, -0.52, 0.129, 0.049, accent)
+        ellipse((side * 0.15 + foot) / 2, -0.392, 0.1, 0.08, '#46577a')
+      }
+      if (id === 'helion') {
+        line(side * 0.31, -1.17, side * 0.81, -0.93, 0.204, suit)
+        ellipse(side * 0.81, -0.93, 0.112, 0.119, ink)
+      }
+      const hand = side * (0.427 - step * 0.45)
+      line(side * 0.32, -1.112, hand, -0.642, 0.193, suit)
+      ellipse(side * 0.32, -1.138, 0.126, 0.135, suit)
+      ellipse(side * 0.334, -1.058, 0.127, 0.048, accent)
+      ellipse(hand, -0.626, 0.105, 0.114, ink)
+    }
+    ellipse(0, -0.961, 0.291, 0.388, suit)
+    line(-0.193, -0.766, 0.193, -0.766, 0.085, ink)
+    line(-0.2, -1.263, 0.2, -1.263, 0.072, accent)
     g.fillStyle = ink
-    g.fillRect(-0.18, -1.07, 0.36, 0.22)
-    ellipse(0, -1.52, 0.38, 0.39, white)
-    ellipse(0, -1.49, 0.34, 0.245, '#71351e')
-    ellipse(0, -1.55, 0.32, 0.17, '#df8a31')
-    ellipse(-0.08, -1.63, 0.16, 0.04, '#fff2bb')
+    g.fillRect(-0.177, -1.18, 0.354, 0.228)
+    line(-0.092, -1.106, 0.09, -1.106, 0.046, '#95fbff')
+    for (const x of [-0.082, 0, 0.082]) ellipse(x, -1.014, 0.026, 0.018, accent)
+    g.translate(0, -1.598)
+    if (id === 'terran') {
+      ellipse(0, 0, 0.407, 0.367, white)
+      ellipse(0, 0, 0.383, 0.306, ink)
+      ellipse(0, 0, 0.337, 0.252, '#7b3315')
+      ellipse(0, -0.064, 0.326, 0.18, '#ffad38')
+      ellipse(-0.122, -0.16, 0.084, 0.032, '#fff8cf')
+      return
+    }
+    if (id === 'nacre') {
+      ellipse(0, 0, 0.441, 0.429, '#c5f8ff57')
+      g.lineWidth = 0.022
+      g.strokeStyle = '#c5f8ff'
+      g.stroke()
+      for (const side of [-1, 1])
+        for (const y of [-1, 0, 1])
+          line(side * 0.216, 0, side * (0.372 - Math.abs(y) * 0.062), y * 0.173, 0.083, '#ff808e')
+    }
+    if (id === 'vesper')
+      for (const side of [-1, 1]) {
+        g.fillStyle = skin
+        g.beginPath()
+        g.moveTo(side * 0.05, -0.168)
+        g.lineTo(side * 0.36, -0.481)
+        g.lineTo(side * 0.32, 0)
+        g.fill()
+      }
+    if (id === 'helion')
+      for (let i = -6; i <= 6; i++) {
+        const a = (i * Math.PI) / 10
+        line(0, 0, 0.428 * Math.sin(a), -0.428 * Math.cos(a), 0.133, i % 2 ? accent : '#ffbf39')
+      }
+    ellipse(0, 0, 0.331, 0.305, skin)
+    if (id === 'luma') {
+      ellipse(0, -0.188, 0.46, 0.235, '#444fff')
+      ellipse(0, -0.079, 0.455, 0.05, accent)
+      for (const x of [-0.26, 0, 0.26]) ellipse(x, -0.24, 0.04, 0.042, accent)
+    }
+    const r = id === 'helion' ? 0.181 : 0.081
+    for (const x of id === 'helion' ? [0] : [-0.135, 0.135]) {
+      const y = id === 'luma' ? 0.067 : 0
+      ellipse(x, y, r * 1.09, r * 1.16, id === 'vesper' ? accent : '#83ffff')
+      ellipse(x, y, r * 0.86, r * 0.92, ink)
+      ellipse(x - r * 0.29, y - r * 0.36, r * 0.24, r * 0.24, white)
+    }
+    if (id === 'vesper') ellipse(0, 0.092, 0.04, 0.029, ink)
+    if (id === 'nacre') ellipse(-0.146, -0.332, 0.073, 0.028, white)
   }
   function lander() {
     ellipse(-1, 0, 3, 0.4, '#0b172970')

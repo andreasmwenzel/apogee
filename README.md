@@ -14,6 +14,8 @@ Build one central stack with a command module at the nose. Consecutive tanks sha
 
 Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to the pad. **Board rocket** returns to launch controls within five metres. Farther out, **Spaceport** ends the survey. With a probe or unfinished vehicle, **Explore Terra** starts you on foot at the pad. After a capsule touchdown, **Explore Terra** starts at the landing site. Walk with WASD, the arrows or the touch controls. The local map shows your position in white, the starting point in amber and five survey sites in green. Use **E** or the site tool within four metres. Discoveries persist across career trips. Return within five metres to board a capsule.
 
+**EVA crew** · Use the arrows beside the crew name during a field visit or spacewalk to switch between [five explorers](docs/screenshots/README.md#eva-crew). Your pilot remembers the choice across flights. Helmets are part of each species’ design. All five can explore, collect samples and board under the same conditions. Press **H** to hide the instruments for a photo.
+
 For unrestricted building, select **Sandbox** in Mission control. Each mode retains its own vehicle. Existing designs from before the career update are in Sandbox.
 
 ## Fly a fleet

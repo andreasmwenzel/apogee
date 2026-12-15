@@ -93,3 +93,17 @@ test('scale and rotation restart only idle worlds, while an in-flight pilot can 
   assert.equal(s.rotation, false)
   assert.deepEqual(calls, ['reset', 'surface', 'reset', 'surface', ['pilot', true]])
 })
+
+test('EVA crew wraps both ways and persists separately from the active flight', () => {
+  const storage = memory({ explorer: 'unknown' })
+  const { state: s, save } = loadProfile(storage)
+  assert.equal(s.explorer, 'terran')
+  s.f = { eva: true, walk: { x: 4, z: 1 }, samples: [6] }
+  const flight = structuredClone(s.f)
+  const host = { s, save, render() {} }
+  changeSetting('crewPrev', host)
+  assert.equal(loadProfile(storage).state.explorer, 'luma')
+  changeSetting('crewNext', host)
+  assert.equal(loadProfile(storage).state.explorer, 'terran')
+  assert.deepEqual(s.f, flight)
+})

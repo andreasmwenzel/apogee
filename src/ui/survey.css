@@ -68,14 +68,81 @@
   }
 }
 @media (max-height: 545px) {
-  .cockpit:has(.walkPad) .surfaceLog {
-    display: none;
-  }
   .surveyScreen {
     width: 106px;
     top: 60px;
   }
   .walkPad {
     bottom: var(--edge);
+  }
+}
+.crewPicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  border-top: var(--line);
+  padding-top: 11px;
+}
+.crewPicker button {
+  background: #9acfff14;
+  border: var(--line);
+  width: 36px;
+  height: 38px;
+  padding: 0;
+}
+.crewPicker b,
+.crewPicker small {
+  display: block;
+}
+.crewPicker b {
+  font-size: 15px;
+}
+.crewPicker small {
+  font-size: 11px;
+  color: #8af2cf;
+}
+@media (max-width: 759px) {
+  .surfaceLog:has(.crewPicker) .status {
+    display: none;
+  }
+  .surfaceLog:has(.crewPicker) h2 {
+    margin: 0 0 3px;
+  }
+  .surfaceLog:has(.crewPicker) .wide {
+    margin-top: 6px;
+  }
+  .crewPicker {
+    padding-top: 6px;
+  }
+  .surfaceLog:has(.crewPicker) p {
+    margin: 0 0 6px;
+    font-size: 12px;
+  }
+  .crewPicker button {
+    width: 32px;
+  }
+}
+@media (max-height: 646px), (max-width: 759px) {
+  .cockpit .surfaceLog:has(.crewPicker) .summaryLine + .summaryLine {
+    display: none;
+  }
+}
+@media (max-height: 735px) and (max-width: 759px) {
+  .surfaceLog:has(.crewPicker) :is(h2, p) {
+    display: none;
+  }
+}
+@media (max-height: 545px) {
+  .cockpit:has(.walkPad) .surfaceLog {
+    padding: 6px;
+    width: 178px;
+  }
+  .surfaceLog:has(.crewPicker) > :not(.crewPicker) {
+    display: none;
+  }
+  .crewPicker {
+    padding: 0;
+    border: none;
   }
 }

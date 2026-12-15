@@ -353,11 +353,11 @@ export function draw(s, time) {
       ride: f.fieldTrip ? egress(f, ship, reduced.matches) : null,
       vehicle: (x, y, unit) =>
         fallback({ config: f.config }, x, y - (unit * ship.height) / 2, unit * ship.height),
-    })
+    }, s.explorer, zoom)
   if (f?.landed && b.id !== 2) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
-    drawField(g, f, w, h)
+    drawField(g, f, w, h, null, s.explorer, zoom)
     return
   }
   const lift = (alt * shipH) / 49,

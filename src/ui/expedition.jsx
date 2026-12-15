@@ -1,5 +1,18 @@
 /** @jsxImportSource preact */
-import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Thermometer, Gauge } from 'lucide'
+import { crewMember } from '../crew.js'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Footprints,
+  FlaskConical,
+  Rocket,
+  Flag,
+  ShieldCheck,
+  Globe2,
+  Save,
+  Thermometer,
+  Gauge,
+} from 'lucide'
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
 import { terraSites, closestSite } from '../world/terra.js'
 import { crewed } from '../vehicle/parts.js'
@@ -104,6 +117,19 @@ function WalkPad() {
     </div>
   )
 }
+function CrewPicker({ id }) {
+  const member = crewMember(id)
+  return (
+    <div class="crewPicker" role="group" aria-label="EVA crew">
+      <B a="crewPrev" i={ChevronLeft} label="Previous EVA crew member" />
+      <span aria-live="polite">
+        <b>{member.name}</b>
+        <small>{member.helmet ?? 'No helmet'}</small>
+      </span>
+      <B a="crewNext" i={ChevronRight} label="Next EVA crew member" />
+    </div>
+  )
+}
 export function Surface({ s }) {
   const f = s.f,
     terra = f.b.id === 2,
@@ -157,6 +183,7 @@ export function Surface({ s }) {
           <small>Samples</small>
           <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
         </div>
+        {f.eva && <CrewPicker id={s.explorer} />}
         <B a="program" class="soft wide" i={Save}>
           Mission control
         </B>

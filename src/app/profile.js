@@ -1,4 +1,5 @@
 import { restoreLoose } from '../vehicle/loose.js'
+import { crewMember } from '../crew.js'
 import { laboratory } from '../progress/career.js'
 import { flightModes } from '../flight/coach.js'
 import { epochs } from '../world/ephemeris.js'
@@ -73,6 +74,7 @@ export function loadProfile(storage, params = new URLSearchParams()) {
     zoom: 1,
     // Older saves wrote the default autopilot flag even if the pilot never chose it.
     pilot: Object.hasOwn(flightModes, saved.pilot) ? saved.pilot : 'manual',
+    explorer: crewMember(saved.explorer).id,
     sound: saved.sound ?? true,
     best: saved.best || 0,
     orbits: saved.orbits || [],
@@ -103,6 +105,7 @@ export function loadProfile(storage, params = new URLSearchParams()) {
           rotation,
           blueprints: s.blueprints,
           offset,
+          explorer: s.explorer,
           sound,
           site,
           best,

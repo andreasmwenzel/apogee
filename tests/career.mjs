@@ -44,6 +44,9 @@ try {
   // Native hit testing on touch-size layouts catches overlays intercepting taps.
   await page.locator('[data-do=fieldTrip]').click({ timeout: 3000, force: true })
   await run(1)
+  await page.locator('[data-do=crewNext]').click({ timeout: 3000, force: true })
+  await run(1)
+  assert.equal(await page.locator('.crewPicker b').textContent(), 'Nacre')
   await page.keyboard.down('d')
   await run(15)
   await page.keyboard.up('d')
