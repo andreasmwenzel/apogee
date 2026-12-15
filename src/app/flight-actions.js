@@ -24,9 +24,7 @@ export function flightAction(a, { s, send, notify, render, focus, editNode, expe
     return render()
   }
   if (['removeNode', 'appendNode', 'execute', 'disarm', 'circularize'].includes(a)) send(a)
-  if (
-    ['gear', 'entry', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'].includes(a)
-  ) {
+  if (['gear', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'].includes(a)) {
     if (!send(a, a === 'relaunch' ? s.pilot === 'assist' : undefined))
       return notify('Check fuel and flight conditions.')
   }
@@ -110,7 +108,8 @@ export function flightAction(a, { s, send, notify, render, focus, editNode, expe
     )
     return
   }
-  if (['abort', 'pause', 'warp', 'stage', 'jump', 'wheels'].includes(a)) send(a)
+  if (a === 'stage' && f.stageLocked) return notify('Manual staging locked')
+  if (['abort', 'pause', 'warp', 'stage', 'stageLock', 'jump', 'wheels'].includes(a)) send(a)
   if (a === 'warpUp' || a === 'warpDown') send('warp', a === 'warpUp' ? 'up' : 'down')
   if (a === 'warpStop') send('warp', 1)
   if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)

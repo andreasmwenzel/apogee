@@ -1,4 +1,4 @@
-import { assemble } from './vehicle.mjs'
+import { assemble, returnFlight } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -50,6 +50,17 @@ try {
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
+  if (!process.argv.includes('--navigation'))
+    await p.evaluate(() =>
+      run(
+        'build',
+        'category-chute',
+        'fit-chute-parachute',
+        'category-separator',
+        'fit-separator-inline-separator',
+        'pad',
+      ),
+    )
   const run = async (...args) => console.log(...args, await p.evaluate((args) => run(...args), args))
   const shot = async (name) => p.screenshot({ path: '/tmp/mission-' + name + '.jpg', quality: 90 })
 
@@ -147,7 +158,9 @@ try {
     await run(4)
     await p.keyboard.up('d')
     assert.equal(await p.locator('[data-do=sample]').count(), 0)
-    await run(16, 'sample', 1)
+    // Jump duration depends on the slope at the landing site.
+    for (let i = 0; i < 32 && !(await p.locator('[data-do=sample]').count()); i++) await run(1)
+    await run('sample', 1)
     await shot('eva')
     await run('program', 'saveFlight', 'close')
     await p.reload()
@@ -155,15 +168,16 @@ try {
     assert.equal(await p.locator('.crewPicker b').textContent(), 'Luma')
     assert.equal(await p.locator('[data-do=eva]').count(), 0)
     await p.keyboard.down('a')
-    for (let i = 0; i < 24 && !(await p.locator('[data-do=eva]').count()); i++) await run(1)
+    for (let i = 0; i < 40 && !(await p.locator('[data-do=eva]').count()); i++) await run(1)
     await p.keyboard.up('a')
     await run('eva', 'relaunch', 'warp', 32)
     await shot('ascent')
-    await run('return', 55)
+    await run('return', 1)
+    await returnFlight(p)
     await shot('entry')
-    await run(65)
+    await run(3)
     await shot('chute')
-    await run('warp', 84)
+    await run(84)
     await shot('home')
     await run('program')
     await shot('program')

@@ -36,14 +36,14 @@ export function legs(body, offset = () => 0) {
     piece(body, new T.CylinderGeometry(0.2, 0.33, 0.1, 16), 0x344154, ...foot)
   }
 }
-export function parachute() {
+export function parachute(color) {
   const g = new T.Group()
   for (let i = 0; i < 20; i++) {
     const a = (i * Math.PI) / 10
     const panel = piece(
       g,
       new T.SphereGeometry(6, 6, 16, a, Math.PI / 10, 0.07, Math.PI * 0.43),
-      i % 4 < 2 ? 0xff581c : 0xfff3dd,
+      i % 4 < 2 ? color : 0xfff3dd,
       0,
       9,
       0,

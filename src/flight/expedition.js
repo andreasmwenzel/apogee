@@ -1,4 +1,3 @@
-import { relative } from './rotation.js'
 import { terrainAt } from '../world/surface.js'
 // The same patched-conic propagator is used during guidance and manual flight.
 // All velocities are in the current primary's inertial frame.
@@ -10,12 +9,7 @@ function manualFlight(f) {
   )
 }
 export function canDeployGear(f) {
-  return manualFlight(f) && ![0, 2, 4].includes(f.b.id)
-}
-export function canRecover(f) {
-  if (!manualFlight(f) || f.b.id !== 2 || (f.throttle && stats(f.stages).thrust > 0)) return false
-  const m = measure(f)
-  return m.pe < f.b.H && m.vr < 0 && m.alt > 600
+  return manualFlight(f) && !f.gearBroken && ![0, 4].includes(f.b.id)
 }
 export function canGuide(f) {
   if (!f || f.end || f.auto || f.transfer || f.node || f.throttle || f.guidance) return false
@@ -27,7 +21,7 @@ export function canLand(f) {
   return m.ap < f.b.R && stats(f.stages).thrust > stats(f.stages).mass * m.g * 1.3
 }
 export function canReturn(f) {
-  if (!canGuide(f) || (f.b.parent !== 2 && f.b.id !== 2)) return false
+  if (!canGuide(f) || !stats(f.stages).dv || (f.b.parent !== 2 && f.b.id !== 2)) return false
   const m = measure(f)
   return m.inclination < 0.002 && m.e < 0.12
 }
@@ -58,7 +52,13 @@ function departure(f) {
   const target = home.R + home.H * 0.47
   const exit = moon.rate * moon.D - Math.sqrt((2 * home.mu * target) / (moon.D * (target + moon.D)))
   const v = Math.sqrt(exit ** 2 + 2 * moon.mu * (1 / m.r - 1 / moon.soi))
-  const probe = { ...f, testFlight: undefined, stages: structuredClone(f.stages), guidance: null }
+  const probe = {
+    ...f,
+    testFlight: undefined,
+    chutes: structuredClone(f.chutes),
+    stages: structuredClone(f.stages),
+    guidance: null,
+  }
   if (!setTangent(probe, v)) return null
   while (probe.b === moon && probe.t - f.t < 50000 && !probe.end) step(probe, 1)
   if (probe.b !== home) return null
@@ -68,12 +68,9 @@ function departure(f) {
   return { v, phase }
 }
 export function startGuide(f, action) {
-  if (action === 'entry' && canRecover(f)) {
-    f.throttle = 0
-    f.guidance = 'Homebound'
-  } else if (action === 'land' && canLand(f)) {
+  if (action === 'land' && canLand(f)) {
     f.guidance = 'Braking'
-    f.gear = true
+    f.gear = !f.gearBroken
   } else if (action === 'return' && canReturn(f)) {
     if (f.b.id === 2) {
       const m = measure(f),
@@ -133,18 +130,7 @@ export function guidanceStep(f, dt) {
   }
   const b = f.b
   if (phase === 'Homebound' && measure(f).alt < f.b.H + 8000 && measure(f).vr < 0) {
-    f.guidance = 'Entry'
-    f.capsule = true
-    f.shield = 48
-    f.gear = false
-    f.stages = [{ name: 'Return capsule', dry: f.podMass, fuel: 0, full: 0, force: 0, isp: 1 }]
-    f.hold = 'retrograde'
-    f.event = 'Capsule separated · heat shield forward'
-  }
-  if (f.guidance === 'Entry' && relative(f).v < 160 && measure(f).alt < 4500) {
-    f.guidance = 'Parachute'
-    f.chute = 0.01
-    f.event = 'Reefed parachute deployed'
+    stop(f, 'Entry trajectory set · Stage manually')
   }
   step(f, dt)
   if (f.end || f.landed) {

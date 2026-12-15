@@ -1,5 +1,6 @@
 import { createSession, performanceAt } from '../flight/session.js'
 import { clamp, measure, rad, stats } from '../flight/sim.js'
+import { engines } from '../flight/propulsion.js'
 import { epochs } from '../world/ephemeris.js'
 import { design } from '../vehicle/parts.js'
 
@@ -12,9 +13,8 @@ export const routes = [
 function authority(f) {
   const stages = f.stages
   const mass = stages.reduce((sum, s) => sum + s.dry + s.fuel, 0)
-  const count = stages[0].airStart !== undefined && !stages[0].airStart ? 2 : 1
   let thrust = 0
-  for (const stage of stages.slice(0, count)) if (stage.fuel > 0) thrust += stage.force
+  for (const stage of engines(stages)) thrust += stage.force
   return thrust / mass
 }
 
@@ -66,8 +66,9 @@ export function ascent(config, level, job = {}) {
   function canStage() {
     return (
       !!s.f &&
-      s.f.stages.length > 1 &&
-      (s.f.stages[0].fuel <= 0 || (phase === 'coast' && s.f.stages[0].airStart !== undefined))
+      (!!s.f.stages[0].waiting ||
+        (s.f.stages.length > 1 &&
+          (s.f.stages[0].fuel <= 0 || (phase === 'coast' && s.f.stages[0].airStart !== undefined))))
     )
   }
   function aim(m) {

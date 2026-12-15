@@ -16,9 +16,11 @@ export function rehearse(bodies, site, config, vertical = false) {
   const mark = (name) => result.steps.push({ name, t: f.t, alt: measure(f).alt, dv: stats(f.stages).dv })
   mark(
     f.stages[0].airStart !== undefined
-      ? config.airStart
-        ? 'Ignite boosters'
-        : 'Ignite core and boosters'
+      ? f.stages[0].waiting
+        ? 'Ignite core'
+        : config.airStart
+          ? 'Ignite boosters'
+          : 'Ignite core and boosters'
       : 'Ignite ' + f.stages[0].name,
   )
   if (vertical) {

@@ -1,14 +1,15 @@
+import { install, parts } from '../src/vehicle/parts.js'
 import { epochs } from '../src/world/ephemeris.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newWalk, stepEva, jumpOff, walkSpeed } from '../src/flight/eva.js'
+import { newWalk, stepEva, jumpOff, walkSpeed, jumpSpeed } from '../src/flight/eva.js'
 import { createSession } from '../src/flight/session.js'
 import { stats, measure, system, step, start, defaults } from '../src/flight/sim.js'
 import { range } from '../src/flight/docking.js'
 import { relative, fixedPosition } from '../src/flight/rotation.js'
 import { liftX, portOffset } from '../src/world/spaceport.js'
 import { terraGround } from '../src/world/terra.js'
-import { terrainAt } from '../src/world/surface.js'
+import { terrainAt, localElevation } from '../src/world/surface.js'
 import { loads } from '../src/flight/loads.js'
 function send(s, type, value) {
   assert.ok(s.dispatch({ type, value }), type + ' rejected at ' + s.state.f?.phase)
@@ -19,15 +20,28 @@ function until(s, cond) {
   assert.ok(i < 18000, 'timeout ' + s.state.f?.phase)
   assert.ok(!s.state.f?.end, s.state.f?.end)
 }
-function launch(scale = 1) {
+function launch(scale = 1, config = defaults) {
   const s = createSession({ rotation: true, scale, offset: epochs.dawn })
-  send(s, 'launch', { site: 2, config: defaults })
+  send(s, 'launch', { site: 2, config })
   until(s, (f) => !!f)
   assert.equal(relative(s.state.f).v, 0)
   for (let i = 0; i < 3; i++) send(s, 'warp')
   until(s, (f) => !f.auto)
   assert.ok(s.state.f.orbit)
   return s
+}
+function stageForLanding(s) {
+  until(s, (f) => !f.guidance)
+  assert.ok(!s.state.f.capsule && !s.state.f.chuteDeployed)
+  for (let i = 0; i < 5 && !s.state.f.capsule; i++) send(s, 'stage')
+  assert.ok(s.state.f.capsule)
+  send(s, 'warp', 1)
+  send(s, 'warp')
+  send(s, 'warp')
+  until(s, (f) => measure(f).alt < 2500 && measure(f).vr < 0)
+  assert.ok(!s.state.f.chute)
+  send(s, 'stage')
+  send(s, 'warp')
 }
 const restore = (s) => createSession({ checkpoint: JSON.parse(JSON.stringify(s.snapshot())) })
 test('EVA walking uses a shared pace with at most a 5% slowdown at any gravity', () => {
@@ -111,7 +125,7 @@ test('standing jumps have no air control and use the same push-off on every worl
 })
 
 test('crew returns a lunar sample through atmosphere and parachute recovery', () => {
-  let s = launch()
+  let s = launch(1, install(install(defaults, parts.chute[0]), parts.separator[0]))
   send(s, 'transfer', 6)
   until(s, (f) => !f.transfer)
   const initial = stats(s.state.f.stages).dv
@@ -124,6 +138,16 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   const pos = fixedPosition(f)
   assert.equal(s.dispatch({ type: 'jump' }), false)
   send(s, 'eva')
+  // The landing site changes with the mass of the fitted recovery hardware.
+  const ground = () =>
+    localElevation(
+      f.b,
+      Math.atan2(pos.x, pos.y),
+      Math.atan2(pos.z, Math.hypot(pos.x, pos.y)),
+      f.walk.x,
+      f.walk.z,
+    )
+  const startHeight = ground()
   send(s, 'steer', 1)
   send(s, 'jump')
   for (let i = 0; i < 80; i++) s.tick()
@@ -133,7 +157,8 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   send(s, 'steer', -1)
   const midair = restore(s)
   for (let i = 80; i < 180; i++) s.tick()
-  assert.ok(f.walk.jump.height > 3)
+  const rise = f.walk.jump.height + ground() - startHeight
+  assert.ok(Math.abs(rise - (3 * jumpSpeed - 0.5 * f.b.gravity * 3 ** 2)) < 1e-6)
   until(s, (f) => !f.walk.jump)
   send(midair, 'steer', 0)
   send(midair, 'trim', -1)
@@ -154,6 +179,7 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   send(s, 'relaunch')
   until(s, (f) => !f.auto)
   send(s, 'return')
+  stageForLanding(s)
   until(s, (f) => f.chute)
   assert.ok(f.peakHeat > 600 && f.capsule)
   until(s, (f) => f.landed)
@@ -163,12 +189,13 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   assert.equal(s.state.warp, 1)
 })
 test('Earth-sized Terra parked orbit agrees with circular speed and survives ablative entry', () => {
-  const s = launch('full'),
+  const s = launch('full', install(install(defaults, parts.chute[0]), parts.separator[0])),
     f = s.state.f
   assert.equal(f.b.R, 6371000)
   const m = measure(f)
   assert.ok(m.v > 7700 && m.v < 7900 && Math.abs(m.v - m.circular) < 20)
   send(s, 'return')
+  stageForLanding(s)
   until(s, (f) => f.landed)
   assert.ok(f.shield > 0 && f.shield < 48)
   assert.ok(f.peakG < 10)
@@ -220,21 +247,21 @@ test('all four interplanetary windows to stable orbits, with live gravity change
   }
 })
 
-test('manual descending flight can arm recovery after a deorbit burn', () => {
-  const s = launch()
+test('manual deorbit, pod separation and deployment use the normal staging sequence', () => {
+  const s = launch(1, install(install(defaults, parts.chute[0]), parts.separator[0]))
   assert.equal(s.dispatch({ type: 'entry' }), false)
-  assert.equal(s.dispatch({ type: 'gear' }), false)
+  send(s, 'gear')
+  send(s, 'gear')
   send(s, 'node', { axis: 'prograde', amount: -50 })
   send(s, 'execute')
   until(s, (f) => !f.node)
   until(s, (f) => measure(f).vr < 0 && measure(f).pe < f.b.H)
-  send(s, 'entry')
-  until(s, (f) => f.capsule)
+  stageForLanding(s)
   until(s, (f) => f.chute)
   until(s, (f) => f.landed)
   assert.ok(s.state.f.touchdown.speed < 8)
 })
-test('manual landing requires upright gear and low ground-relative speed', () => {
+test('a gentle sideways landing loses the gear but spares the hull', () => {
   for (const angle of [0, Math.PI / 2]) {
     const s = createSession()
     send(s, 'launch', { site: 6, auto: false, config: defaults })
@@ -246,8 +273,9 @@ test('manual landing requires upright gear and low ground-relative speed', () =>
     send(s, 'throttle', 0)
     send(s, 'gear')
     for (let i = 0; i < 40; i++) s.tick()
-    if (!angle) assert.ok(f.landed)
-    else assert.equal(f.end, 'Landing gear failure')
+    assert.ok(f.landed)
+    if (!angle) assert.ok(f.gear && f.touchdown.suspension.absorbed > 0)
+    else assert.ok(f.gearBroken && !f.gear && !f.touchdown.suspension)
   }
 })
 
@@ -284,10 +312,20 @@ test('a deployed canopy inflates at the same rate under static and rotating air'
   const values = []
   for (const rotation of [false, true]) {
     const f = start(system('full', rotation), 2, defaults, false)
-    Object.assign(f, { throttle: 0, chute: 0.3, shield: 48, capsule: true, vy: -30, y: f.y + 1000 })
+    Object.assign(f, {
+      throttle: 0,
+      chute: 0.3,
+      chuteDeployed: true,
+      chutes: [{ index: 0, copies: 1, deployed: true, open: 0.3 }],
+      shield: 48,
+      capsule: true,
+      vy: -30,
+      y: f.y + 1000,
+    })
     step(f, 1 / 60)
     values.push(f.chute)
   }
+  assert.ok(values[0] > 0.3)
   assert.equal(values[0], values[1])
 })
 

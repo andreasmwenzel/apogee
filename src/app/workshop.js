@@ -1,4 +1,7 @@
-import { spine, place, quickPoint, drop } from '../vehicle/assembly.js'
+import { Staging } from '../ui/staging.jsx'
+import { editStaging } from '../vehicle/staging.js'
+import { parts } from '../vehicle/catalog.js'
+import { removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.js'
 import { flightModes } from '../flight/coach.js'
 import { render as mount, h as element } from 'preact'
 import { FlightPlan } from '../ui/plan.jsx'
@@ -7,7 +10,7 @@ import { tier, unlocked } from '../progress/program.js'
 import { design, available, emptyDesign, complete } from '../vehicle/parts.js'
 import { $, modal, dialog, escapeText } from './markup.js'
 
-export function createWorkshop({ s, runtime, save, action, render, notify, resetCamera }) {
+export function createWorkshop({ s, send, runtime, save, action, render, notify, resetCamera }) {
   const partList = available()
   const snapshot = () => ({ config: s.config, loose: s.loose, bayFrame: s.bayFrame })
   function edit(config, loose = s.loose, bayFrame = s.bayFrame) {
@@ -26,10 +29,57 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')
     const config =
       point?.draft ?? place(s.config, part, point ?? quickPoint(s.config, part, s.camera.azimuth), s.symmetry)
-    if (!config) return notify('No compatible attachment point')
+    if (!config)
+      return notify(
+        part.slot === 'chute'
+          ? 'Each command pod takes one main, one drogue and one radial set.'
+          : part.slot === 'separator'
+            ? part.radial
+              ? 'Add boosters or side tanks first.'
+              : 'Fit a pod or stack another powered stage first.'
+            : 'No compatible attachment point',
+      )
     edit(config, point?.loose, point?.bayFrame)
     runtime.sound?.tone(420, 0.09)
     render()
+  }
+  function moveStage(value) {
+    if (s.count) return
+    if (s.f) {
+      if (!send('staging', value)) return
+    } else {
+      if (!complete(s.config)) return
+      const config = editStaging(s.config, value)
+      if (config === s.config) return
+      edit(config)
+      s.trial = null
+    }
+    render()
+    if (modal.open && modal.dataset.kind === 'staging')
+      mount(element(Staging, { s, moveStage }), $('#stageEditor'))
+  }
+  function stagingAction(a) {
+    const [op, key, side] = a.split('-')
+    if (op === 'earlier' || op === 'later') {
+      const value = { index: key.startsWith('chute') ? key : +key, direction: op === 'earlier' ? -1 : 1 }
+      return moveStage(value)
+    } else if (!s.f && op === 'stagePack') {
+      const index = Number(key ?? 0)
+      const host = spine(s.config).findIndex((n) => n.slot === 'pod')
+      const branch = spine(s.config)[host].sides.findIndex((m) => m.index === index)
+      if (branch >= 0) edit(drop(s.config, host, branch))
+      else fit(parts.chute[index])
+    } else if (!s.f && op === 'joint') {
+      const host = +key,
+        branch = side == null ? undefined : +side
+      const n = spine(s.config)[host]
+      const target = branch == null ? n : n.sides[branch]
+      if (target.separator != null) edit(removeSeparator(s.config, host, branch))
+      else fit(parts.separator[branch == null ? 0 : 1], { host, branch })
+    }
+    render()
+    if (!modal.open) dialog('Staging', '<div id="stageEditor"></div>', 'staging')
+    mount(element(Staging, { s, moveStage }), $('#stageEditor'))
   }
   function showPlan() {
     if (modal.dataset.kind !== 'plan' || !modal.open)
@@ -62,7 +112,13 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
       else {
         const key = { height: 'target', ignite: 'airStart', fill: 'fill' }[name]
         if (!key) return
-        edit(design({ ...s.config, [key]: key === 'airStart' ? !!n : n }))
+        if (key === 'airStart') {
+          const config = design({ ...s.config, airStart: !!n, earlyCore: false })
+          const core = spine(config).findLast((n) => n.slot === 'engine')
+          if (core) delete core.split
+          delete config.stageOrder
+          edit(config)
+        } else edit(design({ ...s.config, [key]: n }))
         s.trial = null
       }
     }
@@ -75,6 +131,11 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     showPlan()
   }
   function editAssembly(a) {
+    if (a === 'addPack') return fit(parts.chute[0])
+    if (a.startsWith('unfit-')) {
+      const [, i, j] = a.split('-')
+      edit(removeSeparator(s.config, +i, j == null ? undefined : +j))
+    }
     if (a.startsWith('category-')) {
       s.category = a.slice(9)
       s.search = ''
@@ -134,5 +195,5 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     }
     return
   }
-  return { planAction, fit, editAssembly, rename }
+  return { moveStage, stagingAction, planAction, fit, editAssembly, rename }
 }

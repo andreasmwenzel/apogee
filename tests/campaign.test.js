@@ -1,9 +1,10 @@
-import { design } from '../src/vehicle/parts.js'
+import { design, install, parts } from '../src/vehicle/parts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { logResult, records, reserve, medal } from '../src/campaign/record.js'
 import { handoff } from '../src/campaign/handoff.js'
 import { createSession } from '../src/flight/session.js'
+import { measure } from '../src/flight/sim.js'
 import { range } from '../src/flight/docking.js'
 import { fieldTarget } from '../src/world/survey.js'
 import { contract } from '../src/campaign/contracts.js'
@@ -36,7 +37,13 @@ test('capture leads to a docked, refuellable ship on the station orbit', () => {
 for (const level of [0, 1, 2])
   test('survey, board and bring home surface material from ' + ['Selene', 'Ember', 'Frost'][level], () => {
     const result = { score: 93, touchdown: { x: 2, vx: 0, vy: -1.6, remaining: 0.22, time: 14 } }
-    const session = createSession({ checkpoint: handoff(level * 3 + 2, result, design()) })
+    const session = createSession({
+      checkpoint: handoff(
+        level * 3 + 2,
+        result,
+        install(install(design(), parts.chute[0]), parts.separator[0]),
+      ),
+    })
     const f = session.state.f
     const command = (type, value) => session.dispatch({ type, value })
     assert.ok(f.landed && f.eva)
@@ -58,7 +65,14 @@ for (const level of [0, 1, 2])
     for (let i = 0; i < 2000 && f.auto; i++) session.tick()
     assert.ok(f.orbit, f.phase)
     assert.ok(command('return'), f.phase)
-    for (let i = 0; i < 15000 && !f.landed && !f.end; i++) session.tick()
+    for (let i = 0; i < 15000 && f.guidance; i++) session.tick()
+    assert.ok(!f.capsule && !f.guidance)
+    assert.ok(command('stage'))
+    assert.ok(f.capsule)
+    for (let i = 0; i < 3; i++) command('warp')
+    for (let i = 0; i < 3000 && measure(f).alt > 2500; i++) session.tick()
+    assert.ok(command('stage'))
+    for (let i = 0; i < 3000 && !f.landed && !f.end; i++) session.tick()
     assert.ok(f.landed, JSON.stringify([f.phase, f.t, f.end, f.event]))
     assert.equal(f.b.id, 2)
     assert.ok(f.samples.includes(6 + level))

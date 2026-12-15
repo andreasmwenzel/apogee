@@ -11,6 +11,16 @@ function figure({ node, tail }, paint) {
     const { height } = geometry(config)
     return { config, width: nodes.some((n) => n.sides.length) ? 5.2 : 2.12, height, cx: 0, cy: height / 2 }
   }
+  if (node.slot === 'chute') {
+    const pod = { slot: 'pod', index: 0, sides: [node] }
+    return {
+      config: { nodes: [pod], paint, pod: 0, sideOnly: true },
+      width: 1.1,
+      height: 0.8,
+      cx: 0,
+      cy: 3.27,
+    }
+  }
   const part = partOf(node)
   const side = { ...node, at: 0.5, angle: Math.PI / 2, copies: 1 }
   const host = { slot: 'tank', index: 0, sides: [side] }

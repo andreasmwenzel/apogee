@@ -1,3 +1,4 @@
+import { canopyColors, canopies } from './canopies.js'
 import { parallel } from '../vehicle/assembly.js'
 import { terraLandscape } from './terra-landscape.js'
 import { nearbyVessels } from './nearby.js'
@@ -11,7 +12,7 @@ import { ports } from '../approach/flight.js'
 import { meridian } from '../approach/station.js'
 import { outpost } from '../descent/art.js'
 import { approach as descent } from '../descent/flight.js'
-import { fixedPosition } from '../flight/rotation.js'
+import { fixedPosition, surfaceMotion } from '../flight/rotation.js'
 import { fieldTarget } from '../world/survey.js'
 import { astronaut } from './astronaut.js'
 import { surveyMarker, parachute, landscapePatch } from './hardware.js'
@@ -86,7 +87,7 @@ export function viewport(canvas, images) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   let crew
-  const canopy = parachute()
+  const canopyPool = []
   let depot, base, baseId
   const wake = new T.Mesh(
     new T.ConeGeometry(1.35, 5, 48, 1, true),
@@ -99,7 +100,7 @@ export function viewport(canvas, images) {
     }),
   )
   const beacon = surveyMarker()
-  scene.add(canopy, wake, beacon.root)
+  scene.add(wake, beacon.root)
   let patch, patchBody
   let bay, loose
   const platform = turntable()
@@ -405,7 +406,9 @@ export function viewport(canvas, images) {
       flame.visible =
         !!f?.thrust &&
         (!parallel(f.stages[0]) ||
-          (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
+          (booster
+            ? !f.stages[0].waiting && f.stages[0].fuel > 0
+            : !f.stages[0].airStart && f.stages[1].fuel > 0))
       const heat = flame.visible ? Math.sqrt(f.throttle) : 0
       flame.userData.liner.emissive.setRGB(heat * 0.19, heat * 0.042, heat * 0.012)
       if (flame.visible) {
@@ -438,12 +441,24 @@ export function viewport(canvas, images) {
       depot.lights.color.setHex(f.docked ? 0x64ffc8 : 0xff962e)
       if (!f.docked && detached < 3) depot.lights.color.multiplyScalar(1 + 4 * Math.sin(f.t * 7) ** 2)
     }
-    canopy.visible = !!f?.chute && !f.landed
-    if (canopy.visible) {
-      const open = Math.sqrt(f.chute)
-      canopy.scale.set(open, 0.3 + 0.7 * open, open)
-      canopy.position.y = ship.height * 0.42
-      canopy.rotation.z = 0.03 * Math.sin(f.t * 0.95)
+    for (const canopy of canopyPool) canopy.visible = false
+    for (const panel of canopies(f)) {
+      let canopy = canopyPool.find((c) => !c.visible && c.userData.pack === panel.index)
+      if (!canopy) {
+        canopy = parachute(canopyColors[panel.index])
+        canopy.userData.pack = panel.index
+        canopyPool.push(canopy)
+        scene.add(canopy)
+      }
+      canopy.visible = true
+      const flow = surfaceMotion(f, m)
+      canopy.scale.set(panel.scale, panel.length, panel.scale)
+      canopy.position.set(0, ship.height * 0.46, 0).applyQuaternion(ship.root.quaternion)
+      canopy.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        new T.Vector3(-flow.vt, -flow.vr, flow.vn).normalize(),
+      )
+      canopy.rotateZ(panel.angle)
     }
     wake.visible = !!f?.capsule && f.heatFlux > 15000
     if (wake.visible) {

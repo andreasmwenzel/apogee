@@ -1,3 +1,4 @@
+import { stageSequence } from '../vehicle/staging.js'
 import { G0, clamp, measure, orbitTarget, rad, stats, wrap } from './sim.js'
 
 export const flightModes = { manual: 'Manual', coach: 'Coached', assist: 'Orbit assist' }
@@ -62,6 +63,13 @@ export function impactAdvice(f) {
 export function manualCue(f, m) {
   if (!outbound(f) || f.auto || f.end || f.guidance || f.transfer || f.node) return
   const stage = f.stages[0]
+  if (stage.waiting) {
+    const next = stageSequence(f).find((row) => row.length)
+    if (next?.some((a) => a.kind === 'ignite' && a.rank === f.stages.length))
+      return { title: 'Ignition ready', prompt: 'Space · Activate ' + stage.part, urgent: true }
+  }
+  if (stage.early && stage.airStart)
+    return { title: 'Core ready', prompt: 'Space · Ignite core before separation' }
   if (!stage.fuel)
     return f.stages.length > 1
       ? { title: 'Stage now', prompt: 'Space · Drop ' + stage.name.toLowerCase(), urgent: true }

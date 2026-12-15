@@ -39,7 +39,14 @@ function tangent(f, v, charge = true) {
   return true
 }
 function ejection(f, dt, excess) {
-  const p = { ...f, ...coast(f, dt), t: f.t + dt, testFlight: undefined, stages: structuredClone(f.stages) }
+  const p = {
+    ...f,
+    ...coast(f, dt),
+    t: f.t + dt,
+    testFlight: undefined,
+    chutes: structuredClone(f.chutes),
+    stages: structuredClone(f.stages),
+  }
   const speed = Math.sqrt(excess ** 2 + 2 * f.b.mu * (1 / measure(p).r - 1 / f.b.soi))
   tangent(p, speed, false)
   while (p.b === f.b && !p.end && p.t - f.t - dt < 4e6) step(p, escapeStep(p))

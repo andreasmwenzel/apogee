@@ -60,7 +60,7 @@ export function nearbyVessels(scene, scale, discard) {
     for (const { object, flight, offset } of visible) {
       let craft = models.get(object)
       if (!craft) {
-        craft = rocket(flight.config, flight.capsule ? 0 : flight.stages.length)
+        craft = rocket(flight.hull ?? flight.config, flight.capsule ? 0 : flight.stages.length)
         if (flight.gear) legs(craft.body)
         for (const flame of craft.flames) flame.visible = false
         craft.body.children.forEach((o) => (o.castShadow = o.isMesh))

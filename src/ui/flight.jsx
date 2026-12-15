@@ -11,7 +11,6 @@ import {
   MoveUp,
   Wind,
   Gauge,
-  Layers,
   ChevronLeft,
   ChevronRight,
   ArrowDown,
@@ -25,6 +24,7 @@ import {
 import { wheelSystem } from '../flight/wheels.js'
 import { rcsSupply } from '../flight/rcs.js'
 import { timeToAngle } from '../flight/maneuvers.js'
+import { StageControls } from './staging.jsx'
 import { Clock } from './clock.jsx'
 import { canExchange, separation } from '../fleet/rendezvous.js'
 import { canDock, range } from '../flight/docking.js'
@@ -42,13 +42,14 @@ export const transferStatus = (f) =>
       ? 'Waiting for alignment'
       : f.transfer.leg + ' ' + time(Math.max(0, f.transfer.eta - f.t)))
 export function StageList({ stack }) {
+  const current = stack[0]?.waiting && stack[0].airStart === false ? 1 : 0
   return (
     <div class="stack">
       {stack.map((st, i) => (
-        <div class={'stageRow ' + (i ? '' : 'current')} key={stack.length - i}>
+        <div class={'stageRow ' + (i === current ? 'current' : '')} key={stack.length - i}>
           <span>{String(stack.length - i).padStart(2, '0')}</span>
           <div>
-            <label id={i === 0 ? 'stageName' : null}>
+            <label id={i === current ? 'stageName' : null}>
               {st.name}
               <b>{num((100 * st.fuel) / (st.full || 1))}%</b>
             </label>
@@ -159,7 +160,7 @@ function RocketRcs({ f, paused }) {
 }
 function WheelControl({ f, paused }) {
   const active = f.wheels !== false
-  const { torque, roll, battery } = wheelSystem(f.config, f.stages.length)
+  const { torque, roll, battery } = wheelSystem(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
   const charge = f.wheelCharge ?? 1
   const level = Math.ceil(charge * 1000) / 10
   return (
@@ -177,7 +178,7 @@ function WheelControl({ f, paused }) {
   )
 }
 
-export function Flight({ s }) {
+export function Flight({ s, moveStage }) {
   const f = s.f,
     m = measure(f),
     status = f.node
@@ -186,7 +187,7 @@ export function Flight({ s }) {
     hold = f.hold || (f.align ? 'prograde' : 'free')
   const partner = s.owned?.find((o) => canExchange(f, o))
   const cue = s.pilot === 'coach' && manualCue(f, m)
-  const director = s.director || s.pilot === 'assist' || f.auto
+  const director = !f.capsule && (s.director || s.pilot === 'assist' || f.auto)
   const surface = m.alt < f.b.H || f.gear
   if (f.landed) return <Surface s={s} />
   return (
@@ -259,27 +260,16 @@ export function Flight({ s }) {
             </div>
             <h3>{f.guidance}</h3>
             <small id="tip">
-              {f.dock
-                ? 'Meridian · ' + dist(range(f))
-                : f.capsule
-                  ? f.chute
-                    ? 'Canopy ' + num(f.chute * 100) + '%'
-                    : 'Shield · ' + num((100 * f.shield) / 48) + '% left'
-                  : f.gear
-                    ? 'Landing gear deployed'
-                    : 'Target · Terra'}
+              {f.dock ? 'Meridian · ' + dist(range(f)) : f.gear ? 'Landing gear deployed' : 'Target · Terra'}
             </small>
-            {f.capsule ? (
-              <LoadPanel f={f} />
-            ) : (
-              <B class="soft wide" a="abort">
-                Take control
-              </B>
-            )}
+            <B class="soft wide" a="abort">
+              Take control
+            </B>
           </div>
         ) : (
           <>
-            {s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node && (
+            {f.capsule && <LoadPanel f={f} />}
+            {!f.capsule && s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node && (
               <B a="director" i={Target} aria-expanded={director}>
                 Flight director <Icon i={director ? ChevronUp : ChevronDown} size={14} />
               </B>
@@ -348,7 +338,7 @@ export function Flight({ s }) {
       <div class={'flightZoom ' + (s.controls ? 'open' : '')}>
         <Zoom s={s} />
       </div>
-      <div class={f.capsule || f.docked ? 'flightDeck recovery' : 'flightDeck'}>
+      <div class={f.docked ? 'flightDeck recovery' : f.capsule ? 'flightDeck unpowered' : 'flightDeck'}>
         <div class="panel throttle">
           <label for="power">
             Throttle <b id="percent">{num(f.throttle * 100)}%</b>
@@ -411,18 +401,9 @@ export function Flight({ s }) {
             </div>
           ))}
         </div>
-        <div class="panel stages">
+        <StageControls s={s} moveStage={moveStage}>
           <StageList stack={f.stages} />
-          <B
-            a="stage"
-            i={Layers}
-            label="Separate stage"
-            class="primary wide"
-            disabled={s.pause || f.stages.length < 2}
-          >
-            Stage <kbd>SPACE</kbd>
-          </B>
-        </div>
+        </StageControls>
       </div>
     </>
   )

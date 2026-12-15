@@ -1,0 +1,29 @@
+import { parts } from '../vehicle/catalog.js'
+
+export const canopyColors = ['#ff6726', '#ffb326', '#3589e6']
+
+// Fan the suspension lines about the direction opposite the airflow.
+// Space the canopies by inflated diameter, with the main near the centre.
+export function canopies(f) {
+  if (!f?.chute || f.landed) return []
+  const list = []
+  for (const pack of [...f.chutes].sort((a, b) => a.index - b.index)) {
+    if (!pack.open) continue
+    const radius = Math.sqrt(parts.chute[pack.index].area / parts.chute[0].area)
+    for (let i = 0; i < pack.copies; i++) {
+      const panel = { index: pack.index, open: pack.open, radius }
+      if (i % 2) list.unshift(panel)
+      else list.push(panel)
+    }
+  }
+  const width = list.reduce((sum, p) => sum + p.radius, 0)
+  const spacing = Math.min(0.6, 1.3 / width)
+  let x = -width
+  for (const p of list) {
+    p.angle = (x + p.radius) * spacing
+    p.scale = p.open * p.radius * Math.min(1, spacing / 0.55)
+    p.length = (0.3 + 0.7 * p.open) * (p.index === 1 ? 0.66 : 1)
+    x += 2 * p.radius
+  }
+  return list
+}

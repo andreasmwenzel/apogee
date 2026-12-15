@@ -1,3 +1,4 @@
+import { returnFlight } from './vehicle.mjs'
 import { installFlightDriver } from './flight-driver.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
@@ -36,9 +37,12 @@ try {
   assert.equal(await page.locator('.stackParts > div').count(), 3)
   await run('undo')
   assert.equal(await page.locator('[data-do=fit-tank-t-12]').isDisabled(), true)
-  assert.match(await page.locator('.testStand').innerText(), /22.1 km/)
+  await run('category-separator')
+  assert.ok(await page.locator('[data-do=fit-separator-inline-separator]').isDisabled())
+  await run('discard-1', 'category-tank')
+  assert.match(await page.locator('.testStand').innerText(), /14.0 km/)
   await run('fit-tank-t-9')
-  assert.match(await page.locator('.testStand').innerText(), /40.0 km/)
+  assert.match(await page.locator('.testStand').innerText(), /28.1 km/)
   await run('undo', 'pad')
   await page.setViewportSize({ width: 390, height: 844 })
   // Native hit testing on touch-size layouts catches overlays intercepting taps.
@@ -80,11 +84,37 @@ try {
   await page.keyboard.press('b')
   await run(1, 'flightPlan', 'rehearse')
   assert.match(await page.locator('.planGrid').innerText(), /Apogee/)
-  await run('acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 6, 'stage', 12)
+  await run('acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 7)
+  assert.equal((await lab()).balance, 10)
+  await run(
+    'program',
+    'unlock',
+    'close',
+    'tracking',
+    'spaceCenter',
+    'build',
+    'category-upper',
+    'fit-upper-wisp',
+    'category-chute',
+    'fit-chute-parachute',
+    'category-separator',
+    'fit-separator-inline-separator',
+    'fit-separator-inline-separator',
+    'pad',
+    'launch',
+    12,
+    'warp',
+    'warp',
+    'warp',
+    6,
+    'stage',
+    12,
+  )
+  assert.equal((await lab()).balance, 5)
+  await returnFlight(page, true)
+  await run(100, 'eva', 3, 'eva', 'recover')
   assert.equal((await lab()).balance, 15)
-  await run('entry', 220, 'eva', 3, 'eva', 'recover')
-  assert.equal((await lab()).balance, 25)
-  await run('researchAfterFlight', 'unlock', 'close', 'build', 'category-tank')
+  await run('restart', 'build', 'category-tank')
   assert.equal((await lab()).level, 2)
   await run(
     'fit-tank-t-12',
@@ -116,6 +146,8 @@ try {
     'fit-upper-vela',
     'category-boost',
     'fit-boost-spark-8',
+    'category-separator',
+    'fit-separator-radial-separator',
     'category-utility',
     'fit-utility-relay-dish',
     'pad',
@@ -174,10 +206,10 @@ try {
     'warp',
     32,
     'return',
-    120,
-    'warp',
-    84,
+    1,
   )
+  await returnFlight(page)
+  await run(84)
   assert.ok((await lab()).earned.includes('return'))
   await run(
     'recover',
@@ -185,7 +217,7 @@ try {
     'unlock',
     'close',
     'flightPlan',
-    'height-1.5',
+    'height-1',
     'acceptPlan',
     'launch',
     12,

@@ -13,7 +13,7 @@ export const ranks = [
 ]
 export const projects = [
   ['climb', 1, 'First light', 'Reach 10 km above Terra', 5],
-  ['stage', 1, 'Clean separation', 'Drop a spent stage above 1 km with under 5% fuel', 5],
+  ['stage', 2, 'Clean separation', 'Drop a spent stage above 1 km with under 5% fuel', 5],
   ['record', 1, 'Black box', 'Carry a flight recorder to 15 km', 5],
   ['space', 2, 'Edge of space', 'Cross Terra’s atmosphere', 10],
   ['camera', 2, 'Blue marble', 'Carry a survey camera above the atmosphere', 10],

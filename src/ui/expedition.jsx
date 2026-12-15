@@ -23,7 +23,8 @@ import { padVehicle } from '../world/spaceport.js'
 import { fieldTarget } from '../world/survey.js'
 import { nearbyActions, packFuel, packCapacity, packAcceleration } from '../flight/eva.js'
 import { Clock } from './clock.jsx'
-import { canReturn, canLand, canRecover, canDeployGear } from '../flight/expedition.js'
+import { stats } from '../flight/propulsion.js'
+import { canReturn, canLand, canDeployGear } from '../flight/expedition.js'
 
 export function FlightActions({ f, director }) {
   return (
@@ -33,11 +34,6 @@ export function FlightActions({ f, director }) {
           {f.gear ? 'Retract gear' : 'Deploy gear'}
         </B>
       )}
-      {canRecover(f) && (
-        <B a="entry" i={ShieldCheck} class="primary wide">
-          Arm recovery
-        </B>
-      )}
       {director && canLand(f) && (
         <B a="land" i={Flag} class="primary wide">
           Land on {f.b.name}
@@ -45,7 +41,7 @@ export function FlightActions({ f, director }) {
       )}
       {director && canReturn(f) && (
         <B a="return" class="soft wide" i={Globe2}>
-          {f.b.id === 2 ? 'Deorbit & recover' : 'Return to Terra'}
+          {f.b.id === 2 ? 'Deorbit' : 'Return to Terra'}
         </B>
       )}
     </>
@@ -323,6 +319,21 @@ export function Surface({ s }) {
               <small>Landing speed</small>
               <b>{num(f.touchdown.speed, 2)} m/s</b>
             </div>
+            {f.touchdown.suspension && (
+              <div class="summaryLine">
+                <small>Suspension</small>
+                <b>
+                  {num(f.touchdown.suspension.compression * 100)}% ·{' '}
+                  {num(f.touchdown.suspension.absorbed / 1000, 1)} kJ
+                </b>
+              </div>
+            )}
+            {!!f.touchdown.damage?.length && (
+              <div class="impactLog">
+                Lost ·{' '}
+                {f.touchdown.damage.map((d) => (d.copies > 1 ? d.copies + '× ' : '') + d.name).join(', ')}
+              </div>
+            )}
             <div class="summaryLine">
               <small>Mission time</small>
               <b>{time(f.t)}</b>
@@ -341,7 +352,7 @@ export function Surface({ s }) {
                 {terra ? 'Explore Terra' : 'Start EVA'}
               </B>
             )}
-            {!f.capsule && (
+            {!f.capsule && stats(f.stages).thrust > stats(f.stages).mass * f.b.gravity && (
               <B a="relaunch" i={Rocket} class="primary">
                 Relaunch
               </B>

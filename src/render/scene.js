@@ -1,3 +1,5 @@
+import { canopyColors, canopies } from './canopies.js'
+import { surfaceMotion } from '../flight/rotation.js'
 import { geometry, radial, partOf, parallel, mountHeight, mountId } from '../vehicle/assembly.js'
 import { paints, parts } from '../vehicle/parts.js'
 import { bellCenters } from './engine.js'
@@ -48,7 +50,7 @@ export function resize() {
 // Canvas profile for browsers that cannot create a WebGL 2 context.
 function fallback(s, x, y, height) {
   const { f } = s
-  const config = s.config
+  const config = s.f?.hull ?? s.config
   const lifted = s.dragSource
   const paint = paints[config.paint]
   const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
@@ -80,7 +82,8 @@ function fallback(s, x, y, height) {
   function engine(cx, r, height, bells = 1, scale = 1, side = false) {
     const firing =
       f?.thrust &&
-      (!parallel(f.stages[0]) || (side ? f.stages[0].fuel : !f.stages[0].airStart && f.stages[1].fuel))
+      (!parallel(f.stages[0]) ||
+        (side ? !f.stages[0].waiting && f.stages[0].fuel : !f.stages[0].airStart && f.stages[1].fuel))
     const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
     const azimuth = s.camera?.azimuth ?? 0
     const positions = bellCenters(bells, scale)
@@ -161,6 +164,7 @@ function fallback(s, x, y, height) {
       )
     }
     for (const [j, m] of n.sides.entries()) {
+      if (m.slot === 'chute') continue
       const moving = lifted?.i === i && lifted.j === j
       if (moving && !lifted.engine) continue
       if (radial(m) && count < sideRank) continue
@@ -245,6 +249,12 @@ function fallback(s, x, y, height) {
           shell(cx, start - 1.65, start, 0.7, 0.04, paint)
           shell(cx, start, end - 0.78, 0.7)
           shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
+          if (m.separator >= 0) {
+            const offset = cx * 0.6
+            shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
+            for (const k of [-0.35, 0, 0.35])
+              shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, '#ffbd40')
+          }
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)
@@ -258,13 +268,84 @@ function fallback(s, x, y, height) {
     }
   }
   const pod = rows.find((r) => r.n.slot === 'pod')?.size
-  if (pod && !(lifted?.i === 0 && lifted.j == null)) {
+  if (pod && !config.sideOnly && !(lifted?.i === 0 && lifted.j == null)) {
     shell(0, 0, 0.72, 0.4, 0.045)
     shell(0, 0.68, 1, 0.56, 0.4, paint)
     shell(0, 1, pod - 0.26, 1, 0.56)
     shell(0, 1.62, 2.11, 0.83, 0.75, ink)
     for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
     shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
+  }
+  for (const row of rows) {
+    if (row.i >= lifted?.i && lifted.j == null) continue
+    const above = rows[row.i - 1]?.n
+    if (above?.separator >= 0) {
+      const a = length - row.top
+      shell(0, a, a + 0.32, 1.1, 1.1, ink)
+      shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : '#ffbd40')
+    }
+  }
+  if (pod)
+    for (const [j, m] of rows[0].n.sides.entries()) {
+      if (lifted?.i === 0 && (lifted.j == null || lifted.j === j)) continue
+      const radial = partOf(m).radial && !config.sideOnly
+      const drogue = partOf(m).drogue && !config.sideOnly
+      for (const cx of radial ? [-1.06, 1.06] : [0]) {
+        const cy = radial ? pod - 0.95 : drogue ? 1.04 : 0.42
+        const r = radial ? 0.26 : drogue ? 0.8 : 0.55
+        const h = drogue ? 0.17 : 0.42
+        shell(cx, cy - h, cy + h, r, r * 0.86, ink)
+        shell(cx, cy - h * 0.78, cy + h * 0.78, r, r * 0.9, canopyColors[m.index])
+        shell(cx, cy - h * 0.14, cy + h * 0.14, r, r)
+        sides?.push({
+          node: 0,
+          sideIndex: j,
+          slot: 'chute',
+          x: x + cx * scale,
+          y: y + (cy - length / 2) * scale,
+          width: Math.max(14, scale * r * 2),
+          height: Math.max(14, scale * h * 2),
+        })
+      }
+    }
+  if (f?.gear) {
+    for (const side of [-1, 1]) {
+      g.strokeStyle = '#bcccdc'
+      g.lineWidth = 0.13
+      g.beginPath()
+      g.moveTo(side, length - 2.25)
+      g.lineTo(side * 2.32, length)
+      g.lineTo(side, length - 1)
+      g.stroke()
+      shell(side * 2.32, length - 0.12, length, 0.31, 0.24, ink)
+    }
+  }
+  for (const panel of canopies(f)) {
+    g.save()
+    const flow = surfaceMotion(f, measure(f))
+    g.rotate(Math.atan2(-flow.vt, -flow.vr) - f.pitch - panel.angle)
+    const radius = 5 * panel.scale,
+      top = -9 * panel.length
+    g.lineWidth = 0.035
+    g.strokeStyle = '#fff5e4'
+    for (let i = -4; i <= 4; i++) {
+      const left = (i * radius) / 4
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(left, top)
+      g.stroke()
+      if (i === 4) continue
+      const right = ((i + 1) * radius) / 4
+      const edge = (x) => top - 0.6 * Math.sqrt(Math.max(0, radius * radius - x * x))
+      g.beginPath()
+      g.moveTo(left, edge(left))
+      g.lineTo(right, edge(right))
+      g.lineTo(right, top)
+      g.quadraticCurveTo((left + right) / 2, top - 0.4, left, top)
+      g.fillStyle = i % 2 ? canopyColors[panel.index] : '#fff4dc'
+      g.fill()
+    }
+    g.restore()
   }
   g.restore()
 }
@@ -299,7 +380,8 @@ export function draw(s, time, pose) {
     b = f?.b || s.bodies[s.site],
     compact = w < 760
   const ship =
-    view?.model(s) ?? geometry(s.config, f?.fieldTrip ? Infinity : f?.capsule ? 0 : f?.stages.length)
+    view?.model(s) ??
+    geometry(f?.hull ?? s.config, f?.fieldTrip ? Infinity : f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
     const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
@@ -328,6 +410,7 @@ export function draw(s, time, pose) {
     const dx = (s.bayFrame?.dx ?? 0) * space.width
     const dy = (s.bayFrame?.dy ?? 0) * space.height
     s.bay = {
+      config: s.config,
       x: x + dx,
       y: y + dy - ((frameHeight - ship.height) * unit) / 2,
       unit,
@@ -368,6 +451,9 @@ export function draw(s, time, pose) {
   const baseH =
     Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
   const shipH = baseH * Math.min(1, ship.height / 17.3)
+  // Fit the fixed-length lines and canopy above the vehicle, including short probes.
+  const underCanopy = f?.chute && !f.landed
+  const suspendedHeight = Math.min((h * 0.46) / (13 + ship.height / 2), w / 15) * ship.height * scale
   const padY =
     b.id === 2
       ? h * (compact ? 0.47 : 0.46) + shipH / 2
@@ -379,19 +465,13 @@ export function draw(s, time, pose) {
     const cam = s.camera
     cam.ease = !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7)
     lastView = time
-    const framing = f?.fieldTrip
-      ? null
-      : f?.landed
-        ? 0.42
-        : f?.chute
-          ? 0.145
-          : ship.count <= 1 && ship.height < 8
-            ? 0.245
-            : null
+    const framing = f?.fieldTrip ? null : f?.landed ? 0.42 : ship.count <= 1 && ship.height < 8 ? 0.245 : null
     const tracked = shipH * (1 - 0.285 * flying)
-    const height = framing
-      ? tracked + (Math.min(h * framing, w * 0.6) * scale - tracked) * (f.landed || f.chute ? 1 : flightSize)
-      : tracked
+    const height = underCanopy
+      ? suspendedHeight
+      : framing
+        ? tracked + (Math.min(h * framing, w * 0.6) * scale - tracked) * (f.landed ? 1 : flightSize)
+        : tracked
     const center =
       (h * (compact ? 0.47 : 0.46) - flightSize * h * 0.036) * (1 - flying) +
       h * (compact ? 0.443 : 0.465) * flying
@@ -434,6 +514,10 @@ export function draw(s, time, pose) {
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
   }
+  const drawVehicle = () => {
+    const size = Math.min(ship.height, 9)
+    fallback(s, 0, -size / 2, size)
+  }
   if (f?.landed && b.id === 2) {
     fieldPick = drawField(
       g,
@@ -451,13 +535,14 @@ export function draw(s, time, pose) {
       s.explorer,
       zoom,
       pose,
+      drawVehicle,
     )
     return
   }
   if (f?.landed) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
-    fieldPick = drawField(g, f, w, h, null, s.explorer, zoom, pose)
+    fieldPick = drawField(g, f, w, h, null, s.explorer, zoom, pose, drawVehicle)
     return
   }
   const lift = (alt * shipH) / 49,
@@ -494,9 +579,9 @@ export function draw(s, time, pose) {
       h * (compact ? 0.065 : 0.092),
     )
   const flying = 0.35 * ease(clearance / 70) + 0.65 * ease(clearance / 1050),
-    height = shipH * (1 - 0.285 * flying)
+    height = underCanopy ? suspendedHeight : shipH * (1 - 0.285 * flying)
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
-  const center = lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
+  const center = underCanopy ? h * 0.64 : lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
   const partner = s.owned?.find((o) => canExchange(f, o))
   if (partner) {

@@ -1,8 +1,10 @@
 /** @jsxImportSource preact */
+import { nameOf } from './staging.jsx'
+import { stageSequence, stageHardware } from '../vehicle/staging.js'
 import { flightModes } from '../flight/coach.js'
 import { Check, Save, Play, TriangleAlert, Wrench, FolderOpen } from 'lucide'
 import { B, Icon, dist, num, time } from './components.jsx'
-import { spine, partOf } from '../vehicle/assembly.js'
+import { parachutes, spine, partOf } from '../vehicle/assembly.js'
 import { complete } from '../vehicle/parts.js'
 import { orbitTarget } from '../flight/sim.js'
 import { performanceAt } from '../flight/session.js'
@@ -61,6 +63,10 @@ export function FlightPlan({ s }) {
   const c = s.config,
     b = s.bodies[s.site],
     p = performanceAt(c, b),
+    pack = parachutes(c)
+      .map((m) => (m.copies > 1 ? m.copies + '× ' : '') + partOf(m).name)
+      .join(' + '),
+    sequence = stageSequence({ stages: p.stack, ...stageHardware(c) }, true),
     run = s.trial
   const base = orbitTarget(b),
     vertical = s.career && s.lab.level < 3 && s.site === 2
@@ -78,6 +84,13 @@ export function FlightPlan({ s }) {
               .map((n) => partOf(n).name)
               .join(' / ')}
           </div>
+          <small class={!pack ? 'needed' : ''}>
+            {pack
+              ? spine(c)[0].separator == null
+                ? pack + ' · Full stack attached'
+                : pack + ' · Stage to deploy'
+              : 'No parachute fitted'}
+          </small>
           <p>Main stack propellant</p>
           <Options name="fill" values={[50, 75, 100].map((n) => [n, n + '%'])} current={c.fill ?? 100} />
           {p.stack[0].airStart !== undefined && (
@@ -87,10 +100,15 @@ export function FlightPlan({ s }) {
                 name="ignite"
                 values={[
                   [0, 'At liftoff'],
-                  [1, 'After separation'],
+                  [1, 'At separation'],
                 ]}
-                current={Number(!!c.airStart)}
+                current={c.airStart && (c.earlyCore || p.stack[1].split) ? null : Number(!!c.airStart)}
               />
+              {c.airStart && (c.earlyCore || p.stack[1].split) && (
+                <small>
+                  Custom ignition · {c.earlyCore ? 'Before separation' : 'Separate step after release'}
+                </small>
+              )}
             </>
           )}
           <div class="planStats">
@@ -133,7 +151,7 @@ export function FlightPlan({ s }) {
           </B>
         </section>
         <section>
-          <h3>03 &nbsp; {run ? 'Rehearsal' : 'Flight sequence'}</h3>
+          <h3>03 &nbsp; {run ? 'Rehearsal' : 'Manual staging'}</h3>
           {run?.warning && (
             <p class="caution">
               <Icon i={TriangleAlert} />
@@ -179,11 +197,10 @@ export function FlightPlan({ s }) {
           ) : (
             <>
               <ol>
-                {p.stack.map((st, i) => (
+                {sequence.map((group, i) => (
                   <li>
-                    <time>0{p.stack.length - i}</time>
-                    {st.name}
-                    <b>{num(st.fuel / 1000, 1)} t fuel</b>
+                    <time>{String(sequence.length - i - 1).padStart(2, '0')}</time>
+                    {group.length ? group.map(nameOf).join(' + ') : 'Empty · skipped'}
                   </li>
                 ))}
               </ol>

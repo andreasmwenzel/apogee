@@ -293,7 +293,9 @@ export function mount(root, options) {
         'EAST   90°',
       ])
     } else if (staging) {
-      guide('Separation', 'Release the ' + f.stages[0].name.toLowerCase() + ' to shed mass.', 'Separate')
+      if (f.stages[0].waiting || (f.stages[0].early && f.stages[0].airStart))
+        guide('Ignition', 'Activate the next engine.', 'Ignite')
+      else guide('Separation', 'Release the ' + f.stages[0].name.toLowerCase() + ' to shed mass.', 'Separate')
     } else if (phase === 'coast') {
       const ready = start <= route.width
       guide(

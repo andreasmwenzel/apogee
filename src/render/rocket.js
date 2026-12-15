@@ -1,3 +1,4 @@
+import { canopyColors } from './canopies.js'
 import { geometry, partOf, radial, mountId, mountHeight } from '../vehicle/assembly.js'
 import * as T from 'three'
 import { bellGeometry, linerMaterial, thrusterGeometry, bellCenters } from './engine.js'
@@ -363,6 +364,10 @@ export function rocket(config, count) {
         x,
       )
       for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
+      if (m.separator >= 0) {
+        box(1.1, y, 0, 0.4, 1.1, 0.58, black)
+        for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, '#ffbd40')
+      }
     }
     for (const mesh of body.children.slice(start)) {
       mesh.position.applyAxisAngle(up, angle - Math.PI / 2)
@@ -376,6 +381,13 @@ export function rocket(config, count) {
     let y = base
     meta = { node: row.i, rank: row.rank }
 
+    const above = layout.rows[row.i - 1]?.n
+    if (above?.separator >= 0) {
+      const y = row.top - 0.28
+      tube(0, y, 1.1, 0.32, black)
+      tube(0, y + 0.08, 1.115, 0.16, above.separator === 2 ? '#73e3c8' : '#ffc041')
+      strip(0, y + 0.04, 1.12, 0.24, steel, 16)
+    }
     if (slot === 'engine' && row !== layout.rows.at(-1)) {
       tube(0, y, 1.045, 1.2, black)
       strip(0, y + 0.15, 1.05, 0.87, steel, 48)
@@ -449,6 +461,31 @@ export function rocket(config, count) {
       tube(0, y + upper.length + 0.18, 1.066, 0.09, silver)
       y += upper.length + 0.27
     } else {
+      for (const [j, m] of n.sides.entries()) {
+        meta.sideIndex = j
+        slot = 'chute'
+        if (partOf(m).radial && !config.sideOnly) {
+          for (let k = 0; k < m.copies; k++) {
+            const a = Math.PI / 2 + (k * tau) / m.copies
+            const x = Math.sin(a) * 1.08,
+              z = Math.cos(a) * 1.08
+            box(x, y + 0.95, z, 0.56, 0.91, 0.42, steel).rotation.y = a
+            box(x, y + 1, z, 0.51, 0.65, 0.47, canopyColors[m.index]).rotation.y = a
+            box(x, y + 1, z, 0.14, 0.67, 0.49, white).rotation.y = a
+          }
+        } else if (partOf(m).drogue && !config.sideOnly) {
+          tube(0, row.top - 1.2, 0.78, 0.31, canopyColors[m.index], 0.71)
+          tube(0, row.top - 1.13, 0.78, 0.08, black, 0.77)
+        } else {
+          tube(0, row.top - 0.85, 0.56, 0.16, black)
+          tube(0, row.top - 0.69, 0.54, 0.49, canopyColors[m.index], 0.47)
+          tube(0, row.top - 0.52, 0.54, 0.11, white, 0.51)
+          tube(0, row.top - 0.2, 0.48, 0.19, steel, 0.26)
+        }
+        delete meta.sideIndex
+        slot = 'pod'
+      }
+      if (config.sideOnly) continue
       const pod = p
       if ([1, 3, 6].includes(config.pod)) {
         tube(0, y, 1.05, 1.45 * pod.length, white)

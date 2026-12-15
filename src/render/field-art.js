@@ -73,7 +73,7 @@ function drawApron(g, x, y, unit) {
   g.restore()
 }
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
-export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose) {
+export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose, drawVehicle) {
   const terra = f.b.id === 2
   const ride = pad?.ride
   const follow = pad?.launch ? 0 : (ride?.follow ?? 1)
@@ -285,30 +285,7 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose) {
   }
   function lander() {
     ellipse(-1, 0, 3, 0.4, '#0b172970')
-    for (const side of [-1, 1]) {
-      line(side * 0.74, -1.9, side * 1.75, -0.1, 0.16, ink)
-      line(side * 0.74, -1.9, side * 1.27, -0.95, 0.2, orange)
-      line(side * 1.5, -0.1, side * 2, -0.1, 0.16, ink)
-    }
-    for (let i = 0; i < 6; i++) ellipse(0, -0.32 - i * 0.08, 0.52 - i * 0.035, 0.12, ink)
-    const hull = g.createLinearGradient(-1, 0, 1, 0)
-    hull.addColorStop(0, white)
-    hull.addColorStop(0.5, '#c7d4e3')
-    hull.addColorStop(1, '#576682')
-    g.fillStyle = hull
-    g.beginPath()
-    g.moveTo(-0.93, -0.76)
-    g.lineTo(-0.93, -3.4)
-    g.lineTo(-0.39, -4.8)
-    g.lineTo(0.39, -4.8)
-    g.lineTo(0.93, -3.4)
-    g.lineTo(0.93, -0.76)
-    g.fill()
-    for (const y of [-0.8, -2.75, -3.4]) line(-0.9, y, 0.9, y, 0.13, ink)
-    line(-0.49, -3.86, 0.49, -3.86, 0.26, ink)
-    line(-0.83, -2.47, 0.83, -2.47, 0.11, orange)
-    g.fillStyle = ink
-    g.fillRect(-0.26, -1.8, 0.52, 0.88)
+    drawVehicle()
   }
   if (terra) {
     const horizon = (pad.y - 3 * pad.unit) * (1 - follow)

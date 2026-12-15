@@ -63,7 +63,7 @@ export function vehicleLayer(scene, camera, localScale, discard) {
   const ray = new T.Raycaster()
   function model(s) {
     const count = s.f?.fieldTrip ? Infinity : s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
-    const config = s.config
+    const config = s.f?.hull ?? s.config
     const id = JSON.stringify([
       config,
       count,
@@ -74,6 +74,7 @@ export function vehicleLayer(scene, camera, localScale, discard) {
       if (ship) {
         if (
           s.f &&
+          !s.f.landed &&
           s.f === lastFlight &&
           s.f.t - lastTime < 5 &&
           count === ship.count - 1 &&
