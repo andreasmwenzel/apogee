@@ -30,6 +30,20 @@ export function flightAction(a, { s, send, notify, render, focus, editNode, expe
     if (!send(a, a === 'relaunch' ? s.pilot === 'assist' : undefined))
       return notify('Check fuel and flight conditions.')
   }
+  if (a === 'eva') {
+    if (f.eva) s.camera.shipZoom = s.zoom
+    s.zoom = f.eva ? 1 : (s.camera.shipZoom ?? 1)
+  }
+  if (a === 'rcs' && !send('rcs') && !s.pause) {
+    if (!f.eva)
+      return notify(
+        f.stages.some((stage) => stage.rcs)
+          ? 'RCS propellant depleted'
+          : 'Fit an RCS block in Assembly · Surface',
+      )
+    return notify(f.fieldTrip ? 'RCS empty · Refill at the pad' : 'RCS empty · Board to refill')
+  }
+  if (a === 'refillPack' && send(a)) notify('RCS refilled')
   if (a === 'recover' && f.landed && !f.eva) {
     if (f.survey && f.b.id === 2 && f.samples.includes(f.survey.site)) {
       const first = expedition.recover(f.survey.site)
@@ -96,7 +110,7 @@ export function flightAction(a, { s, send, notify, render, focus, editNode, expe
     )
     return
   }
-  if (['abort', 'pause', 'warp', 'stage'].includes(a)) send(a)
+  if (['abort', 'pause', 'warp', 'stage', 'jump'].includes(a)) send(a)
   if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)
   if (a === 'auto') send('pilot', !f.auto)
   if (a.startsWith('hold-')) send('hold', a.slice(5))

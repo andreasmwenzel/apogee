@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { legs } from './eva-motion.js'
 import { crewMember } from '../crew.js'
 
 const ink = '#142037',
@@ -13,6 +14,7 @@ const { sin, cos, PI } = Math
 function model() {
   const paints = new Map()
   const sphere = new T.SphereGeometry(1, 32, 24)
+  const detail = new T.SphereGeometry(1, 16, 12)
   function add(parent, obj, x, y, z) {
     obj.position.set(x, y, z)
     parent.add(obj)
@@ -30,7 +32,7 @@ function model() {
     return add(parent, mesh, x, y, z)
   }
   function oval(parent, color, x, y, z, w, h, d) {
-    const mesh = part(parent, sphere, color, x, y, z)
+    const mesh = part(parent, Math.max(w, h, d) < 0.11 ? detail : sphere, color, x, y, z)
     mesh.scale.set(w, h, d)
     return mesh
   }
@@ -122,8 +124,7 @@ function alien(m, head, body, { id, skin, accent }, motion) {
     oval(socket, white, r * 0.33, r * 0.18, r * 0.78, r * 0.085, r * 0.085, r * 0.046)
     eyes.push(socket)
   }
-  motion.push((t) => {
-    const blink = Math.min(1, Math.abs(((t + 1.42) % 3.8) - 1.9) * 11)
+  motion.push(({ blink }) => {
     for (const eye of eyes) eye.scale.y = 0.05 + 0.95 * blink
   })
   if (id === 'nacre') {
@@ -141,7 +142,10 @@ function alien(m, head, body, { id, skin, accent }, motion) {
         oval(fin, '#eb526d', 0, 0.066, 0, 0.043, 0.102, 0.052)
         oval(fin, '#ffafa2', 0, 0.094, 0.042, 0.014, 0.052, 0.012)
       }
-      motion.push((t) => (gills.rotation.x = 0.22 * sin(t * 3)))
+      motion.push(({ t, drive, tuck, turn }) => {
+        gills.rotation.x = 0.21 * sin(t * 3 + s * 0.5) + 0.14 * drive - 0.27 * tuck
+        gills.rotation.y = 0.18 * turn + s * 0.1 * cos(t * 3.1)
+      })
     }
     for (const x of [-0.052, 0, 0.052])
       oval(head, white, x, 0.15 - Math.abs(x) * 0.46, 0.217, 0.013, 0.015, 0.015)
@@ -157,7 +161,11 @@ function alien(m, head, body, { id, skin, accent }, motion) {
       ear.rotation.z = -s * 0.47
       part(ear, new T.ConeGeometry(0.163, 0.39, 32), skin, 0, 0.124, 0).scale.z = 0.61
       part(ear, new T.ConeGeometry(0.106, 0.273, 32), '#593776', 0, 0.135, 0.033).scale.z = 0.63
-      motion.push((t) => (ear.rotation.z = -s * (0.47 + 0.15 * Math.pow(Math.max(0, sin(t * 3 + s)), 8))))
+      motion.push(({ t, turn, speed, tuck, impact }) => {
+        ear.rotation.z =
+          -s * (0.47 + 0.19 * Math.max(0, sin(t * 2.3 + s)) ** 12 + impact * 0.31) + turn * 0.17
+        ear.rotation.x = -0.37 * speed - 0.19 * tuck + 0.13 * sin(t * 3 + s)
+      })
       oval(head, '#eadbff', s * 0.091, -0.112, 0.182, 0.163, 0.113, 0.09)
       eye(s * 0.143, 0.017, 0.244, 0.096, '#ffbf45')
       for (let i = 0; i < 2; i++)
@@ -185,12 +193,20 @@ function alien(m, head, body, { id, skin, accent }, motion) {
     ]
     arc(tail, skin, 0.073, ...path)
     oval(tail, '#eadbff', 0.677, 0.276, -0.458, 0.092, 0.147, 0.092).rotation.z = 0.35
-    motion.push((t) => (tail.rotation.y = 0.52 * sin(2 * t)))
+    motion.push(({ t, turn, drive, speed, tuck, impact }) => {
+      tail.rotation.y = 0.28 + 0.36 * sin(2 * t) + 0.54 * speed - 0.3 * turn
+      tail.rotation.x = 0.13 * cos(t * 2.1) + 0.22 * drive + 0.29 * tuck - 0.19 * impact
+      tail.rotation.z = 0.14 * sin(t * 2.6) + 0.12 * drive
+    })
   } else if (id === 'helion') {
     // A single eye surrounded by a double fan of solar spines.
     for (let i = 0; i < 13; i++) {
       const ray = group(head)
       ray.rotation.z = ((i - 6) * PI) / 10
+      motion.push(({ t, impact, air, speed }) => {
+        ray.rotation.x = 0.09 * sin(t * 3.2 - i * 0.62) - 0.24 * speed - 0.17 * air
+        ray.scale.y = 1 + 0.034 * sin(t * 3.2 - i * 0.62) - 0.09 * impact
+      })
       oval(ray, i % 2 ? '#ee4933' : '#ffab28', 0, 0.329, -0.092, 0.085, i % 2 ? 0.119 : 0.18, 0.084)
       oval(ray, '#ffdb64', 0, 0.327, -0.018, 0.033, 0.081, 0.021)
     }
@@ -218,7 +234,10 @@ function alien(m, head, body, { id, skin, accent }, motion) {
       const r = Math.sqrt(1 - (y / 0.317) ** 2)
       oval(bell, glow, 0.457 * r * sin(a), y, 0.44 * r * cos(a), 0.035, 0.036, 0.035)
     }
-    motion.push((t) => (bell.scale.y = 1 + 0.063 * sin(3 * t)))
+    motion.push(({ t, impact, tuck }) => {
+      const pulse = 0.075 * sin(3 * t) - 0.19 * impact + 0.08 * tuck
+      bell.scale.set(1 - 0.42 * pulse, 1 + pulse, 1 - 0.42 * pulse)
+    })
     for (let i = 0; i < 7; i++) {
       const a = (i * 2 * PI) / 7
       const strand = group(body, 0.19 * sin(a), 0.761, 0.153 * cos(a))
@@ -232,12 +251,63 @@ function alien(m, head, body, { id, skin, accent }, motion) {
         [0.094 * sin(a), -0.53, -0.17],
       )
       oval(strand, glow, 0.094 * sin(a), -0.53, -0.17, 0.042, 0.071, 0.041)
-      motion.push((t, stride) => (strand.rotation.x = 0.18 * sin(3.8 * t + i) + stride * 0.48))
+      motion.push(({ t, speed, tuck, turn, impact }) => {
+        strand.rotation.x = 0.22 * sin(3.8 * t + a) + speed * 0.53 + tuck * 0.48 + 0.18 * impact * cos(a)
+        strand.rotation.z = 0.15 * cos(3.2 * t + a) + 0.35 * turn + (0.15 * tuck + 0.31 * impact) * sin(a)
+      })
     }
   }
 }
 
-function torso(m, body, { suit, accent, helmet, id }) {
+// Gimballed cold-gas outlets. The plume points opposite the actual burn,
+// including while braking, and tapers away as the valve closes.
+function thruster(m, back, s, accent, motion) {
+  const pod = m.group(back, s * 0.333, -0.025, -0.085)
+  m.box(pod, graphite, 0, 0, 0, 0.146, 0.241, 0.177, 0.038)
+  m.box(pod, accent, 0, 0.045, 0, 0.154, 0.045, 0.183, 0.01)
+  const swivel = m.group(pod, 0, -0.079, 0)
+  m.band(swivel, alloy, -0.055, 0.046, 0.1, 0.078)
+  m.band(swivel, ink, -0.106, 0.065, 0.014)
+  const vapor = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `varying float strength;
+      void main(){
+        strength=uv.y;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `varying float strength;
+      void main(){gl_FragColor=vec4(.07+.62*strength,.72,1.,.94*strength);}`,
+  })
+  const plume = m.part(
+    swivel,
+    new T.CylinderGeometry(0.059, 0.154, 1, 14, 1, true).translate(0, -0.5, 0),
+    vapor,
+    0,
+    -0.114,
+    0,
+  )
+  // The regolith is a transparent mesh with fading edges.
+  plume.renderOrder = 2
+  const core = m.oval(swivel, m.light('#c2faff'), 0, -0.116, 0, 0.055, 0.034, 0.055)
+  const down = new T.Vector3(0, -1, 0),
+    exhaust = new T.Vector3()
+  motion.push(({ t, side, forward, jetY }) => {
+    // Only the outboard port fires for a sideways command.
+    exhaust.set(s * (Math.max(0, -s * side) + 0.26 * Math.abs(jetY)), -jetY, -forward)
+    const power = exhaust.length()
+    core.visible = plume.visible = power > 0.018
+    if (!plume.visible) {
+      swivel.quaternion.identity()
+      return
+    }
+    swivel.quaternion.setFromUnitVectors(down, exhaust.normalize())
+    plume.scale.y = (1.02 + 0.085 * sin(47 * t + s)) * Math.min(1, power)
+  })
+}
+
+function torso(m, body, { suit, accent, helmet, id }, motion) {
   const { oval, box, band, arc, light } = m
   const screen = light('#85ffff')
   oval(body, ink, 0, 0.769, 0, 0.243, 0.156, 0.18)
@@ -271,6 +341,7 @@ function torso(m, body, { suit, accent, helmet, id }) {
     oval(back, light('#ff562e'), -0.172, 0.54, 0, 0.026, 0.038, 0.026)
   }
   for (const s of sides) {
+    thruster(m, back, s, accent, motion)
     oval(back, alloy, s * 0.208, 0.003, -0.033, 0.068, 0.221, 0.079)
     box(back, graphite, s * 0.212, 0.026, -0.038, 0.14, 0.047, 0.158)
     box(body, suit, s * 0.213, 0.783, 0.091, 0.091, 0.124, 0.124)
@@ -302,16 +373,41 @@ function arm(m, body, { suit, accent, id }, s, lower, motion) {
   oval(elbow, suit, 0, -0.133, 0, 0.107, 0.152, 0.117)
   band(elbow, accent, -0.206, 0.104, 0.045)
   band(elbow, graphite, -0.244, 0.099, 0.038)
-  oval(elbow, ink, 0, -0.318, 0, 0.084, 0.103, 0.093)
-  box(elbow, suit, s * 0.054, -0.302, 0, 0.072, 0.094, 0.139)
-  oval(elbow, graphite, -s * 0.05, -0.305, 0.073, 0.041, 0.069, 0.049)
-  for (let i = -1; i <= 1; i++) oval(elbow, graphite, 0, -0.374, 0.048 * i, 0.062, 0.055, 0.027)
+  const wrist = group(elbow, 0, -0.264, 0)
+  oval(wrist, ink, 0, -0.054, 0, 0.084, 0.103, 0.093)
+  box(wrist, suit, s * 0.054, -0.038, 0, 0.072, 0.094, 0.139)
+  oval(wrist, graphite, -s * 0.05, -0.041, 0.073, 0.041, 0.069, 0.049)
+  for (let i = -1; i <= 1; i++) oval(wrist, graphite, 0, -0.11, 0.048 * i, 0.062, 0.055, 0.027)
   if (lower) shoulder.scale.setScalar(0.74)
-  motion.push((t, stride, swing) => {
+  motion.push(({ t, cycle, stride, turn, air, ascent, impact, breath, reach }) => {
+    const swing = stride * cos(cycle + (lower ? 0.22 : 0.63)) * s
+    const extend = s === 1 && !upper ? reach : 0
+    const spread = upper ? 1.06 : lower ? 0.32 : 0.19
     shoulder.rotation.z =
-      s * (upper ? 1.13 + 0.08 * sin(t * 2) : lower ? 0.32 : 0.19 + 0.042 * sin(t * 2)) + s * stride * 0.08
-    shoulder.rotation.x = (lower ? -0.06 : 0.1) + s * swing * (lower ? -0.36 : 0.5)
-    elbow.rotation.x = (lower ? -0.68 : upper ? -0.96 : -0.45) - 0.29 * stride + 0.049 * cos(t * 2 + s)
+      s *
+        (spread +
+          0.046 * breath +
+          0.07 * stride +
+          air * ((upper ? 0.48 : lower ? 0.29 : 0.92) + 0.11 * sin(t * 2.6 + s)) +
+          0.18 * impact +
+          0.21 * (reach - extend)) -
+      0.18 * turn
+    shoulder.rotation.x =
+      (lower ? -0.06 : 0.1) +
+      swing * (lower ? -0.37 : 0.72) +
+      0.22 * stride -
+      air * (0.22 + 0.31 * ascent + 0.12 * s * sin(t * 3)) -
+      0.4 * impact -
+      0.93 * extend
+    elbow.rotation.x =
+      (lower ? -0.68 : upper ? -0.91 : -0.45) -
+      0.54 * stride +
+      0.23 * swing +
+      0.068 * cos(t * 2 + s) -
+      0.23 * air +
+      0.35 * extend
+    wrist.rotation.x = 0.09 * sin(t * 2.5 + s) + 0.14 * swing - 0.19 * air
+    wrist.rotation.z = s * (0.1 * breath + 0.21 * air - 0.14 * extend)
   })
 }
 
@@ -332,47 +428,80 @@ function leg(m, body, { suit, accent }, s, motion) {
   box(ankle, ink, 0, -0.025, 0.044, 0.245, 0.151, 0.36, 0.064)
   box(ankle, graphite, 0, -0.094, 0.044, 0.25, 0.058, 0.372)
   box(ankle, suit, 0, 0.001, 0.116, 0.232, 0.124, 0.223, 0.042)
-  motion.push((t, stride, swing, lift) => {
-    const bend = 0.79 * stride * Math.max(0, s * lift)
-    hip.rotation.x = -0.57 * s * swing - bend * 0.5
-    knee.rotation.x = bend
-    ankle.rotation.x = -hip.rotation.x - bend
+  motion.push(({ feet }) => {
+    const foot = feet[s === 1 ? 1 : 0]
+    hip.rotation.x = foot.hip
+    knee.rotation.x = foot.knee
+    ankle.rotation.x = foot.ankle
   })
+}
+
+// Ambient contact under the boots remains visible when the sun casts the
+// directional shadow out of frame. Vertex alpha keeps the edges soft.
+function contactShadow(root) {
+  const geometry = new T.PlaneGeometry(2, 2, 16, 16).rotateX(-PI / 2)
+  const points = geometry.attributes.position
+  const colors = []
+  for (let i = 0; i < points.count; i++) {
+    const radius = points.getX(i) ** 2 + points.getZ(i) ** 2
+    colors.push(0.01, 0.015, 0.026, Math.max(0, 1 - radius) ** 3)
+  }
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 4))
+  const shadow = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+  )
+  shadow.renderOrder = 1
+  root.add(shadow)
+  return ({ x, z, heading, rise }, ground) => {
+    const dx = ground(x + 0.5, z) - ground(x - 0.5, z)
+    const dz = ground(x, z + 0.5) - ground(x, z - 0.5)
+    shadow.rotation.set(-dz * cos(heading) - dx * sin(heading), 0, dx * cos(heading) - dz * sin(heading))
+    shadow.position.y = 0.022
+    shadow.material.opacity = 0.52 / (1 + rise * 1.9)
+    const spread = Math.min(0.5, rise * 0.28)
+    shadow.scale.set(0.73 + spread, 1, 0.85 + spread)
+  }
 }
 
 export function astronaut(id) {
   const member = crewMember(id)
   const m = model(),
     root = new T.Group(),
-    body = m.group(root),
+    pelvis = m.group(root),
+    waist = m.group(pelvis, 0, 0.732),
+    body = m.group(waist, 0, -0.732),
     head = m.group(body, 0, 1.604, 0)
+  const shadow = contactShadow(root)
   const motion = []
   const floating = member.id === 'luma'
-  torso(m, body, member)
+  torso(m, body, member, motion)
   if (member.id === 'terran') helmet(m, head, member.accent)
   else alien(m, head, body, member, motion)
   for (const s of sides) {
     arm(m, body, member, s, false, motion)
     if (member.id === 'helion') arm(m, body, member, s, true, motion)
-    if (!floating) leg(m, body, member, s, motion)
+    if (!floating) leg(m, pelvis, member, s, motion)
   }
-  let lastPace,
-    stride = 0
-  function walk({ pace, heading = 0 }, t, ease) {
-    if (lastPace == null) root.rotation.y = heading
-    const moving = lastPace != null && pace !== lastPace
-    lastPace = pace
-    stride += ((moving ? 1 : 0) - stride) * ease
-    const turn = heading - root.rotation.y
-    root.rotation.y += Math.atan2(sin(turn), cos(turn)) * ease
-    const swing = stride * sin(pace)
-    body.position.y = floating ? 0.07 + 0.073 * sin(t * 3) : -0.089 * swing * swing
-    body.rotation.y = 0.092 * swing
-    body.rotation.x = (floating ? 0.16 : 0.058) * stride
-    head.rotation.y = 0.145 * sin(t * 1.7) * (1 - stride) - 0.06 * swing
-    head.rotation.x = 0.035 * sin(t * 2.4) - body.rotation.x * 0.64
-    head.position.y = 1.604 + 0.009 * sin(t * 2.9)
-    for (const move of motion) move(t, stride, swing, cos(pace))
+  function walk(p, ground) {
+    const { heading, t, rise, turn, drive, lean, bank, look, breath, air, ascent, reach, impact } = p
+    const stance = floating ? { bob: p.hover } : legs(p, ground)
+    root.rotation.y = heading
+    shadow(p, ground)
+    pelvis.position.y = rise + stance.bob
+    waist.rotation.set(lean, -0.135 * drive + 0.145 * turn - 0.25 * reach, bank, 'YXZ')
+    waist.position.y = 0.732 + 0.008 * breath
+    head.rotation.y = look - 0.73 * waist.rotation.y
+    head.rotation.z = -bank * 0.65 + 0.027 * sin(1.49 * t)
+    head.rotation.x = 0.031 * sin(t * 2.4) - lean * 0.71 - 0.17 * ascent * air + 0.37 * reach + 0.09 * impact
+    const pose = { ...p, ...stance }
+    for (const move of motion) move(pose)
   }
   return { id: member.id, root, walk }
 }

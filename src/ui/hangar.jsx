@@ -59,6 +59,7 @@ const symbols = {
   utility: Satellite,
 }
 const attachments = {
+  rcs: Flame,
   rod: RadioTower,
   lens: Camera,
   solar: Sun,
@@ -405,7 +406,17 @@ export function Assembly({ s }) {
                   data-part={p.id}
                   a={'fit-' + p.id}
                   class={on ? 'installed' : ''}
-                  label={p.name + ' · Tier ' + p.tier + ' · Drag to mount or click to fit'}
+                  label={
+                    p.name +
+                    ' · Tier ' +
+                    p.tier +
+                    (p.seaIsp
+                      ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
+                      : '') +
+                    (p.shape === 'rcs'
+                      ? ' · Mount on a tank or orbital stage'
+                      : ' · Drag to mount or click to fit')
+                  }
                 >
                   <Mini part={p} />
                   <span>

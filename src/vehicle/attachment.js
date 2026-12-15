@@ -1,5 +1,5 @@
 import { lift, looseNode } from './loose.js'
-import { compose, geometry, place, partOf, radial } from './assembly.js'
+import { compose, geometry, place, partOf, radial, surfaceHost, mountHeight } from './assembly.js'
 
 // The remaining sockets keep their original world positions while the
 // selected branch is lifted. Never offer a joint on the branch itself.
@@ -41,7 +41,7 @@ export function sockets(s, part, view, source) {
   }
   const hasSides = rows.some((r) => r.n.sides.some(radial))
   for (const { n, i, p, base } of rows) {
-    if (n.slot !== 'tank') continue
+    if (!surfaceHost(n.slot, part)) continue
     const mid = base + 1.23 + p.length / 2
     const lowest = !rows.slice(i + 1, -1).some((r) => ['engine', 'upper'].includes(r.n.slot))
     const angle = s.camera.azimuth + Math.PI / 2
@@ -79,7 +79,7 @@ export function sockets(s, part, view, source) {
       const at = slot === 'fins' ? 0.06 : 0.5
       for (const dir of [-1, 1])
         add(
-          project(dir * 1.23 * Math.sin(angle), base + 1.23 + p.length * at, dir * 1.23 * Math.cos(angle)),
+          project(dir * 1.23 * Math.sin(angle), base + mountHeight(p, at), dir * 1.23 * Math.cos(angle)),
           { host: i, at, angle: s.camera.azimuth + (dir * Math.PI) / 2 },
           slot === 'utility' ? 'Surface' : 'Radial mount',
         )
@@ -128,6 +128,6 @@ export function pickPart(s, p, view) {
     node: row.i,
     slot: row.n.slot,
     angle: s.camera.azimuth + Math.asin(Math.max(-1, Math.min(1, (p.x - x) / unit))),
-    at: Math.min(0.93, Math.max(0.07, (local - row.base - 1.23) / row.p.length)),
+    at: Math.min(0.93, Math.max(0.07, (local - row.base - mountHeight(row.p, 0)) / row.p.length)),
   }
 }

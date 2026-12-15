@@ -1,5 +1,6 @@
-import { geometry, partOf, radial } from '../vehicle/assembly.js'
+import { geometry, partOf, radial, mountId, mountHeight } from '../vehicle/assembly.js'
 import * as T from 'three'
+import { bellGeometry, linerMaterial, thrusterGeometry, bellCenters } from './engine.js'
 import { exhaust } from './exhaust.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { parts, paints } from '../vehicle/parts.js'
@@ -82,12 +83,13 @@ export function rocket(config, count) {
   const layout = geometry(config, count)
   let meta = {}
   const up = new T.Vector3(0, 1, 0)
-  const nozzles = []
+  const nozzles = [],
+    jets = []
   let tankSkin, boosterSkin
   let slot = 'engine'
   const materials = new Map()
   function part(geometry, color, x, y, z = 0) {
-    if (!materials.has(color))
+    if (!color.isMaterial && !materials.has(color))
       materials.set(
         color,
         new T.MeshPhongMaterial({
@@ -97,7 +99,7 @@ export function rocket(config, count) {
           specular: color === black ? 0x394559 : 0x232323,
         }),
       )
-    const obj = new T.Mesh(geometry, materials.get(color))
+    const obj = new T.Mesh(geometry, color.isMaterial ? color : materials.get(color))
     obj.position.set(x, y, z)
     obj.userData = { ...meta, slot }
     body.add(obj)
@@ -115,12 +117,61 @@ export function rocket(config, count) {
       box(x + Math.sin(a) * r, y + h / 2, Math.cos(a) * r, 0.026, h, 0.026, color).rotation.y = a
     }
   }
-  function engine(x, y, r) {
-    tube(x, y, r, 0.87 * r, black, 0.49 * r)
-    for (let i = 0; i < 6; i++)
-      tube(x, y + i * 0.116 * r, r * (1.03 - i * 0.065), 0.035 * r, i === 0 ? grey : steel)
-    tube(x, y + 0.76 * r, 0.59 * r, 0.2 * r, silver)
-    tube(x, y + 0.96 * r, 0.71 * r, 0.19 * r, black)
+  const liners = new Map()
+  const jacket = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x646b74, shininess: 32 })
+  function engine(x, y, z, r, height, radial = false) {
+    const { liner, shell } = bellGeometry(r, height, slot === 'upper')
+    if (!liners.has(radial)) liners.set(radial, linerMaterial())
+    part(liner, liners.get(radial), x, y, z)
+    part(shell, jacket, x, y, z)
+    // Feed pipes and angled braces connect the neck to the engine plate.
+    for (let i = 0; i < 8; i++) {
+      const a = (i * tau) / 8
+      const pipe = i % 2 === 0
+      const span = pipe ? 0.18 : 0.35
+      const rise = (pipe ? 0.27 : 0.17) * height
+      const mid = (pipe ? 0.39 : 0.44) + span / 2
+      const radius = r * (pipe ? 0.042 : 0.034)
+      const link = part(
+        new T.CylinderGeometry(radius, radius, Math.hypot(span * r, rise), 8),
+        pipe ? '#c57c4b' : grey,
+        x + Math.sin(a) * r * mid,
+        y + height - rise / 2,
+        z + Math.cos(a) * r * mid,
+      )
+      link.rotation.set(Math.atan2(span * r, rise), a, 0, 'YXZ')
+    }
+  }
+  function enginePlate(x, y, r) {
+    // Recessed graphite backplate with a stepped clamp ring and fasteners.
+    for (const [radius, thickness, offset, color] of [
+      [0.91, 0.055, 0.018, steel],
+      [0.87, 0.04, 0.042, '#273344'],
+      [0.73, 0.028, 0.055, black],
+    ]) {
+      tube(x, y - offset * r, radius * r, thickness * r, color)
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) * tau) / 16
+      const bolt = part(
+        new T.CylinderGeometry(0.028 * r, 0.028 * r, 0.031 * r, 6),
+        silver,
+        x + Math.sin(a) * r * 0.804,
+        y - 0.049 * r,
+        Math.cos(a) * r * 0.804,
+      )
+      bolt.rotation.y = a
+    }
+  }
+  function engineCluster(x, y, r, bells, height, angle, scale = 1) {
+    const radial = angle != null
+    for (const offset of bellCenters(bells, scale)) {
+      const position = new T.Vector3(x + offset.x, y, offset.z)
+      engine(position.x, y, position.z, r * scale, height, radial)
+      // Radial parts are rotated as a group below. Match each individual jet.
+      if (radial) position.applyAxisAngle(up, angle - Math.PI / 2)
+      nozzles.push({ position, radius: r * scale, radial })
+    }
   }
   function fin(x, y, r, dir, fins) {
     const previous = slot
@@ -149,7 +200,39 @@ export function rocket(config, count) {
       base = body.children.length
     box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
     box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
-    if (shape === 'solar' || shape === 'grid') {
+    if (shape === 'rcs') {
+      box(0, 0, 0.32, 0.44, 0.44, 0.34, steel)
+      box(0, 0, 0.5, 0.29, 0.29, 0.04, paint)
+      for (const sign of [-1, 1])
+        for (const axis of ['x', 'y']) {
+          const nozzle = part(thrusterGeometry(), jacket, 0, 0, 0.32)
+          nozzle.position[axis] = sign * 0.2
+          nozzle.rotation.z = axis === 'x' ? (-sign * Math.PI) / 2 : sign === 1 ? 0 : Math.PI
+        }
+      const front = part(thrusterGeometry(), jacket, 0, 0, 0.51)
+      front.rotation.x = Math.PI / 2
+      front.scale.y = 0.8
+      for (let axis = 0; axis < 3; axis++) {
+        const jet = new T.Mesh(
+          new T.ConeGeometry(0.12, 1.25, 10),
+          new T.MeshBasicMaterial({
+            color: 0xa2edff,
+            transparent: true,
+            opacity: 0.68,
+            depthWrite: false,
+            blending: T.AdditiveBlending,
+          }),
+        )
+        jet.visible = false
+        const origin = new T.Vector3(
+          1.35 * Math.sin(mount.angle),
+          y - layout.height / 2,
+          1.35 * Math.cos(mount.angle),
+        )
+        const direction = new T.Vector3().setComponent(axis, 1).applyAxisAngle(up, mount.angle)
+        jets.push({ jet, origin, axis, direction, id: mount.id })
+      }
+    } else if (shape === 'solar' || shape === 'grid') {
       box(0, 0, 0.63, 0.12, 0.14, 1, steel)
       box(0, 0, 1.94, 1.4, 0.08, 2.38, shape === 'solar' ? '#244699' : silver)
       for (let k = 0; k < 8; k++) box(0, 0, 0.8 + k * 0.32, 1.42, 0.106, 0.02, grey)
@@ -189,13 +272,13 @@ export function rocket(config, count) {
         x = 1.12 + r
       const base = Math.max(0.06, row.base - 1.2 + (m.at - 0.5) * row.p.length)
       const bh = m.slot === 'tank' ? a.length : Math.max(1.2, row.p.length + a.offset)
-      const nozzle = m.slot === 'tank' ? parts.engine[m.engine]?.r * 0.78 : r * 0.8
-      if (nozzle) {
+      const motor = m.slot === 'tank' ? parts.engine[m.engine] : { r: r * 0.8, bells: 1 }
+      if (motor) {
         meta.branchEngine = m.slot === 'tank'
-        engine(x, base, nozzle)
+        engineCluster(x, base, motor.r, motor.bells, 0.67, angle, meta.branchEngine ? 0.78 : 1)
         meta.branchEngine = false
-        nozzles.push([x * Math.sin(angle), base, x * Math.cos(angle), nozzle, true])
       }
+      enginePlate(x, base + 0.69, r * 0.73)
       tube(x, base + 0.69, r * 0.73, 0.31, steel, r)
       tube(x, base + 1, r, 0.56, black)
       strip(x, base + 1, r, 0.5, steel, 20)
@@ -223,19 +306,10 @@ export function rocket(config, count) {
       strip(0, y + 0.15, 1.05, 0.87, steel, 48)
       tube(0, y + 0.06, 1.06, 0.1, paint)
     } else if (slot === 'engine') {
-      const enginePart = p
-      const { r, bells } = enginePart
-      for (let i = 0; i < bells; i++) {
-        const angle = (tau * i) / bells,
-          x = bells === 1 ? 0 : Math.sin(angle) * 0.65,
-          z = bells === 1 ? 0 : Math.cos(angle) * 0.65
-        const first = body.children.length
-        engine(x, y, r)
-        for (const m of body.children.slice(first)) m.position.z = z
-        if (row === layout.rows.at(-1)) nozzles.push([x, y, z, r])
-      }
-
-      tube(0, y + r, 0.78, 1.2 - r, steel, 1.03)
+      const height = p.bells > 1 ? 0.8 : 0.68 + p.r * 0.4
+      engineCluster(0, y, p.r, p.bells, height)
+      enginePlate(0, y + height + 0.045, 1)
+      tube(0, y + height + 0.045, 0.97, 1.155 - height, steel, 1.03)
     } else if (slot === 'tank') {
       if (!config.sideOnly) {
         tube(0, y, 1.052, 0.32, black)
@@ -251,21 +325,11 @@ export function rocket(config, count) {
         tube(0, y + 0.33, 1.05, 0.2, black)
         tube(0, y + 0.53, 1.06, 0.09, silver)
       }
-      for (const [sideIndex, m] of n.sides.entries()) {
-        if (radial(m) && count < layout.sideRank) continue
-        meta = { node: row.i, sideIndex, rank: radial(m) ? layout.sideRank : row.rank }
-        for (let k = 0; k < m.copies; k++) {
-          const angle = m.angle + (k * tau) / m.copies
-          if (radial(m)) meta.side = angle
-          if (m.slot === 'utility') equipment({ ...m, angle }, base + 1.23 + p.length * m.at)
-          else sidePart(row, m, angle)
-        }
-      }
     } else if (slot === 'upper') {
       const upper = p
       if (row === layout.rows.at(-1)) {
-        engine(0, 0, 0.73)
-        nozzles.push([0, 0, 0, 0.73])
+        engineCluster(0, 0, 0.73, 1, base - 0.05)
+        enginePlate(0, base, 1.04)
       }
       tube(0, y, 1.057, 0.18, black)
       tube(0, y + 0.18, 1.046, upper.length, white)
@@ -315,6 +379,19 @@ export function rocket(config, count) {
         y += 1.72
       }
     }
+    if (n.slot === 'tank' || n.slot === 'upper') {
+      for (const [sideIndex, m] of n.sides.entries()) {
+        if (radial(m) && count < layout.sideRank) continue
+        meta = { node: row.i, sideIndex, rank: radial(m) ? layout.sideRank : row.rank }
+        for (let k = 0; k < m.copies; k++) {
+          const angle = m.angle + (k * tau) / m.copies
+          if (radial(m)) meta.side = angle
+          if (m.slot === 'utility')
+            equipment({ ...m, angle, id: mountId(row.i, sideIndex, k) }, base + mountHeight(p, m.at))
+          else sidePart(row, m, angle)
+        }
+      }
+    }
   }
   const y = layout.height
   // Combine fixed geometry while retaining the raycast slot and separation side.
@@ -353,15 +430,18 @@ export function rocket(config, count) {
   const root = new T.Group()
   const heightOffset = y / 2
   const flames = []
-  for (const [x, y, z, r, radial] of nozzles) {
-    const plume = exhaust(r)
-    plume.position.set(x, y - heightOffset, z)
+  for (const { position, radius, radial } of nozzles) {
+    const plume = exhaust(radius)
+    plume.position.copy(position)
+    plume.position.y -= heightOffset
     plume.visible = false
     plume.userData.radial = radial
+    plume.userData.liner = liners.get(radial)
     root.add(plume)
     flames.push(plume)
   }
   body.position.y = -heightOffset
   root.add(body)
-  return { root, body, height: y, flames, layout }
+  for (const { jet } of jets) root.add(jet)
+  return { root, body, height: y, flames, jets, layout }
 }

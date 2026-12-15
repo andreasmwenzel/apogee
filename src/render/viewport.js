@@ -15,10 +15,10 @@ import { fixedPosition } from '../flight/rotation.js'
 import { fieldTarget } from '../world/survey.js'
 import { astronaut } from './astronaut.js'
 import { surveyMarker, parachute, landscapePatch } from './hardware.js'
-import { hasTerrain, terrainAt, elevation as groundLevel } from '../world/surface.js'
+import { hasTerrain, terrainAt, localElevation, localScale } from '../world/surface.js'
 import { systemScene } from '../map/map-scene.js'
 import { terraSites } from '../world/terra.js'
-import { gantry, localScale, portOffset, padVehicle } from '../world/spaceport.js'
+import { gantry, portOffset, padVehicle } from '../world/spaceport.js'
 import { spaceport } from './spaceport.js'
 import { horizon } from './horizon.js'
 import * as T from 'three'
@@ -189,7 +189,7 @@ export function viewport(canvas, images) {
     drawSystem ??= systemScene(renderer, terra)
     drawSystem(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points)
   }
-  function render(s, w, h, x, y, units, alt, m) {
+  function render(s, w, h, x, y, units, alt, m, pose) {
     const ship = vehicle.current
     size(w, h)
     const f = s.f,
@@ -210,11 +210,15 @@ export function viewport(canvas, images) {
       crew = null
     }
     // Keep the full figure between the radar and walk controls in portrait.
-    const evaZoom = w < h && !s.clean ? Math.min(cam.zoom, 0.96, (2.35 * w) / h) : cam.zoom
+    const portrait = w < h && !s.clean
+    const altitude = pose?.cameraRise ?? 0
+    // Keep the ground in view during hops, then follow the suit on long burns.
+    const rise = 6 * Math.tanh(altitude / 6)
+    const jumpFocus = altitude - rise * (portrait ? 0.12 : 0.32)
+    const evaZoom = cam.zoom * (portrait ? 0.49 : 0.56)
     if (f?.eva) {
       crew ??= astronaut(s.explorer)
       if (crew.root.parent !== scene) scene.add(crew.root)
-      if (!onTerra) crew.walk(f.walk, f.t, Math.min(1, (cam.ease ?? 1) * 1.6))
     }
     const fixed = f ? fixedPosition(f) : null
     const surfaceAngle = f ? Math.atan2(fixed.x, fixed.y) : 0
@@ -275,7 +279,7 @@ export function viewport(canvas, images) {
       }
       valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
       const fade = onTerra ? 0 : T.MathUtils.smoothstep(Math.max(radar, rangeToSite * 1.6), 120, 520)
-      valley.update(f?.findings, fade)
+      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f))
     }
     if (valley) valley.root.visible = inValley
     scene.fog = inValley ? mist : null
@@ -292,13 +296,9 @@ export function viewport(canvas, images) {
       base.position.set(-east, -deckHeight + 0.054, -south)
     }
     const surfaceHeight = (x, z) => {
-      const ground = groundLevel(
-        primary,
-        surfaceAngle + x / (localScale * longitudeScale),
-        latitude + z / (localScale * primary.R),
-      )
+      const ground = localElevation(primary, surfaceAngle, latitude, x, z)
       const pad = atBase && Math.hypot(x + east, z + south) < base.userData.padRadius * base.scale.x
-      return (pad ? 0.111 : lunar ? 0.013 : 0.115) - deckHeight + ground * localScale
+      return (pad ? 0.111 : lunar ? 0.013 : 0.115) - deckHeight + ground
     }
     const targetSite = f?.eva && fieldTarget(f)
     beacon.root.visible = !!targetSite && !targetSite.collected
@@ -315,12 +315,29 @@ export function viewport(canvas, images) {
     }
     port.lift.visible = port.bridge.visible = port.piston.visible = false
     if (onTerra && f.eva) {
-      valley.followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight })
+      valley.followCrew({
+        f,
+        cam,
+        camera,
+        crew,
+        port,
+        ship,
+        aim,
+        range,
+        elevation,
+        deckHeight,
+        pose,
+        evaZoom,
+        jumpFocus,
+      })
     } else if (crew) {
-      const { x, z } = f.walk
+      crew.walk(pose, surfaceHeight)
+      const { x, z } = pose
       crew.root.position.set(x, surfaceHeight(x, z), z)
-      const target = crew.root.position.clone().add(new T.Vector3(0, 1.02, 0))
-      camera.position.setLength(clamp(8.6 / evaZoom, 4.1, 42)).add(target)
+      const target = crew.root.position.clone().add(new T.Vector3(0, 1.1 + jumpFocus, 0))
+      camera.position
+        .setLength(Math.hypot(clamp(8.6 / evaZoom, 5, 84) + 0.86 * rise, rise * (portrait ? 0.85 : 2.12)))
+        .add(target)
       aim.copy(target)
     }
     // A camera can be above the landing point but inside an uphill slope.
@@ -330,12 +347,7 @@ export function viewport(canvas, images) {
         const t = i / 12
         const x = T.MathUtils.lerp(aim.x, camera.position.x, t)
         const z = T.MathUtils.lerp(aim.z, camera.position.z, t)
-        const h = groundLevel(
-          f.b,
-          surfaceAngle + x / (localScale * longitudeScale),
-          latitude + z / (localScale * f.b.R),
-        )
-        const clearance = h * localScale - deckHeight + 0.65
+        const clearance = localElevation(f.b, surfaceAngle, latitude, x, z) - deckHeight + 0.65
         camera.position.y = Math.max(camera.position.y, aim.y + (clearance - aim.y) / t)
       }
     }
@@ -378,13 +390,24 @@ export function viewport(canvas, images) {
     ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
     ship.root.rotateY(f?.bank || 0)
     ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
-    ignition.intensity = f?.thrust ? f.throttle * (95 + 7 * Math.sin(f.t * 42)) : 0
+    ignition.intensity = f?.thrust ? f.throttle * (6.5 + 0.4 * Math.sin(f.t * 42)) : 0
+    for (const { jet, origin, axis, id, direction: nozzle } of ship.jets) {
+      const power = f?.jets?.[id]?.[axis] ?? 0
+      jet.visible = Math.abs(power) > 0.01
+      if (!jet.visible) continue
+      const direction = nozzle.clone().multiplyScalar(-Math.sign(power))
+      jet.scale.y = Math.sqrt(Math.abs(power)) * (1 + 0.06 * Math.sin(41 * f.t))
+      jet.position.copy(origin).addScaledVector(direction, 0.35 + 0.625 * jet.scale.y)
+      jet.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction)
+    }
     for (const [i, flame] of ship.flames.entries()) {
       const booster = flame.userData.radial
       flame.visible =
         !!f?.thrust &&
         (!parallel(f.stages[0]) ||
           (booster ? f.stages[0].fuel > 0 : !f.stages[0].airStart && f.stages[1].fuel > 0))
+      const heat = flame.visible ? Math.sqrt(f.throttle) : 0
+      flame.userData.liner.emissive.setRGB(heat * 0.19, heat * 0.042, heat * 0.012)
       if (flame.visible) {
         const u = flame.material.uniforms
         u.clock.value = (f.t % 60) * 8 + i * 2
@@ -590,7 +613,33 @@ export function viewport(canvas, images) {
       loose(figures, w, h, cam.azimuth)
     }
   }
+  const evaRay = new T.Raycaster()
+  function pickEva(x, y) {
+    if (!crew) return
+    evaRay.setFromCamera({ x: (2 * x) / W - 1, y: 1 - (2 * y) / H }, camera)
+    const targets = valley?.root.visible ? [...valley.targets] : []
+    if (vehicle.current.root.visible) targets.push(vehicle.current.body)
+    if (beacon.root.visible) targets.push(beacon.root)
+    const hit = evaRay.intersectObjects(targets, true)[0]
+    let object = hit?.object
+    while (object && !targets.includes(object)) object = object.parent
+    let nearest = hit?.distance ?? Infinity
+    let id = object === beacon.root ? 'sample' : (object?.userData.site ?? (object ? 'home' : null))
+    if (valley?.root.visible) {
+      const ray = evaRay.ray.clone()
+      ray.origin.sub(valley.root.position)
+      for (const rock of valley.outcrops) {
+        const p = ray.intersectBox(rock.box, new T.Vector3())
+        if (p && p.distanceTo(ray.origin) < nearest) {
+          nearest = p.distanceTo(ray.origin)
+          id = rock.id
+        }
+      }
+    }
+    return id
+  }
   return {
+    pickEva,
     model: vehicle.model,
     render,
     pick: (x, y) => vehicle.pick(x, y, W, H),

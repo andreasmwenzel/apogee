@@ -1,6 +1,7 @@
 import { trackAscent } from '../flight/coach.js'
 import { fleetMilestone } from '../progress/program.js'
 import { draw, chart, view } from '../render/scene.js'
+import { createEvaMotion } from '../render/eva-motion.js'
 import { modal } from './markup.js'
 
 export function createFrame({
@@ -19,6 +20,7 @@ export function createFrame({
   reward,
   checkpointFlight,
 }) {
+  const eva = createEvaMotion()
   let lastFocus,
     last = performance.now(),
     lastHUD = 0
@@ -35,11 +37,13 @@ export function createFrame({
     }
     const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
     if (running) {
-      if (s.f?.eva && s.f.b.id === 2) s.f.walk.bearing = view ? s.camera.azimuth : 0
+      if (s.f?.eva) s.f.walk.bearing = view ? s.camera.azimuth : 0
+      if (s.f?.eva) eva.tick(s.f)
       runtime.credit += dt * 60
       const count = s.count
       while (runtime.credit >= 1) {
         runtime.session.tick()
+        if (s.f?.eva) eva.tick(s.f)
         trackAscent(s.f)
         runtime.credit--
       }
@@ -51,7 +55,7 @@ export function createFrame({
       }
       if (s.f && now > runtime.autosave) checkpointFlight()
       runtime.dirty = true
-    } else runtime.credit = 0
+    } else if (!s.f?.eva) runtime.credit = 0
     if (s.breakup != null && s.breakup < 2.25) {
       s.breakup += dt
       runtime.dirty = true
@@ -83,7 +87,7 @@ export function createFrame({
       runtime.dirty = true
     }
     if (runtime.dirty) {
-      draw(s, now / 1000)
+      draw(s, now / 1000, s.f?.eva ? eva.sample(s.f, runtime.credit) : null)
       if (s.debug && (!running || s.view === 'map')) paintDebug()
       runtime.dirty = false
     }

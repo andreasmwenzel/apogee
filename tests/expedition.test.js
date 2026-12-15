@@ -1,10 +1,13 @@
 import { epochs } from '../src/world/ephemeris.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { newWalk, stepEva, jumpOff, walkSpeed } from '../src/flight/eva.js'
 import { createSession } from '../src/flight/session.js'
 import { stats, measure, system, step, start, defaults } from '../src/flight/sim.js'
 import { range } from '../src/flight/docking.js'
 import { relative, fixedPosition } from '../src/flight/rotation.js'
+import { liftX, portOffset } from '../src/world/spaceport.js'
+import { terraGround } from '../src/world/terra.js'
 import { terrainAt } from '../src/world/surface.js'
 import { loads } from '../src/flight/loads.js'
 function send(s, type, value) {
@@ -27,6 +30,86 @@ function launch(scale = 1) {
   return s
 }
 const restore = (s) => createSession({ checkpoint: JSON.parse(JSON.stringify(s.snapshot())) })
+test('EVA walking uses a shared pace with at most a 5% slowdown at any gravity', () => {
+  const bodies = system()
+  const base = walkSpeed(bodies[2])
+  assert.equal(base, 5.1)
+  assert.ok(walkSpeed(bodies[6]) < walkSpeed(bodies[3]))
+  assert.ok(walkSpeed(bodies[3]) < base)
+  assert.equal(walkSpeed({ ...bodies[6], gravity: bodies[2].gravity }), base)
+  for (const scale of [0.65, 1, 1.25, 'full']) {
+    for (const b of system(scale).slice(1)) {
+      const speed = walkSpeed(b)
+      assert.ok(speed >= base * 0.95 && speed <= base)
+      const f = { b, walk: newWalk() }
+      const controls = { steer: 1, trim: 1 }
+      const { x, z } = f.walk
+      for (let i = 0; i < 60; i++) stepEva(f, controls)
+      assert.ok(Math.abs(Math.hypot(f.walk.x - x, f.walk.z - z) - speed) < 1e-9)
+      jumpOff(f, controls)
+      assert.ok(Math.abs(Math.hypot(f.walk.jump.vx, f.walk.jump.vz) - speed) < 1e-9)
+    }
+  }
+})
+
+test('EVA jumps follow gravity, pause and resume from a mid-air checkpoint', () => {
+  const s = createSession()
+  const jump = () => s.dispatch({ type: 'jump' })
+  assert.equal(jump(), false)
+  send(s, 'fieldTrip', { config: defaults })
+  const { walk, b } = s.state.f
+  send(s, 'pause', true)
+  assert.equal(jump(), false)
+  send(s, 'pause', false)
+  send(s, 'steer', 1)
+  assert.ok(jump())
+  const launchSpeed = walk.jump.velocity
+  const ground = terraGround(walk.x, walk.z, portOffset(s.state.f))
+  send(s, 'steer', -1)
+  send(s, 'trim', 1)
+  walk.bearing = Math.PI / 2
+  for (let i = 0; i < 15; i++) s.tick()
+  const rise = walk.jump.height + terraGround(walk.x, walk.z, portOffset(s.state.f)) - ground
+  assert.ok(Math.abs(rise - (0.25 * launchSpeed - 0.5 * b.gravity * 0.25 ** 2)) < 1e-9)
+  assert.ok(Math.abs(walk.x - (liftX + 5.1 * 0.25)) < 1e-9)
+  assert.equal(walk.z, 0)
+  assert.equal(walk.heading, Math.PI / 2)
+  assert.equal(jump(), false)
+  send(s, 'pause', true)
+  const saved = restore(s)
+  s.tick()
+  assert.deepEqual(walk, saved.state.f.walk)
+  for (const session of [s, saved]) send(session, 'pause', false)
+  for (let i = 0; i < 30; i++) {
+    s.tick()
+    saved.tick()
+    assert.deepEqual(walk, saved.state.f.walk)
+  }
+  assert.equal(walk.jump, undefined)
+  assert.ok(jump())
+})
+
+test('standing jumps have no air control and use the same push-off on every world', () => {
+  for (const id of [2, 6, 7, 9]) {
+    const s = createSession()
+    send(s, 'fieldTrip', { config: defaults })
+    const f = s.state.f
+    f.b = s.state.bodies[id]
+    send(s, 'jump')
+    send(s, 'trim', 1)
+    let peak = 0
+    while (f.walk.jump && s.state.tick < 600) {
+      peak = Math.max(peak, f.walk.jump.height)
+      s.tick()
+    }
+    assert.ok(Math.abs(peak - 3.4 ** 2 / (2 * f.b.gravity)) < 0.001)
+    assert.ok(Math.abs(s.state.tick / 60 - (2 * 3.4) / f.b.gravity) < 1 / 60)
+    assert.equal(f.walk.z, 0)
+    s.tick()
+    assert.ok(f.walk.z < 0)
+  }
+})
+
 test('crew returns a lunar sample through atmosphere and parachute recovery', () => {
   let s = launch()
   send(s, 'transfer', 6)
@@ -39,9 +122,25 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   assert.ok(stats(f.stages).dv < initial)
   assert.ok(Math.abs(measure(f).alt - terrainAt(f.b, measure(f), f.t)) < 0.01)
   const pos = fixedPosition(f)
+  assert.equal(s.dispatch({ type: 'jump' }), false)
   send(s, 'eva')
   send(s, 'steer', 1)
-  for (let i = 0; i < 180; i++) s.tick()
+  send(s, 'jump')
+  for (let i = 0; i < 80; i++) s.tick()
+  assert.ok(f.walk.jump.height > 1.4)
+  assert.equal(s.dispatch({ type: 'sample' }), false)
+  assert.equal(s.dispatch({ type: 'eva' }), false)
+  send(s, 'steer', -1)
+  const midair = restore(s)
+  for (let i = 80; i < 180; i++) s.tick()
+  assert.ok(f.walk.jump.height > 3)
+  until(s, (f) => !f.walk.jump)
+  send(midair, 'steer', 0)
+  send(midair, 'trim', -1)
+  until(midair, (f) => !f.walk.jump)
+  assert.deepEqual(midair.state.f.walk, f.walk)
+  assert.ok(!s.dispatch({ type: 'eva' }))
+  assert.equal(f.walk.jump, undefined)
   assert.ok(f.walk.x > 5)
   assert.ok(Math.abs(fixedPosition(f).x - pos.x) < 0.01)
   assert.ok(!s.dispatch({ type: 'relaunch' }))
@@ -49,6 +148,8 @@ test('crew returns a lunar sample through atmosphere and parachute recovery', ()
   assert.ok(!s.dispatch({ type: 'sample' }))
   s = restore(s)
   f = s.state.f
+  send(s, 'steer', -1)
+  until(s, (f) => f.walk.x < 4)
   send(s, 'eva')
   send(s, 'relaunch')
   until(s, (f) => !f.auto)

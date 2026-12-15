@@ -21,6 +21,7 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
+import { rcsSupply } from '../flight/rcs.js'
 import { timeToAngle } from '../flight/maneuvers.js'
 import { Clock } from './clock.jsx'
 import { canExchange, separation } from '../fleet/rendezvous.js'
@@ -116,6 +117,41 @@ function PilotCue({ f, cue }) {
         </div>
       )}
       <span>{prompt}</span>
+    </div>
+  )
+}
+const translations = [
+  ['forward', 'H', 'Forward', 'Fwd'],
+  ['dorsal', 'I', 'Up', '↑'],
+  ['aft', 'N', 'Back', 'Aft'],
+  ['port', 'J', 'Left', '←'],
+  ['ventral', 'K', 'Down', '↓'],
+  ['starboard', 'L', 'Right', '→'],
+]
+function RocketRcs({ f, paused }) {
+  const { fuel, capacity } = rcsSupply(f.stages)
+  if (!capacity || f.docked || f.capsule) return null
+  return (
+    <div class="rocketRcs">
+      {f.rcs && (
+        <div class="translatePad">
+          {translations.map(([a, key, name, icon]) => (
+            <B a={a} label={'Translate ' + name + ' · ' + key} disabled={paused}>
+              {icon}
+              <kbd>{key}</kbd>
+            </B>
+          ))}
+        </div>
+      )}
+      <B
+        a="rcs"
+        class="rcsSwitch"
+        aria-pressed={!!f.rcs}
+        disabled={!fuel || paused}
+        label={'Toggle RCS · R · ' + num(fuel, 1) + ' kg remaining'}
+      >
+        RCS {f.rcs ? 'ON' : 'OFF'} <b>{Math.ceil((fuel * 1000) / capacity) / 10}%</b>
+      </B>
     </div>
   )
 }
@@ -279,9 +315,10 @@ export function Flight({ s }) {
           </>
         )}
       </div>
+      <RocketRcs f={f} paused={s.pause} />
       <div class="hudTools">
         <B a="controls" i={SlidersHorizontal} aria-pressed={!!s.controls} label="Flight controls" />
-        <B a="cinema" i={EyeOff} label="Hide instruments · H" />
+        <B a="cinema" i={EyeOff} label={f.rcs ? 'Hide instruments · Shift H' : 'Hide instruments · H'} />
       </div>
       <div class={'flightZoom ' + (s.controls ? 'open' : '')}>
         <Zoom s={s} />
@@ -324,9 +361,17 @@ export function Flight({ s }) {
               <B
                 a={d === 1 ? 'rollR' : 'rollL'}
                 i={d === 1 ? Redo2 : Undo2}
-                label={d === 1 ? 'Roll right · L' : 'Roll left · J'}
+                label={
+                  d === 1
+                    ? f.rcs
+                      ? 'Roll right · O'
+                      : 'Roll right · L'
+                    : f.rcs
+                      ? 'Roll left · U'
+                      : 'Roll left · J'
+                }
               >
-                <kbd>{d === 1 ? 'L' : 'J'}</kbd>
+                <kbd>{d === 1 ? (f.rcs ? 'O' : 'L') : f.rcs ? 'U' : 'J'}</kbd>
               </B>
               <B
                 a={d === 1 ? 'cw' : 'ccw'}

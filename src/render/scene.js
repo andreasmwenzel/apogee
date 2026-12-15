@@ -1,5 +1,6 @@
-import { geometry, radial, partOf, parallel } from '../vehicle/assembly.js'
-import { paints } from '../vehicle/parts.js'
+import { geometry, radial, partOf, parallel, mountHeight, mountId } from '../vehicle/assembly.js'
+import { paints, parts } from '../vehicle/parts.js'
+import { bellCenters } from './engine.js'
 import { canExchange } from '../fleet/rendezvous.js'
 import { egress } from './crew-lift.js'
 import { drawField } from './field-art.js'
@@ -18,6 +19,10 @@ sky.src = '/sky.png'
 export const view = viewport(modelCanvas, { pad, sky, atlas })
 export const canvas = document.querySelector('#scene'),
   g = canvas.getContext('2d')
+let fieldPick
+export function pickEva(x, y) {
+  return view ? view.pickEva(x, y) : fieldPick?.(x, y)
+}
 export let w, h
 const rand = random(36),
   puffs = Array.from({ length: 60 }, () => [rand(), rand(), rand(), rand()])
@@ -64,33 +69,54 @@ function fallback(s, x, y, height) {
     g.fillStyle = shade
     g.fill()
   }
-  function engine(cx, r, side = false) {
-    for (let i = 0; i < 6; i++) {
-      const radius = r * (0.55 + i * 0.09)
-      shell(
-        cx,
-        length - 0.9 + i * 0.15,
-        length - 0.74 + i * 0.15,
-        radius,
-        radius - 0.07,
-        i % 2 ? '#273043' : '#485670',
-      )
+  function engine(cx, r, height, bells = 1, scale = 1, side = false) {
+    const firing =
+      f?.thrust &&
+      (!parallel(f.stages[0]) || (side ? f.stages[0].fuel : !f.stages[0].airStart && f.stages[1].fuel))
+    const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
+    const azimuth = s.camera?.azimuth ?? 0
+    const positions = bellCenters(bells, scale)
+      .map(({ x, z }) => ({
+        x: cx + x * Math.cos(azimuth) - z * Math.sin(azimuth),
+        depth: z * Math.cos(azimuth) + x * Math.sin(azimuth),
+      }))
+      .sort((a, b) => a.depth - b.depth)
+    r *= scale
+    for (const { x } of positions) {
+      const y = length
+      shell(x, y - height, y - 0.7 * height, 0.38 * r, 0.5 * r, '#ad724c')
+      // Curved skirt, three reinforcement bands and a recessed exit.
+      const width = (t) => r * (1 - 0.24 * t - 0.42 * t * t)
+      for (let i = 6; i >= 0; i--) {
+        const t = i / 7,
+          base = y - 0.7 * height * t
+        shell(x, base - 0.1 * height, base + 0.002, width(t), width(t + 1 / 7), '#566780')
+        if (i % 2 === 1)
+          shell(x, base - 0.026 * height, base + 0.017 * height, width(t) + 0.02, width(t), '#b8c2ce')
+      }
+      g.beginPath()
+      g.ellipse(x, y, r, r * 0.12, 0, 0, Math.PI * 2)
+      g.fillStyle = firing ? '#ffad63' : '#15131a'
+      g.fill()
+      g.lineWidth = 0.04 * r
+      g.strokeStyle = '#c6ccd4'
+      g.stroke()
+      if (!firing) continue
+      const end = y + r * (vacuum ? 17 : 13) * Math.sqrt(f.throttle)
+      const flame = g.createLinearGradient(0, y, 0, end)
+      flame.addColorStop(0, '#fffff2')
+      flame.addColorStop(0.22, vacuum ? '#95dfff' : '#ffce7a')
+      flame.addColorStop(1, vacuum ? '#407aff00' : '#ff481900')
+      g.fillStyle = flame
+      g.beginPath()
+      g.moveTo(x - r * 0.88, y)
+      g.lineTo(x + r * 0.88, y)
+      const spread = vacuum ? r * 1.9 : 0
+      g.lineTo(x + spread, end)
+      g.lineTo(x - spread, end)
+      g.fill()
+      glow(x, y, r * 1.7, vacuum ? '#a4ddffcc' : '#ffb73dcc')
     }
-    if (!f?.thrust) return
-    if (parallel(f.stages[0]) && (side ? !f.stages[0].fuel : f.stages[0].airStart || !f.stages[1].fuel))
-      return
-    const y = length + 1 + f.throttle * 4
-    const flame = g.createLinearGradient(0, length, 0, y)
-    flame.addColorStop(0, '#ffffe8')
-    flame.addColorStop(0.25, '#ffcf77')
-    flame.addColorStop(1, '#ff481900')
-    g.fillStyle = flame
-    g.beginPath()
-    g.moveTo(cx - r, length)
-    g.lineTo(cx + r, length)
-    g.lineTo(cx, y)
-    g.fill()
-    glow(cx, length, r * 2, '#ffb73dcc')
   }
   // Record side parts in draw order for picking on Canvas.
   const sides = s.view === 'build' ? (s.bay.sides = []) : null
@@ -101,17 +127,20 @@ function fallback(s, x, y, height) {
       b = length - base
     if (n.slot === 'engine') {
       if (base > 0) shell(0, a, b, 1.045, 1.045, '#384459')
-      else engine(0, p.r)
-      shell(0, a, a + 0.34, 1)
+      else {
+        const height = p.bells > 1 ? 0.8 : 0.68 + p.r * 0.4
+        shell(0, a, b - height, 0.97, 1.03, ink)
+        engine(0, p.r, height, p.bells)
+      }
     }
     if (n.slot === 'upper') {
       shell(0, a, b, 1)
       shell(0, b - 0.56, b, 1, 1, ink)
       for (let j = -2; j <= 2; j++) shell(j * 0.38, b - 0.99, b - 0.57, 0.13, 0.13, ink)
-      if (base === 0.81) engine(0, 0.73)
+      if (base === 0.81) engine(0, 0.73, base)
     }
-    if (n.slot !== 'tank') continue
-    if (!config.sideOnly) {
+    if (n.slot !== 'tank' && n.slot !== 'upper') continue
+    if (n.slot === 'tank' && !config.sideOnly) {
       shell(0, a, b, 1)
       shell(0, a + 0.1, a + 0.35, 1, 1, paint)
       shell(0, b - 1.18, b, 1, 1, ink)
@@ -141,10 +170,32 @@ function fallback(s, x, y, height) {
       }
       for (let k = 0; k < m.copies; k++) {
         const angle = m.angle + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
-        const pos = b - 1.23 - p.length * m.at
+        const pos = b - mountHeight(p, m.at)
         if (m.slot === 'utility') {
           if (Math.cos(angle) > -0.15) {
             const cx = Math.sin(angle) * 1.15
+            if (partOf(m).shape === 'rcs') {
+              shell(cx, pos - 0.35, pos + 0.35, 0.13, 0.13, ink)
+              shell(cx, pos - 0.12, pos + 0.12, 0.35, 0.35, ink)
+              const jet = f?.jets?.[mountId(i, j, k)]
+              if (jet) {
+                g.save()
+                g.translate(cx, pos)
+                g.strokeStyle = '#a2edff'
+                g.lineWidth = 0.14
+                for (const [dx, dy] of [
+                  [-jet[0] * Math.cos(angle), 0],
+                  [0, jet[1]],
+                  [-jet[2] * Math.sin(angle), 0],
+                ]) {
+                  g.beginPath()
+                  g.moveTo(0, 0)
+                  g.lineTo(dx * 1.6, dy * 1.6)
+                  g.stroke()
+                }
+                g.restore()
+              }
+            }
             shell(cx, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
             region(cx, pos - 0.25, pos + 0.25, 0.19)
           }
@@ -166,7 +217,8 @@ function fallback(s, x, y, height) {
             g.save()
             g.translate(0, end - length)
             region(cx, end - 0.9, end, 0.51, m.slot === 'tank')
-            engine(cx, 0.51, true)
+            const motor = parts.engine[m.engine]
+            engine(cx, motor?.r ?? partOf(m).r * 0.8, 0.8, motor?.bells, motor ? 0.78 : 1, true)
             g.restore()
           }
         }
@@ -207,9 +259,9 @@ const ease = (x) => {
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let lastView
-export function draw(s, time) {
+export function draw(s, time, pose) {
   modelCanvas.hidden = s.view === 'map'
-  if (!modelCanvas.hidden && canvas.style.cursor) canvas.style.cursor = ''
+  if (!modelCanvas.hidden && canvas.style.cursor && !s.f?.eva) canvas.style.cursor = ''
   if (modelCanvas.hidden) return chart.draw(g, s, view?.renderMap)
   const f = s.f,
     b = f?.b || s.bodies[s.site],
@@ -319,7 +371,7 @@ export function draw(s, time) {
       x += shake * (0.6 * Math.sin(f.t * 38) + 0.4 * Math.cos(f.t * 67))
       y += shake * (Math.sin(f.t * 49) + 0.35 * Math.sin(f.t * 79))
     }
-    view.render(s, w, h, x, y, cam.framing * scale * h, alt, m)
+    view.render(s, w, h, x, y, cam.framing * scale * h, alt, m, pose)
     return
   }
   const skyFade = ease((alt - 50) / 470)
@@ -346,18 +398,30 @@ export function draw(s, time) {
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
   }
-  if (f?.landed && b.id === 2)
-    return drawField(g, f, w, h, {
-      y: padY,
-      unit: shipH / ship.height,
-      ride: f.fieldTrip ? egress(f, ship, reduced.matches) : null,
-      vehicle: (x, y, unit) =>
-        fallback({ config: f.config }, x, y - (unit * ship.height) / 2, unit * ship.height),
-    }, s.explorer, zoom)
-  if (f?.landed && b.id !== 2) {
+  if (f?.landed && b.id === 2) {
+    fieldPick = drawField(
+      g,
+      f,
+      w,
+      h,
+      {
+        height: ship.height,
+        y: padY,
+        unit: shipH / ship.height,
+        ride: f.fieldTrip ? egress(f, ship, reduced.matches) : null,
+        vehicle: (x, y, unit) =>
+          fallback({ config: f.config }, x, y - (unit * ship.height) / 2, unit * ship.height),
+      },
+      s.explorer,
+      zoom,
+      pose,
+    )
+    return
+  }
+  if (f?.landed) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
-    drawField(g, f, w, h, null, s.explorer, zoom)
+    fieldPick = drawField(g, f, w, h, null, s.explorer, zoom, pose)
     return
   }
   const lift = (alt * shipH) / 49,

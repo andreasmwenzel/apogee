@@ -12,7 +12,11 @@ Build one central stack with a command module at the nose. Consecutive tanks sha
 
 **Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
 
-Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to the pad. **Board rocket** returns to launch controls within five metres. Farther out, **Spaceport** ends the survey. With a probe or unfinished vehicle, **Explore Terra** starts you on foot at the pad. After a capsule touchdown, **Explore Terra** starts at the landing site. Walk with WASD, the arrows or the touch controls. The local map shows your position in white, the starting point in amber and five survey sites in green. Use **E** or the site tool within four metres. Discoveries persist across career trips. Return within five metres to board a capsule.
+Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to the pad. With a probe or unfinished vehicle, **Explore Terra** starts you on foot at the pad. After a capsule touchdown, **Explore Terra** starts at the landing site. Within five metres of a crewed rocket, **Board rocket** returns you to launch controls. Walk with WASD, the arrows or the touch controls. Press **Space** or tap **Jump** during EVA. Start moving before jumping to carry that speed and direction into the air. Lower gravity gives you more time aloft. Land before sampling or boarding. The local map shows your position in white, the starting point in amber and five survey sites in green. Click or tap a site, flag or lander to open its action menu. **Inspect** works at a distance. Within four metres, choose the survey action, press **E** or tap the nearby prompt. Discoveries persist across career trips. Return within five metres and choose **Board** on the capsule or press **B**. A direct field visit can end anywhere via **Spaceport**.
+
+**EVA propulsion** · Press **R** or tap the RCS meter. Hold **Shift** for up, **Ctrl** or **C** for down, and use WASD or the arrows for horizontal thrust in the air. Phones have separate thrust arrows. The pack can lift you on Selene. On Terra, jump first and burn to extend the jump or slow your fall. Release to coast under gravity. Fire opposite your motion to brake. A full pack carries 22 kg of propellant for about 600 m/s of delta-v, or 166 seconds of continuous thrust on one axis. Simultaneous vertical and horizontal burns use fuel twice as fast. Choose **Refill RCS** within five metres of the pad or board your ship before starting another EVA.
+
+**Rocket RCS** · Open **Assembly → Surface** and fit a Puff (500 N, 265 s vacuum Isp, 24 kg of propellant) or Surge (1,500 N, 230 s, 60 kg). Click to fit the highest compatible stage or drag to a tank or orbital stage. Use **X** for symmetry. Fit opposite pairs to cover all directions, since a single block cannot fire through the tank. An off-center burn creates torque, so place opposing blocks around the center of mass for balanced translation. Each block has its own tank and separates with its host stage. The main delta-v readout includes their mass and reserves their fuel for RCS.
 
 **EVA crew** · Use the arrows beside the crew name during a field visit or spacewalk to switch between [five explorers](docs/screenshots/README.md#eva-crew). Your pilot remembers the choice across flights. Helmets are part of each species’ design. All five can explore, collect samples and board under the same conditions. Press **H** to hide the instruments for a photo.
 
@@ -83,7 +87,7 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
 
-1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 64 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 66 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
 3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
 4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.
@@ -125,7 +129,7 @@ On the system map, click a world, vehicle, or label to lock the camera to it. Do
 
 To explore the orbital sandbox, pick **Osprey** from **Orbital traffic** and set the preview clock to **300×**. Follow the ship across Terra, then select **Cairn** to visit Selene. **Traffic** hides the other objects. The orange arrow marks your flight. Looking at another ship leaves your own controls and guidance intact. **Track vehicle** or **Backspace** returns to your craft. The sample traffic is observational. Meridian also supports docking. See [adding orbiting objects](ARCHITECTURE.md#orbital-sandbox) to extend the catalog.
 
-Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange ship arrow, markers, labels and selection brackets are navigation aids. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
+Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange arrow points along your ship’s nose. When you look along its axis, a dot means the nose points toward you and a cross means it points away. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
 
 ## Controls
 
@@ -138,18 +142,22 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | [ / ] | Switch to the previous or next ship |
 | F3 | Toggle live diagnostics in any view |
 | V | Toggle flight telemetry |
-| H | Hide or restore flight instruments |
+| H | Hide or restore flight instruments. Use Shift + H while rocket RCS is armed |
 | M | Switch between vehicle and system map |
 | Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan |
 | Map click / double-click | Follow / frame a world or vehicle |
 | Map drag, right-drag, arrow keys or one-finger drag | Orbit the map camera |
 | Map wheel or pinch | Zoom around the locked object or the pointer when unlocked |
 | Map Backspace or backquote | Return to your active vehicle or launch world |
-| Space | Launch or separate the current stage |
+| Space | Launch, separate the current stage or jump during EVA |
 | A / D | Pitch from local vertical |
 | Q / E | Turn heading left / right |
-| J / L | Roll |
-| W / S | Increase / decrease throttle |
+| R | Toggle the rocket thrusters or EVA pack |
+| J / L | Roll with rocket RCS off |
+| U / O | Roll with rocket RCS on |
+| H / N, I / K, J / L | With rocket RCS on, translate forward / back, up / down, left / right |
+| Left Shift / Left Ctrl | Hold to raise / lower throttle in flight view. Release to keep the setting |
+| W / S | Raise / lower throttle in flight or map view |
 | X / Z | Cut thrust / full thrust |
 | T | Cycle time warp |
 | P | Pause or resume |

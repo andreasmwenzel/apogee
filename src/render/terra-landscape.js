@@ -1,29 +1,12 @@
 import * as T from 'three'
-import { egress } from './crew-lift.js'
-import { apronRadius, liftX, padVehicle } from '../world/spaceport.js'
+import { egress, liftPose } from './crew-lift.js'
+import { clearing, valleyFloor, terraGround } from '../world/terra.js'
+import { liftX, padVehicle } from '../world/spaceport.js'
 import { random } from './worlds.js'
 import { clamp, tau } from '../flight/orbital-math.js'
 
 const { sin, cos, hypot } = Math
 const smooth = T.MathUtils.smoothstep
-
-// The same continuous field positions the terrain, tree roots, crew and camera.
-function clearing(x, z) {
-  const yard = Math.max(Math.abs(x + 29) - 12, Math.abs(z) - 16)
-  const road = Math.max(Math.abs(x + 14) - 6, Math.abs(z) - 3)
-  return Math.min(hypot(x, z) - apronRadius, yard, road)
-}
-
-function valleyHeight(x, z) {
-  const valley =
-    3.3 * sin(0.047 * x + 0.5) * sin(0.032 * z) +
-    1.2 * cos(0.097 * z + 0.021 * x) +
-    0.45 * sin(0.17 * x - 0.073 * z)
-  const shore = smooth(-z - 0.28 * x, 86, 180)
-  const land = (valley + Math.max(0, Math.abs(x) - 85) * 0.22) * smooth(hypot(x, z), 4, 25)
-  // The beach slopes into the water just beyond the walkable patch.
-  return Math.max(-6.35, land - shore * 10) - 6 * smooth(-z, 140, 167)
-}
 
 function distantCoast(scene, rng) {
   const water = new T.Mesh(
@@ -276,9 +259,8 @@ function landmark(scene, site, height) {
   box(orange, 0.59, mast - 0.45, 0, 1.18, 0.79, 0.045)
   box(white, 0.19, mast - 0.45, 0, 0.14, 0.79, 0.05)
   const light = add(new T.SphereGeometry(0.14, 12, 8), orange, 0, mast + 0.1, 0)
-  return (found) => {
-    light.material.emissive.setHex(found ? 0x0affe1 : 0xff7122)
-  }
+  root.userData.site = site.id
+  return { root, light }
 }
 
 // The launch camera, ascent and EVA share this patch and its five trails.
@@ -287,31 +269,35 @@ export function terraLandscape(sites, pad) {
   const root = new T.Group(),
     rng = random(1918)
   const clear = (x, z) => (pad ? clearing(x - pad.x, z - pad.z) : Infinity)
-  function height(x, z) {
-    const blend = smooth(clear(x, z), 2, 10)
-    return valleyHeight(x, z) * blend - 0.08 * (1 - blend)
-  }
+  const height = (x, z) => valleyFloor(x, z, pad)
   distantCoast(root, rng)
   const paths = meadow(root, sites, rng, height)
   scatter(root, sites, paths, rng, height, clear)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const sight = new T.Raycaster()
-  function followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight }) {
+  function followCrew({
+    f,
+    cam,
+    camera,
+    crew,
+    port,
+    ship,
+    aim,
+    range,
+    elevation,
+    deckHeight,
+    pose,
+    evaZoom,
+    jumpFocus,
+  }) {
     const ride = f.fieldTrip && egress(f, ship.layout, reduced.matches)
-    const { x, z } = f.walk
+    const { x, z } = pose
     const progress = ride ? ride.follow : 1
     const lift = ride?.height || 0
-    const ground = (x, z) => {
-      const r = pad ? Math.hypot(x - pad.x, z - pad.z) : Infinity
-      return (r <= 5.5 ? 0.09 : r <= apronRadius ? 0.02 : height(x, z)) - deckHeight
-    }
-    crew.root.position.set(ride ? ride.x : x, ground(x, z) + lift, z)
-    const crossing = ride && ride.step < 1
-    crew.walk(
-      crossing ? { pace: ride.step * tau, heading: Math.PI / 2 } : f.walk,
-      f.t,
-      Math.min(1, cam.ease * 1.6),
-    )
+    const ground = (x, z) => terraGround(x, z, pad) - deckHeight
+    const walking = liftPose(pose, ride)
+    crew.root.position.set(walking.x, ground(x, z) + lift, z)
+    crew.walk(walking, ground)
     if (lift) {
       port.lift.visible = port.piston.visible = true
       port.lift.position.set(liftX, 0.09 + lift, z)
@@ -323,12 +309,16 @@ export function terraLandscape(sites, pad) {
       port.bridge.scale.x = span
     }
     aim.copy(crew.root.position)
-    aim.y += 1.25
+    aim.y += 1.1 + jumpFocus
     aim.multiplyScalar(progress)
     cam.minTilt = -0.2
     cam.maxTilt = 1.2
-    const angle = T.MathUtils.lerp(elevation, 0.14 + clamp(cam.tilt, cam.minTilt, cam.maxTilt), progress)
-    const distance = T.MathUtils.lerp(range, clamp(9.2 / cam.zoom, 4, 55), progress)
+    const angle = T.MathUtils.lerp(elevation, 0.28 + clamp(cam.tilt, cam.minTilt, cam.maxTilt), progress)
+    const distance = T.MathUtils.lerp(
+      range,
+      Math.hypot(clamp(4.95 / evaZoom, 2.86, 56), Math.min(pose.cameraRise, 6) * 2.3),
+      progress,
+    )
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - angle, cam.azimuth).add(aim)
     for (let i = 1; i <= 12; i++) {
       const p = aim.clone().lerp(camera.position, i / 12)
@@ -348,11 +338,27 @@ export function terraLandscape(sites, pad) {
     }
   }
   const indicators = sites.map((site) => landmark(root, site, height))
+  const camp = landmark(root, { x: 0, z: 0, kind: 'camp', id: 'home' }, (x, z) => terraGround(x, z, pad)).root
+  const flags = indicators.map((i) => i.root)
   let lastFade = 0
   return {
     root,
     followCrew,
-    update(findings, fade) {
+    get targets() {
+      return camp.visible ? [...flags, camp] : flags
+    },
+    // The rocks share instanced scenery, so only test the outcrop around each flag.
+    outcrops: sites
+      .filter((p) => p.kind === 'rock')
+      .map(({ x, z, id }) => ({
+        id,
+        box: new T.Box3(
+          new T.Vector3(x - 2, height(x, z) - 0.2, z - 2),
+          new T.Vector3(x + 2, height(x, z) + 1.45, z + 2),
+        ),
+      })),
+    update(findings, fade, showCamp) {
+      camp.visible = showCamp
       if (lastFade !== fade) {
         root.traverse(({ material }) => {
           if (!material) return
@@ -361,7 +367,8 @@ export function terraLandscape(sites, pad) {
         })
         lastFade = fade
       }
-      for (let i = 0; i < sites.length; i++) indicators[i](findings?.includes(sites[i].id))
+      for (const { root, light } of indicators)
+        light.material.emissive.setHex(findings?.includes(root.userData.site) ? 0x0affe1 : 0xff7122)
     },
   }
 }

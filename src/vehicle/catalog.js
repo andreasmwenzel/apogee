@@ -55,18 +55,19 @@ const entries = {
     info: m + ' t propellant',
   })),
   engine: [
-    ['Swift', 950, 342, 1200, 0.66],
-    ['Vector', 1650, 317, 2200, 0.82],
-    ['Titan', 2400, 293, 3400, 0.92],
-    ['Midge', 550, 359, 820, 0.56],
-    ['Peregrine', 1280, 338, 1650, 0.75],
-    ['Aurora', 1950, 326, 2480, 0.88],
-    ['Trident', 2800, 307, 4100, 0.45, 3],
-    ['Atlas', 3150, 298, 5000, 0.48, 3],
-    ['Tempest', 3800, 284, 5600, 0.37, 5],
-    ['Kite', 300, 185, 800, 0.52],
-    ['Kestrel', 420, 250, 820, 0.56],
-  ].map(([name, k, isp, dry, r, bells = 1]) => ({
+    ['Swift', 950, 342, 289, 1200, 0.66],
+    ['Vector', 1650, 317, 317 * 0.885, 2200, 0.82],
+    ['Titan', 2400, 293, 267, 3400, 0.92],
+    ['Midge', 550, 359, 280, 820, 0.56],
+    ['Peregrine', 1280, 338, 292, 1650, 0.75],
+    ['Aurora', 1950, 326, 289, 2480, 0.88],
+    ['Trident', 2800, 307, 279, 4100, 0.45, 3],
+    ['Atlas', 3150, 298, 273, 5000, 0.48, 3],
+    ['Tempest', 3800, 284, 266, 5600, 0.37, 5],
+    ['Kite', 300, 185, 185 * 0.885, 800, 0.52],
+    ['Kestrel', 420, 250, 221, 820, 0.56],
+  ].map(([name, k, isp, seaIsp, dry, r, bells = 1]) => ({
+    seaIsp,
     name,
     force: k * 1000,
     isp,
@@ -76,18 +77,19 @@ const entries = {
     info: k.toLocaleString('en-US') + ' kN · ' + isp + ' s',
   })),
   boost: [
-    ['Bare core', 0, 0, 0, 0, 0],
-    ['Twin 18', 18, 900, 4400, 0.606, -0.25],
-    ['Heavy 32', 32, 1510, 7700, 0.77, 0.63],
-    ['Spark 8', 8, 580, 2350, 0.46, -1.6],
-    ['Twin 24', 24, 1220, 5520, 0.67, 0.18],
-    ['Heavy 40', 40, 1950, 9600, 0.82, 1],
-    ['Colossus', 52, 2400, 11800, 0.89, 1.3],
-  ].map(([name, m, k, dry, r, offset]) => ({
+    ['Bare core', 0, 0, 0, 0, 0, 0, 0],
+    ['Twin 18', 18, 900, 270, 270 * 0.885, 4400, 0.606, -0.25],
+    ['Heavy 32', 32, 1510, 262, 236, 7700, 0.77, 0.63],
+    ['Spark 8', 8, 580, 258, 233, 2350, 0.46, -1.6],
+    ['Twin 24', 24, 1220, 275, 244, 5520, 0.67, 0.18],
+    ['Heavy 40', 40, 1950, 266, 240, 9600, 0.82, 1],
+    ['Colossus', 52, 2400, 255, 234, 11800, 0.89, 1.3],
+  ].map(([name, m, k, isp, seaIsp, dry, r, offset]) => ({
     name,
     force: k * 1000,
     fuel: m * 2000,
-    isp: 270,
+    isp,
+    seaIsp,
     dry,
     r,
     offset,
@@ -110,16 +112,17 @@ const entries = {
     info: lift ? lift * 5 + ' m² lift area' : 'No fins',
   })),
   upper: [
-    ['Meridian', 13.5, 265, 361, 1600],
-    ['Firefly', 6, 125, 385, 840],
-    ['Argon', 10, 195, 380, 1200],
-    ['Artemis', 17, 325, 355, 1980],
-    ['Pulsar', 21, 425, 340, 2540],
-    ['Eclipse', 26, 510, 331, 3260],
-    ['Halo', 9, 86, 420, 1570],
-    ['Wisp', 0.95, 62, 235, 540],
-    ['Vela', 2.4, 125, 280, 840],
-  ].map(([name, m, k, isp, dry]) => ({
+    ['Meridian', 13.5, 265, 361, 288, 1600],
+    ['Firefly', 6, 125, 385, 274, 840],
+    ['Argon', 10, 195, 380, 281, 1200],
+    ['Artemis', 17, 325, 355, 297, 1980],
+    ['Pulsar', 21, 425, 340, 286, 2540],
+    ['Eclipse', 26, 510, 331, 280, 3260],
+    ['Halo', 9, 86, 420, 230, 1570],
+    ['Wisp', 0.95, 62, 235, 235 * 0.885, 540],
+    ['Vela', 2.4, 125, 280, 245, 840],
+  ].map(([name, m, k, isp, seaIsp, dry]) => ({
+    seaIsp,
     name,
     fuel: m * 1000,
     force: k * 1000,
@@ -141,7 +144,32 @@ const entries = {
     ['Ore scanner', 420, 0.23, 'dish'],
     ['Battery bank', 185, 0.1, 'box'],
     ['Cargo case', 600, 0.22, 'bay'],
-  ].map(([name, dry, area, shape]) => ({ name, dry, area, shape, info: dry + ' kg · ' + area + ' m²' })),
+  ]
+    .map(([name, dry, area, shape]) => ({ name, dry, area, shape, info: dry + ' kg · ' + area + ' m²' }))
+    .concat(
+      [
+        {
+          name: 'Puff RCS',
+          dry: 28,
+          area: 0.08,
+          shape: 'rcs',
+          force: 500,
+          isp: 265,
+          seaIsp: 135,
+          capacity: 24,
+        },
+        {
+          name: 'Surge RCS',
+          dry: 54,
+          area: 0.13,
+          shape: 'rcs',
+          force: 1500,
+          isp: 230,
+          seaIsp: 160,
+          capacity: 60,
+        },
+      ].map((p) => ({ ...p, info: p.force + ' N · ' + p.isp + ' s · ' + p.capacity + ' kg fuel' })),
+    ),
 }
 // Preserve the blueprint indices while grouping hardware by flight capability.
 const levels = {
@@ -151,7 +179,7 @@ const levels = {
   boost: [1, 4, 5, 3, 5, 6, 7],
   fins: [1, 1, 4, 2, 5, 6, 7],
   upper: [4, 4, 4, 5, 6, 7, 6, 1, 3],
-  utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6],
+  utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6, 3, 5],
 }
 export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
 export const parts = Object.fromEntries(

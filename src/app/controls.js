@@ -1,12 +1,21 @@
 import { assembleAt, sockets, pickPart, pickFigure } from '../vehicle/attachment.js'
 import { canPark, lift, looseNode, stackSource } from '../vehicle/loose.js'
-import { spine, partOf, geometry } from '../vehicle/assembly.js'
+import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.js'
 import { parts } from '../vehicle/parts.js'
-import { chart, canvas, view, w, h } from '../render/scene.js'
+import { nearbyActions } from '../flight/eva.js'
+import { chart, canvas, view, w, h, pickEva } from '../render/scene.js'
 import { available } from '../vehicle/parts.js'
 import { clamp } from '../flight/sim.js'
 
 const axes = {
+  forward: ['surge', 1],
+  aft: ['surge', -1],
+  port: ['heave', -1],
+  starboard: ['heave', 1],
+  dorsal: ['slide', -1],
+  ventral: ['slide', 1],
+  jetUp: ['lift', 1],
+  jetDown: ['lift', -1],
   a: ['steer', -1],
   d: ['steer', 1],
   q: ['yaw', 1],
@@ -17,7 +26,11 @@ const axes = {
   s: ['trim', -1],
 }
 const aliases = { arrowleft: 'a', arrowright: 'd', arrowup: 'w', arrowdown: 's' }
+const translations = { h: 'forward', n: 'aft', j: 'port', l: 'starboard', i: 'dorsal', k: 'ventral' }
 const buttons = {
+  ...Object.fromEntries(Object.values(translations).map((k) => [k, k])),
+  jetUp: 'jetUp',
+  jetDown: 'jetDown',
   walkUp: 'w',
   walkDown: 's',
   walkLeft: 'a',
@@ -35,6 +48,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     pointers = new Map(),
     pressed = new Map()
   let partDrag,
+    pendingThrottle,
     skipClick = false,
     pinch = 0,
     gesture,
@@ -47,12 +61,50 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     send(type, value)
   }
   function release(id) {
+    if (pendingThrottle?.id === id) cancelThrottle()
     const key = pressed.get(id)
     if (!key) return
     pressed.delete(id)
     send(key.type, [...pressed.values()].reverse().find((v) => v.type === key.type)?.value || 0)
   }
+  function cancelThrottle() {
+    clearTimeout(pendingThrottle?.timer)
+    pendingThrottle = null
+  }
+  function flightThrottle(e) {
+    const id = e.code
+    const flight = s.f
+    const active = () =>
+      s.view === 'pad' &&
+      s.f === flight &&
+      flight &&
+      !s.pause &&
+      !flight.landed &&
+      !flight.docked &&
+      !flight.capsule &&
+      !flight.eva
+    if (e.repeat || !active()) return
+    // Give Shift+H and browser shortcuts a chance to resolve before a
+    // modifier alone takes manual control and cancels a guided burn.
+    cancelThrottle()
+    const timer = setTimeout(() => {
+      pendingThrottle = null
+      if (active()) hold(id === 'ShiftLeft' ? 'w' : 's', id)
+    }, 85)
+    pendingThrottle = { id, timer }
+  }
+  function closeMenu() {
+    if (!s.evaMenu) return
+    delete s.evaMenu
+    paint()
+  }
+  function interact(id, point) {
+    if (!id || s.pause) return
+    s.evaMenu = { id, x: point.x, y: point.y, walk: s.f.walk }
+    paint()
+  }
   function clear() {
+    cancelThrottle()
     for (const id of pressed.keys()) release(id)
     pointers.clear()
     pinch = 0
@@ -65,7 +117,20 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       skipClick = false
       return
     }
+    // A pointer click must not leave Space bound to the last EVA button.
+    if (e.detail && s.f?.eva) btn.blur()
     const a = btn.dataset.do
+    if (a === 'closeEvaMenu') return closeMenu()
+    if (a === 'inspectEva' && s.evaMenu) {
+      s.evaMenu.inspect = !s.evaMenu.inspect
+      return paint()
+    }
+    if (btn.closest('.evaMenu')) {
+      if (!nearbyActions(s.f).some((item) => item.id === s.evaMenu?.id && item.action === a))
+        return closeMenu()
+      delete s.evaMenu
+    }
+    if (a === 'jump' && e.detail) return // Pointer presses jump immediately, including a second thumb.
     if (buttons[a]) {
       if (!e.detail) {
         hold(buttons[a], 'key-click')
@@ -92,6 +157,8 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
   })
   document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key !== 'Control') release('ControlLeft')
+    if (e.shiftKey && ['h', '+', '=', 'm'].includes(e.key.toLowerCase())) release('ShiftLeft')
     if ($('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f') return action('afterCrash')
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if ($('dialog').open || e.target.matches('input:not([type=range]),select,[contenteditable]') || e.altKey)
@@ -106,6 +173,35 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     }
     if (k === ' ' && e.target.matches('button:focus-visible')) return
+    if (
+      s.evaMenu &&
+      (k === 'escape' || k === ' ' || aliases[k] || axes[k] || ['b', 'r', 'm', 'p', 'h'].includes(k))
+    ) {
+      closeMenu()
+      if (k === 'escape') return
+    }
+    if (s.view === 'pad' && s.f?.eva && !e.metaKey) {
+      if (
+        s.f.walk.rcs &&
+        (k === 'shift' || k === 'control' || k === 'c') &&
+        (!e.ctrlKey || k === 'control')
+      ) {
+        if (!e.repeat) hold(k === 'shift' ? 'jetUp' : 'jetDown', k)
+        return
+      }
+      if (!e.ctrlKey && !e.repeat) {
+        if (k === 'r') return action('rcs')
+        if (k === 'b' || k === 'e') {
+          const item = nearbyActions(s.f).find(
+            (item) => (item.action === 'eva' || item.action === 'endSurvey') === (k === 'b'),
+          )
+          if (item && !s.pause) action(item.action)
+          return
+        }
+      }
+    }
+    if (!e.metaKey && (e.code === 'ControlLeft' || (e.code === 'ShiftLeft' && !e.ctrlKey)))
+      return flightThrottle(e)
     if (e.metaKey || e.ctrlKey) {
       if (s.view === 'build' && k === 'z') {
         e.preventDefault()
@@ -118,6 +214,13 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       e.preventDefault()
       if (!e.repeat) action('debug')
       return
+    }
+    if (s.view === 'pad' && s.f && !s.f.landed && !s.f.docked && !s.f.capsule) {
+      if (k === 'r' && !e.repeat) return action('rcs')
+      if (s.f.rcs && !e.repeat && !(k === 'h' && e.shiftKey)) {
+        const command = translations[k] ?? { u: 'j', o: 'l' }[k]
+        if (command) return hold(command, k)
+      }
     }
     if (k === 'h' && s.view === 'pad' && s.f && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && s.f && !e.repeat) return action('telemetry')
@@ -154,17 +257,18 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if (k === 'f') return action('tracking')
     if (k === '0') action('resetZoom')
     if (k === 'm') action(s.view === 'map' ? 'closeMap' : 'map')
-    if (k === ' ' && s.view === 'pad') action(s.f ? 'stage' : 'launch')
+    if (k === ' ' && s.view === 'pad') return action(s.f?.eva ? 'jump' : s.f ? 'stage' : 'launch')
     if (!s.f) return
-    if (k === 'e' && s.f.eva && s.f.b.id === 2 && s.view === 'pad') return action('sample')
     if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
     const a = { p: 'pause', t: 'warp', x: 'cut', z: 'max' }[k]
     if (a) action(a)
   })
   document.addEventListener('keyup', (e) => {
     if (e.key === 'Shift' && partDrag?.moving) movePart(partDrag.pointer, false)
+    if (e.code === 'ShiftLeft' || e.code === 'ControlLeft') release(e.code)
     release(e.key.toLowerCase())
   })
+  window.addEventListener('resize', closeMenu)
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   $('dialog').addEventListener('beforetoggle', clear)
@@ -276,7 +380,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       }
       if (surface) {
         const hit = pickPart(s, p, view)
-        if (hit?.slot === 'tank' && hit.sideIndex == null) {
+        if (surfaceHost(hit?.slot, part) && hit.sideIndex == null) {
           best = {
             ...p,
             point: { host: hit.node, angle: hit.angle, at: hit.at },
@@ -357,6 +461,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
   }
   document.addEventListener('pointerdown', (e) => {
+    if (s.evaMenu && !e.target.closest('.evaMenu')) closeMenu()
     if (partDrag?.carried) {
       if (e.button === 0 && (e.target === canvas || e.target.closest('.library'))) {
         partDrag.carried = false
@@ -370,6 +475,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if (partDrag) return
     skipClick = false
     const btn = e.target.closest('button')
+    if (btn?.dataset.do === 'jump' && e.button === 0 && !btn.disabled) return action('jump')
     const key = buttons[btn?.dataset.do]
     if (key) {
       btn.setPointerCapture(e.pointerId)
@@ -456,7 +562,9 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       if (e.target === canvas && e.pointerType === 'mouse')
         canvas.style.cursor =
           s.view !== 'map'
-            ? ''
+            ? s.f?.eva && !s.clean && pickEva(p.x, p.y)
+              ? 'pointer'
+              : ''
             : chart.onMarker(p.x, p.y)
               ? 'grab'
               : chart.pickOrbit(p.x, p.y) !== undefined
@@ -537,6 +645,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
         }
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.clean) return action('cinema')
+        if (s.f?.eva && s.view === 'pad' && e.button === 0) return interact(pickEva(old.x, old.y), old)
         if (s.view === 'map') {
           if (e.button !== 0 || e.shiftKey) return
           const id = chart.hit(old.x, old.y)

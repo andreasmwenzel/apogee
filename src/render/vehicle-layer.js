@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mountHeight } from '../vehicle/assembly.js'
 import { rocket } from './rocket.js'
 import { legs } from './hardware.js'
 import { fixedPosition } from '../flight/rotation.js'
@@ -129,7 +130,9 @@ export function vehicleLayer(scene, camera, localScale, discard) {
     return {
       ...hit.object.userData,
       angle: Math.atan2(local.x, local.z),
-      at: row?.n.slot === 'tank' ? clamp((local.y - row.base - 1.23) / row.p.length, 0.06, 0.94) : 0.5,
+      at: row?.p.length
+        ? clamp((local.y - row.base - mountHeight(row.p, 0)) / row.p.length, 0.06, 0.94)
+        : 0.5,
     }
   }
   function project(a, W, H) {

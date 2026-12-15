@@ -1,11 +1,19 @@
 import { parallel } from '../vehicle/assembly.js'
 import { G0 } from './orbital-math.js'
 
+export const stageMass = (s) => s.dry + s.fuel + (s.rcs?.reduce((sum, b) => sum + b.fuel, 0) ?? 0)
+// Ambient density approximates pressure relative to Terra sea level.
+// Rated vacuum thrust determines mass flow even as exhaust performance falls.
+export const efficiency = (engine, rho) =>
+  Math.max(0, 1 - ((1 - (engine.seaIsp ?? engine.isp * 0.885) / engine.isp) * rho) / 1.225)
+export const availableThrust = (active, rho) =>
+  active.reduce((total, s) => total + s.force * efficiency(s, rho), 0)
+
 export function stats(stages) {
   let mass = 0,
     dv = 0
   for (const s of [...stages].reverse()) {
-    mass += s.dry + s.fuel
+    mass += stageMass(s)
     dv += s.isp * G0 * Math.log(mass / (mass - s.fuel))
   }
   // The core can burn alongside the side boosters. Split the vacuum
@@ -44,6 +52,10 @@ function parallelBudget(stages, mass, requested = Infinity) {
 export function stage(f) {
   if (f.stages.length < 2) return
   const spent = f.stages.shift()
+  if (spent.rcs) {
+    delete f.jets
+    if (!f.stages.some((s) => s.rcs?.some((b) => b.fuel))) f.rcs = false
+  }
   if (f.testFlight)
     f.testFlight.separations.push({ t: f.t, name: spent.name, fuel: spent.fuel, full: spent.full })
   f.event = spent.name + ' separated'

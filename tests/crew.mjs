@@ -77,12 +77,14 @@ try {
         act('refuel')
         act('undock')
       } else {
-        fly(3800, '+KeyD +KeyW')
-        fly(100, '-KeyD -KeyW')
-        act('sample')
-        fly(4200, '+KeyA +KeyS')
-        fly(100, '-KeyA -KeyS')
-        act('eva')
+        const walkTo = (action, keys) => {
+          fly(100, keys)
+          for (let i = 0; i < 40 && !document.querySelector('#hud [data-do="' + action + '"]'); i++) fly(100)
+          fly(100, keys.replaceAll('+', '-'))
+          act(action)
+        }
+        walkTo('sample', '+KeyD +KeyW')
+        walkTo('eva', '+KeyA +KeyS')
         for (const key of ['settings', 'assist', 'close'])
           document.querySelector('[data-do="' + key + '"]').click()
         act('relaunch')

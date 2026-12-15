@@ -1,8 +1,10 @@
 import { liftX } from '../world/spaceport.js'
-import { closestSite, walkTerra } from '../world/terra.js'
-import { fieldTarget } from '../world/survey.js'
+import { rcsSupply } from './rcs.js'
+import { availableThrust, engines } from './propulsion.js'
+import { closestSite } from '../world/terra.js'
 import { planRoute, routeDt, routeStep } from './routes.js'
 import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js'
+import { jumpOff, stepEva, newWalk, nearbyActions, packCapacity, packFuel } from './eva.js'
 import { rotateLanded } from './rotation.js'
 import { unlocked } from '../progress/program.js'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
@@ -25,7 +27,7 @@ import {
 export function performanceAt(config, body) {
   const stack = build(config),
     performance = stats(stack)
-  const ratio = (performance.thrust * (1 - (0.115 * body.rho) / 1.225)) / (performance.mass * body.gravity)
+  const ratio = availableThrust(engines(stack), body.rho) / (performance.mass * body.gravity)
   return { ...performance, ratio, stack }
 }
 
@@ -52,6 +54,10 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
     warp: 1,
     steer: 0,
     trim: 0,
+    lift: 0,
+    slide: 0,
+    heave: 0,
+    surge: 0,
     yaw: 0,
     bank: 0,
   }
@@ -99,6 +105,11 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
     state.warp = 1
     if (message) emit('nodeRemoved', { message })
   }
+  function resetAxes() {
+    state.steer = state.trim = state.yaw = state.bank = 0
+    state.slide = state.heave = state.surge = state.lift = 0
+    if (state.f) delete state.f.jets
+  }
   function manual() {
     if (state.f.node?.armed) clearNode('Manual control · maneuver cancelled')
     const f = state.f
@@ -120,7 +131,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         fieldTrip: true,
         landed: true,
         eva: true,
-        walk: { x: liftX, z: 0, pace: 0 },
+        walk: { ...newWalk(), x: liftX },
         phase: 'Field survey',
         throttle: 0,
         touchdown: { speed: 0 },
@@ -159,7 +170,51 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
       state[type] = clamp(value, -1, 1)
       return true
     }
+    if (type === 'rcs' && !f.eva) {
+      if (state.pause || f.landed || f.capsule || !rcsSupply(f.stages).fuel) return false
+      f.rcs = !f.rcs
+      state.slide = state.heave = state.surge = 0
+      delete f.jets
+      return true
+    }
+    if (type === 'slide' || type === 'heave' || type === 'surge') {
+      if (!Number.isFinite(value) || state.pause || f.landed || f.capsule || (!f.rcs && value)) return false
+      if (value) {
+        manual()
+        state.warp = 1
+        f.align = false
+        f.hold = null
+      }
+      state[type] = clamp(value, -1, 1)
+      return true
+    }
+    if (type === 'rcs' || type === 'lift' || type === 'refillPack') {
+      if (!f.landed || !f.eva || state.pause) return false
+      if (type === 'refillPack') {
+        if (!nearbyActions(f).some((item) => item.action === type)) return false
+        f.walk.propellant = packCapacity
+      } else if (type === 'rcs') {
+        if (!packFuel(f.walk)) return false
+        f.walk.rcs = !f.walk.rcs
+        state.lift = 0
+      } else {
+        if (!Number.isFinite(value) || (!f.walk.rcs && value)) return false
+        state.lift = clamp(value, -1, 1)
+      }
+      return true
+    }
+    if (type === 'jump') {
+      if (!f.landed || !f.eva || state.pause || f.walk.jump) return false
+      jumpOff(f, state)
+      return true
+    }
     if (f.landed && !['pause', 'relaunch', 'eva', 'sample'].includes(type)) return false
+    if (
+      f.eva &&
+      (type === 'eva' || type === 'sample') &&
+      !nearbyActions(f).some((item) => item.action === type)
+    )
+      return false
     if (f.capsule && !f.landed && !['pause', 'warp'].includes(type)) return false
     switch (type) {
       case 'dock': {
@@ -171,7 +226,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         f.hold = null
         f.align = false
         state.pause = false
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         state.warp = 2000
         break
       }
@@ -207,7 +262,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
       case 'return':
         if (!startGuide(f, type)) return false
         state.pause = false
-        state.steer = state.trim = state.bank = state.yaw = 0
+        resetAxes()
         state.warp = type === 'land' ? 25 : type === 'entry' ? 10 : 500
         break
       case 'relaunch':
@@ -228,32 +283,27 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         break
       case 'eva': {
         if (!f.landed || f.fieldTrip || !crewed(f.config)) return false
-        if (f.b.id === 2 && f.eva && Math.hypot(f.walk.x, f.walk.z) > 5) return false
-        const target = fieldTarget(f)
-        if (target?.collected && !target.near) return false
         f.eva = !f.eva
-        state.steer = state.trim = 0
-        f.walk = { x: 3, z: 0, pace: 0 }
+        state.lift = state.steer = state.trim = 0
+        f.walk = newWalk()
         break
       }
       case 'sample':
-        if (f.eva && f.b.id === 2) {
+        if (!f.eva) return false
+        if (f.b.id === 2) {
           const site = closestSite(f)
-          if (!site || site.distance > 4) return false
           f.findings ??= []
           f.findings.push(site.id)
           f.fieldSamples = (f.fieldSamples ?? 0) + 1
           emit('sample', { message: site.finding, site: site.id })
           return true
         }
-        if (!f.eva || f.samples.includes(f.b.id)) return false
-        if (fieldTarget(f)?.near === false) return false
         f.samples.push(f.b.id)
         emit('sample', { message: f.b.name + ' sample secured' })
         break
       case 'pause':
         state.pause = value ?? !state.pause
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         break
       case 'warp': {
         const rates = [
@@ -316,7 +366,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         if (legs.some((leg) => leg.dv < 0.001) || legs.at(-1).cursor.node.next) return false
         const dv = legs.at(-1).total
         if (!(dv >= 0.001 && dv <= stats(f.stages).dv)) return false
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         f.node.armed = true
         state.pause = false
         state.warp = clamp(Math.ceil((f.node.at - f.t) / 5), 1, 5000)
@@ -341,7 +391,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         f.hold = null
         f.align = false
         state.warp = 1
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         break
       case 'hold':
         if (!['prograde', 'retrograde', 'up', 'down', 'free'].includes(value)) return false
@@ -381,7 +431,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
         f.hold = null
         state.pause = false
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         state.warp = Math.max(1, Math.ceil((plan.depart - f.t) / 6))
         emit('transfer', { target: value, leg: 'Window' })
         break
@@ -393,7 +443,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         f.transfer = { leg: 'Wait', target }
         f.hold = null
         state.pause = false
-        state.steer = state.trim = state.yaw = state.bank = 0
+        resetAxes()
         f.throttle = 0
         state.warp = 250
         emit('transfer', { target: value, leg: 'Wait' })
@@ -435,25 +485,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
     if (f.landed) {
       f.t += 1 / 60
       rotateLanded(f, 1 / 60)
-      if (f.eva) {
-        const walk = f.walk,
-          speed = Math.hypot(state.steer, state.trim)
-        if (speed && !state.pause) {
-          const terra = f.b.id === 2
-          const extent = terra ? 140 : 12
-          const stride = terra ? 0.085 / Math.max(1, speed) : 0.022
-          const a = walk.bearing ?? 0
-          const dx = state.steer * Math.cos(a) - state.trim * Math.sin(a)
-          const dz = -state.steer * Math.sin(a) - state.trim * Math.cos(a)
-          const x = clamp(walk.x + dx * stride, -extent, extent)
-          const z = clamp(walk.z + dz * stride, -extent, extent)
-          const { x: oldX, z: oldZ } = walk
-          if (terra) walkTerra(f, x, z)
-          else Object.assign(walk, { x, z })
-          if (walk.x !== oldX || walk.z !== oldZ) walk.pace += terra ? 0.19 : 0.1
-          walk.heading = Math.atan2(dx, dz)
-        }
-      }
+      if (f.eva) stepEva(f, state)
       return
     }
     f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
@@ -465,7 +497,16 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         guide = f.guidance,
         leg = f.transfer?.leg,
         orbit = f.orbit
-      const coast = !f.auto && !f.throttle && !state.steer && (f.node?.armed || measure(f).alt > f.b.H + 1000)
+      const coast =
+        !f.auto &&
+        !f.throttle &&
+        !state.steer &&
+        !state.bank &&
+        !state.yaw &&
+        !state.slide &&
+        !state.heave &&
+        !state.surge &&
+        (f.node?.armed || measure(f).alt > f.b.H + 1000)
       if (!coast && state.warp > 25) {
         remaining = 1 / 60
         state.warp = 1
@@ -485,7 +526,8 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
       else if (f.dock) dockStep(f, dt)
       else if (f.guidance) guidanceStep(f, dt)
       else if (f.transfer) transferStep(f, dt)
-      else step(f, dt, state.steer, state.yaw, state.bank)
+      else step(f, dt, state.steer, state.yaw, state.bank, state)
+      if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt
       let stop = false
       if (f.node) {
@@ -532,7 +574,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
       }
       if (f.landed) {
         state.warp = 1
-        state.steer = state.trim = state.bank = state.yaw = 0
+        resetAxes()
         if (f.b.id === 2) f.fieldAngle = measure(f).angle
         emit('landed', f.touchdown)
         break

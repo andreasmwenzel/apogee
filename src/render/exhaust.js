@@ -31,8 +31,12 @@ export function exhaust(radius) {
           vec3 along=cross(view,side);
           float extent=(15.+5.*expansion)*sqrt(power);
           reach=extent*sine;
-          p=vec2(4.*position.x,mix(-2.,reach+2.,uv.y));
-          vec3 v=nozzle+radius*(side*p.x+along*p.y+view*dot(axis,view)*extent*uv.y);
+          p=vec2(4.5*position.x,mix(-2.,reach+3.,uv.y));
+          // Keep the exit on the bell. A long plume can extend past the eye
+          // at close range, so limit depth and flatten it for axial views.
+          float depth=max(-.45*length(nozzle),radius*dot(axis,view)*extent);
+          float offset=depth*smoothstep(.25,3.,reach)*p.y/(reach+3.);
+          vec3 v=nozzle+radius*(side*p.x+along*p.y)+view*offset;
           gl_Position=projectionMatrix*vec4(v,1.);
         }`,
       fragmentShader: `
@@ -40,20 +44,27 @@ export function exhaust(radius) {
         varying vec2 p;
         varying float reach;
         void main(){
-          float t=clamp(p.y/max(.01,reach),0.,1.);
-          float drift=7.*t-clock;
-          float eddy=sin(drift*5.+p.x*3.)*.08+sin(drift*11.-p.x*9.)*.05;
+          float profile=smoothstep(.1,2.5,reach);
+          float t=clamp(p.y/max(.01,reach),0.,1.)*profile;
+          float drift=16.*t-clock;
+          float eddy=sin(drift*3.+p.x*3.)*.06+sin(drift*7.-p.x*9.)*.04;
           float r=length(vec2(p.x+eddy*t,p.y-reach*t));
-          float cell=cos(21.*t+.26*sin(drift*6.));
-          float width=.84+(.12*cell+eddy)*(1.-expansion)+t*(2.1*expansion-.45);
-          float plume=r/width;
-          float falloff=(1.-smoothstep(.0,1.,t))*(1.-smoothstep(.02,1.,plume));
-          falloff*=1.+eddy*t*2.;
-          float knots=pow(.5+.5*cell,3.)*(1.-expansion);
-          vec3 core=mix(vec3(1.,.56,.18),vec3(.44,.65,1.),expansion);
-          vec3 color=falloff*(core*1.3+vec3(1.,.94,.8)*(.58+knots)*(1.-t));
-          color+=core*(.58*exp(-r*r*.52-3.*t)+.18*exp(-r*r*.26))*(1.-t);
-          gl_FragColor=vec4(color,sqrt(power)*smoothstep(-2.,-.6,p.y));
+          float cell=.5+.5*cos(33.*t+.22*sin(drift*2.));
+          float width=.88+(.12*cell+eddy)*(1.-expansion)+t*(2.2*expansion-.42);
+          float d=r/width;
+          float fringe=sin(29.*d+drift*3.)*sin(8.*p.x-drift);
+          float gas=(1.-smoothstep(.03,1.,t))*(1.+t*(eddy+fringe*.12));
+          // Dense core, pressure bands and a translucent expanding envelope.
+          float core=exp(-d*d*5.)*(1.-t);
+          float shock=pow(cell,4.)*(1.-expansion)*exp(-d*d*2.5);
+          float veil=exp(-d*d*1.85)*(1.+.18*fringe*t);
+          vec3 tint=mix(vec3(1.,.41,.085),vec3(.23,.48,1.),expansion);
+          vec3 color=tint*(.66*veil+.17*exp(-d*d*.65));
+          color+=vec3(1.,.92,.82)*(core*1.04+shock*.38);
+          color*=gas*(1.-smoothstep(3.8,4.5,abs(p.x)));
+          float base=length(p);
+          color+=tint*.24*exp(-base*base*1.35);
+          gl_FragColor=vec4(color,sqrt(power)*smoothstep(-1.95,-.55,p.y));
         }`,
     }),
   )

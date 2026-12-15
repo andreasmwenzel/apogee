@@ -52,6 +52,8 @@ export function vesselSnapshot(entry, now) {
   const { state } = session
   if (moving.has(entry.mode)) propagate(state.f, entry.mode, Math.max(0, now - entry.savedAt))
   state.steer = state.trim = state.yaw = state.bank = 0
+  state.slide = state.heave = state.surge = state.lift = 0
+  delete state.f.jets
   if (state.f.node?.armed) {
     delete state.f.node
     state.warp = 1

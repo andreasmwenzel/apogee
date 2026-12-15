@@ -1,10 +1,13 @@
 /** @jsxImportSource preact */
 import { crewMember } from '../crew.js'
 import {
+  X,
   ChevronLeft,
   ChevronRight,
   Footprints,
-  FlaskConical,
+  ArrowUp,
+  ArrowDown,
+  LogOut,
   Rocket,
   Flag,
   ShieldCheck,
@@ -18,6 +21,7 @@ import { terraSites, closestSite } from '../world/terra.js'
 import { crewed } from '../vehicle/parts.js'
 import { padVehicle } from '../world/spaceport.js'
 import { fieldTarget } from '../world/survey.js'
+import { nearbyActions, packFuel, packCapacity, packAcceleration } from '../flight/eva.js'
 import { Clock } from './clock.jsx'
 import { canReturn, canLand, canRecover, canDeployGear } from '../flight/expedition.js'
 
@@ -48,7 +52,8 @@ export function FlightActions({ f, director }) {
   )
 }
 function Survey({ f, target }) {
-  const map = (n) => 50 + n * 3.6
+  const scale = 44 / Math.max(12, Math.hypot(f.walk.x, f.walk.z))
+  const map = (n) => 50 + n * scale
   const px = map(f.walk.x),
     py = map(f.walk.z)
   const x = map(target.x),
@@ -62,10 +67,12 @@ function Survey({ f, target }) {
             <circle cx="50" cy="50" r="20" />
             <circle cx="50" cy="50" r="40" />
           </g>
-          <path d="M46 54L50 45L54 54Z" fill="#ffad67" />
-          <path d={'M' + px + ' ' + py + ' L' + x + ' ' + y} stroke="#85ffdc" stroke-dasharray="2 3" />
-          <circle cx={x} cy={y} r="6" stroke="#72ffd9" fill="#68f5be40" />
-          <circle cx={px} cy={py} r="3" fill="white" />
+          <g transform={'rotate(' + ((f.walk.bearing ?? 0) * 180) / Math.PI + ' 50 50)'}>
+            <path d="M46 54L50 45L54 54Z" fill="#ffad67" />
+            <path d={'M' + px + ' ' + py + ' L' + x + ' ' + y} stroke="#85ffdc" stroke-dasharray="2 3" />
+            <circle cx={x} cy={y} r={Math.max(3, 1.65 * scale)} stroke="#72ffd9" fill="#68f5be40" />
+            <circle cx={px} cy={py} r="3" fill="white" />
+          </g>
         </svg>
         <small>{target.collected ? 'Lander' : f.survey.material}</small>
         <strong>
@@ -130,109 +137,222 @@ function CrewPicker({ id }) {
     </div>
   )
 }
+function EvaMenu({ f, menu, actions }) {
+  const { id, x, y, inspect } = menu
+  const site = terraSites(f).find((site) => site.id === id)
+  const home = id === 'home'
+  const target = fieldTarget(f)
+  const point = site ?? (home ? (target?.collected ? target : { x: 0, z: 0 }) : f.survey)
+  if (!point) return null
+  const distance = Math.hypot(point.x - f.walk.x, point.z - f.walk.z)
+  const name =
+    site?.name ??
+    (home ? (f.fieldTrip ? (padVehicle(f) ? 'Rocket' : 'Base camp') : 'Lander') : f.survey.material)
+  const items = actions.filter((item) => item.id === id)
+  const found = site && f.findings?.includes(id)
+  const status = found
+    ? 'Surveyed'
+    : home && f.fieldTrip && packFuel(f.walk) === packCapacity
+      ? 'RCS full'
+      : f.walk.jump
+        ? 'Land to interact'
+        : home && f.fieldTrip
+          ? 'Refill within 5 m'
+          : home
+            ? 'Move closer to board'
+            : site
+              ? 'Move within 4 m'
+              : 'Move closer to sample'
+  const details = site
+    ? found
+      ? site.finding
+      : { rock: 'Rock outcrop', relay: 'Telemetry station', grove: 'Cedar habitat' }[site.kind]
+    : home
+      ? f.fieldTrip
+        ? 'Return here to refill your EVA pack.'
+        : num(f.stages.reduce((v, s) => v + s.fuel, 0)) + ' kg main fuel · Boarding refills your pack.'
+      : f.b.name + ' · ' + f.survey.material + ' sample site'
+  const style = {
+    left: 'clamp(8px, ' + (x - 92) + 'px, 100% - 192px)',
+    ...(y > window.innerHeight / 2 ? { bottom: 'calc(100% - ' + (y - 10) + 'px)' } : { top: y + 10 + 'px' }),
+  }
+  return (
+    <div role="group" aria-label={name} class="evaMenu" style={style}>
+      <div>
+        <b>{name}</b>
+        <B a="closeEvaMenu" i={X} size={15} label="Close actions" />
+      </div>
+      <small>
+        {num(distance, 1)} m{!items.length && ' · ' + status}
+      </small>
+      {items.map(({ action, label }) => (
+        <B key={action} a={action}>
+          {label}
+        </B>
+      ))}
+      <B a="inspectEva" aria-expanded={!!inspect}>
+        {inspect ? 'Hide details' : 'Inspect'}
+      </B>
+      {inspect && <p>{details}</p>}
+    </div>
+  )
+}
+function EvaHud({ s }) {
+  const { f } = s
+  const w = f.walk,
+    jump = w.jump
+  const fuel = Math.ceil((1000 * packFuel(w)) / packCapacity) / 10
+  const canLift = packAcceleration(w) > f.b.gravity
+  const target = fieldTarget(f)
+  const terra = f.b.id === 2
+  const range = Math.hypot(w.x, w.z)
+  const actions = nearbyActions(f)
+  return (
+    <>
+      <div class="evaKit">
+        <CrewPicker id={s.explorer} />
+        <div class="evaInfo">
+          <span>
+            <b>{f.b.name}</b> · {f.fieldTrip ? (padVehicle(f) ? 'Rocket' : 'Pad') : terra ? 'Pod' : 'Ship'}{' '}
+            {dist(range)}
+            <small>
+              {terra
+                ? (f.findings?.length ?? 0) + ' / 5 sites'
+                : f.samples.includes(f.b.id)
+                  ? 'Sample secured'
+                  : f.b.terrain}
+            </small>
+          </span>
+          {f.fieldTrip && <B a="endSurvey" i={LogOut} label="Return to spaceport" />}
+        </div>
+      </div>
+      {terra && <FieldMap f={f} site={closestSite(f)} />}
+      {target && <Survey f={f} target={target} />}
+      {!terra && !target && range > 5 && (
+        <Survey f={f} target={{ x: 0, z: 0, collected: true, distance: range }} />
+      )}
+      <WalkPad />
+      <div class="evaKeys">
+        <kbd>WASD</kbd> Move <kbd>Space</kbd> Jump <kbd>R</kbd> Pack
+      </div>
+      <div class="evaPack">
+        {jump && (
+          <div class="evaAltitude">
+            {num(jump.height, 1)} m · {jump.velocity >= 0 ? '↑' : '↓'} {num(Math.abs(jump.velocity), 1)} m/s
+          </div>
+        )}
+        {w.rcs && (
+          <small class={!jump && !canLift ? 'gravityHint' : 'jetHint'}>
+            {!jump && !canLift ? (
+              'Jump first · high gravity'
+            ) : (
+              <>
+                <kbd>Shift</kbd> Up <kbd>C</kbd> Down
+              </>
+            )}
+          </small>
+        )}
+        {!fuel && <small>{f.fieldTrip ? 'Refill at camp' : 'Board to refill'}</small>}
+        <B
+          a="rcs"
+          class="packMeter"
+          aria-pressed={!!w.rcs}
+          aria-keyshortcuts="R"
+          disabled={s.pause || !fuel}
+          title="Toggle RCS pack (R)"
+        >
+          <span>RCS {w.rcs ? 'ON' : 'OFF'}</span>
+          <b>{fuel}%</b>
+          <i style={{ width: fuel + '%' }} />
+        </B>
+        <div class="evaThrusters">
+          {w.rcs && (
+            <>
+              <B a="jetDown" i={ArrowDown} label="Thrust down" disabled={!jump || s.pause} />
+              <B a="jetUp" i={ArrowUp} label="Thrust up" disabled={s.pause} />
+            </>
+          )}
+          <B a="jump" class="jumpButton" aria-keyshortcuts="Space" disabled={!!jump || s.pause}>
+            Jump
+          </B>
+        </div>
+      </div>
+      {s.evaMenu?.walk === w && !s.pause ? (
+        <EvaMenu menu={s.evaMenu} f={f} actions={actions} />
+      ) : (
+        !!actions.length &&
+        !s.pause && (
+          <div class="evaPrompt">
+            {actions.map(({ action, label }) => (
+              <B key={action} a={action}>
+                <kbd>{action === 'eva' || action === 'endSurvey' ? 'B' : 'E'}</kbd>
+                {label}
+              </B>
+            ))}
+          </div>
+        )
+      )}
+    </>
+  )
+}
+
 export function Surface({ s }) {
   const f = s.f,
-    terra = f.b.id === 2,
-    site = terra && f.eva ? closestSite(f) : null,
-    target = terra ? null : fieldTarget(f),
-    crew = crewed(f.config),
-    rocket = crew && padVehicle(f),
-    origin = rocket ? 'rocket' : f.fieldTrip ? 'pad' : terra ? 'capsule' : 'lander'
+    terra = f.b.id === 2
   return (
     <>
       <Clock s={s} />
-      {terra && f.eva && <FieldMap f={f} site={site} />}
-      {f.eva && <WalkPad />}
-      {target && <Survey f={f} target={target} />}
-      <div class="panel surfaceLog">
-        <div class="status">
-          <i />
-          {f.fieldTrip && !rocket
-            ? 'Field survey'
-            : f.capsule && !f.eva
-              ? 'Recovery zone'
-              : f.eva
-                ? 'Surface EVA'
-                : 'Touchdown'}
-        </div>
-        <h2>{f.b.name}</h2>
-        <p>
-          {terra && f.eva
-            ? 'Meridian Valley · ' + (f.findings?.length ?? 0) + ' / 5 sites'
-            : s.pilot !== 'coach'
-              ? f.b.terrain
-              : target
-                ? target.collected
-                  ? 'Follow the line back to the lander.'
-                  : 'Move the white dot into the green ring with WASD or the arrows.'
-                : f.eva
-                  ? 'Explore with WASD or the arrow keys.'
-                  : f.survey && !f.capsule
-                    ? 'Relaunch, then choose Return to Terra in orbit.'
-                    : f.b.terrain}
-        </p>
-        <div class="summaryLine">
-          <small>{f.eva ? 'From ' + origin : 'Landing speed'}</small>
-          <b>{f.eva ? dist(Math.hypot(f.walk.x, f.walk.z)) : num(f.touchdown.speed, 2) + ' m/s'}</b>
-        </div>
-        <div class="summaryLine">
-          <small>Mission time</small>
-          <b>{time(f.t)}</b>
-        </div>
-        <div class="summaryLine">
-          <small>Samples</small>
-          <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
-        </div>
-        {f.eva && <CrewPicker id={s.explorer} />}
-        <B a="program" class="soft wide" i={Save}>
-          Mission control
-        </B>
-      </div>
-      <div class="surfaceActions group">
-        {f.fieldTrip && (
-          <B a="endSurvey" class="soft">
-            {rocket && Math.hypot(f.walk.x, f.walk.z) <= 5 ? 'Board rocket' : 'Spaceport'}
-          </B>
-        )}
-        {!f.fieldTrip && crew && (
-          <B
-            a="eva"
-            class="soft"
-            i={Footprints}
-            disabled={terra ? f.eva && Math.hypot(f.walk.x, f.walk.z) > 5 : target?.collected && !target.near}
-          >
-            {f.eva ? 'Board' : terra ? 'Explore Terra' : 'Start EVA'}
-          </B>
-        )}
-        {terra && f.eva ? (
-          <B a="sample" i={FlaskConical} class="primary" disabled={!site || site.distance > 4}>
-            {site?.action ?? 'Survey complete'}
-          </B>
-        ) : f.eva ? (
-          <B
-            a="sample"
-            i={FlaskConical}
-            class="primary"
-            disabled={f.samples.includes(f.b.id) || target?.near === false}
-          >
-            {f.samples.includes(f.b.id) ? 'Sample secured' : 'Take sample'}
-          </B>
-        ) : (
-          !f.capsule && (
-            <B a="relaunch" i={Rocket} class="primary">
-              Relaunch
+      {f.eva ? (
+        <EvaHud s={s} />
+      ) : (
+        <>
+          <div class="panel surfaceLog">
+            <div class="status">
+              <i />
+              {f.capsule ? 'Recovery zone' : 'Touchdown'}
+            </div>
+            <h2>{f.b.name}</h2>
+            <p>
+              {s.pilot === 'coach' && f.survey && !f.capsule
+                ? 'Relaunch, then choose Return to Terra in orbit.'
+                : f.b.terrain}
+            </p>
+            <div class="summaryLine">
+              <small>Landing speed</small>
+              <b>{num(f.touchdown.speed, 2)} m/s</b>
+            </div>
+            <div class="summaryLine">
+              <small>Mission time</small>
+              <b>{time(f.t)}</b>
+            </div>
+            <div class="summaryLine">
+              <small>Samples</small>
+              <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
+            </div>
+            <B a="program" class="soft wide" i={Save}>
+              Mission control
             </B>
-          )
-        )}
-        {!f.eva && (
-          <B a="recover" class={f.capsule ? 'primary' : 'soft'} i={ShieldCheck}>
-            {f.capsule ? 'Recover flight' : 'End flight'}
-          </B>
-        )}
-      </div>
-      <div class="flightZoom">
-        <Zoom s={s} />
-      </div>
+          </div>
+          <div class="surfaceActions group">
+            {crewed(f.config) && (
+              <B a="eva" class="soft" i={Footprints}>
+                {terra ? 'Explore Terra' : 'Start EVA'}
+              </B>
+            )}
+            {!f.capsule && (
+              <B a="relaunch" i={Rocket} class="primary">
+                Relaunch
+              </B>
+            )}
+            <B a="recover" class={f.capsule ? 'primary' : 'soft'} i={ShieldCheck}>
+              {f.capsule ? 'Recover flight' : 'End flight'}
+            </B>
+          </div>
+          <div class="flightZoom">
+            <Zoom s={s} />
+          </div>
+        </>
+      )}
       {s.pause && (
         <B a="pause" class="primary resume">
           Resume

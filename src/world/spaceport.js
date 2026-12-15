@@ -1,8 +1,9 @@
+import { localScale } from './surface.js'
 import { fixedPosition } from '../flight/rotation.js'
 import { complete } from '../vehicle/parts.js'
 
 // Flight and EVA use the same local coordinates, centred on the launch mount.
-export const localScale = 0.347
+
 export const gantry = { x: -5.8, z: -4 }
 export const tanks = [
   { x: -26, z: -10 },

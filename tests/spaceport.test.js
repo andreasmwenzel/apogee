@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { nearbyActions } from '../src/flight/eva.js'
 import { createSession } from '../src/flight/session.js'
 import { rotateLanded } from '../src/flight/rotation.js'
 import { geometry } from '../src/vehicle/assembly.js'
@@ -64,6 +65,24 @@ test('walking interrupts the lift, respects the rocket footprint and reaches the
   for (const p of [gantry, hangar, ...tanks]) assert.ok(blocked(p.x, p.z, false))
 })
 
+test('jumping cancels the lift, blocks boarding in flight and stops at the rocket', () => {
+  const session = survey(design(starter))
+  const f = session.state.f
+  const layout = geometry(f.config)
+  assert.ok(session.dispatch({ type: 'steer', value: -1 }))
+  assert.ok(session.dispatch({ type: 'jump' }))
+  assert.equal(egress(f, layout, false).height, 0)
+  assert.deepEqual(nearbyActions(f), [])
+  for (let i = 0; i < 60; i++) session.tick()
+  assert.equal(f.walk.jump, undefined)
+  assert.ok(f.walk.x >= 3.6 && f.walk.x < liftX)
+  assert.equal(egress(f, layout, false).height, 0)
+  assert.deepEqual(
+    nearbyActions(f).map((a) => a.action),
+    ['endSurvey'],
+  )
+})
+
 test('an empty design leaves the mount walkable and distant landings leave the port behind', () => {
   const f = survey(emptyDesign()).state.f
   assert.ok(!padVehicle(f))
@@ -84,4 +103,5 @@ test('a probe remains on the pad while the survey team starts on foot', () => {
   const ride = egress(f, geometry(f.config), false)
   assert.equal(ride.height, 0)
   assert.equal(ride.x, liftX)
+  assert.deepEqual(nearbyActions(f), [])
 })

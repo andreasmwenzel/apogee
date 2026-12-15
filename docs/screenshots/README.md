@@ -23,7 +23,7 @@ Open any screenshot for the full view. Atmospheric entry, Ares and the four expe
 
 ## EVA crew
 
-Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. Drag to orbit the camera, scroll to zoom and press **H** to hide the instruments.
+Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. Press **Space** or tap **Jump** to push off. With the pack off, your direction and speed at takeoff carry you through the jump. Press **R** or tap **RCS** to arm the jets. Hold **Shift** to thrust up or **C** to thrust down. Drag to orbit the camera, scroll to zoom and press **H** to hide the instruments.
 
 | Meridian Valley, Terra | Selene highlands |
 |---|---|
@@ -32,6 +32,7 @@ Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. D
 | [![Vesper on Terra](terra-vesper.jpg)](terra-vesper.jpg)<br>Vesper | [![Vesper on Selene](selene-vesper.jpg)](selene-vesper.jpg)<br>Twitching ears and a curling tail |
 | [![Helion on Terra](terra-helion.jpg)](terra-helion.jpg)<br>Helion | [![Helion on Selene](selene-helion.jpg)](selene-helion.jpg)<br>Four arms and a crown of solar spines |
 | [![Luma on Terra](terra-luma.jpg)](terra-luma.jpg)<br>Luma | [![Luma on Selene](selene-luma.jpg)](selene-luma.jpg)<br>Floating bell and luminous tendrils |
+| [![Terran jumping along the basalt trail](terra-jump.jpg)](terra-jump.jpg)<br>Running jump on Terra | [![Vesper above the landing site](selene-jump.jpg)](selene-jump.jpg)<br>Low-gravity jump on Selene |
 
 ## Flight and docking
 
@@ -39,6 +40,7 @@ Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. D
 |---|---|
 | [![Liftoff](13-ignition.jpg)](13-ignition.jpg)<br>Liftoff | [![Climbing through the atmosphere](14-ascent.jpg)](14-ascent.jpg)<br>Climbing through the atmosphere |
 | [![Booster separation](15-orbit.jpg)](15-orbit.jpg)<br>Booster separation | [![Planning a maneuver at periapsis](16-nodes.jpg)](16-nodes.jpg)<br>Planning a maneuver at periapsis |
+| [![Upper stage engine at idle](engine-idle.jpg)](engine-idle.jpg)<br>Upper stage at idle | [![Upper stage firing in orbit](engine-burn.jpg)](engine-burn.jpg)<br>Orbital burn |
 | [![Approaching Meridian station](17-station.jpg)](17-station.jpg)<br>Approaching Meridian station | [![Docked at the depot](18-docked.jpg)](18-docked.jpg)<br>Docked at the depot |
 
 ## Fleet and multiplayer
@@ -56,7 +58,7 @@ Use the arrows beside the crew name during **Explore Terra** or **Start EVA**. D
 |---|---|
 | [![Transfer budget](22-transfer.jpg)](22-transfer.jpg)<br>Transfer budget | [![Cruise to Selene](23-cruise.jpg)](23-cruise.jpg)<br>Cruise to Selene |
 | [![Orbital capture](24-selene.jpg)](24-selene.jpg)<br>Orbital capture | [![Powered descent](25-descent.jpg)](25-descent.jpg)<br>Powered descent |
-| [![Touchdown in the highlands](26-touchdown.jpg)](26-touchdown.jpg)<br>Touchdown in the highlands | [![Surface EVA](27-eva.jpg)](27-eva.jpg)<br>Surface EVA |
+| [![Touchdown in the highlands](26-touchdown.jpg)](26-touchdown.jpg)<br>Touchdown in the highlands | [![Surface EVA](27-eva.jpg)](27-eva.jpg)<br>RCS liftoff on Selene |
 | [![Collecting a lunar sample](28-sample.jpg)](28-sample.jpg)<br>Collecting a lunar sample | [![Back in orbit](29-liftoff.jpg)](29-liftoff.jpg)<br>Back in orbit |
 | [![Atmospheric entry](30-entry.jpg)](30-entry.jpg)<br>Atmospheric entry | [![Parachute recovery](31-chute.jpg)](31-chute.jpg)<br>Parachute recovery |
 | [![Orbit over Ares](32-ares.jpg)](32-ares.jpg)<br>Orbit over Ares |  |

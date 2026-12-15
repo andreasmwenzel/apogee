@@ -116,13 +116,14 @@ test('zoom stays outside the globe at close range', () => {
 })
 
 import { positions } from '../src/world/ephemeris.js'
-function frameNodes(map, s) {
+function frameNodes(map, s, drawing = {}) {
   const op = () => {}
   const ctx = new Proxy(
     {
       createLinearGradient: () => ({ addColorStop: op }),
       createRadialGradient: () => ({ addColorStop: op }),
       measureText: () => ({ width: 40 }),
+      ...drawing,
     },
     { get: (o, k) => o[k] ?? op },
   )
@@ -177,5 +178,69 @@ test('orbit drag keeps the zoomed off-axis moon under the same point on screen',
     assert.ok(q && !q.hidden)
     close(q.x, before.x)
     close(q.y, before.y)
+  }
+})
+
+// Record the heading actually drawn by the map, including its end-on symbols.
+function shipMarker(map, s) {
+  const marker = {}
+  frameNodes(map, s, {
+    rotate(angle) {
+      marker.angle = angle
+    },
+    arc(x, y) {
+      if (x === 0 && y === 0) marker.dot = true
+    },
+    moveTo(x, y) {
+      if (x < 0 && y < 0) marker.cross = true
+    },
+  })
+  return marker
+}
+
+test('the map follows the nose through camera drags even when flying backward', () => {
+  const { map, s } = setup()
+  const f = s.f
+  // At the launch meridian local east is +X and local north is -Z.
+  Object.assign(f, { y: f.b.R + 92000, vx: -1900, pitch: Math.PI / 2, yaw: 0.32, bank: 1.8 })
+  map.focus(s, 2, 'track', true)
+  const p = positions(s.bodies, f.t)[2]
+  for (const [dx, dy] of [
+    [0, 0],
+    [103, 67],
+    [92, -130],
+    [324, 241],
+  ]) {
+    map.rotate(dx, dy)
+    map.pan(32, -15)
+    const center = map.project(p.x, p.y + f.y)
+    const tip = map.project(p.x + Math.cos(f.yaw) * 100, p.y + f.y, -Math.sin(f.yaw) * 100)
+    const expected = Math.atan2(tip.x - center.x, center.y - tip.y)
+    const { angle } = shipMarker(map, s)
+    close(Math.cos(angle - expected), 1)
+    close(Math.sin(angle - expected), 0)
+  }
+  map.north()
+  f.yaw = 0
+  close(shipMarker(map, s).angle, Math.PI / 2)
+  f.pitch = -Math.PI / 2
+  close(shipMarker(map, s).angle, -Math.PI / 2)
+})
+
+test('dragging through a head-on view shows a stable dot or cross instead of a spinning arrow', () => {
+  const { map, s } = setup()
+  s.f.pitch = Math.PI / 2
+  map.focus(s, 2, 'object', true, 'active')
+  for (const sign of [-1, 1]) {
+    map.north()
+    map.rotate((sign * Math.PI) / (2 * 0.0045), 0)
+    for (const dx of [-2, 2, 2]) {
+      map.rotate(dx, 0)
+      const marker = shipMarker(map, s)
+      assert.equal(marker.angle, undefined)
+      assert.deepEqual(marker, sign < 0 ? { dot: true } : { cross: true })
+    }
+    map.rotate(sign * 160, 0)
+    close(shipMarker(map, s).angle, -Math.PI / 2)
   }
 })

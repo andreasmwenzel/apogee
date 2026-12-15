@@ -41,8 +41,12 @@ export function restoreNodes(input) {
     .map(({ slot, index, sides }) => ({
       slot,
       index,
-      sides:
-        slot === 'tank' && Array.isArray(sides) ? sides.slice(0, 16).map(restoreSide).filter(Boolean) : [],
+      sides: Array.isArray(sides)
+        ? sides
+            .slice(0, 16)
+            .map(restoreSide)
+            .filter((m) => m && surfaceHost(slot, partOf(m)))
+        : [],
     }))
 }
 // Preserve the scalar fields used by telemetry, paint, old saves and research.
@@ -110,11 +114,19 @@ export function drop(c, i, j, engine = false) {
   else nodes[i].sides.splice(j, 1)
   return compose(c, nodes)
 }
+export const surfaceHost = (slot, p) => slot === 'tank' || (slot === 'upper' && p.shape === 'rcs')
+export const mountHeight = (p, at) => (p.slot === 'upper' ? 0.18 : 1.23) + p.length * at
+export const mountId = (i, j, k) => i + '-' + j + '-' + k
+
 export function quickPoint(c, p, angle = 0) {
   const nodes = spine(c)
   const i = nodes.findLastIndex((n) => n.slot === p.slot)
   if (['boost', 'utility', 'fins'].includes(p.slot)) {
-    const host = nodes.findLastIndex((n) => n.slot === 'tank')
+    // Quick-fit to the last surviving stage. Drag to choose another mount.
+    const host =
+      p.shape === 'rcs'
+        ? nodes.findIndex((n) => surfaceHost(n.slot, p))
+        : nodes.findLastIndex((n) => n.slot === 'tank')
     if (host < 0) return
     if (p.slot === 'utility') {
       for (const at of [0.6, 0.3, 0.85, 0.1])
@@ -154,7 +166,7 @@ export function place(c, p, point, mode = 1, moving) {
     nodes.splice(point.insert, 0, moving ?? { slot, index, sides: [] })
   } else {
     const n = nodes[point.host]
-    if (n?.slot !== 'tank') return
+    if (!surfaceHost(n?.slot, p)) return
     if (point.branch != null) {
       const m = n.sides[point.branch]
       if (slot !== 'engine' || m?.slot !== 'tank') return
@@ -190,17 +202,28 @@ export function place(c, p, point, mode = 1, moving) {
 export function compile(c) {
   const stack = []
   let stage, side
-  for (const n of spine(c)) {
-    const p = partOf(n)
+  const layout = geometry(c)
+  for (const { n, p, i, base } of layout.rows) {
     if (n.slot === 'pod') continue
     if (n.slot === 'upper') {
-      stack.push({ name: 'Orbital stage', dry: p.dry, fuel: p.fuel, force: p.force, isp: p.isp })
+      stack.push({
+        name: 'Orbital stage',
+        dry: p.dry,
+        fuel: p.fuel,
+        force: p.force,
+        isp: p.isp,
+        seaIsp: p.seaIsp,
+        extraArea: 0,
+      })
     } else if (n.slot === 'tank') {
       stage ??= { name: 'Core stage', dry: 0, fuel: 0, lift: 0, extraArea: 0, radiators: 0, length: 0 }
       stage.dry += p.dry
       stage.fuel += p.fuel
       stage.length += p.length
-      for (const m of n.sides) {
+    }
+    if (n.slot === 'tank' || n.slot === 'upper') {
+      const host = n.slot === 'tank' ? stage : stack.at(-1)
+      for (const [j, m] of n.sides.entries()) {
         const a = partOf(m),
           k = m.copies
         if (radial(m)) {
@@ -213,14 +236,29 @@ export function compile(c) {
             fuel: a.fuel * mult,
             force: e.force * mult,
             isp: e.isp,
+            seaIsp: e.seaIsp,
             copies: k,
           }
         } else if (m.slot === 'fins') {
           stage.dry += (a.dry * k) / 2
           stage.lift += (a.lift * k) / 2
         } else {
-          stage.dry += a.dry * k
-          stage.extraArea += a.area * k
+          host.dry += a.dry * k
+          host.extraArea += a.area * k
+          if (a.shape === 'rcs') {
+            host.rcs ??= []
+            for (let copy = 0; copy < k; copy++) {
+              const angle = m.angle + (2 * Math.PI * copy) / k
+              host.rcs.push({
+                id: mountId(i, j, copy),
+                index: m.index,
+                fuel: a.capacity,
+                x: 1.35 * Math.sin(angle),
+                y: base + mountHeight(p, m.at) - layout.height,
+                z: 1.35 * Math.cos(angle),
+              })
+            }
+          }
           if (a.id === 'utility-radiator') stage.radiators += k
         }
       }
@@ -228,6 +266,7 @@ export function compile(c) {
       stage.dry += p.dry
       stage.force = p.force
       stage.isp = p.isp
+      stage.seaIsp = p.seaIsp
       stack.push(stage)
       stage = null
     }

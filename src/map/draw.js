@@ -1,14 +1,68 @@
 import { drawTraffic } from './traffic-layer.js'
 import { fixedPosition } from '../flight/rotation.js'
 import { orbitGeometry, period, coast, canPlan, sequence, cost } from '../flight/maneuvers.js'
-import { Vector3 } from 'three'
-import { measure, tau } from '../flight/sim.js'
+import { MathUtils, Vector3 } from 'three'
+import { measure, noseDirection, tau } from '../flight/sim.js'
 import { mapTime, launchSite } from '../world/ephemeris.js'
 import { space, halo } from '../render/worlds.js'
 import { softwareMap } from './software-map.js'
 
 // Both the line renderer and pointer picking convert sample indices into angles.
 export const orbitSegments = 960
+
+function drawShip(g, camera, center, nose) {
+  // Project a direction at the ship, without a second point a fixed distance
+  // ahead of it. The sight line is off-axis when the map is panned.
+  const axis = new Vector3().copy(nose).transformDirection(camera.matrixWorldInverse)
+  const eye = center.applyMatrix4(camera.matrixWorldInverse).normalize().negate()
+  const facing = axis.dot(eye)
+  const side = Math.sqrt(Math.max(0, 1 - facing * facing))
+  const endOn = 1 - MathUtils.smoothstep(side, 0.22, 0.57)
+  g.fillStyle = '#ff712f'
+  g.strokeStyle = 'white'
+  g.lineWidth = 1.3
+  g.lineJoin = 'round'
+  g.save()
+  if (endOn < 1) {
+    const x = axis.x * eye.z - axis.z * eye.x
+    const y = axis.y * eye.z - axis.z * eye.y
+    g.rotate(Math.atan2(x, y))
+  }
+  // Round the four edges of the arrow into a circle before its screen
+  // direction reverses. Each quarter circle uses two tangent handles.
+  const length = (0.58 + 0.42 * side) * (1 - endOn)
+  const tip = -13 * length - 8 * endOn
+  const wing = 9 * length
+  const tail = 6 * length + 8 * endOn
+  const handle = 8 * 0.552285 * endOn
+  g.beginPath()
+  g.moveTo(0, tip)
+  g.bezierCurveTo(handle, tip, 8, wing - handle, 8, wing)
+  g.bezierCurveTo(8, wing + handle, handle, tail, 0, tail)
+  g.bezierCurveTo(-handle, tail, -8, wing + handle, -8, wing)
+  g.bezierCurveTo(-8, wing - handle, -handle, tip, 0, tip)
+  g.closePath()
+  g.fill()
+  g.stroke()
+  g.restore()
+  // Keep the dot (toward the viewer) and cross (away) upright.
+  if (endOn > 0) {
+    g.globalAlpha *= endOn
+    g.fillStyle = g.strokeStyle = '#251526'
+    g.beginPath()
+    if (facing > 0) {
+      g.arc(0, 0, 3, 0, tau)
+      g.fill()
+    } else {
+      g.lineWidth = 2.2
+      g.moveTo(-3.4, -3.4)
+      g.lineTo(3.4, 3.4)
+      g.moveTo(3.4, -3.4)
+      g.lineTo(-3.4, 3.4)
+      g.stroke()
+    }
+  }
+}
 
 // Draw the paths and labels in one projection and return their screen-space hit targets.
 export function drawMap(
@@ -24,11 +78,11 @@ export function drawMap(
   space(g, w, h, 0, false)
   const f = s.f,
     placed = []
-  function label(x, y, name, color = '#f0f6ff') {
+  function label(x, y, name, color = '#f0f6ff', rows = [0, 1, -1, 2, -2]) {
     if (x < 0 || x > w || y < 0 || y > h) return
     g.font = '600 ' + (small ? 12 : 14) + 'px "Inter Tight Variable"'
     const width = g.measureText(name).width + 12
-    for (const dir of [0, 1, -1, 2, -2]) {
+    for (const dir of rows) {
       const yy = y + dir * 20
       if (placed.some((p) => Math.abs(p.y - yy) < 18 && Math.abs(p.x - x) < (p.width + width) / 2)) continue
       placed.push({ x, y: yy, width })
@@ -116,6 +170,8 @@ export function drawMap(
   nodes.sort((a, b) => a.depth - b.depth)
   const origin = f && points[f.b.id]
   const shipPoint = (p) => project(origin.x + p.x, origin.y + p.y, p.z)
+  const vehicle = f && shipPoint(f)
+  if (vehicle?.depth > camera.near) placed.push({ x: vehicle.x, y: vehicle.y + 5, width: 26 })
   const behind = (v) => nodes.some((o) => o.depth < v.depth && Math.hypot(o.x - v.x, o.y - v.y) < o.r)
   let marker = null
   const picks = []
@@ -242,7 +298,10 @@ export function drawMap(
       )
     }
   }
-  const symbols = drawTraffic(g, traffic, behind, label, nodes, s)
+  // Traffic names start above the icon. Skip the row occupied by the icon
+  // itself when the active ship forces a label to move.
+  const trafficLabel = (x, y, name, color) => label(x, y, name, color, [0, -1, 2, -2])
+  const symbols = drawTraffic(g, traffic, behind, trafficLabel, nodes, s)
   if (f) {
     if (trajectory.length && (!f.orbit || orbitSize > 25)) {
       for (const [a, name] of [
@@ -325,37 +384,18 @@ export function drawMap(
         )
       }
     }
-    const v = shipPoint(f)
+    const v = vehicle
     if (v.depth > camera.near) {
       const tag = s.objectId === 'active' ? label(v.x, v.y - 19, s.name, '#ffc38d') : null
       symbols.unshift({ ...v, id: 'active', tag })
+      const center = local(origin.x + f.x, origin.y + f.y, f.z)
+      g.save()
+      if (behind(v)) g.globalAlpha = 0.42
+      g.translate(v.x, v.y)
+      if (f.b.R * scale < 20) g.scale(0.56, 0.56)
+      drawShip(g, camera, center, noseDirection(f))
+      g.restore()
     }
-    const m = measure(f),
-      e = Math.sin(f.pitch) * Math.cos(f.yaw),
-      n = Math.sin(f.pitch) * Math.sin(f.yaw),
-      u = Math.cos(f.pitch)
-    const axis = shipPoint({
-      x: f.x + 1000 * (m.ux * u + m.ex * e + m.nx * n),
-      y: f.y + 1000 * (m.uy * u + m.ey * e + m.ny * n),
-      z: f.z + 1000 * (m.uz * u + m.nz * n),
-    })
-    g.save()
-    if (v.depth <= camera.near) g.globalAlpha = 0
-    else if (behind(v)) g.globalAlpha = 0.42
-    g.translate(v.x, v.y)
-    if (f.b.R * scale < 20) g.scale(0.56, 0.56)
-    g.rotate(Math.atan2(axis.x - v.x, v.y - axis.y))
-    g.beginPath()
-    g.moveTo(0, -12)
-    g.lineTo(8, 9)
-    g.lineTo(0, 6)
-    g.lineTo(-8, 9)
-    g.closePath()
-    g.fillStyle = '#ff712f'
-    g.strokeStyle = 'white'
-    g.stroke()
-    g.fill()
-    g.restore()
   }
   const value = Math.pow(10, Math.floor(Math.log10(130 / scale))),
     bar = value * scale

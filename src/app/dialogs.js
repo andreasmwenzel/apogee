@@ -57,20 +57,26 @@ export function createDialogs({ s, vessels }) {
       'Flight guide',
       `<p>Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff thrust-to-weight ratio above 1 clears the pad.</p>
   <h3>Research</h3><p>Career starts with sounding rockets. The clipboard shows research goals and the hardware in each tier. A flight can return useful data even if it crashes. The vertical test in Flight plan uses full throttle and stages at burnout.</p>
-  <h3>Terra</h3><p>Explore from the spaceport or a landed capsule. Use WASD, the arrows or the walk controls. The map shows your position in white, camp in amber and survey sites in green. Press E or use the field tool within 4 m. Board within 5 m of the capsule.</p>
+  <h3>Terra</h3><p>Explore from the spaceport or a landed capsule. Use WASD, the arrows or the walk controls. Press Space or tap Jump. Choose your direction before takeoff. Only an RCS burn changes your path in midair. The map shows your position in white, camp in amber and survey sites in green. Click or tap a site, camp flag or ship to inspect it and see its actions. Survey within 4 m, or board within 5 m of the capsule.</p>
+  <h3>EVA pack</h3><p>Press R or tap RCS to arm the jets. Hold Shift to thrust up and Ctrl or C to thrust down. Use WASD in the air for lateral thrust. Release to coast and fire opposite your motion to brake. On Terra, jump first. On Selene you can lift off directly. Each burn uses propellant. Return to the camp flag or board your ship to refill.</p>
   <h3>Assembly</h3><p>Drag parts onto the glowing attachment points. Drop between sections to insert or over a matching part to swap. Tanks feed the engine directly below their stack. Side tanks have their own engine mounts. Press X to change symmetry. Drag a section or click to pick it up and click again to place it. Parts below the joint move together. Grab the top part to move the whole vehicle. Align orange and green connectors to attach, or hold Shift to move freely. Drop in the catalog to remove a section. Press Esc to cancel. Drag empty space to rotate.</p>
+  <h3>Rocket RCS</h3><p>Fit Puff or Surge RCS from Surface to a tank or orbital stage. Mount opposite pairs to balance thrust. Each block carries its own propellant. Press R to enable the jets, then use H/N for forward/back, I/K for up/down and J/L for left/right. Use U/O for roll while armed. Release to coast. An off-center burn can turn the ship.</p>
   <h3>Navigation ball</h3><p>The gold reticle marks the nose. Blue faces space and brown faces the ground. Green marks your direction of motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand flying.</p>
   <h3>Flight control</h3><p>Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent. Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.</p>
   <h3>Reach orbit</h3><p>Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis) above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast to the top and burn horizontally until your periapsis also clears it.</p>
   <div class="keys">${[
-    ['Space', 'Launch / separate stage'],
+    ['Space', 'Launch / separate stage / jump on EVA'],
+    ['R', 'Toggle rocket RCS or EVA pack'],
+    ['Shift / Ctrl', 'EVA thrust up / down'],
+    ['E / B', 'Interact / board on EVA'],
     ['A D', 'Pitch left / right'],
-    ['W S', 'Throttle up / down'],
+    ['Left Shift / Ctrl', 'Throttle up / down in flight'],
+    ['W S', 'Throttle up / down in flight or map view'],
     ['Q E', 'Turn heading left / right'],
-    ['J L', 'Roll left / right'],
+    ['J L', 'Roll · U/O with RCS'],
     ['+ −', 'Zoom in / out'],
     ['0', 'Reset camera'],
-    ['H', 'Hide or show flight instruments'],
+    ['H', 'Hide instruments · Shift H with RCS'],
     ['F3', 'Toggle debug panel'],
     ['V', 'Flight telemetry'],
     ['X Z', 'Cut / full thrust'],
@@ -87,7 +93,7 @@ export function createDialogs({ s, vessels }) {
   <h3>Fleet · F</h3><p>Launch another craft from Fleet. Switch ships with [ or ]. Unattended ships coast and guided transfers continue. Switching cancels armed maneuver burns. Select two ships orbiting the same body to plan a rendezvous.</p>
   <h3>Mission control</h3><p>The clipboard opens objectives, research and the local flight checkpoint. Career research uses flight data and Terra surveys. Sandbox has a separate workshop with all parts available. Full size needs substantially more fuel.</p>
   <h3>Docking and other planets</h3><p>From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant before undocking. To travel farther, select another planet from the map menu and review its departure window and fuel requirements.</p>
-  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
+  <h3>Visit a moon</h3><p>Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your ship spends fuel on departure and capture.</p><p>Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to reset the view. On the map, the orange arrow shows where your ship points. A dot means the nose faces you and a cross means it faces away. Select a world or vehicle to follow it. Double-click to frame it closely. Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.</p>
   <h3>Flight records</h3><p>Highest altitude &nbsp; ${dist(s.best)}<br>Worlds orbited &nbsp; ${s.orbits.map((id) => s.bodies[id].name).join(', ') || 'None yet'}</p>
   ${button('close', 'Got it', 'Got it', 'primary wide')}`,
     )

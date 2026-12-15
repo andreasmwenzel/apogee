@@ -5,7 +5,8 @@ import { terrainAt } from '../world/surface.js'
 import { loads } from './loads.js'
 import { parts, build } from '../vehicle/parts.js'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.js'
-import { engines, stage, spendDeltaV } from './propulsion.js'
+import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.js'
+import { engines, stage, spendDeltaV, stageMass, efficiency, availableThrust } from './propulsion.js'
 
 // Stable entry point for simulation consumers and the relay.
 export { planets, system } from '../world/system.js'
@@ -104,6 +105,20 @@ export function measure(f) {
     g: b.mu / r ** 2,
   }
 }
+
+// The vehicle's forward axis in the same inertial frame as its orbit.
+// Bank rotates around this axis and leaves it unchanged.
+export function noseDirection(f, m = measure(f)) {
+  const up = Math.cos(f.pitch),
+    east = Math.sin(f.pitch) * Math.cos(f.yaw),
+    north = Math.sin(f.pitch) * Math.sin(f.yaw)
+  return {
+    x: up * m.ux + east * m.ex + north * m.nx,
+    y: up * m.uy + east * m.ey + north * m.ny,
+    z: up * m.uz + north * m.nz,
+  }
+}
+
 export const orbitTarget = (body, config) => Math.max(18000, body.H * 1.4) * (config?.target ?? 1)
 function pilot(f, m, force, mass, dt) {
   f.yaw = 0
@@ -171,21 +186,22 @@ function changeBody(f, b, dir) {
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
 }
-export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
+export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   if (f.end) return
   const b = f.b,
     m = measure(f)
   while (f.auto && f.stages[0].fuel <= 0 && f.stages.length > 1) stage(f)
   const firing = engines(f.stages)
-  const mass = f.stages.reduce((n, s) => n + s.fuel + s.dry, 0)
+  const mass = f.stages.reduce((n, s) => n + stageMass(s), 0)
   const rho =
     b.H > 0 && m.alt < b.H
       ? b.rho *
         Math.exp(-Math.max(0, m.alt) / (b.full && b.id === 2 ? 8400 : b.H / 8)) *
         (1 - clamp((m.alt / b.H) * 10 - 9))
       : 0
-  const efficiency = 1 - (0.115 * rho) / 1.225
-  const force = firing.reduce((n, s) => n + s.force * efficiency, 0)
+  const force = availableThrust(firing, rho)
+  let jets
+  delete f.jets
   const flow = relative(f)
   const q = 0.5 * rho * flow.v * flow.v
   const hv = surfaceMotion(f, m)
@@ -196,21 +212,21 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
   if (f.auto && force) pilot(f, m, force, mass, dt)
   else {
     f.auto = false
-    // Fin restoring moment and gimbal torque act about the instantaneous
-    // transverse inertia of a slender stack. SAS damps angular velocity.
-    const length = core.length ? 22 + core.length * 2.9 : 10
-    const inertia = (mass * length ** 2) / 12
-    const moment = force * f.throttle * length * 0.046 + mass * 38
-    const restoring = Math.sin(alpha) * q * fins * length * 1.6
-    f.rate += ((steer * moment) / inertia - f.rate * 2.3 - restoring / inertia) * dt
-    // Integrate heading and roll in simulation time, including damping
-    // after a key is released. Use an exponential response at high warp.
-    const response = 1 - Math.exp(-4 * dt)
-    const authority = clamp(moment / inertia, 0.5, 5)
-    f.yawRate = (f.yawRate ?? 0) * (1 - response) + response * yaw * authority * 0.4
-    f.rollRate = (f.rollRate ?? 0) * (1 - response) + response * roll * 2
-    if (!f.align && !f.hold && !f.guidance) f.yaw = wrap(f.yaw + f.yawRate * dt)
-    f.bank = wrap(f.bank + f.rollRate * dt)
+    // Gimbals act at the tail and reaction wheels have finite torque.
+    // The stability controller damps rates in simulation time.
+    const center = massProperties(f)
+    const arm = Math.max(0, center.length + center.y)
+    const moment = force * f.throttle * arm * 0.045 + 24000
+    const restoring = Math.sin(alpha) * q * fins * arm * 0.65
+    const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
+    if (f.jets) jets = inertialForce(f, m, rcs)
+    const integrate = (rate, torque, inertia) => {
+      const damping = Math.exp(-2.3 * dt)
+      return (rate ?? 0) * damping + ((torque / inertia) * (1 - damping)) / 2.3
+    }
+    f.rate = integrate(f.rate, steer * moment + rcs.pitch - restoring, center.pitch)
+    f.yawRate = integrate(f.yawRate, yaw * moment + rcs.yaw, center.yaw)
+    f.rollRate = integrate(f.rollRate, roll * 4500 + rcs.roll, center.roll)
     if (steer || f.throttle) f.align = false
     if (f.hold || f.align) {
       const vector = m.alt < b.H || f.gear ? hv : m
@@ -223,7 +239,8 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
       f.rate = 0
       f.pitch += clamp(error * Math.min(1, dt * 4), -1.8 * dt, 1.8 * dt)
     }
-    f.pitch = wrap(f.pitch + f.rate * dt)
+    if (f.hold || f.align || f.guidance) f.yawRate = 0
+    rotateBody(f, dt)
     if (f.chute) f.pitch *= Math.exp(-3 * dt)
     f.phase = f.orbit
       ? 'In orbit'
@@ -237,17 +254,12 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
   for (const s of firing) {
     const burn = Math.min(s.fuel, (s.force * f.throttle * dt) / (G0 * s.isp))
     s.fuel -= burn
-    thrust += (burn * G0 * s.isp * efficiency) / dt
+    thrust += (burn * G0 * s.isp * efficiency(s, rho)) / dt
   }
   // Transonic wave drag, cross-flow drag and lifting surfaces.
   const mach = flow.v / 336
   const area = 10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0)
-  const up = Math.cos(f.pitch),
-    east = Math.sin(f.pitch) * Math.cos(f.yaw),
-    north = Math.sin(f.pitch) * Math.sin(f.yaw)
-  const tx = up * m.ux + east * m.ex + north * m.nx,
-    ty = up * m.uy + east * m.ey + north * m.ny,
-    tz = up * m.uz + north * m.nz
+  const { x: tx, y: ty, z: tz } = noseDirection(f, m)
   const dx = flow.x / (flow.v || 1),
     dy = flow.y / (flow.v || 1),
     dz = flow.z / (flow.v || 1)
@@ -261,13 +273,29 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0) {
   const lift = f.capsule ? 0 : q * (1.8 + fins * 5) * 2 * dot,
     bank = Math.cos(f.bank),
     cross = Math.sin(f.bank)
-  const ax = (thrust * tx - drag * dx + lift * ((tx - dot * dx) * bank + (dy * tz - dz * ty) * cross)) / mass
-  const ay = (thrust * ty - drag * dy + lift * ((ty - dot * dy) * bank + (dz * tx - dx * tz) * cross)) / mass
-  const az = (thrust * tz - drag * dz + lift * ((tz - dot * dz) * bank + (dx * ty - dy * tx) * cross)) / mass
+  const ax =
+    ((jets?.x ?? 0) +
+      thrust * tx -
+      drag * dx +
+      lift * ((tx - dot * dx) * bank + (dy * tz - dz * ty) * cross)) /
+    mass
+  const ay =
+    ((jets?.y ?? 0) +
+      thrust * ty -
+      drag * dy +
+      lift * ((ty - dot * dy) * bank + (dz * tx - dx * tz) * cross)) /
+    mass
+  const az =
+    ((jets?.z ?? 0) +
+      thrust * tz -
+      drag * dz +
+      lift * ((tz - dot * dz) * bank + (dx * ty - dy * tx) * cross)) /
+    mass
   // Switch to exact two-body drift only when no force, terrain or sphere
   // crossing can invalidate the conic. Keep the usual attitude/thermal tick.
   if (
     !thrust &&
+    !jets &&
     !rho &&
     m.pe > Math.max(b.H, 350) &&
     Number.isFinite(m.ap) &&

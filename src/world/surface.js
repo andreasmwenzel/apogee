@@ -1,4 +1,12 @@
 import { fixedPosition } from '../flight/rotation.js'
+// The local vehicle and terrain scene uses this many field units per orbital metre.
+export const localScale = 0.347
+
+export function localElevation(b, lon, lat, x, z) {
+  const radius = b.R * localScale
+  return localScale * elevation(b, lon + x / (radius * Math.max(0.02, Math.cos(lat))), lat + z / radius)
+}
+
 export const hasTerrain = (b) => ![0, 2, 4].includes(b.id)
 // Periodic in longitude. Samples are in metres, shared by mesh generation,
 // radar altitude and collision, with a graded area at the launch meridian.

@@ -1029,3 +1029,56 @@ dialog .preferences button {
     font-size: 12px;
   }
 }
+
+.rocketRcs {
+  position: absolute;
+  bottom: calc(var(--edge) + 140px);
+  left: var(--edge);
+  padding: 3px;
+  background: var(--metal);
+  border: var(--trim);
+  border-radius: 7px;
+}
+.rocketRcs button {
+  min-height: 32px;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0 7px;
+  touch-action: none;
+}
+.rocketRcs .rcsSwitch {
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+.rocketRcs [aria-pressed='true'] {
+  color: #89ffe3;
+  background: #13534c;
+}
+.translatePad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  margin-bottom: 3px;
+}
+.translatePad button {
+  background: #c0e2ff12;
+  min-width: 46px;
+}
+.translatePad kbd {
+  font: 10px var(--mono);
+  color: #aac4d8;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .rocketRcs {
+    bottom: calc(var(--edge) + 101px);
+  }
+  .translatePad kbd {
+    display: none;
+  }
+  .translatePad button {
+    min-width: 38px;
+    min-height: 38px;
+    font-size: 15px;
+  }
+}

@@ -1,3 +1,5 @@
+import { liftPose } from './crew-lift.js'
+import { legs } from './eva-motion.js'
 import { crewMember } from '../crew.js'
 import { terraSites } from '../world/terra.js'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.js'
@@ -71,18 +73,36 @@ function drawApron(g, x, y, unit) {
   g.restore()
 }
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
-export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
+export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose) {
   const terra = f.b.id === 2
   const ride = pad?.ride
   const follow = pad?.launch ? 0 : (ride?.follow ?? 1)
-  const unit = terra
-    ? pad.unit * (1 - follow) + Math.min(35, w / 15, h / 20) * follow
-    : f.eva ? Math.min(w / 6, h / 5, Math.min(w / 13, h / 14) * Math.max(0.56, zoom)) : Math.min(w / 25, h / 19)
   const port = pad?.launch ? { x: 0, z: 0 } : terra && portOffset(f)
-  const walk = f.eva ? f.walk : { x: 0, z: 0 }
   const depth = terra ? 0.21 : 0.31
+  pose = liftPose(pose, ride)
+  const walk = pose ?? { x: 0, z: 0, cameraRise: 0 }
+  const framing = 6 * Math.tanh(walk.cameraRise / 6)
+  const scale = f.eva
+    ? Math.min(w / 6, h / Math.hypot(5, 1.44 * framing), Math.min(w / 13, h / 14) * Math.max(0.56, zoom))
+    : terra
+      ? Math.min(26, w / 22, h / 24)
+      : Math.min(w / 25, h / 19)
+  const unit = (pad?.unit ?? 0) * (1 - follow) + scale * follow
   const cx = w / 2 - walk.x * unit * follow,
-    cy = (pad?.y ?? 0) * (1 - follow) + (h * 0.67 + ((ride?.height || 0) - walk.z * depth) * unit) * follow
+    cy =
+      (pad?.y ?? 0) * (1 - follow) +
+      (h * 0.67 + ((ride?.height || 0) - walk.z * depth + walk.cameraRise - 0.37 * framing) * unit) * follow
+  const targets = []
+  function area(id, x, z, left, right, top) {
+    targets.push({
+      id,
+      x: cx + x * unit,
+      z: cy + z * unit * depth,
+      left: left * unit,
+      right: right * unit,
+      top: top * unit,
+    })
+  }
   function ellipse(x, y, rx, ry, color) {
     g.fillStyle = color
     g.beginPath()
@@ -110,42 +130,89 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
     orange = '#f79239'
   function crew() {
     const { id, suit, accent, skin } = crewMember(explorer)
-    const step = Math.sin(f.walk.pace) * 0.15
-    ellipse(-0.12, 0, 0.57, 0.125, '#11162480')
-    if (id === 'luma') {
-      g.translate(0, -0.08 - 0.066 * Math.sin(f.t * 3))
+    const { t, rise, air, impact, speed, drive, turn, heading, breath, bank, look, lean } = pose
+    const facing = Math.sin(heading)
+    const hover = id === 'luma'
+    const { feet, bob } = hover ? { bob: pose.hover } : legs(pose)
+    g.save()
+    g.globalAlpha *= 1 / (1 + 1.9 * rise)
+    ellipse(-0.08, 0, 0.57 + air * 0.12, 0.125 + air * 0.05, '#11162490')
+    g.restore()
+    g.translate(0, -rise - bob)
+    for (const side of [-1, 1]) {
+      const x = side * 0.31
+      line(x, -1.14, x, -0.87, 0.145, ink)
+      line(x, -1.09, x, -1.045, 0.15, accent)
+      const dx = -0.67 * pose.jetX,
+        dy = 0.73 * pose.jetY - 0.21 * pose.jetZ
+      if (Math.hypot(dx, dy) > 0.012) {
+        const color = g.createLinearGradient(x, -0.87, x + dx, -0.87 + dy)
+        color.addColorStop(0, '#ebffff')
+        color.addColorStop(1, '#47e8ff00')
+        line(x, -0.87, x + dx, -0.87 + dy, 0.107, color)
+      }
+    }
+    if (hover) {
       for (let i = -2; i <= 2; i++) {
-        const x = i * 0.116 + 0.065 * Math.sin(f.t * 3 + i)
-        line(i * 0.086, -0.73, x, -0.21, 0.068, skin)
-        ellipse(x, -0.21, 0.046, 0.066, accent)
+        const x = i * (0.116 + 0.043 * impact) + 0.069 * Math.sin(t * 3 + i) - 0.2 * facing * speed
+        const y = -0.21 - 0.055 * Math.cos(t * 3.4 + i) - 0.16 * air
+        g.beginPath()
+        g.moveTo(i * 0.086, -0.73)
+        g.quadraticCurveTo(x + 0.081 * Math.cos(t * 3 + i), -0.41, x, y)
+        g.lineWidth = 0.068
+        g.strokeStyle = skin
+        g.stroke()
+        ellipse(x, y, 0.046, 0.066, accent)
       }
     }
     if (id === 'vesper') {
+      const x = 0.74 + 0.13 * Math.sin(t * 2) - 0.23 * facing * speed
+      const y = -0.82 + 0.12 * Math.cos(t * 2.3) - 0.11 * drive - 0.13 * air
       g.beginPath()
       g.moveTo(0.12, -0.69)
-      g.bezierCurveTo(0.68, -0.18, 0.84, -0.37, 0.74, -0.81)
+      g.bezierCurveTo(0.68, -0.18, x + 0.1, -0.37, x, y)
       g.strokeStyle = skin
       g.lineWidth = 0.15
       g.stroke()
-      ellipse(0.74, -0.82, 0.09, 0.13, '#eadbff')
+      ellipse(x, y, 0.09, 0.13, '#eadbff')
     }
+    if (!hover)
+      for (const side of [-1, 1]) {
+        const foot = feet[side === 1 ? 1 : 0]
+        const x = side * (0.15 - 0.08 * facing ** 2)
+        const knee = x - 0.31 * Math.sin(foot.hip) * facing
+        const y = -0.732 + 0.31 * Math.cos(foot.hip)
+        const ankle = x + foot.z * facing + side * 0.05 * air
+        const bottom = bob - foot.y
+        line(x, -0.732, knee, y, 0.239, suit)
+        line(knee, y, ankle, bottom, 0.218, suit)
+        ellipse((x + knee) / 2, (-0.732 + y) / 2, 0.129, 0.049, accent)
+        ellipse(knee, y, 0.108, 0.088, '#46577a')
+        g.save()
+        g.translate(ankle, bottom)
+        g.rotate(foot.pitch * facing)
+        ellipse(0.043 * facing, 0.02, 0.14 + 0.044 * facing ** 2, 0.101, ink)
+        g.restore()
+      }
+    g.translate(0, -0.732 - 0.008 * breath)
+    g.rotate(lean * facing - bank)
+    g.translate(0, 0.732)
     for (const side of [-1, 1]) {
-      const foot = side * (0.154 + step * 0.56)
-      if (id !== 'luma') {
-        line(side * 0.15, -0.71, foot, -0.12, 0.237, suit)
-        ellipse(foot, -0.105, 0.14, 0.096, ink)
-        ellipse(side * 0.15, -0.52, 0.129, 0.049, accent)
-        ellipse((side * 0.15 + foot) / 2, -0.392, 0.1, 0.08, '#46577a')
-      }
+      const swing = side * drive
       if (id === 'helion') {
-        line(side * 0.31, -1.17, side * 0.81, -0.93, 0.204, suit)
-        ellipse(side * 0.81, -0.93, 0.112, 0.119, ink)
+        const y = -0.93 - air * 0.49 + swing * 0.19 + 0.05 * breath
+        line(side * 0.31, -1.17, side * 0.81, y, 0.204, suit)
+        ellipse(side * 0.81, y, 0.112, 0.119, ink)
       }
-      const hand = side * (0.427 - step * 0.45)
-      line(side * 0.32, -1.112, hand, -0.642, 0.193, suit)
+      const elbow = side * (0.391 + 0.13 * air) - swing * facing * 0.146
+      const hand = side * (0.427 + 0.29 * air) - 0.21 * facing * swing + 0.06 * turn
+      const wrist =
+        -0.642 - air * (id === 'helion' ? 0.26 : 0.56) - 0.135 * speed + 0.078 * swing + 0.012 * breath
+      line(side * 0.32, -1.112, elbow, -0.886 - 0.16 * air, 0.193, suit)
+      line(elbow, -0.886 - 0.16 * air, hand, wrist, 0.18, suit)
       ellipse(side * 0.32, -1.138, 0.126, 0.135, suit)
       ellipse(side * 0.334, -1.058, 0.127, 0.048, accent)
-      ellipse(hand, -0.626, 0.105, 0.114, ink)
+      ellipse(hand, wrist + 0.016, 0.105, 0.114, ink)
     }
     ellipse(0, -0.961, 0.291, 0.388, suit)
     line(-0.193, -0.766, 0.193, -0.766, 0.085, ink)
@@ -154,7 +221,8 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
     g.fillRect(-0.177, -1.18, 0.354, 0.228)
     line(-0.092, -1.106, 0.09, -1.106, 0.046, '#95fbff')
     for (const x of [-0.082, 0, 0.082]) ellipse(x, -1.014, 0.026, 0.018, accent)
-    g.translate(0, -1.598)
+    g.translate(0.055 * look, -1.598)
+    g.rotate(bank * 0.65 - lean * 0.71 * facing + 0.03 * Math.sin(t * 1.49))
     if (id === 'terran') {
       ellipse(0, 0, 0.407, 0.367, white)
       ellipse(0, 0, 0.383, 0.306, ink)
@@ -170,34 +238,47 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
       g.stroke()
       for (const side of [-1, 1])
         for (const y of [-1, 0, 1])
-          line(side * 0.216, 0, side * (0.372 - Math.abs(y) * 0.062), y * 0.173, 0.083, '#ff808e')
+          line(
+            side * 0.216,
+            0,
+            side * (0.372 - Math.abs(y) * 0.062),
+            y * 0.173 + 0.026 * Math.sin(t * 3 + side),
+            0.083,
+            '#ff808e',
+          )
     }
     if (id === 'vesper')
       for (const side of [-1, 1]) {
         g.fillStyle = skin
         g.beginPath()
         g.moveTo(side * 0.05, -0.168)
-        g.lineTo(side * 0.36, -0.481)
+        g.lineTo(side * 0.36 + 0.045 * Math.sin(t * 3 + side), -0.481 + 0.061 * impact)
         g.lineTo(side * 0.32, 0)
         g.fill()
       }
     if (id === 'helion')
       for (let i = -6; i <= 6; i++) {
         const a = (i * Math.PI) / 10
-        line(0, 0, 0.428 * Math.sin(a), -0.428 * Math.cos(a), 0.133, i % 2 ? accent : '#ffbf39')
+        const length = 0.428 + 0.023 * Math.sin(t * 3.2 - i * 0.62) - 0.04 * impact
+        line(0, 0, length * Math.sin(a), -length * Math.cos(a), 0.133, i % 2 ? accent : '#ffbf39')
       }
     ellipse(0, 0, 0.331, 0.305, skin)
     if (id === 'luma') {
-      ellipse(0, -0.188, 0.46, 0.235, '#444fff')
+      ellipse(0, -0.188, 0.46, 0.235 + 0.028 * Math.sin(t * 3), '#444fff')
       ellipse(0, -0.079, 0.455, 0.05, accent)
       for (const x of [-0.26, 0, 0.26]) ellipse(x, -0.24, 0.04, 0.042, accent)
     }
     const r = id === 'helion' ? 0.181 : 0.081
     for (const x of id === 'helion' ? [0] : [-0.135, 0.135]) {
       const y = id === 'luma' ? 0.067 : 0
+      g.save()
+      g.translate(facing * 0.092 + look * 0.08, y)
+      g.scale(1, 0.05 + 0.95 * pose.blink)
+      g.translate(0, -y)
       ellipse(x, y, r * 1.09, r * 1.16, id === 'vesper' ? accent : '#83ffff')
       ellipse(x, y, r * 0.86, r * 0.92, ink)
       ellipse(x - r * 0.29, y - r * 0.36, r * 0.24, r * 0.24, white)
+      g.restore()
     }
     if (id === 'vesper') ellipse(0, 0.092, 0.04, 0.029, ink)
     if (id === 'nacre') ellipse(-0.146, -0.332, 0.073, 0.028, white)
@@ -278,6 +359,7 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
     for (const p of sites)
       if (cy + p.z * depth * unit >= horizon)
         local(p.x, p.z, () => {
+          area(p.id, p.x, p.z, 1.6, 1.6, 3.9)
           ellipse(0, 0, 1.6, 0.6, '#2c443a68')
           if (p.kind === 'relay') {
             line(0, 0, 0, -3, 0.22, ink)
@@ -297,6 +379,7 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
     if (pad.launch) return
   }
   if (f.survey && !f.samples.includes(f.survey.site)) {
+    area('sample', f.survey.x, f.survey.z, 1.58, 1.58, 1.68)
     local(f.survey.x, f.survey.z, () => {
       ellipse(0, 0, 1.58, 0.68, '#70ffcd28')
       g.strokeStyle = '#70ffcd'
@@ -310,11 +393,17 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
       g.fillRect(-0.18, -0.18, 0.36, 0.36)
     })
   }
-  if (!terra && f.eva && f.walk.z < 0) local(f.walk.x, f.walk.z, crew)
+  if (!terra && f.eva && walk.z < 0) local(walk.x, walk.z, crew)
+  area('home', 0, 0, 1.8, 1.8, padVehicle(f) ? pad.height : 5)
   if (!f.fieldTrip) local(0, 0, lander)
   else if (padVehicle(f)) pad.vehicle(cx, cy, unit)
-  if (f.eva && (terra || f.walk.z >= 0))
-    local(ride?.x ?? f.walk.x, f.walk.z, () => {
+  else
+    local(0, 0, () => {
+      line(0, 0, 0, -3, 0.09, ink)
+      line(0, -2.6, 1.2, -2.6, 0.78, orange)
+    })
+  if (f.eva && (terra || walk.z >= 0))
+    local(walk.x, walk.z, () => {
       if (ride?.height) {
         const dx = liftX - ride.x
         line(dx, 0, dx, -ride.height, 0.42, '#65768b')
@@ -324,4 +413,7 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1) {
       }
       crew()
     })
+  return (x, y) =>
+    targets.find((p) => x >= p.x - p.left && x <= p.x + p.right && y >= p.z - p.top && y <= p.z + 0.4 * unit)
+      ?.id
 }
