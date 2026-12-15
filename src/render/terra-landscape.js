@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { egress, liftPose } from './crew-lift.js'
-import { clearing, valleyFloor, terraGround } from '../world/terra.js'
+import { clearing, valleyFloor, terraGround, seaLevel } from '../world/terra.js'
 import { liftX, padVehicle } from '../world/spaceport.js'
 import { random } from './worlds.js'
 import { clamp, tau } from '../flight/orbital-math.js'
@@ -8,49 +8,71 @@ import { clamp, tau } from '../flight/orbital-math.js'
 const { sin, cos, hypot } = Math
 const smooth = T.MathUtils.smoothstep
 
-function distantCoast(scene, rng) {
-  const water = new T.Mesh(
-    new T.PlaneGeometry(1600, 1600),
-    new T.MeshPhongMaterial({ color: 0x269da9, shininess: 54 }),
-  )
-  water.rotation.x = -Math.PI / 2
-  water.position.y = -6.8
-  scene.add(water)
-  for (let layer = 0; layer < 2; layer++) {
-    const positions = [],
-      colors = [],
-      faces = []
-    for (let i = 0; i <= 320; i++) {
-      const a = (i * tau) / 320
-      const r = 285 + layer * 92 + 21 * sin(11 * a)
-      const gap = smooth(Math.abs(sin(a - 0.19)), 0.1, 0.82)
-      const peak =
-        10 +
-        gap * (34 + layer * 30 + 19 * sin(7 * a + layer) + 15 * cos(19 * a) + 18 * rng() + 7 * cos(37 * a))
-      for (let j = 0; j <= 5; j++) {
-        const t = j / 5,
-          d = r + 90 * t + 12 * rng(),
-          h = t * (peak + 6 * rng()) - 11
-        positions.push(d * sin(a), h, -d * cos(a))
-        const c = new T.Color(layer ? 0x65748d : 0x477479)
-          .lerp(new T.Color(0xfff9e6), smooth(h, 66, 88))
-          .multiplyScalar(0.8 + 0.35 * rng())
-        colors.push(c.r, c.g, c.b)
-        const n = positions.length / 3 - 1
-        if (i && j) faces.push(n - 7, n - 6, n, n - 7, n, n - 1)
-      }
+// Keep the high-resolution grid on the same two-metre lattice as the
+// observer travels. Only the distant samples spread out toward the horizon.
+function terrain(scene, map, height) {
+  const n = 168
+  const geom = new T.PlaneGeometry(1, 1, n, n).rotateX(-Math.PI / 2)
+  const { position, uv } = geom.attributes
+  const colors = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
+  geom.setAttribute('color', colors)
+  const ground = new T.Mesh(geom, new T.MeshLambertMaterial({ map, vertexColors: true }))
+  ground.receiveShadow = true
+  // The water shares the ground lattice so shallows follow the beach.
+  const sea = geom.clone()
+  const surface = sea.attributes.position
+  const tint = sea.attributes.color
+  const deep = new T.Color(0x186b91),
+    shallow = new T.Color(0x39bbc2),
+    foam = new T.Color(0xc3f5ed)
+  const color = new T.Color()
+  const water = new T.Mesh(sea, new T.MeshPhongMaterial({ vertexColors: true, shininess: 54 }))
+  scene.add(ground, water)
+  const step = (i) => 2 * i + Math.sign(i) * Math.max(0, Math.abs(i) - 56) ** 2
+  // Mirror only the outer grass margin. The five painted paths never repeat.
+  function texturePosition(x) {
+    const d = Math.abs(x)
+    const edge = d <= 196 ? d : 104 + Math.abs(((d - 196) % 184) - 92)
+    return 0.5 + (Math.sign(x) * edge) / 400
+  }
+  let lastX, lastZ
+  return (x, z) => {
+    const cx = Math.round(x / 40) * 40,
+      cz = Math.round(z / 40) * 40
+    if (cx === lastX && cz === lastZ) return
+    lastX = cx
+    lastZ = cz
+    ground.position.set(cx, 0, cz)
+    water.position.set(cx, seaLevel, cz)
+    for (let i = 0; i < position.count; i++) {
+      const dx = step((i % (n + 1)) - n / 2)
+      const dz = step(Math.floor(i / (n + 1)) - n / 2)
+      const px = cx + dx,
+        pz = cz + dz
+      const y = height(px, pz)
+      position.setXYZ(i, dx, y, dz)
+      surface.setXYZ(i, dx, 0, dz)
+      const depth = seaLevel - y
+      color
+        .copy(shallow)
+        .lerp(deep, smooth(depth, 0, 2.2))
+        .lerp(foam, 1 - smooth(depth, 0, 0.45))
+      color.multiplyScalar(1 + 0.055 * sin(2.1 * pz + sin(px * 0.45)))
+      tint.setXYZ(i, color.r, color.g, color.b)
+      uv.setXY(i, texturePosition(px), 1 - texturePosition(pz))
+      const beach = 1 - smooth(y, seaLevel + 0.15, seaLevel + 3.4)
+      const ridge = smooth(y, 15, 54)
+      colors.setXYZ(
+        i,
+        1 + 1.5 * beach + 0.4 * ridge,
+        1 + 0.38 * beach - 0.16 * ridge,
+        1 + 0.76 * beach + 1.65 * ridge,
+      )
     }
-    const geometry = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geometry.setIndex(faces)
-    geometry.computeVertexNormals()
-    scene.add(
-      new T.Mesh(
-        geometry,
-        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true }),
-      ),
-    )
+    for (const attr of [position, uv, colors, surface, tint]) attr.needsUpdate = true
+    geom.computeVertexNormals()
+    geom.computeBoundingSphere()
+    sea.computeBoundingSphere()
   }
 }
 
@@ -105,19 +127,11 @@ function meadow(scene, sites, rng, height) {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  const geom = new T.PlaneGeometry(400, 400, 196, 196)
-  geom.rotateX(-Math.PI / 2)
-  const p = geom.attributes.position
-  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)))
-  geom.computeVertexNormals()
-  const ground = new T.Mesh(geom, new T.MeshLambertMaterial({ map }))
-  ground.receiveShadow = true
-  scene.add(ground)
-  return routes
+  return { routes, updateGround: terrain(scene, map, height) }
 }
 
 // Batch the foliage by primitive so the forest has a fixed draw-call cost.
-function scatter(scene, sites, routes, rng, height, clear) {
+function scatter(scene, sites, routes, rng, height, clear, center) {
   const boxes = new T.BoxGeometry(),
     pine = new T.ConeGeometry(1, 1, 8),
     stone = new T.DodecahedronGeometry(1)
@@ -149,9 +163,11 @@ function scatter(scene, sites, routes, rng, height, clear) {
       )
     }
   }
-  for (let i = 0; i < 920; i++) {
-    const x = 345 * rng() - 172,
-      z = 345 * rng() - 172
+  const span = center ? tileSize : 344
+  for (let i = 0; i < (center ? 104 : 920); i++) {
+    const x = span * (rng() - 0.5) + (center?.x ?? 0),
+      z = span * (rng() - 0.5) + (center?.z ?? 0)
+    if (center && Math.max(Math.abs(x), Math.abs(z)) < 172) continue
     if (
       clear(x, z) < 4 ||
       height(x, z) < -6 ||
@@ -161,7 +177,7 @@ function scatter(scene, sites, routes, rng, height, clear) {
       continue
     if (sites.some((site) => hypot(x - site.x, z - site.z) < 10)) continue
     // Leave the launch camera a clear orbit, including the long view on phones.
-    if (clear(x, z) < 30 || (z > 0 && Math.abs(x) < z * 0.45)) continue
+    if (clear(x, z) < 30 || (!center && z > 0 && Math.abs(x) < z * 0.45)) continue
     if (z < -4 && Math.abs(x) < -z * 0.46 && z > -75) continue
     const cluster = cos(x * 0.093) * sin(z * 0.061)
     if (cluster > -0.04 && rng() < 0.8) cedar(x, z, 3 + 8 * rng() + cluster * 4)
@@ -169,15 +185,6 @@ function scatter(scene, sites, routes, rng, height, clear) {
       const r = 0.12 + 1.25 * rng() ** 2
       put(stone, 0x879289, x, height(x, z), z, r, r * 0.9, r * 1.5, rng() * tau)
     }
-  }
-  for (let i = 0; i < 5600; i++) {
-    const x = rng() * 200 - 100,
-      z = rng() * 200 - 100,
-      y = height(x, z)
-    if (clear(x, z) < 1 || routes.some(([a, b]) => Math.abs(a - x) < 0.9 && Math.abs(b - z) < 0.9)) continue
-    const r = 0.08 + 0.17 * rng()
-    put(pine, i % 2 ? 0x779448 : 0x9fa54c, x, y + 0.29 * r, z, 0.3 * r, r, 0.6 * r, rng() * tau)
-    if (i % 5 === 0) put(stone, i % 10 ? 0xffcc52 : 0xfbf1dc, x, y + 0.81 * r, z, 0.31 * r, 0.29 * r, 0.3 * r)
   }
   for (const { x, z, kind, id } of sites) {
     if (kind === 'grove') {
@@ -263,16 +270,98 @@ function landmark(scene, site, height) {
   return { root, light }
 }
 
+// Keep small meadow details close to the walker. Seeding each square
+// separately keeps flowers in place when the visible area moves.
+function meadowDetail(root, height, clear, routes) {
+  const blades = new T.InstancedMesh(new T.ConeGeometry(1, 1, 5), new T.MeshLambertMaterial(), 49 * 49)
+  const buds = new T.InstancedMesh(new T.IcosahedronGeometry(1), new T.MeshLambertMaterial(), 49 * 49)
+  root.add(blades, buds)
+  const shape = new T.Object3D(),
+    color = new T.Color()
+  function plant(mesh, shade, x, y, z, w, h, d) {
+    shape.position.set(x, y, z)
+    shape.scale.set(w, h, d)
+    shape.updateMatrix()
+    mesh.setMatrixAt(mesh.count, shape.matrix)
+    mesh.setColorAt(mesh.count++, color.setHex(shade))
+  }
+  let lastX, lastZ
+  return (x, z) => {
+    const cx = 8 * Math.round(x / 8),
+      cz = 8 * Math.round(z / 8)
+    if (lastX === cx && lastZ === cz) return
+    lastX = cx
+    lastZ = cz
+    blades.count = buds.count = 0
+    for (let i = cx - 24; i <= cx + 24; i++)
+      for (let j = cz - 24; j <= cz + 24; j++) {
+        const rng = random(Math.imul(i, 73856093) ^ Math.imul(j, 19349663))
+        if (rng() < 0.72) continue
+        const px = i + rng(),
+          pz = j + rng()
+        if (
+          clear(px, pz) < 1 ||
+          (hypot(px, pz) < 90 && routes.some(([a, b]) => Math.abs(a - px) < 0.92 && Math.abs(b - pz) < 0.92))
+        )
+          continue
+        const y = height(px, pz)
+        if (y < seaLevel + 1.2) continue
+        const r = 0.08 + 0.16 * rng()
+        shape.rotation.y = tau * rng()
+        plant(blades, rng() < 0.5 ? 0x779448 : 0x9fa54c, px, y + 0.22 * r, pz, 0.36 * r, r, 0.65 * r)
+        if (rng() < 0.21)
+          plant(buds, rng() < 0.5 ? 0xffcc52 : 0xfbf1dc, px, y + 0.75 * r, pz, 0.31 * r, 0.29 * r, 0.3 * r)
+      }
+    for (const mesh of [blades, buds]) {
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+    }
+  }
+}
+
+// Keep only the surrounding nine forest cells. Returning along the same
+// route regenerates the same trees without growing the scene indefinitely.
+const tileSize = 144
+function forest(root, height, clear, discard) {
+  const cells = new Map()
+  let previousX, previousZ
+  return (x, z) => {
+    const tx = Math.round(x / tileSize),
+      tz = Math.round(z / tileSize)
+    if (tx === previousX && tz === previousZ) return
+    previousX = tx
+    previousZ = tz
+    for (const [key, group] of cells) {
+      if (Math.abs(group.userData.i - tx) <= 1 && Math.abs(group.userData.j - tz) <= 1) continue
+      discard(group)
+      cells.delete(key)
+    }
+    for (let i = tx - 1; i <= tx + 1; i++)
+      for (let j = tz - 1; j <= tz + 1; j++) {
+        const key = i + ',' + j
+        if (cells.has(key) || (!i && !j)) continue
+        const group = new T.Group()
+        group.userData = { i, j }
+        const rng = random((i * 73856093) ^ (j * 19349663) ^ 1918)
+        scatter(group, [], [], rng, height, clear, { x: i * tileSize, z: j * tileSize })
+        cells.set(key, group)
+        root.add(group)
+      }
+  }
+}
+
 // The launch camera, ascent and EVA share this patch and its five trails.
 // Recovery fields are centred on the landing point instead.
-export function terraLandscape(sites, pad) {
+export function terraLandscape(sites, pad, discard) {
   const root = new T.Group(),
     rng = random(1918)
   const clear = (x, z) => (pad ? clearing(x - pad.x, z - pad.z) : Infinity)
   const height = (x, z) => valleyFloor(x, z, pad)
-  distantCoast(root, rng)
-  const paths = meadow(root, sites, rng, height)
-  scatter(root, sites, paths, rng, height, clear)
+  const { routes, updateGround } = meadow(root, sites, rng, height)
+  scatter(root, sites, routes, rng, height, clear)
+  const updateForest = forest(root, height, clear, discard)
+  const updateGrass = meadowDetail(root, height, clear, routes)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const sight = new T.Raycaster()
   function followCrew({
@@ -313,7 +402,7 @@ export function terraLandscape(sites, pad) {
     aim.multiplyScalar(progress)
     cam.minTilt = -0.2
     cam.maxTilt = 1.2
-    const angle = T.MathUtils.lerp(elevation, 0.28 + clamp(cam.tilt, cam.minTilt, cam.maxTilt), progress)
+    const angle = T.MathUtils.lerp(elevation, 0.175 + clamp(cam.tilt, cam.minTilt, cam.maxTilt), progress)
     const distance = T.MathUtils.lerp(
       range,
       Math.hypot(clamp(4.95 / evaZoom, 2.86, 56), Math.min(pose.cameraRise, 6) * 2.3),
@@ -357,7 +446,10 @@ export function terraLandscape(sites, pad) {
           new T.Vector3(x + 2, height(x, z) + 1.45, z + 2),
         ),
       })),
-    update(findings, fade, showCamp) {
+    update(findings, fade, showCamp, walk) {
+      updateGround(walk?.x ?? 0, walk?.z ?? 0)
+      updateForest(walk?.x ?? 0, walk?.z ?? 0)
+      updateGrass(walk?.x ?? 0, walk?.z ?? 0)
       camp.visible = showCamp
       if (lastFade !== fade) {
         root.traverse(({ material }) => {

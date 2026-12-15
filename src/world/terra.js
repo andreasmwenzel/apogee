@@ -6,6 +6,9 @@ function smooth(value, start, end) {
   return t * t * (3 - 2 * t)
 }
 
+export const seaLevel = -6.8
+export const shoreline = (x) => -154 - 0.24 * x + 12 * Math.sin(x * 0.04)
+
 // The same continuous field positions the terrain, tree roots, crew and camera.
 export function valleyHeight(x, z) {
   const { sin, cos, hypot } = Math
@@ -13,10 +16,16 @@ export function valleyHeight(x, z) {
     3.3 * sin(0.047 * x + 0.5) * sin(0.032 * z) +
     1.2 * cos(0.097 * z + 0.021 * x) +
     0.45 * sin(0.17 * x - 0.073 * z)
-  const shore = smooth(-z - 0.28 * x, 86, 180)
-  const land = (valley + Math.max(0, Math.abs(x) - 85) * 0.22) * smooth(hypot(x, z), 4, 25)
-  // The beach slopes into the water just beyond the walkable patch.
-  return Math.max(-6.35, land - shore * 10) - 6 * smooth(-z, 140, 167)
+  // Keep the launch clearing gentle. The distant ridges are part of the
+  // walking surface, with a sheltered inlet to the north.
+  const radius = hypot(x, z)
+  const ridge = sin(x * 0.015 + 0.6 * cos(z * 0.022)) * cos(z * 0.013)
+  const highlands = smooth(radius, 105, 340) * (14 + 47 * ridge * ridge + 9 * sin(x * 0.031 + z * 0.021))
+  const inland = z - shoreline(x)
+  const shore = smooth(inland, 0, 68)
+  const land = valley * smooth(radius, 4, 25) + highlands
+  const sand = seaLevel + Math.max(-2.2, inland * 0.11)
+  return land * shore + sand * (1 - shore)
 }
 
 export function clearing(x, z) {
@@ -113,6 +122,7 @@ export function walkTerra(f, x, z, port) {
     vehicle = padVehicle(f),
     sites = terraSites(f)
   const solid = (x, z) =>
+    z < shoreline(x) ||
     (port && blocked(x - port.x, z - port.z, vehicle)) ||
     sites.some((p) => p.kind !== 'grove' && Math.hypot(x - p.x, z - p.z) < 2.8)
   if (!solid(walk.x, walk.z)) {

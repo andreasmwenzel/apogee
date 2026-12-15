@@ -274,12 +274,12 @@ export function viewport(canvas, images) {
     if (inValley) {
       visitor = visitorId
       if (!valley) {
-        valley = terraLandscape(terraSites(recovery ? f : null), site)
+        valley = terraLandscape(terraSites(recovery ? f : null), site, discard)
         scene.add(valley.root)
       }
       valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
       const fade = onTerra ? 0 : T.MathUtils.smoothstep(Math.max(radar, rangeToSite * 1.6), 120, 520)
-      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f))
+      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f), pose)
     }
     if (valley) valley.root.visible = inValley
     scene.fog = inValley ? mist : null

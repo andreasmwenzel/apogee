@@ -114,7 +114,7 @@ export function stepEva(f, controls) {
   }
   const { vx, vz } = jump ?? groundVelocity(f, controls)
   const jet = jump?.jet
-  const extent = f.b.id === 2 ? 140 : 96
+  const extent = f.b.id === 2 ? Infinity : 96
   let x = clamp(w.x + (vx + 0.5 * (jet?.x ?? 0) * dt) * dt, -extent, extent)
   let z = clamp(w.z + (vz + 0.5 * (jet?.z ?? 0) * dt) * dt, -extent, extent)
   const port = f.b.id === 2 && f.landed ? portOffset(f) : null

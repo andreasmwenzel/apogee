@@ -16,7 +16,7 @@ import {
   portOffset,
   tanks,
 } from '../src/world/spaceport.js'
-import { terraSites } from '../src/world/terra.js'
+import { terraSites, valleyHeight, seaLevel } from '../src/world/terra.js'
 
 function survey(config) {
   const session = createSession({ rotation: true })
@@ -104,4 +104,28 @@ test('a probe remains on the pad while the survey team starts on foot', () => {
   assert.equal(ride.height, 0)
   assert.equal(ride.x, liftX)
   assert.deepEqual(nearbyActions(f), [])
+})
+
+test('a survey can cross the old field boundary, resume and walk back to the rocket', () => {
+  const session = survey(design(starter))
+  session.dispatch({ type: 'trim', value: -1 })
+  for (let i = 0; i < 4800; i++) session.tick()
+  const { walk } = session.state.f
+  assert.ok(walk.z > 400)
+  const resumed = createSession({ checkpoint: session.snapshot() })
+  assert.equal(resumed.state.f.walk.z, walk.z)
+  resumed.dispatch({ type: 'trim', value: 1 })
+  for (let i = 0; i < 4800; i++) resumed.tick()
+  assert.ok(Math.abs(resumed.state.f.walk.z) < 1e-6)
+  assert.ok(nearbyActions(resumed.state.f).some((a) => a.action === 'endSurvey'))
+})
+
+test('the northern inlet stops walkers at the visible shoreline', () => {
+  const session = survey(design(starter))
+  session.dispatch({ type: 'trim', value: 1 })
+  for (let i = 0; i < 2400; i++) session.tick()
+  const { x, z } = session.state.f.walk
+  assert.ok(z < -100 && z > -190)
+  assert.ok(valleyHeight(x, z) >= seaLevel)
+  assert.ok(valleyHeight(x, z - 0.1) < seaLevel)
 })
