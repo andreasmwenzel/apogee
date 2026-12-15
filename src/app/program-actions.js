@@ -64,8 +64,8 @@ export function createProgramActions({
     fieldTrip() {
       if (s.f || s.count) return
       modal.close()
+      if (s.view !== 'pad') resetCamera()
       s.view = 'pad'
-      resetCamera()
       send('fieldTrip', { config: s.config })
       render()
     },

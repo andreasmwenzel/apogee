@@ -6,6 +6,7 @@ const legacySlots = ['pod', 'upper', 'tank', 'engine']
 export function emptyDesign() {
   return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint: 0, mounts: [] }
 }
+export const crewed = (config) => config.pod != null && ![1, 3, 6].includes(config.pod)
 export const complete = (c) =>
   !!c && spine(c).every((n) => Number.isInteger(n.index) && parts[n.slot]?.[n.index]) && !problem(c)
 export function design(input = {}) {

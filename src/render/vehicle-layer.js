@@ -61,9 +61,14 @@ export function vehicleLayer(scene, camera, localScale, discard) {
   }
   const ray = new T.Raycaster()
   function model(s) {
-    const count = s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
+    const count = s.f?.fieldTrip ? Infinity : s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
     const config = s.config
-    const id = JSON.stringify([config, count, !!s.f?.gear, s.f?.landed ? s.f.touchdown : null])
+    const id = JSON.stringify([
+      config,
+      count,
+      !!s.f?.gear,
+      s.f?.landed && !s.f.fieldTrip ? s.f.touchdown : null,
+    ])
     if (id !== key) {
       if (ship) {
         if (

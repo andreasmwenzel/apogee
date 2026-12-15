@@ -12,7 +12,7 @@ Build one central stack with a command module at the nose. Consecutive tanks sha
 
 **Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
 
-**Explore Terra** starts a field visit from the pad or an EVA after capsule touchdown. Walk with WASD, the arrows or the touch controls. The local map shows your position in white, the starting point in amber and five survey sites in green. Use **E** or the site tool within four metres. Discoveries persist across career trips. Return within five metres to board a capsule. A direct field visit can end anywhere via **Spaceport**.
+Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to the pad. **Board rocket** returns to launch controls within five metres. Farther out, **Spaceport** ends the survey. With a probe or unfinished vehicle, **Explore Terra** starts you on foot at the pad. After a capsule touchdown, **Explore Terra** starts at the landing site. Walk with WASD, the arrows or the touch controls. The local map shows your position in white, the starting point in amber and five survey sites in green. Use **E** or the site tool within four metres. Discoveries persist across career trips. Return within five metres to board a capsule.
 
 For unrestricted building, select **Sandbox** in Mission control. Each mode retains its own vehicle. Existing designs from before the career update are in Sandbox.
 

@@ -1,4 +1,5 @@
-import { closestSite } from '../world/terra.js'
+import { liftX } from '../world/spaceport.js'
+import { closestSite, walkTerra } from '../world/terra.js'
 import { fieldTarget } from '../world/survey.js'
 import { planRoute, routeDt, routeStep } from './routes.js'
 import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js'
@@ -6,7 +7,7 @@ import { rotateLanded } from './rotation.js'
 import { unlocked } from '../progress/program.js'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.js'
-import { design, complete, emptyDesign } from '../vehicle/parts.js'
+import { design, complete, crewed, emptyDesign } from '../vehicle/parts.js'
 import {
   stableOrbit,
   system,
@@ -119,7 +120,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         fieldTrip: true,
         landed: true,
         eva: true,
-        walk: { x: 3, z: 0, pace: 0 },
+        walk: { x: liftX, z: 0, pace: 0 },
         phase: 'Field survey',
         throttle: 0,
         touchdown: { speed: 0 },
@@ -226,7 +227,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         emit('liftoff')
         break
       case 'eva': {
-        if (!f.landed || f.fieldTrip || [1, 3, 6].includes(f.config.pod)) return false
+        if (!f.landed || f.fieldTrip || !crewed(f.config)) return false
         if (f.b.id === 2 && f.eva && Math.hypot(f.walk.x, f.walk.z) > 5) return false
         const target = fieldTarget(f)
         if (target?.collected && !target.near) return false
@@ -444,9 +445,12 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
           const a = walk.bearing ?? 0
           const dx = state.steer * Math.cos(a) - state.trim * Math.sin(a)
           const dz = -state.steer * Math.sin(a) - state.trim * Math.cos(a)
-          walk.x = clamp(walk.x + dx * stride, -extent, extent)
-          walk.z = clamp(walk.z + dz * stride, -extent, extent)
-          walk.pace += terra ? 0.19 : 0.1
+          const x = clamp(walk.x + dx * stride, -extent, extent)
+          const z = clamp(walk.z + dz * stride, -extent, extent)
+          const { x: oldX, z: oldZ } = walk
+          if (terra) walkTerra(f, x, z)
+          else Object.assign(walk, { x, z })
+          if (walk.x !== oldX || walk.z !== oldZ) walk.pace += terra ? 0.19 : 0.1
           walk.heading = Math.atan2(dx, dz)
         }
       }

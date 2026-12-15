@@ -1,7 +1,6 @@
 import * as T from 'three'
-import { astronaut } from './hardware.js'
-import { rocket } from './rocket.js'
-import { terraSites } from '../world/terra.js'
+import { egress } from './crew-lift.js'
+import { apronRadius, liftX, padVehicle } from '../world/spaceport.js'
 import { random } from './worlds.js'
 import { clamp, tau } from '../flight/orbital-math.js'
 
@@ -9,7 +8,13 @@ const { sin, cos, hypot } = Math
 const smooth = T.MathUtils.smoothstep
 
 // The same continuous field positions the terrain, tree roots, crew and camera.
-function height(x, z) {
+function clearing(x, z) {
+  const yard = Math.max(Math.abs(x + 29) - 12, Math.abs(z) - 16)
+  const road = Math.max(Math.abs(x + 14) - 6, Math.abs(z) - 3)
+  return Math.min(hypot(x, z) - apronRadius, yard, road)
+}
+
+function valleyHeight(x, z) {
   const valley =
     3.3 * sin(0.047 * x + 0.5) * sin(0.032 * z) +
     1.2 * cos(0.097 * z + 0.021 * x) +
@@ -18,44 +23,6 @@ function height(x, z) {
   const land = (valley + Math.max(0, Math.abs(x) - 85) * 0.22) * smooth(hypot(x, z), 4, 25)
   // The beach slopes into the water just beyond the walkable patch.
   return Math.max(-6.35, land - shore * 10) - 6 * smooth(-z, 140, 167)
-}
-
-function sky(scene) {
-  const dome = new T.Mesh(
-    new T.SphereGeometry(900, 40, 24),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader: `
-   varying vec3 ray;
-   void main(){
-    ray=position;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-   }`,
-      fragmentShader: `
-   varying vec3 ray;
-   float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-   float noise(vec2 p){
-    vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-    return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
-   }
-   void main(){
-    vec3 r=normalize(ray),s=normalize(vec3(.46,.32,-1.));
-    float h=max(0.,r.y),l=max(0.,dot(r,s));
-    vec3 base=mix(vec3(.93,.80,.64),vec3(.14,.46,.86),smoothstep(-.04,.36,h));
-    base=mix(base,vec3(.025,.14,.44),smoothstep(.21,.88,h));
-    vec2 p=2.8*r.xz/(.06+h);
-    float cloud=noise(p)*.52+noise(p*2.2)*.26+noise(p*4.1)*.14+noise(p*9.)*.08;
-    base=mix(base,mix(vec3(.61,.72,.82),vec3(1.,.95,.87),smoothstep(.5,.76,cloud)),
-        .9*smoothstep(.035,.2,h)*smoothstep(.49,.64,cloud));
-    base+=vec3(1.,.60,.29)*(.47*pow(l,15.)+.75*pow(l,130.)+2.*smoothstep(.99972,.99983,l));
-    gl_FragColor=vec4(base,1.);
-    #include <colorspace_fragment>
-   }`,
-    }),
-  )
-  scene.add(dome)
-  return dome
 }
 
 function distantCoast(scene, rng) {
@@ -105,7 +72,7 @@ function distantCoast(scene, rng) {
 }
 
 // Broad and fine layers give each meadow a distinct color and a worn route to the instruments.
-function meadow(scene, sites, rng) {
+function meadow(scene, sites, rng, height) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1536
   const g = canvas.getContext('2d'),
@@ -167,7 +134,7 @@ function meadow(scene, sites, rng) {
 }
 
 // Batch the foliage by primitive so the forest has a fixed draw-call cost.
-function scatter(scene, sites, routes, rng) {
+function scatter(scene, sites, routes, rng, height, clear) {
   const boxes = new T.BoxGeometry(),
     pine = new T.ConeGeometry(1, 1, 8),
     stone = new T.DodecahedronGeometry(1)
@@ -202,8 +169,16 @@ function scatter(scene, sites, routes, rng) {
   for (let i = 0; i < 920; i++) {
     const x = 345 * rng() - 172,
       z = 345 * rng() - 172
-    if (height(x, z) < -6 || hypot(x, z) < 13 || routes.some(([a, b]) => hypot(x - a, z - b) < 4.4)) continue
+    if (
+      clear(x, z) < 4 ||
+      height(x, z) < -6 ||
+      hypot(x, z) < 13 ||
+      routes.some(([a, b]) => hypot(x - a, z - b) < 4.4)
+    )
+      continue
     if (sites.some((site) => hypot(x - site.x, z - site.z) < 10)) continue
+    // Leave the launch camera a clear orbit, including the long view on phones.
+    if (clear(x, z) < 30 || (z > 0 && Math.abs(x) < z * 0.45)) continue
     if (z < -4 && Math.abs(x) < -z * 0.46 && z > -75) continue
     const cluster = cos(x * 0.093) * sin(z * 0.061)
     if (cluster > -0.04 && rng() < 0.8) cedar(x, z, 3 + 8 * rng() + cluster * 4)
@@ -216,7 +191,7 @@ function scatter(scene, sites, routes, rng) {
     const x = rng() * 200 - 100,
       z = rng() * 200 - 100,
       y = height(x, z)
-    if (routes.some(([a, b]) => Math.abs(a - x) < 0.9 && Math.abs(b - z) < 0.9)) continue
+    if (clear(x, z) < 1 || routes.some(([a, b]) => Math.abs(a - x) < 0.9 && Math.abs(b - z) < 0.9)) continue
     const r = 0.08 + 0.17 * rng()
     put(pine, i % 2 ? 0x779448 : 0x9fa54c, x, y + 0.29 * r, z, 0.3 * r, r, 0.6 * r, rng() * tau)
     if (i % 5 === 0) put(stone, i % 10 ? 0xffcc52 : 0xfbf1dc, x, y + 0.81 * r, z, 0.31 * r, 0.29 * r, 0.3 * r)
@@ -265,7 +240,7 @@ function scatter(scene, sites, routes, rng) {
   }
 }
 
-function landmark(scene, site) {
+function landmark(scene, site, height) {
   const { x, z, kind } = site
   const root = new T.Group()
   root.position.set(x, height(x, z), z)
@@ -306,65 +281,87 @@ function landmark(scene, site) {
   }
 }
 
-export function terraLandscape(f) {
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(51, 1, 0.07, 1300)
-  const sites = terraSites(f),
+// The launch camera, ascent and EVA share this patch and its five trails.
+// Recovery fields are centred on the landing point instead.
+export function terraLandscape(sites, pad) {
+  const root = new T.Group(),
     rng = random(1918)
-  scene.fog = new T.FogExp2(0xc9dbe4, 0.0035)
-  const dome = sky(scene)
-  distantCoast(scene, rng)
-  const paths = meadow(scene, sites, rng)
-  scatter(scene, sites, paths, rng)
-  const indicators = sites.map((site) => landmark(scene, site))
-  const crew = astronaut()
-  scene.add(crew.root, new T.HemisphereLight(0xe8f4ff, 0x8b9777, 1.78))
-  const sun = new T.DirectionalLight(0xffe2a4, 2.53)
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, bottom: -26, top: 26, near: 1, far: 174 })
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(1024, 1024)
-  sun.shadow.normalBias = 0.032
-  sun.shadow.bias = -0.00016
-  scene.add(sun, sun.target)
-  let shipHeight = 0
-  if (!f.fieldTrip) {
-    const ship = rocket(f.config, f.capsule ? 0 : f.stages.length)
-    shipHeight = ship.height
-    ship.root.position.y = shipHeight / 2
-    for (const part of ship.body.children) part.castShadow = part.receiveShadow = true
-    scene.add(ship.root)
+  const clear = (x, z) => (pad ? clearing(x - pad.x, z - pad.z) : Infinity)
+  function height(x, z) {
+    const blend = smooth(clear(x, z), 2, 10)
+    return valleyHeight(x, z) * blend - 0.08 * (1 - blend)
   }
-  function render(renderer, cam, w, h) {
-    const { x, z, pace, heading } = f.eva ? f.walk : { x: 0, z: 0 }
-    crew.root.visible = !!f.eva
-    crew.root.position.set(x, height(x, z), z)
-    if (f.eva) crew.walk(pace, heading || 0, Math.min(1, cam.ease * 1.6))
-    for (let i = 0; i < sites.length; i++) indicators[i](f.findings?.includes(sites[i].id))
-    const focus = crew.root.position.clone()
-    focus.y += f.eva ? 1.39 : Math.max(1.5, shipHeight * 0.45)
-    cam.minTilt = -0.21
-    cam.maxTilt = 1.17
-    const elevation = 0.19 + clamp(cam.tilt, cam.minTilt, cam.maxTilt)
-    const range = clamp((f.eva ? 5.7 : Math.max(9, shipHeight * 1.5)) / cam.zoom, 3, 56)
-    camera.position.setFromSphericalCoords(range, Math.PI / 2 - elevation, cam.azimuth).add(focus)
-    for (let i = 1; i <= 9; i++) {
-      const p = focus.clone().lerp(camera.position, i / 9)
-      camera.position.y += (Math.max(0, height(p.x, p.z) + 0.46 - p.y) * 9) / i
+  distantCoast(root, rng)
+  const paths = meadow(root, sites, rng, height)
+  scatter(root, sites, paths, rng, height, clear)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const sight = new T.Raycaster()
+  function followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight }) {
+    const ride = f.fieldTrip && egress(f, ship.layout, reduced.matches)
+    const { x, z, pace, heading } = f.walk
+    const progress = ride ? ride.follow : 1
+    const lift = ride?.height || 0
+    const ground = (x, z) => {
+      const r = pad ? Math.hypot(x - pad.x, z - pad.z) : Infinity
+      return (r <= 5.5 ? 0.09 : r <= apronRadius ? 0.02 : height(x, z)) - deckHeight
     }
-    camera.aspect = w / h
-    camera.lookAt(focus)
-    camera.updateProjectionMatrix()
-    dome.position.copy(camera.position)
-    sun.target.position.copy(focus)
-    sun.position.copy(focus).add(new T.Vector3(38, 49, -68))
-    renderer.render(scene, camera)
+    crew.root.position.set(ride ? ride.x : x, ground(x, z) + lift, z)
+    const crossing = ride && ride.step < 1
+    crew.walk(
+      crossing ? ride.step * tau : pace,
+      crossing ? Math.PI / 2 : heading || 0,
+      Math.min(1, cam.ease * 1.6),
+    )
+    if (lift) {
+      port.lift.visible = port.piston.visible = true
+      port.lift.position.set(liftX, 0.09 + lift, z)
+      port.piston.position.set(liftX, 0.09, z)
+      port.piston.scale.y = lift
+      const span = (liftX - 1.4) * (1 - smooth(f.t, 0.58, 0.85))
+      port.bridge.visible = span > 0
+      port.bridge.position.set(liftX - 0.65 - span, 0.09 + lift, z)
+      port.bridge.scale.x = span
+    }
+    aim.copy(crew.root.position)
+    aim.y += 1.25
+    aim.multiplyScalar(progress)
+    cam.minTilt = -0.2
+    cam.maxTilt = 1.2
+    const angle = T.MathUtils.lerp(elevation, 0.14 + clamp(cam.tilt, cam.minTilt, cam.maxTilt), progress)
+    const distance = T.MathUtils.lerp(range, clamp(9.2 / cam.zoom, 4, 55), progress)
+    camera.position.setFromSphericalCoords(distance, Math.PI / 2 - angle, cam.azimuth).add(aim)
+    for (let i = 1; i <= 12; i++) {
+      const p = aim.clone().lerp(camera.position, i / 12)
+      camera.position.y += (Math.max(0, ground(p.x, p.z) + 0.46 - p.y) * 12) / i
+    }
+    // Keep the crew visible with the camera behind a tank, the tower or the rocket.
+    if (progress === 1) {
+      port.site.updateMatrixWorld()
+      ship.root.updateMatrixWorld()
+      sight.set(aim, camera.position.clone().sub(aim).normalize())
+      sight.far = camera.position.distanceTo(aim)
+      const obstacles = pad ? [port.tower, port.yard] : []
+      if (!f.fieldTrip || padVehicle(f)) obstacles.push(ship.body)
+      const hit = sight.intersectObjects(obstacles)[0]
+      if (hit)
+        camera.position.copy(aim).addScaledVector(sight.ray.direction, Math.max(0.65, hit.distance - 0.25))
+    }
   }
+  const indicators = sites.map((site) => landmark(root, site, height))
+  let lastFade = 0
   return {
-    scene,
-    render,
-    dispose() {
-      sun.shadow.dispose()
+    root,
+    followCrew,
+    update(findings, fade) {
+      if (lastFade !== fade) {
+        root.traverse(({ material }) => {
+          if (!material) return
+          material.transparent = fade > 0
+          material.opacity = 1 - fade
+        })
+        lastFade = fade
+      }
+      for (let i = 0; i < sites.length; i++) indicators[i](findings?.includes(sites[i].id))
     },
   }
 }

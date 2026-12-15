@@ -189,7 +189,7 @@ export function createNavigation({ s, send, save, paint, invalidate, newSession 
     if (a === 'faceSun' && s.f) {
       const f = s.f
       const d = localVector(sunlight(f.bodies, f.b, f.t, f), measure(f))
-      s.camera.azimuth = Math.atan2(-d.x, -d.z) + 0.16 - (s.camera.padView || 0)
+      s.camera.azimuth = Math.atan2(-d.x, -d.z) + 0.16
       s.camera.tilt = -Math.asin(d.y) - (s.camera.follow || 0)
       s.lightPanel = false
     }

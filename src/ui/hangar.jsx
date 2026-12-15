@@ -3,7 +3,7 @@ import { useMemo } from 'preact/hooks'
 import { rehearse } from '../vehicle/rehearsal.js'
 import { Progress } from './research.jsx'
 import { spine, partOf, hardware, problem, quickPoint, place } from '../vehicle/assembly.js'
-import { Mountain, Plus, Copy } from 'lucide'
+import { Footprints, Mountain, Plus, Copy } from 'lucide'
 import { flightModes } from '../flight/coach.js'
 import {
   Wrench,
@@ -44,7 +44,7 @@ import { Conditions } from './light.jsx'
 import { orbitTarget } from '../flight/sim.js'
 import { B, Icon, Row, num, Zoom, dist } from './components.jsx'
 import { globe } from '../render/worlds.js'
-import { parts, groups, paintNames, paints, available, complete } from '../vehicle/parts.js'
+import { parts, groups, paintNames, paints, available, complete, crewed } from '../vehicle/parts.js'
 import { tier } from '../progress/program.js'
 import { performanceAt } from '../flight/session.js'
 import { StageList } from './flight.jsx'
@@ -119,7 +119,8 @@ function Vehicle({ s, stats, build }) {
 }
 export function Pad({ s }) {
   const b = s.bodies[s.site],
-    stats = complete(s.config) ? performanceAt(s.config, b) : null
+    stats = complete(s.config) ? performanceAt(s.config, b) : null,
+    canExit = stats && crewed(s.config)
   return (
     <>
       <Conditions s={s} />
@@ -176,8 +177,8 @@ export function Pad({ s }) {
         <div class={'padCareer' + (s.career ? '' : ' free')}>
           {s.career && <Progress s={s} />}
           {s.site === 2 && (
-            <B a="fieldTrip" i={Mountain} class="fieldLink">
-              Explore Terra
+            <B a="fieldTrip" i={canExit ? Footprints : Mountain} class="fieldLink">
+              {canExit ? 'EVA on Terra' : 'Explore Terra'}
             </B>
           )}
         </div>

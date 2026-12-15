@@ -1,11 +1,87 @@
 import { terraSites } from '../world/terra.js'
+import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.js'
+// Shared orthographic projection for launch and EVA on Canvas.
+function drawApron(g, x, y, unit) {
+  g.save()
+  g.translate(x, y)
+  g.scale(unit, unit)
+  function box(x, y, w, h, color) {
+    g.fillStyle = color
+    g.fillRect(x - w / 2, y - h / 2, w, h)
+  }
+  function ring(r, color) {
+    g.fillStyle = color
+    g.beginPath()
+    g.ellipse(0, 0, r, r * 0.21, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  const steel = '#526178',
+    navy = '#202e45',
+    silver = '#c6cfd9',
+    orange = '#ed7028',
+    gold = '#ffc354'
+  box(-23, 0, 32, 1.2, steel)
+  for (const { x, z } of tanks) {
+    const base = z * 0.21
+    g.fillStyle = silver
+    g.beginPath()
+    g.roundRect(x - 2, base - 5.4, 4, 5.4, [1.7, 1.7, 0.4, 0.4])
+    g.fill()
+    box(x, base - 3.9, 4, 0.44, orange)
+    box(x, base - 0.28, 4.2, 0.56, steel)
+  }
+  box(hangar.x, hangar.z * 0.21 - 2.8, 14, 5.6, silver)
+  box(hangar.x, hangar.z * 0.21 - 5, 14, 0.4, orange)
+  for (const dx of [-3.5, 3.5]) box(hangar.x + dx, hangar.z * 0.21 - 2.1, 5.9, 4.2, steel)
+  for (const [r, color] of [
+    [apronRadius, steel],
+    [10.8, '#949da7'],
+    [10.1, silver],
+    [9.9, '#89949f'],
+    [5.5, steel],
+    [4.85, gold],
+    [4.71, steel],
+    [4.25, navy],
+  ])
+    ring(r, color)
+  for (let i = 0; i < 32; i++) {
+    const a = (i * Math.PI) / 16
+    box(4.45 * Math.sin(a), 0.94 * Math.cos(a), 0.09, 0.09, silver)
+    if (i % 2) box(10.4 * Math.sin(a), 2.18 * Math.cos(a), 0.26, 0.07, gold)
+  }
+  g.translate(gantry.x, gantry.z * 0.21)
+  for (const dx of [-1, 1]) box(dx, -7, 0.17, 14, silver)
+  for (let i = 0; i < 7; i++) {
+    box(0, -2 * i, 2.3, 0.16, steel)
+    g.save()
+    g.translate(0, -2 * i - 1)
+    g.rotate(((i % 2 ? 1 : -1) * Math.PI) / 4)
+    box(0, 0, 2.78, 0.14, i >= 5 ? orange : steel)
+    g.restore()
+  }
+  for (const level of [-12, -6]) {
+    box(1.65, level, 6, 0.31, navy)
+    for (let i = 0; i <= 6; i++) box(i - 1.35, level - 0.5, 0.05, 0.7, gold)
+    box(1.65, level - 0.85, 6, 0.06, gold)
+  }
+  box(0, -13.32, 2.23, 1.44, silver)
+  box(0, -13.42, 1.86, 0.58, navy)
+  box(0, -14, 2.32, 0.16, orange)
+  g.restore()
+}
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
-export function drawField(g, f, w, h) {
+export function drawField(g, f, w, h, pad) {
   const terra = f.b.id === 2
-  const unit = terra ? Math.min(26, w / 22, h / 24) : Math.min(w / 25, h / 19)
+  const ride = pad?.ride
+  const follow = pad?.launch ? 0 : (ride?.follow ?? 1)
+  const unit = terra
+    ? pad.unit * (1 - follow) + Math.min(35, w / 15, h / 20) * follow
+    : Math.min(w / 25, h / 19)
+  const port = pad?.launch ? { x: 0, z: 0 } : terra && portOffset(f)
   const walk = terra && f.eva ? f.walk : { x: 0, z: 0 }
-  const cx = w / 2 - walk.x * unit,
-    cy = h * 0.67 - walk.z * unit * 0.31
+  const depth = terra ? 0.21 : 0.31
+  const cx = w / 2 - walk.x * unit * follow,
+    cy = (pad?.y ?? 0) * (1 - follow) + (h * 0.67 + ((ride?.height || 0) - walk.z * depth) * unit) * follow
   function ellipse(x, y, rx, ry, color) {
     g.fillStyle = color
     g.beginPath()
@@ -22,7 +98,7 @@ export function drawField(g, f, w, h) {
   }
   function local(x, z, paint) {
     g.save()
-    g.translate(cx + x * unit, cy + z * unit * 0.31)
+    g.translate(cx + x * unit, cy + z * unit * depth)
     g.scale(unit, unit)
     g.lineCap = 'round'
     paint()
@@ -77,19 +153,37 @@ export function drawField(g, f, w, h) {
     g.fillRect(-0.26, -1.8, 0.52, 0.88)
   }
   if (terra) {
-    const sky = g.createLinearGradient(0, 0, 0, h)
-    sky.addColorStop(0, '#678953')
+    const horizon = (pad.y - 3 * pad.unit) * (1 - follow)
+    g.save()
+    g.beginPath()
+    g.moveTo(0, h)
+    for (let i = 0; i <= 60; i++) {
+      const hill = (1 - follow) * unit * (0.6 + 0.39 * Math.sin(i * 0.27) + 0.17 * Math.cos(i * 0.62))
+      g.lineTo((i * w) / 60, horizon - hill)
+    }
+    g.lineTo(w, h)
+    g.closePath()
+    g.clip()
+    const sky = g.createLinearGradient(0, horizon - unit, 0, h)
+    sky.addColorStop(0, '#507f68')
     sky.addColorStop(1, '#abb961')
     g.fillStyle = sky
     g.fillRect(0, 0, w, h)
-    for (const p of terraSites(f))
-      line(cx, cy, cx + unit * p.x, cy + unit * 0.31 * p.z, unit * 1.4, '#bca270')
+    const sites = terraSites(pad.launch ? null : f)
+    for (const p of sites) line(cx, cy, cx + unit * p.x, cy + unit * depth * p.z, unit * 1.4, '#bca270')
+    g.restore()
     for (let i = Math.floor(walk.x / 7) - 9; i <= walk.x / 7 + 9; i++)
       for (let j = Math.floor(walk.z / 9) - 16; j <= walk.z / 9 + 16; j++) {
         const seed = Math.sin(i * 117 + j * 359)
         const x = i * 7 + 3 * seed,
           z = j * 9 + seed * 4
-        if (seed < 0 || Math.hypot(x, z) < 6) continue
+        if (seed < 0 || cy + z * depth * unit < horizon || Math.hypot(x, z) < 6) continue
+        if (
+          port &&
+          (Math.hypot(x - port.x, z - port.z) < 15 ||
+            (Math.abs(x - port.x) < 11 && z > port.z && z < port.z + 34))
+        )
+          continue
         local(x, z, () => {
           ellipse(0, 0, 1.2, 0.32, '#32472842')
           if (seed < 0.75) return
@@ -104,17 +198,26 @@ export function drawField(g, f, w, h) {
           }
         })
       }
-    for (const p of terraSites(f))
-      local(p.x, p.z, () => {
-        ellipse(0, 0, 1.6, 0.6, '#2c443a68')
-        if (p.kind === 'relay') {
-          line(0, 0, 0, -3, 0.22, ink)
-          ellipse(0, -3, 0.95, 0.42, white)
-        } else {
-          ellipse(0, -0.5, 1, 0.7, p.kind === 'grove' ? '#386437' : p.id === 'quartz' ? '#dfdaee' : '#435461')
-        }
-        ellipse(0, -3.6, 0.22, 0.22, f.findings?.includes(p.id) ? '#75efc4' : orange)
-      })
+    for (const p of sites)
+      if (cy + p.z * depth * unit >= horizon)
+        local(p.x, p.z, () => {
+          ellipse(0, 0, 1.6, 0.6, '#2c443a68')
+          if (p.kind === 'relay') {
+            line(0, 0, 0, -3, 0.22, ink)
+            ellipse(0, -3, 0.95, 0.42, white)
+          } else {
+            ellipse(
+              0,
+              -0.5,
+              1,
+              0.7,
+              p.kind === 'grove' ? '#386437' : p.id === 'quartz' ? '#dfdaee' : '#435461',
+            )
+          }
+          ellipse(0, -3.6, 0.22, 0.22, f.findings?.includes(p.id) ? '#75efc4' : orange)
+        })
+    if (port) drawApron(g, cx + port.x * unit, cy + port.z * unit * depth, unit)
+    if (pad.launch) return
   }
   if (f.survey && !f.samples.includes(f.survey.site)) {
     local(f.survey.x, f.survey.z, () => {
@@ -130,13 +233,18 @@ export function drawField(g, f, w, h) {
       g.fillRect(-0.18, -0.18, 0.36, 0.36)
     })
   }
-  if (f.eva && f.walk.z < 0) local(f.walk.x, f.walk.z, crew)
+  if (!terra && f.eva && f.walk.z < 0) local(f.walk.x, f.walk.z, crew)
   if (!f.fieldTrip) local(0, 0, lander)
-  else
-    local(0, 0, () => {
-      line(0, 0, 0, -3, 0.12, ink)
-      g.fillStyle = orange
-      g.fillRect(0, -3, 1.44, 0.85)
+  else if (padVehicle(f)) pad.vehicle(cx, cy, unit)
+  if (f.eva && (terra || f.walk.z >= 0))
+    local(ride?.x ?? f.walk.x, f.walk.z, () => {
+      if (ride?.height) {
+        const dx = liftX - ride.x
+        line(dx, 0, dx, -ride.height, 0.42, '#65768b')
+        g.translate(0, -ride.height)
+        if (ride.step < 1) line(0.8 - ride.x, 0, dx, 0, 0.14, ink)
+        line(dx - 0.65, 0, dx + 0.65, 0, 0.18, orange)
+      }
+      crew()
     })
-  if (f.eva && f.walk.z >= 0) local(f.walk.x, f.walk.z, crew)
 }
