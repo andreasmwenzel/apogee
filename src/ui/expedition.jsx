@@ -2,6 +2,8 @@
 import { Footprints, FlaskConical, Rocket, Flag, ShieldCheck, Globe2, Save, Thermometer, Gauge } from 'lucide'
 import { B, Icon, num, dist, time, Zoom } from './components.jsx'
 import { terraSites, closestSite } from '../world/terra.js'
+import { crewed } from '../vehicle/parts.js'
+import { padVehicle } from '../world/spaceport.js'
 import { fieldTarget } from '../world/survey.js'
 import { Clock } from './clock.jsx'
 import { canReturn, canLand, canRecover, canDeployGear } from '../flight/expedition.js'
@@ -107,7 +109,9 @@ export function Surface({ s }) {
     terra = f.b.id === 2,
     site = terra && f.eva ? closestSite(f) : null,
     target = terra ? null : fieldTarget(f),
-    crew = ![1, 3, 6].includes(f.config.pod)
+    crew = crewed(f.config),
+    rocket = crew && padVehicle(f),
+    origin = rocket ? 'rocket' : f.fieldTrip ? 'pad' : terra ? 'capsule' : 'lander'
   return (
     <>
       <Clock s={s} />
@@ -117,7 +121,7 @@ export function Surface({ s }) {
       <div class="panel surfaceLog">
         <div class="status">
           <i />
-          {f.fieldTrip
+          {f.fieldTrip && !rocket
             ? 'Field survey'
             : f.capsule && !f.eva
               ? 'Recovery zone'
@@ -142,9 +146,7 @@ export function Surface({ s }) {
                     : f.b.terrain}
         </p>
         <div class="summaryLine">
-          <small>
-            {f.eva ? (f.fieldTrip ? 'From camp' : terra ? 'From capsule' : 'From lander') : 'Landing speed'}
-          </small>
+          <small>{f.eva ? 'From ' + origin : 'Landing speed'}</small>
           <b>{f.eva ? dist(Math.hypot(f.walk.x, f.walk.z)) : num(f.touchdown.speed, 2) + ' m/s'}</b>
         </div>
         <div class="summaryLine">
@@ -162,7 +164,7 @@ export function Surface({ s }) {
       <div class="surfaceActions group">
         {f.fieldTrip && (
           <B a="endSurvey" class="soft">
-            Spaceport
+            {rocket && Math.hypot(f.walk.x, f.walk.z) <= 5 ? 'Board rocket' : 'Spaceport'}
           </B>
         )}
         {!f.fieldTrip && crew && (

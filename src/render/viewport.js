@@ -16,6 +16,8 @@ import { fieldTarget } from '../world/survey.js'
 import { surveyMarker, astronaut, parachute, landscapePatch } from './hardware.js'
 import { hasTerrain, terrainAt, elevation as groundLevel } from '../world/surface.js'
 import { systemScene } from '../map/map-scene.js'
+import { terraSites } from '../world/terra.js'
+import { gantry, localScale, portOffset, padVehicle } from '../world/spaceport.js'
 import { spaceport } from './spaceport.js'
 import { horizon } from './horizon.js'
 import * as T from 'three'
@@ -73,7 +75,6 @@ function turntable() {
   return group
 }
 
-const localScale = 0.347
 export function viewport(canvas, images) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null
@@ -179,6 +180,9 @@ export function viewport(canvas, images) {
     }
   }
   let drawSystem, valley, visitor
+  const mist = new T.FogExp2(0x88acc7, 0.0028)
+
+  scene.add(sun.target)
   function renderMap(g, camera, bodies, orbits, trajectory, preview, w, h, t, s, points) {
     size(w, h)
     drawSystem ??= systemScene(renderer, terra)
@@ -191,15 +195,14 @@ export function viewport(canvas, images) {
       build = s.view === 'build',
       cam = s.camera
     const onTerra = f?.landed && f.b.id === 2
-    if (valley && (!onTerra || visitor !== f)) {
-      valley.dispose()
-      discard(valley.scene)
-      valley = visitor = null
-    }
-    if (onTerra) {
-      visitor = f
-      valley ??= terraLandscape(f)
-      return valley.render(renderer, cam, w, h)
+    const recovery = onTerra && !f.fieldTrip
+    const primary = f?.b ?? s.bodies[s.site]
+    const home = !build && primary.id === 2
+    const site = recovery ? portOffset(f) : { x: 0, z: 0 }
+    const visitorId = recovery ? f : null
+    if (valley && visitor !== visitorId) {
+      discard(valley.root)
+      valley = null
     }
     const fixed = f ? fixedPosition(f) : null
     const surfaceAngle = f ? Math.atan2(fixed.x, fixed.y) : 0
@@ -220,14 +223,15 @@ export function viewport(canvas, images) {
     const planetDistance = f ? 1 + alt / f.b.R + pullback * 1.75 : 1
     const horizonAngle = Math.acos(1 / planetDistance)
     const overview = clamp(pullback / 4)
-    const targetAngle = f?.landed
-      ? f.eva
-        ? 0.23
-        : 0.14
-      : build
-        ? 0.105
-        : Math.max(floor, -0.124 * (1 - clamp(alt / 85))) +
-          followHorizon * T.MathUtils.lerp(horizonAngle * 0.76, 1.545, overview)
+    const targetAngle =
+      f?.landed && !f.fieldTrip
+        ? f.eva
+          ? 0.23
+          : 0.14
+        : build
+          ? 0.105
+          : Math.max(floor, (home ? -0.035 : -0.124) * (1 - clamp(alt / 85))) +
+            followHorizon * T.MathUtils.lerp(horizonAngle * 0.76, 1.545, overview)
     // Smooth automatic framing only. Drag and wheel input must stay direct.
     const follow = (cam.follow = T.MathUtils.lerp(
       cam.follow ?? targetAngle,
@@ -240,21 +244,29 @@ export function viewport(canvas, images) {
     if (!overview) cam.tilt = elevation - follow
     const distanceToDock = f?.b.id === 2 && f.orbit ? stationRange(f) : Infinity
     const dockView = 1 - T.MathUtils.smoothstep(distanceToDock, 24, 80)
-    const padView =
-      !build && (f?.b.id ?? s.site) === 2 && !f?.capsule && (!f || (f.t < 60 && !f.orbit))
-        ? -1.34 * (1 - T.MathUtils.smoothstep(f?.t ?? 0, 4, 60))
-        : 0
-    cam.padView = padView
     // Open the viewing angle as the airlock recedes, keeping the gap in profile.
     const berth = 1 - T.MathUtils.smoothstep(distanceToDock, 14, 18)
-    const azimuth = cam.azimuth + padView - dockView * (0.32 + 0.35 * berth)
+    const azimuth = cam.azimuth - dockView * (0.32 + 0.35 * berth)
     camera.position.setFromSphericalCoords(range * (1 + 0.15 * dockView), Math.PI / 2 - elevation, azimuth)
     // Each inner moon has one fixed outpost on its graded launch meridian.
-    const primary = f?.b ?? s.bodies[s.site]
     const lunar = primary.id >= 6 && primary.id <= 8 && !build
     const east = f ? surfaceAngle * f.b.R * localScale : 0,
       south = f ? fixed.z * localScale : 0
+    port.site.position.set(-east, -deckHeight, -south)
     const rangeToSite = Math.hypot(east, south)
+    const inValley = home && (onTerra || (rangeToSite < 360 && radar < 550))
+    if (inValley) {
+      visitor = visitorId
+      if (!valley) {
+        valley = terraLandscape(terraSites(recovery ? f : null), site)
+        scene.add(valley.root)
+      }
+      valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
+      const fade = onTerra ? 0 : T.MathUtils.smoothstep(Math.max(radar, rangeToSite * 1.6), 120, 520)
+      valley.update(f?.findings, fade)
+    }
+    if (valley) valley.root.visible = inValley
+    scene.fog = inValley ? mist : null
     const atBase = lunar && radar < 900 && rangeToSite < 310
     if (base) base.visible = atBase
     if (atBase) {
@@ -290,7 +302,10 @@ export function viewport(canvas, images) {
       aim.copy(companion.offset).multiplyScalar(localScale / 2)
       camera.position.add(aim)
     }
-    if (crew.root.visible) {
+    port.lift.visible = port.bridge.visible = port.piston.visible = false
+    if (onTerra && f.eva) {
+      valley.followCrew({ f, cam, camera, crew, port, ship, aim, range, elevation, deckHeight })
+    } else if (crew.root.visible) {
       const { x, z, pace, heading } = f.walk
       crew.root.position.set(x, surfaceHeight(x, z), z)
       crew.walk(pace, heading || 0, Math.min(1, (cam.ease ?? 1) * 1.6))
@@ -338,7 +353,7 @@ export function viewport(canvas, images) {
         tag.hidden = point.z > 1
       }
     }
-    reticle.visible = !!f && cam.zoom < 0.32
+    reticle.visible = !!f && !onTerra && cam.zoom < 0.32
     if (reticle.visible) {
       reticle.quaternion.copy(camera.quaternion)
       reticle.scale.setScalar(ship.height * 0.56 + 8 / units)
@@ -351,7 +366,7 @@ export function viewport(canvas, images) {
       ship.root.position.y += (frameHeight - ship.height) / 2
     }
     ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
-    ship.root.rotateY((f?.bank || 0) + padView)
+    ship.root.rotateY(f?.bank || 0)
     ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
     ignition.intensity = f?.thrust ? f.throttle * (95 + 7 * Math.sin(f.t * 42)) : 0
     for (const [i, flame] of ship.flames.entries()) {
@@ -403,12 +418,13 @@ export function viewport(canvas, images) {
       wake.position.set(0, 0.9, 0).applyQuaternion(wake.quaternion)
       wake.material.opacity = clamp(f.heatFlux / 280000, 0, 0.68) * (0.94 + 0.06 * Math.sin(f.t * 33))
     }
-    port.site.position.set(-east, -deckHeight, -south)
     platform.position.copy(port.site.position)
     // Keep the pad beneath the rising vehicle until the orbital globe
     // has faded fully over the local surface. Cull it beyond the horizon.
-    const local =
-      upper < 1 && (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
+    const local = onTerra
+      ? !!site
+      : upper < 1 &&
+        (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
     if (build && !bay) {
       bay = hangar()
       scene.add(bay.root)
@@ -420,15 +436,17 @@ export function viewport(canvas, images) {
         bay.update(camera)
       }
     }
-    platform.visible = build || (local && !lunar)
+    platform.visible = build
     port.site.visible = !build && local && !lunar
-    port.island.visible = (f?.b.id ?? s.site) === 2
-    const towerDir = Math.atan2(-8.2 - east, -3.1 - south)
+
+    const towerDir = Math.atan2(gantry.x - east, gantry.z - south)
     const inline = clamp((Math.cos(azimuth - towerDir) - 0.89) / 0.088)
     port.tower.material.opacity =
-      (1 - upper) * (1 - inline * clamp((1.04 - elevation) / 0.24) * clamp((52 - alt) / 25))
+      onTerra && f.eva
+        ? 1
+        : (1 - upper) * (1 - inline * clamp((1.04 - elevation) / 0.24) * clamp((52 - alt) / 25))
     port.tower.visible = port.tower.material.opacity > 0.01
-    const rocky = (f || lunar) && hasTerrain(primary) && !build && radar < 1300
+    const rocky = hasTerrain(primary) && !build && radar < 1300
     if (
       rocky &&
       (patchBody !== primary ||
@@ -449,7 +467,7 @@ export function viewport(canvas, images) {
         for (const o of patch.children) o.material.opacity = 1 - T.MathUtils.smoothstep(radar, 280, 1300)
         patch.position.set(
           (patch.userData.lon - surfaceAngle) * longitudeScale * localScale,
-          -deckHeight + (lunar ? 0.013 : local ? -5 : 0.12),
+          -deckHeight + (lunar ? 0.013 : local ? -0.08 : 0.12),
           (patch.userData.lat - latitude) * primary.R * localScale,
         )
       }
@@ -473,7 +491,9 @@ export function viewport(canvas, images) {
     // still falls to zero in umbra. Hangar lights are confined to assembly.
     const exposure = clamp((s.bodies[2].D / light.distance) ** 0.34, 0.52, 1.35)
     const dusk = (1 - T.MathUtils.smoothstep(ray.y, 0, 0.44)) * (1 - stars)
-    sun.position.copy(ray).multiplyScalar(65)
+    sun.target.position.copy(aim)
+    sun.position.copy(ray).multiplyScalar(65).add(aim)
+    mist.color.set(0x15233c).lerp(new T.Color(0x88acc7), day)
     sun.intensity = light.visibility * exposure * (3.7 - 0.8 * dusk)
     sun.color.set(0xfff6e8).lerp(new T.Color(0xffa461), dusk * 0.84)
     skyLight.intensity = 0.22 + (1 - stars) * (0.22 + 0.87 * day) + stars * 0.17 * day
@@ -498,7 +518,7 @@ export function viewport(canvas, images) {
       fill.position.set(-4, 1, 3)
       fill.intensity += dockView * 1.3
       rim.intensity = 1.7 * dockView
-    } else if (local) {
+    } else if (local || onTerra) {
       // Floodlights at Meridian keep night launches readable.
       fill.intensity = 1.45 + (1 - day) * 1.2
       rim.intensity = 1.55 + (1 - day) * 1.4
@@ -549,6 +569,7 @@ export function viewport(canvas, images) {
     field.material.opacity = 0.75 * Math.max(stars, nightSky)
     vehicle.updateDebris(f)
     aftermath(s, ship, h * renderer.getPixelRatio())
+    if (f?.fieldTrip && !padVehicle(f)) ship.root.visible = false
     renderer.render(scene, camera)
     const figures = build ? s.bay.figures : []
     if (figures.length || loose) {

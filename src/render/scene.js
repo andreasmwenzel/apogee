@@ -1,6 +1,7 @@
 import { geometry, radial, partOf, parallel } from '../vehicle/assembly.js'
 import { paints } from '../vehicle/parts.js'
 import { canExchange } from '../fleet/rendezvous.js'
+import { egress } from './crew-lift.js'
 import { drawField } from './field-art.js'
 import { clamp, measure, tau } from '../flight/sim.js'
 import { baySpace, looseFigures } from './loose-parts.js'
@@ -15,24 +16,6 @@ const pad = new Image(),
 pad.src = '/pad.png'
 sky.src = '/sky.png'
 export const view = viewport(modelCanvas, { pad, sky, atlas })
-// Fade the upper edge into clear sky as the tracking camera leaves the pad.
-let risingPad
-function padLayer() {
-  if (!risingPad) {
-    risingPad = document.createElement('canvas')
-    risingPad.width = pad.width
-    risingPad.height = pad.height
-    const c = risingPad.getContext('2d'),
-      mask = c.createLinearGradient(0, 0, 0, 120)
-    mask.addColorStop(0, 'transparent')
-    mask.addColorStop(1, '#fff')
-    c.drawImage(pad, 0, 0)
-    c.globalCompositeOperation = 'destination-in'
-    c.fillStyle = mask
-    c.fillRect(0, 0, pad.width, pad.height)
-  }
-  return risingPad
-}
 export const canvas = document.querySelector('#scene'),
   g = canvas.getContext('2d')
 export let w, h
@@ -231,7 +214,8 @@ export function draw(s, time) {
   const f = s.f,
     b = f?.b || s.bodies[s.site],
     compact = w < 760
-  const ship = view?.model(s) ?? geometry(s.config, f?.capsule ? 0 : f?.stages.length)
+  const ship =
+    view?.model(s) ?? geometry(s.config, f?.fieldTrip ? Infinity : f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
     const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
@@ -295,24 +279,33 @@ export function draw(s, time) {
     alt = Math.max(0, m?.alt || 0)
   const zoom = s.camera.zoom,
     scale = zoom * (compact ? 0.81 : 1)
-  const flightSize = f ? ease(f.t / 1.6) : 0
+  const flightSize = f && !f.fieldTrip ? ease(f.t / 1.6) : 0
   const baseH =
     Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
   const shipH = baseH * Math.min(1, ship.height / 17.3)
-  const lifted = f ? ease(f.t / 1.6) : 0
   const padY =
-    h * (compact ? 0.75 : 0.819) +
-    clamp((zoom - 1) * 0.33, -0.055, 0.26) * h -
-    lifted * h * (compact ? 0.14 : 0.18)
+    b.id === 2
+      ? h * (compact ? 0.47 : 0.46) + shipH / 2
+      : h * (compact ? 0.75 : 0.819) +
+        clamp((zoom - 1) * 0.33, -0.055, 0.26) * h -
+        flightSize * h * (compact ? 0.14 : 0.18)
   if (view) {
     const flying = 0.35 * ease(alt / 70) + 0.65 * ease(alt / 1050)
     const cam = s.camera
     cam.ease = !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7)
     lastView = time
-    const framing = f?.landed ? 0.42 : f?.chute ? 0.145 : ship.count <= 1 && ship.height < 8 ? 0.245 : null
+    const framing = f?.fieldTrip
+      ? null
+      : f?.landed
+        ? 0.42
+        : f?.chute
+          ? 0.145
+          : ship.count <= 1 && ship.height < 8
+            ? 0.245
+            : null
     const height = framing ? Math.min(h * framing, w * 0.6) * scale : shipH * (1 - 0.285 * flying)
     const center =
-      (h * (compact ? 0.47 : 0.46) - lifted * h * 0.036) * (1 - flying) +
+      (h * (compact ? 0.47 : 0.46) - flightSize * h * 0.036) * (1 - flying) +
       h * (compact ? 0.443 : 0.465) * flying
     // Filter the tracking distance, leaving the player's zoom and orbit
     // independent of automatic changes at staging and touchdown.
@@ -353,7 +346,14 @@ export function draw(s, time) {
     g.drawImage(sky, (w - W) / 2, (h - H) * (1 - clamp(alt / 22000)), W, H)
     g.globalAlpha = 1
   }
-  if (f?.landed && b.id === 2) return drawField(g, f, w, h)
+  if (f?.landed && b.id === 2)
+    return drawField(g, f, w, h, {
+      y: padY,
+      unit: shipH / ship.height,
+      ride: f.fieldTrip ? egress(f, ship, reduced.matches) : null,
+      vehicle: (x, y, unit) =>
+        fallback({ config: f.config }, x, y - (unit * ship.height) / 2, unit * ship.height),
+    })
   if (f?.landed && b.id !== 2) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
@@ -363,23 +363,14 @@ export function draw(s, time) {
   const lift = (alt * shipH) / 49,
     follow = Math.max(0, lift - h * 0.022)
   if (skyFade < 1) {
-    const H = Math.max(h * scale, padY / 0.835),
-      W = Math.max(w, w * zoom, h * scale * (compact ? 1.4 : 1.58))
+    const H = Math.max(h * scale, padY / 0.835)
     const y = padY - H * 0.835 + Math.min(follow, h * 1.12)
     g.save()
     g.globalAlpha = 1 - skyFade
-    if (b.id === 2 && pad.complete && pad.naturalWidth) {
-      const x = (w - W) / 2
-      if (y > 0) {
-        g.fillStyle = '#06307b'
-        g.fillRect(0, 0, w, y + H * 0.15)
-        g.drawImage(padLayer(), x, y, W, H)
-      } else g.drawImage(pad, x, y, W, H)
-      if (y + H < h) {
-        g.fillStyle = '#0b1629'
-        g.fillRect(0, y + H - 1, w, h - y - H + 1)
-      }
-    } else if (b.id !== 2) {
+    if (b.id === 2) {
+      const unit = baseH / Math.max(17.3, ship.height)
+      drawField(g, { b }, w, h, { launch: true, unit, y: padY + follow })
+    } else {
       g.translate(w / 2, y)
       g.scale(scale, scale)
       g.translate(-w / (2 * scale), 0)
