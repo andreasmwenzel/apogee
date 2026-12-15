@@ -134,6 +134,7 @@ export function createNavigation({ s, send, save, paint, invalidate, newSession 
     }
     if (a === 'details') s.details = !s.details
     if (a === 'resetZoom') {
+      if (s.view === 'build') s.bayFrame = null
       if (s.view === 'map') {
         chart.north()
         focus(s.f ? 'track' : 'system')

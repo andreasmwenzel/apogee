@@ -305,7 +305,7 @@ function Mini({ part }) {
 }
 function Stand({ s }) {
   const { bodies, site, config, past } = s
-  const last = past.at(-1)
+  const last = past.findLast((entry) => entry.config !== config)?.config
   const test = useMemo(() => rehearse(bodies, site, config, true), [bodies, site, config])
   const previous = useMemo(
     () => last && complete(last) && rehearse(bodies, site, last, true),
@@ -501,7 +501,7 @@ export function Assembly({ s }) {
       {!nodes.length && !s.dragPart && (
         <div class="emptyBay">
           <Icon i={Plus} size={28} />
-          <span>Drop a part to begin</span>
+          <span>Drop here to start a stack</span>
         </div>
       )}
       <div class="buildTools group">
@@ -511,7 +511,9 @@ export function Assembly({ s }) {
         {nodes.length > 0 && (
           <small>
             {s.dragPart && s.dragSource
-              ? 'Drag to catalog to remove'
+              ? s.dragSource.i === 0 && s.dragSource.j == null
+                ? 'Move whole vehicle'
+                : 'Align the dots to attach · Esc to cancel'
               : stats
                 ? stats.stack.length + ' stage' + (stats.stack.length === 1 ? '' : 's')
                 : problem(s.config)}
@@ -543,7 +545,6 @@ export function Assembly({ s }) {
       <div id="mount-target" hidden></div>
       <div id="attachmentNodes" />
       <div id="part-ghost" hidden>
-        {s.dragPart && <Mini part={s.dragPart} />}
         <span />
       </div>
     </>

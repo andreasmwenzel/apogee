@@ -21,6 +21,19 @@ export function spine(c) {
     })
 }
 const valid = (n, keys) => n && keys.includes(n.slot) && Number.isInteger(n.index) && !!parts[n.slot][n.index]
+export function restoreSide(m) {
+  if (!valid(m, sideSlots) || !Number.isFinite(m.at) || !Number.isFinite(m.angle)) return
+  return {
+    slot: m.slot,
+    index: m.index,
+    at: Math.max(0, Math.min(1, m.at)),
+    angle: m.angle,
+    copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
+    ...(m.slot === 'tank'
+      ? { engine: Number.isInteger(m.engine) && parts.engine[m.engine] ? m.engine : null }
+      : {}),
+  }
+}
 export function restoreNodes(input) {
   if (!Array.isArray(input) || input.length > 32) return []
   return input
@@ -29,21 +42,7 @@ export function restoreNodes(input) {
       slot,
       index,
       sides:
-        slot !== 'tank' || !Array.isArray(sides)
-          ? []
-          : sides
-              .slice(0, 16)
-              .filter((m) => valid(m, sideSlots) && Number.isFinite(m.at) && Number.isFinite(m.angle))
-              .map((m) => ({
-                slot: m.slot,
-                index: m.index,
-                at: Math.max(0, Math.min(1, m.at)),
-                angle: m.angle,
-                copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
-                ...(m.slot === 'tank'
-                  ? { engine: Number.isInteger(m.engine) && parts.engine[m.engine] ? m.engine : null }
-                  : {}),
-              })),
+        slot === 'tank' && Array.isArray(sides) ? sides.slice(0, 16).map(restoreSide).filter(Boolean) : [],
     }))
 }
 // Preserve the scalar fields used by telemetry, paint, old saves and research.

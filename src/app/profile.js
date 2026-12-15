@@ -1,3 +1,4 @@
+import { restoreLoose } from '../vehicle/loose.js'
 import { laboratory } from '../progress/career.js'
 import { flightModes } from '../flight/coach.js'
 import { epochs } from '../world/ephemeris.js'
@@ -21,6 +22,7 @@ export function loadProfile(storage, params = new URLSearchParams()) {
   }
   function loadWorkshop(career) {
     const draft = workshops[career ? 'career' : 'sandbox']
+    const frame = draft?.bayFrame
     let config = draft?.config && design(draft.config)
     // Retire the automatically saved stock vehicles from older builds. Custom builds,
     // saved blueprints and mission checkpoints are independent of this migration.
@@ -33,6 +35,15 @@ export function loadProfile(storage, params = new URLSearchParams()) {
       config = null
     return {
       config: config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(),
+      bayFrame:
+        Number.isFinite(frame?.height) && frame.height > 0 && frame.height < 400
+          ? {
+              height: frame.height,
+              dx: Math.abs(frame.dx) <= 1 ? Number(frame.dx) : 0,
+              dy: Math.abs(frame.dy) <= 1 ? Number(frame.dy) : 0,
+            }
+          : null,
+      loose: restoreLoose(draft?.loose, career ? lab.level : Infinity),
       site: draft?.site ?? 2,
       name: (config && draft?.name) || 'Untitled',
     }
@@ -73,7 +84,14 @@ export function loadProfile(storage, params = new URLSearchParams()) {
   const save = (workshop) => {
     const { pilot, sound, best, orbits, medals, science, career } = s
     const { config, name, site, scale, rotation, offset } = workshop ?? s
-    workshops[career ? 'career' : 'sandbox'] = { config, name, site, manual: true }
+    workshops[career ? 'career' : 'sandbox'] = {
+      config,
+      loose: s.loose,
+      bayFrame: s.bayFrame,
+      name,
+      site,
+      manual: true,
+    }
     try {
       storage?.setItem(
         'apogee-v1',

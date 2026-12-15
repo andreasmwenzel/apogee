@@ -12,6 +12,7 @@ export function vehicleLayer(scene, camera, localScale, discard) {
     key,
     debris = [],
     lastFlight,
+    lastLifted,
     lastTime = 0
   function separate(old, t) {
     const angles = new Set(
@@ -61,7 +62,7 @@ export function vehicleLayer(scene, camera, localScale, discard) {
   const ray = new T.Raycaster()
   function model(s) {
     const count = s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
-    const config = s.view === 'build' && s.preview ? s.preview : s.config
+    const config = s.config
     const id = JSON.stringify([config, count, !!s.f?.gear, s.f?.landed ? s.f.touchdown : null])
     if (id !== key) {
       if (ship) {
@@ -81,6 +82,19 @@ export function vehicleLayer(scene, camera, localScale, discard) {
       ship.body.children.forEach((o) => (o.castShadow = o.isMesh))
       scene.add(ship.root)
       key = id
+    }
+    const source = s.view === 'build' && s.dragSource
+    if (source || lastLifted) {
+      for (const mesh of ship.body.children) {
+        const { node, sideIndex, branchEngine } = mesh.userData
+        mesh.visible = !(
+          source?.i != null &&
+          (source.j == null
+            ? node >= source.i
+            : source.i === node && source.j === sideIndex && (!source.engine || branchEngine))
+        )
+      }
+      lastLifted = !!source
     }
     lastFlight = s.f
     lastTime = s.f?.t ?? 0

@@ -3,6 +3,7 @@ import { paints } from '../vehicle/parts.js'
 import { canExchange } from '../fleet/rendezvous.js'
 import { drawField } from './field-art.js'
 import { clamp, measure, tau } from '../flight/sim.js'
+import { baySpace, looseFigures } from './loose-parts.js'
 import { viewport } from './viewport.js'
 import { mapCamera } from '../map/camera.js'
 
@@ -51,7 +52,8 @@ export function resize() {
 // Canvas profile for browsers that cannot create a WebGL 2 context.
 function fallback(s, x, y, height) {
   const { f } = s
-  const config = s.preview ?? s.config
+  const config = s.config
+  const lifted = s.dragSource
   const paint = paints[config.paint]
   const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
   const { height: length, rows, sideRank } = geometry(config, count)
@@ -107,8 +109,11 @@ function fallback(s, x, y, height) {
     g.fill()
     glow(cx, length, r * 2, '#ffb73dcc')
   }
+  // Record side parts in draw order for picking on Canvas.
+  const sides = s.view === 'build' ? (s.bay.sides = []) : null
   const ink = '#14213a'
-  for (const { n, p, base, top } of rows) {
+  for (const { n, p, base, top, i } of rows) {
+    if (lifted?.i != null && lifted.j == null && i >= lifted.i) continue
     const a = length - top,
       b = length - base
     if (n.slot === 'engine') {
@@ -123,38 +128,61 @@ function fallback(s, x, y, height) {
       if (base === 0.81) engine(0, 0.73)
     }
     if (n.slot !== 'tank') continue
-    shell(0, a, b, 1)
-    shell(0, a + 0.1, a + 0.35, 1, 1, paint)
-    shell(0, b - 1.18, b, 1, 1, ink)
-    shell(0, b - 0.55, b - 0.32, 1, 1, paint)
-    g.fillStyle = ink
-    g.font = 'bold .38px sans-serif'
-    g.textAlign = 'center'
-    Array.from('APOGEE').forEach((letter, i) =>
-      g.fillText(letter, 0, a + 0.98 + i * Math.min(0.45, p.length / 6)),
-    )
-    for (const m of n.sides) {
+    if (!config.sideOnly) {
+      shell(0, a, b, 1)
+      shell(0, a + 0.1, a + 0.35, 1, 1, paint)
+      shell(0, b - 1.18, b, 1, 1, ink)
+      shell(0, b - 0.55, b - 0.32, 1, 1, paint)
+      g.fillStyle = ink
+      g.font = 'bold .38px sans-serif'
+      g.textAlign = 'center'
+      Array.from('APOGEE').forEach((letter, i) =>
+        g.fillText(letter, 0, a + 0.98 + i * Math.min(0.45, p.length / 6)),
+      )
+    }
+    for (const [j, m] of n.sides.entries()) {
+      const moving = lifted?.i === i && lifted.j === j
+      if (moving && !lifted.engine) continue
       if (radial(m) && count < sideRank) continue
+      function region(cx, top, bottom, radius, branchEngine = false) {
+        sides?.push({
+          node: i,
+          sideIndex: j,
+          slot: m.slot,
+          branchEngine,
+          x: x + cx * scale,
+          y: y + ((top + bottom - length) * scale) / 2,
+          width: Math.max(14, 2 * radius * scale),
+          height: Math.max(14, (bottom - top) * scale),
+        })
+      }
       for (let k = 0; k < m.copies; k++) {
         const angle = m.angle + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
         const pos = b - 1.23 - p.length * m.at
         if (m.slot === 'utility') {
-          if (Math.cos(angle) > -0.15)
-            shell(Math.sin(angle) * 1.15, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
+          if (Math.cos(angle) > -0.15) {
+            const cx = Math.sin(angle) * 1.15
+            shell(cx, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
+            region(cx, pos - 0.25, pos + 0.25, 0.19)
+          }
         } else if (m.slot === 'fins') {
           const r = partOf(m).width
-          shell(Math.sin(angle) * (1 + r / 2), pos - partOf(m).height + 0.95, pos + 0.95, r / 2, 0.04, paint)
+          const cx = Math.sin(angle) * (1 + r / 2)
+          shell(cx, pos - partOf(m).height + 0.95, pos + 0.95, r / 2, 0.04, paint)
+          region(cx, pos - partOf(m).height + 0.95, pos + 0.95, r / 2)
         } else if (Math.cos(angle) > -0.65) {
           const cx = Math.sin(angle) * 1.85
           const end = length - Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length)
           const start =
             end - (m.slot === 'tank' ? partOf(m).length : Math.max(1.2, p.length + partOf(m).offset)) - 1.6
+          region(cx, start - 1.65, end - 0.78, 0.7)
           shell(cx, start - 1.65, start, 0.7, 0.04, paint)
           shell(cx, start, end - 0.78, 0.7)
           shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
-          if (m.slot === 'boost' || m.engine != null) {
+          if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)
+            region(cx, end - 0.9, end, 0.51, m.slot === 'tank')
             engine(cx, 0.51, true)
             g.restore()
           }
@@ -163,7 +191,7 @@ function fallback(s, x, y, height) {
     }
   }
   const pod = rows.find((r) => r.n.slot === 'pod')?.size
-  if (pod) {
+  if (pod && !(lifted?.i === 0 && lifted.j == null)) {
     shell(0, 0, 0.72, 0.4, 0.045)
     shell(0, 0.68, 1, 0.56, 0.4, paint)
     shell(0, 1, pod - 0.26, 1, 0.56)
@@ -203,7 +231,7 @@ export function draw(s, time) {
   const f = s.f,
     b = f?.b || s.bodies[s.site],
     compact = w < 760
-  const ship = view?.model(s) ?? geometry(s.preview ?? s.config, f?.capsule ? 0 : f?.stages.length)
+  const ship = view?.model(s) ?? geometry(s.config, f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
     const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
@@ -224,8 +252,23 @@ export function draw(s, time) {
       g.lineTo(w, i)
     }
     g.stroke()
-    const height = h * (compact ? 0.345 : 0.67) * s.camera.zoom * Math.min(1, ship.height / 9)
-    if (!s.preview) s.bay = { x, y, unit: height / ship.height }
+    // Keep the top of the stack and the hangar floor fixed when a branch
+    // is removed. Smaller vessels continue to use the same camera distance.
+    const frameHeight = Math.max(ship.height, s.bayFrame?.height ?? 0)
+    const unit = (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / Math.max(9, frameHeight)
+    const space = baySpace(w, h, canvas.getBoundingClientRect().top)
+    const dx = (s.bayFrame?.dx ?? 0) * space.width
+    const dy = (s.bayFrame?.dy ?? 0) * space.height
+    s.bay = {
+      x: x + dx,
+      y: y + dy - ((frameHeight - ship.height) * unit) / 2,
+      unit,
+      space,
+      frameHeight,
+      dx,
+      dy,
+    }
+    s.bay.figures = looseFigures(s)
     g.strokeStyle = '#accdf151'
     g.setLineDash([6, 5])
     g.beginPath()
@@ -233,8 +276,19 @@ export function draw(s, time) {
     g.lineTo(x, h)
     g.stroke()
     g.setLineDash([])
-    if (view) view.render(s, w, h, x, y, height / ship.height, 0)
-    else fallback(s, x, y, height)
+    if (view) view.render(s, w, h, x, y, unit, 0)
+    else {
+      fallback(s, s.bay.x, s.bay.y, ship.height * unit)
+      for (const { config, scale, x, y, cx, cy } of s.bay.figures) {
+        const length = geometry(config).height
+        fallback(
+          { config, camera: config.sideOnly ? null : s.camera },
+          x - cx * scale,
+          y + (cy - length / 2) * scale,
+          length * scale,
+        )
+      }
+    }
     return
   }
   const m = f ? measure(f) : null,

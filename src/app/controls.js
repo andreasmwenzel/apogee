@@ -1,5 +1,6 @@
-import { assembleAt, sockets, pickPart } from '../vehicle/attachment.js'
-import { spine, partOf, drop } from '../vehicle/assembly.js'
+import { assembleAt, sockets, pickPart, pickFigure } from '../vehicle/attachment.js'
+import { canPark, lift, looseNode, stackSource } from '../vehicle/loose.js'
+import { spine, partOf, geometry } from '../vehicle/assembly.js'
 import { parts } from '../vehicle/parts.js'
 import { chart, canvas, view, w, h } from '../render/scene.js'
 import { available } from '../vehicle/parts.js'
@@ -97,6 +98,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     const k = e.key.toLowerCase()
     if (partDrag) {
+      if (k === 'shift' && partDrag.moving) movePart(partDrag.pointer, true)
       if (k === 'escape') {
         skipClick = true
         endDrag()
@@ -159,7 +161,10 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     const a = { p: 'pause', t: 'warp', x: 'cut', z: 'max' }[k]
     if (a) action(a)
   })
-  document.addEventListener('keyup', (e) => release(e.key.toLowerCase()))
+  document.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift' && partDrag?.moving) movePart(partDrag.pointer, false)
+    release(e.key.toLowerCase())
+  })
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   $('dialog').addEventListener('beforetoggle', clear)
@@ -168,6 +173,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     'wheel',
     (e) => {
       e.preventDefault()
+      if (partDrag) return
       const { x, y } = point(e)
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
       const dx = e.deltaX * unit,
@@ -186,7 +192,8 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     },
     { passive: false },
   )
-  canvas.addEventListener('lostpointercapture', (e) => {
+  document.addEventListener('lostpointercapture', (e) => {
+    if (partDrag?.id === e.pointerId && !partDrag.carried) endDrag()
     // A browser gesture can steal capture without delivering pointerup.
     // Discard that contact so the next drag isn't treated as a pinch.
     pointers.delete(e.pointerId)
@@ -197,17 +204,33 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     const [a, b] = pointers.values()
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
-  function movePart(p) {
+  function movePart(p, free) {
     const d = partDrag,
       { part, source } = d
     if (!d.moving) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) < 6 || !s.bay) return
+      if ((!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) || !s.bay) return
       d.moving = true
       d.targets = sockets(s, part, view, source)
-      s.dragSource = !!source
+      d.node = looseNode(part, source, s.symmetry)
+      d.section = { node: d.node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
+      if (d.node.sides) {
+        const nodes = [d.node, ...(source?.tail ?? [])]
+        d.half = (geometry({ nodes }).height * s.bay.unit) / 2
+        // Catalog parts are held by their connecting end. Parts already in
+        // the bay retain the point at which the player grabbed them.
+        if (!source && spine(s.config).length) d.dy = part.slot === 'pod' ? -d.half : d.half
+      }
+      d.remaining = source?.loose ? s.loose.filter((item) => item !== source.loose) : s.loose
+      d.lifted = lift(s.config, source)
+      s.dragSource = source
       s.dragPart = part
       paint()
       const layer = $('#attachmentNodes')
+      if (d.half && d.targets.some((t) => t.joint)) {
+        d.connector = document.createElement('i')
+        d.connector.className = 'connector'
+        layer.append(d.connector)
+      }
       for (const t of d.targets) {
         const dot = document.createElement('i')
         dot.style.left = t.x + 'px'
@@ -218,6 +241,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
         t.dot = dot
       }
     }
+    d.pointer = p
     const target = $('#mount-target'),
       ghost = $('#part-ghost')
     if (!target) return
@@ -229,57 +253,101 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       p.x <= box.right &&
       p.y + canvas.getBoundingClientRect().top >= box.top &&
       p.y + canvas.getBoundingClientRect().top <= box.bottom
+    const { space } = s.bay
     const overBay =
-      !inside &&
-      p.x > 0 &&
-      p.x < w &&
-      p.y > 0 &&
-      p.y < h &&
-      p.x < ($('.summary').getBoundingClientRect().left || w)
-    for (const t of d.targets) {
-      const delta = Math.hypot(t.x - p.x, t.y - p.y)
-      if (overBay && delta < dist && delta < t.r) {
-        dist = delta
-        best = t
-      }
-    }
+      p.x >= space.left &&
+      p.x <= space.left + space.width &&
+      p.y >= space.top &&
+      p.y <= space.top + space.height
+    const x = p.x + (d.dx ?? 0)
+    const y = p.y + (d.dy ?? 0)
+    const root = source?.i === 0 && source.j == null
+    const radius = d.touch ? 26 : 17
+    const tip = y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0)
     const surface = ['utility', 'boost', 'fins'].includes(part.slot)
-    if (overBay && surface) {
-      const hit = pickPart(s, p, view)
-      if (hit?.slot === 'tank' && hit.sideIndex == null) {
-        best = {
-          ...p,
-          point: { host: hit.node, angle: hit.angle, at: hit.at },
-          label: part.slot === 'utility' ? 'Surface' : 'Radial mount',
+    if (overBay && !free) {
+      for (const t of d.targets) {
+        const axial = d.half && t.joint
+        const delta = Math.hypot(t.x - (axial ? x : p.x), t.y - (axial ? tip : p.y))
+        if (delta < dist && delta < (t.point.replace != null ? 32 : radius)) {
+          dist = delta
+          best = t
+        }
+      }
+      if (surface) {
+        const hit = pickPart(s, p, view)
+        if (hit?.slot === 'tank' && hit.sideIndex == null) {
+          best = {
+            ...p,
+            point: { host: hit.node, angle: hit.angle, at: hit.at },
+            label: part.slot === 'utility' ? 'Surface' : 'Radial mount',
+          }
         }
       }
     }
     const remove = source && inside
-    const draft = remove
-      ? drop(s.config, source.i, source.j, source.engine)
-      : assembleAt(s.config, part, best?.point, s.symmetry, source)
-    d.hit = { draft }
-    d.valid = !!draft
-    if (!surface && d.last !== best) {
-      s.preview = draft
-      d.last = best
-      dirty()
+    const draft = assembleAt(s.config, part, best?.point, s.symmetry, source)
+    const park = overBay && !best && canPark(part)
+    const frame = { ...s.bayFrame, height: s.bay.frameHeight }
+    d.hit = null
+    if (remove || draft) {
+      d.hit = { draft: remove ? d.lifted : draft, loose: d.remaining }
+      if (remove && root) d.hit.bayFrame = null
+      else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
+    } else if (park && root) {
+      const dx = (s.bay.dx + p.x - d.x) / space.width
+      const dy = (s.bay.dy + p.y - d.y) / space.height
+      d.hit = { draft: s.config, bayFrame: { ...frame, dx, dy } }
+    } else if (park) {
+      const item = {
+        ...d.section,
+        x: clamp((x - space.left) / space.width, 0, 1),
+        y: clamp((y - space.top) / space.height, 0, 1),
+      }
+      d.hit = { draft: d.lifted, loose: [...d.remaining, item] }
+      if (source?.i != null && source.j == null) d.hit.bayFrame = frame
     }
-    for (const t of d.targets) t.dot.classList.toggle('snap', t === best && !!draft)
+    // Only the held section follows the pointer. A highlighted socket is a
+    // proposed connection until release, never a live rebuild of the ship.
+    s.floating = canPark(part) ? { ...d.section, x, y } : null
+    if (d.connector) {
+      d.connector.style.left = x + 'px'
+      d.connector.style.top = tip + 'px'
+      d.connector.hidden = !!draft || free
+    }
+    dirty()
+    for (const t of d.targets) {
+      t.dot.hidden = free
+      t.dot.classList.toggle('snap', t === best && !!draft)
+    }
     target.hidden = !best || !draft
     ghost.hidden = false
     target.style.left = (best?.x ?? p.x) + 'px'
     target.style.top = (best?.y ?? p.y) + 'px'
     target.classList.toggle('valid', !!draft)
-    ghost.style.left = Math.min(w - 164, p.x + 14) + 'px'
-    ghost.style.top = Math.min(h - 65, p.y + 14) + 'px'
+    ghost.style.left = clamp(p.x + 18, 4, w - 164) + 'px'
+    ghost.style.top = clamp(p.y + 18, 4, h - 52) + 'px'
     ghost.classList.toggle('valid', !!draft)
-    ghost.querySelector('span').textContent = remove ? 'Remove ' + part.name : draft ? best.label : part.name
+    const name = d.section.tail
+      ? part.name + ' + ' + d.section.tail.length
+      : d.node.copies > 1
+        ? d.node.copies + '× ' + part.name
+        : part.name
+    ghost.querySelector('span').textContent = remove
+      ? 'Remove ' + name
+      : draft
+        ? best.label
+        : park
+          ? root
+            ? 'Move vehicle'
+            : 'Set aside · ' + name
+          : name
   }
   function endDrag() {
     partDrag = null
     s.dragPart = null
-    s.preview = null
+    s.dragSource = null
+    s.floating = null
     if ($('#mount-target')) {
       $('#mount-target').hidden = true
       $('#part-ghost').hidden = true
@@ -289,6 +357,17 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     }
   }
   document.addEventListener('pointerdown', (e) => {
+    if (partDrag?.carried) {
+      if (e.button === 0 && (e.target === canvas || e.target.closest('.library'))) {
+        partDrag.carried = false
+        partDrag.id = e.pointerId
+        canvas.setPointerCapture(e.pointerId)
+        return
+      }
+      endDrag()
+      if (e.button !== 0) return
+    }
+    if (partDrag) return
     skipClick = false
     const btn = e.target.closest('button')
     const key = buttons[btn?.dataset.do]
@@ -298,7 +377,20 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     }
     const p = point(e)
-    if (s.view === 'build' && e.button === 0 && !e.shiftKey && (btn?.dataset.source || e.target === canvas)) {
+    if (s.view === 'build' && e.button === 0 && (btn?.dataset.source || e.target === canvas)) {
+      const loose = e.target === canvas && pickFigure(s.bay?.figures, p)
+      if (loose) {
+        canvas.setPointerCapture(e.pointerId)
+        partDrag = {
+          ...p,
+          id: e.pointerId,
+          part: partOf(loose.item.node),
+          source: { loose: loose.item, part: loose.item.node, tail: loose.item.tail },
+          dx: loose.x - p.x,
+          dy: loose.y - p.y,
+        }
+        return
+      }
       const hit = e.target === canvas ? pickPart(s, p, view) : null
       const source = btn?.dataset.source?.split('-')
       const i = source ? Number(source[0]) : hit?.node
@@ -309,7 +401,18 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
         const engine = !!(hit?.branchEngine || source?.[2])
         const part = engine ? parts.engine[node.engine] : partOf(node)
         ;(btn ?? canvas).setPointerCapture(e.pointerId)
-        partDrag = { ...p, part, source: { i, j, engine, part: node }, id: e.pointerId }
+        const origin = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
+        partDrag = { ...p, part, source: origin, id: e.pointerId }
+        if ((hit || i === 0) && j == null) {
+          const { rows, height } = geometry(s.config)
+          const mid = rows[i].top / 2
+          const center = view?.project(0, mid, 0) ?? {
+            x: s.bay.x,
+            y: s.bay.y + (height / 2 - mid) * s.bay.unit,
+          }
+          partDrag.dx = center.x - p.x
+          partDrag.dy = center.y - p.y
+        }
         return
       }
     }
@@ -344,7 +447,8 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
   document.addEventListener('pointermove', (e) => {
     const p = point(e)
     if (partDrag?.id === e.pointerId) {
-      movePart(p)
+      partDrag.touch = e.pointerType === 'touch'
+      movePart(p, e.shiftKey)
       return
     }
     const old = pointers.get(e.pointerId)
@@ -411,12 +515,24 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       const old = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       if (partDrag?.id === e.pointerId) {
-        const { part, moving, valid, hit, source } = partDrag
+        if (
+          name === 'pointerup' &&
+          e.pointerType === 'mouse' &&
+          e.target === canvas &&
+          !partDrag.moving &&
+          partDrag.source
+        ) {
+          partDrag.carried = true
+          movePart(point(e), e.shiftKey)
+          return
+        }
+        if (partDrag.moving && name === 'pointerup') movePart(point(e), e.shiftKey)
+        const { part, moving, hit, source } = partDrag
         endDrag()
         if (!moving && source && name === 'pointerup') action('category-' + part.slot)
         if (moving && name === 'pointerup') {
           skipClick = true
-          if (valid) fit(part, hit)
+          if (hit) fit(part, hit)
           else if (!source) notify('No compatible attachment point')
         }
       } else if (name === 'pointerup' && old && !old.moved) {
