@@ -163,6 +163,8 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | Left Shift / Left Ctrl | Hold to raise / lower throttle in flight view. Release to keep the setting |
 | W / S | Raise / lower throttle in flight or map view |
 | X / Z | Cut thrust / full thrust |
+| , / . (comma / period) | Slow down / speed up time warp |
+| / (slash) | Return to 1× time |
 | T | Cycle time warp |
 | P | Pause or resume |
 | Ctrl or Cmd + Z / Shift + Z | Undo / redo in assembly |

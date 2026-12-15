@@ -305,7 +305,11 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         state.pause = value ?? !state.pause
         resetAxes()
         break
+      // No value cycles through the rates. 'up' and 'down' step without wrapping
+      // from any current rate, including the ones guidance picks. 1 returns to
+      // real time.
       case 'warp': {
+        if (f.docked) return false
         const rates = [
           1,
           5,
@@ -313,7 +317,10 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
           25,
           ...(!f.throttle && !f.auto && measure(f).alt > f.b.H + 1000 ? [100, 500, 1000, 5000] : []),
         ]
-        state.warp = value === 1 ? 1 : rates[(rates.indexOf(state.warp) + 1) % rates.length]
+        if (value === 1) state.warp = 1
+        else if (value === 'up') state.warp = rates.find((rate) => rate > state.warp) ?? state.warp
+        else if (value === 'down') state.warp = rates.findLast((rate) => rate < state.warp) ?? 1
+        else state.warp = rates[(rates.indexOf(state.warp) + 1) % rates.length]
         break
       }
       case 'appendNode': {

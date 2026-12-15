@@ -83,6 +83,8 @@ export function createDialogs({ s, vessels }) {
     ['X Z', 'Cut / full thrust'],
     ['M', 'System map'],
     ['P', 'Pause / resume'],
+    [', .', 'Slow down / speed up time'],
+    ['/', 'Return to 1× time'],
     ['T', 'Cycle time warp'],
   ]
     .map(([k, l]) => '<div><kbd>' + k + '</kbd>' + l + '</div>')
