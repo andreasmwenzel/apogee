@@ -2,7 +2,7 @@
 import { useMemo } from 'preact/hooks'
 import { rehearse } from '../vehicle/rehearsal.js'
 import { Progress } from './research.jsx'
-import { spine, partOf, hardware, problem, quickPoint, place } from '../vehicle/assembly.js'
+import { spine, partOf, hardware, problem, quickPoint, place, surfaceHost } from '../vehicle/assembly.js'
 import { Footprints, Mountain, Plus, Copy } from 'lucide'
 import { flightModes } from '../flight/coach.js'
 import {
@@ -60,6 +60,7 @@ const symbols = {
 }
 const attachments = {
   rcs: Flame,
+  wheel: RotateCcw,
   rod: RadioTower,
   lens: Camera,
   solar: Sun,
@@ -413,7 +414,10 @@ export function Assembly({ s }) {
                     (p.seaIsp
                       ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
                       : '') +
-                    (p.shape === 'rcs'
+                    (p.slot === 'pod'
+                      ? ' · ' + p.torque / 1000 + ' kN·m wheels · ' + p.battery + ' EC'
+                      : '') +
+                    (surfaceHost('upper', p)
                       ? ' · Mount on a tank or orbital stage'
                       : ' · Drag to mount or click to fit')
                   }

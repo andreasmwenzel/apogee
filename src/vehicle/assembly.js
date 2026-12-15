@@ -114,7 +114,11 @@ export function drop(c, i, j, engine = false) {
   else nodes[i].sides.splice(j, 1)
   return compose(c, nodes)
 }
-export const surfaceHost = (slot, p) => slot === 'tank' || (slot === 'upper' && p.shape === 'rcs')
+export const surfaceHost = (slot, p) =>
+  slot === 'tank' ||
+  (slot === 'upper' &&
+    p.slot === 'utility' &&
+    (p.shape === 'rcs' || !!p.torque || !!p.generation || !!p.battery))
 export const mountHeight = (p, at) => (p.slot === 'upper' ? 0.18 : 1.23) + p.length * at
 export const mountId = (i, j, k) => i + '-' + j + '-' + k
 
@@ -123,10 +127,9 @@ export function quickPoint(c, p, angle = 0) {
   const i = nodes.findLastIndex((n) => n.slot === p.slot)
   if (['boost', 'utility', 'fins'].includes(p.slot)) {
     // Quick-fit to the last surviving stage. Drag to choose another mount.
-    const host =
-      p.shape === 'rcs'
-        ? nodes.findIndex((n) => surfaceHost(n.slot, p))
-        : nodes.findLastIndex((n) => n.slot === 'tank')
+    const host = surfaceHost('upper', p)
+      ? nodes.findIndex((n) => surfaceHost(n.slot, p))
+      : nodes.findLastIndex((n) => n.slot === 'tank')
     if (host < 0) return
     if (p.slot === 'utility') {
       for (const at of [0.6, 0.3, 0.85, 0.1])

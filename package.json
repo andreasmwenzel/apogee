@@ -19,7 +19,7 @@
     "test:progress": "node tests/career.mjs && npm run test:campaign",
     "test:fleet": "npm run test:world && node tests/multiplayer.mjs",
     "test:map": "node tests/traffic.mjs && node tests/daylight.mjs && node tests/map-rotation.mjs && node tests/map-rotation.mjs --software && node tests/camera.mjs",
-    "test:flight": "node tests/sortie.mjs && node tests/revision.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/offline.mjs && node tests/transfer.mjs"
+    "test:flight": "node tests/sortie.mjs && node tests/revision.mjs && node tests/low-flight.mjs && node tests/ascent.mjs && node tests/offline.mjs && node tests/transfer.mjs && node tests/rcs.mjs"
   },
   "keywords": [],
   "author": "",

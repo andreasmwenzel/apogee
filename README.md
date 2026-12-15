@@ -16,6 +16,10 @@ Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to th
 
 **EVA propulsion** · Press **R** or tap the RCS meter. Hold **Shift** for up, **Ctrl** or **C** for down, and use WASD or the arrows for horizontal thrust in the air. Phones have separate thrust arrows. The pack can lift you on Selene. On Terra, jump first and burn to extend the jump or slow your fall. Release to coast under gravity. Fire opposite your motion to brake. A full pack carries 22 kg of propellant for about 600 m/s of delta-v, or 166 seconds of continuous thrust on one axis. Simultaneous vertical and horizontal burns use fuel twice as fast. Choose **Refill RCS** within five metres of the pad or board your ship before starting another EVA.
 
+**Reaction wheels** · Every command module has electric wheels. Use A/D for pitch, Q/E for yaw and J/L for roll. They turn the ship and brake rotation on release without burning propellant. Open **Flight controls → Wheels** to check electric charge (EC) or switch the wheels off. With engines and RCS off, a spinning craft will keep turning in space when its wheels are off or out of charge.
+
+Add an **Axis reaction wheel** (12 kN·m) or **Gyro reaction wheel** (36 kN·m) from **Assembly → Surface** for more torque. Fit them to the stage you want to keep. Battery banks add 800 EC each. Solar wings recharge in sunlight and running engines drive an alternator. With empty batteries, you can still steer with RCS or a firing engine.
+
 **Rocket RCS** · Open **Assembly → Surface** and fit a Puff (500 N, 265 s vacuum Isp, 24 kg of propellant) or Surge (1,500 N, 230 s, 60 kg). Click to fit the highest compatible stage or drag to a tank or orbital stage. Use **X** for symmetry. Fit opposite pairs to cover all directions, since a single block cannot fire through the tank. An off-center burn creates torque, so place opposing blocks around the center of mass for balanced translation. Each block has its own tank and separates with its host stage. The main delta-v readout includes their mass and reserves their fuel for RCS.
 
 **EVA crew** · Use the arrows beside the crew name during a field visit or spacewalk to switch between [five explorers](docs/screenshots/README.md#eva-crew). Your pilot remembers the choice across flights. Helmets are part of each species’ design. All five can explore, collect samples and board under the same conditions. Press **H** to hide the instruments for a photo.
@@ -87,7 +91,7 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
 
-1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 66 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 68 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
 3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
 4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.

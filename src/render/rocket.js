@@ -232,6 +232,28 @@ export function rocket(config, count) {
         const direction = new T.Vector3().setComponent(axis, 1).applyAxisAngle(up, mount.angle)
         jets.push({ jet, origin, axis, direction, id: mount.id })
       }
+    } else if (shape === 'wheel') {
+      const radius = parts.utility[mount.index].radius
+      // Enclosed flywheel cartridge with a raised hub and copper rim.
+      const disc = (r, z, depth, color) => {
+        part(new T.CylinderGeometry(r, r, depth, 32), color, 0, 0, z).rotation.x = Math.PI / 2
+      }
+      disc(radius, 0.3, 0.21, steel)
+      disc(radius * 0.93, 0.414, 0.035, '#ec984f')
+      disc(radius * 0.74, 0.43, 0.045, black)
+      disc(radius * 0.33, 0.46, 0.04, silver)
+      for (let i = 0; i < 6; i++) {
+        const a = (tau * i) / 6
+        box(
+          Math.sin(a) * radius * 0.52,
+          Math.cos(a) * radius * 0.52,
+          0.462,
+          0.03,
+          radius * 0.38,
+          0.025,
+          grey,
+        ).rotation.z = -a
+      }
     } else if (shape === 'solar' || shape === 'grid') {
       box(0, 0, 0.63, 0.12, 0.14, 1, steel)
       box(0, 0, 1.94, 1.4, 0.08, 2.38, shape === 'solar' ? '#244699' : silver)

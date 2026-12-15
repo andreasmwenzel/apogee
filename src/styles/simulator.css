@@ -155,6 +155,22 @@
   margin-top: 5px;
   justify-content: flex-start;
 }
+.cockpit .guidance .wheelControl {
+  gap: 4px;
+  padding: 0 6px;
+  background: #132235;
+  font-variant-numeric: tabular-nums;
+}
+.cockpit .wheelControl[aria-pressed=true] svg {
+  color: #80ebd3;
+}
+.cockpit .wheelControl b {
+  margin-left: auto;
+  font-size: 11px;
+}
+.cockpit .wheelControl b.low {
+  color: #ffc27b;
+}
 .cockpit .guidance #tip {
   display: block;
   margin: 3px 0 1px;

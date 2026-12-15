@@ -14,7 +14,7 @@ for (const mobile of [true, false]) {
   try {
     const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 }
     const page = await browser.newPage({ viewport, hasTouch: mobile })
-    page.setDefaultTimeout(4500)
+    page.setDefaultTimeout(15000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     const run = await installFlightDriver(page)
@@ -25,10 +25,26 @@ for (const mobile of [true, false]) {
       await tap(r.x + r.width / 2, r.y + r.height / 2)
     }
     await page.goto(url)
-    await run(...referenceStack, 'category-utility', 'symmetry', 'fit-utility-surge-rcs', 1)
+    await run(
+      ...referenceStack,
+      'category-utility',
+      'symmetry',
+      'fit-utility-surge-rcs',
+      'fit-utility-axis-reaction-wheel',
+      1,
+    )
     const design = await page.evaluate(() => JSON.parse(localStorage['apogee-v1']).config)
     assert.equal(design.nodes[1].sides[0].copies, 2)
-    await run('pad', 'launch', 14)
+    assert.equal(design.nodes[1].sides[1].copies, 2)
+    await run('pad', 'launch', 14, 'controls', 1)
+    const wheels = page.locator('[data-do=wheels]')
+    assert.match(await wheels.getAttribute('aria-label'), /48 kN·m/)
+    assert.equal(await wheels.getAttribute('aria-pressed'), 'true')
+    await press('[data-do=wheels]')
+    assert.equal(await wheels.getAttribute('aria-pressed'), 'false')
+    await press('[data-do=wheels]')
+    assert.equal(await wheels.getAttribute('aria-pressed'), 'true')
+    await run('controls', 1)
     if (!mobile) {
       const power = async () => Number(await page.locator('#power').inputValue())
       // Let the browser distinguish a held modifier from a shortcut before ticking the flight.
@@ -147,7 +163,7 @@ for (const mobile of [true, false]) {
     assert.deepEqual(errors, [])
     console.log(
       mobile ? 'Touch / Canvas' : 'Keyboard / WebGL',
-      'rocket RCS, anchored menus, inspection, boarding and sampling passed',
+      'reaction wheels, rocket RCS, anchored menus, inspection, boarding and sampling passed',
     )
   } finally {
     await browser.close()

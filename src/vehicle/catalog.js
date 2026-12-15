@@ -22,15 +22,18 @@ export const paintNames = [
 export const paints = ['#ff6224', '#198dff', '#e93147', '#29354b', '#0fb894', '#8c67ef', '#ffa916', '#e1eaf6']
 const entries = {
   pod: [
-    ['Scout', 2900, 1],
-    ['Relay', 1200, 1],
-    ['Orion', 4700, 1.16],
-    ['Pico', 760, 0.72],
-    ['Pioneer', 3450, 1.24],
-    ['Odyssey', 5450, 1.42],
-    ['Quasar', 1820, 0.92],
-    ['Nomad', 6150, 1.55],
-  ].map(([name, dry, length]) => ({
+    ['Scout', 2900, 1, 24, 240],
+    ['Relay', 1200, 1, 10, 140],
+    ['Orion', 4700, 1.16, 30, 320],
+    ['Pico', 760, 0.72, 6, 90],
+    ['Pioneer', 3450, 1.24, 28, 300],
+    ['Odyssey', 5450, 1.42, 36, 400],
+    ['Quasar', 1820, 0.92, 16, 200],
+    ['Nomad', 6150, 1.55, 42, 480],
+  ].map(([name, dry, length, torque, battery]) => ({
+    torque: torque * 1000,
+    rollTorque: torque * 187.5,
+    battery,
     name,
     dry,
     length,
@@ -134,7 +137,7 @@ const entries = {
   utility: [
     ['Survey camera', 85, 0.05, 'lens'],
     ['Relay dish', 145, 0.25, 'dish'],
-    ['Solar wing', 165, 0.38, 'solar'],
+    ['Solar wing', 165, 0.38, 'solar', { generation: 2, info: '165 kg · 2 EC/s at Terra' }],
     ['Flight recorder', 42, 0.04, 'box'],
     ['Science bay', 320, 0.18, 'bay'],
     ['Rangefinder', 60, 0.06, 'lens'],
@@ -142,10 +145,17 @@ const entries = {
     ['Radiator', 220, 0.3, 'grid'],
     ['Antenna', 38, 0.05, 'rod'],
     ['Ore scanner', 420, 0.23, 'dish'],
-    ['Battery bank', 185, 0.1, 'box'],
+    ['Battery bank', 185, 0.1, 'box', { battery: 800, info: '185 kg · 800 EC' }],
     ['Cargo case', 600, 0.22, 'bay'],
   ]
-    .map(([name, dry, area, shape]) => ({ name, dry, area, shape, info: dry + ' kg · ' + area + ' m²' }))
+    .map(([name, dry, area, shape, equipment]) => ({
+      name,
+      dry,
+      area,
+      shape,
+      info: dry + ' kg · ' + area + ' m²',
+      ...equipment,
+    }))
     .concat(
       [
         {
@@ -169,6 +179,18 @@ const entries = {
           capacity: 60,
         },
       ].map((p) => ({ ...p, info: p.force + ' N · ' + p.isp + ' s · ' + p.capacity + ' kg fuel' })),
+      [
+        ['Axis reaction wheel', 95, 12, 0.27],
+        ['Gyro reaction wheel', 260, 36, 0.34],
+      ].map(([name, dry, torque, radius]) => ({
+        radius,
+        name,
+        dry,
+        area: 0.12,
+        shape: 'wheel',
+        torque: torque * 1000,
+        info: dry + ' kg · ' + torque + ' kN·m',
+      })),
     ),
 }
 // Preserve the blueprint indices while grouping hardware by flight capability.
@@ -179,7 +201,7 @@ const levels = {
   boost: [1, 4, 5, 3, 5, 6, 7],
   fins: [1, 1, 4, 2, 5, 6, 7],
   upper: [4, 4, 4, 5, 6, 7, 6, 1, 3],
-  utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6, 3, 5],
+  utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6, 3, 5, 3, 5],
 }
 export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
 export const parts = Object.fromEntries(

@@ -18,9 +18,11 @@ import {
   ArrowUp,
   Crosshair,
   Undo2,
+  RotateCcw,
   Redo2,
   Navigation2,
 } from 'lucide'
+import { wheelSystem } from '../flight/wheels.js'
 import { rcsSupply } from '../flight/rcs.js'
 import { timeToAngle } from '../flight/maneuvers.js'
 import { Clock } from './clock.jsx'
@@ -155,6 +157,26 @@ function RocketRcs({ f, paused }) {
     </div>
   )
 }
+function WheelControl({ f, paused }) {
+  const active = f.wheels !== false
+  const { torque, roll, battery } = wheelSystem(f.config, f.stages.length)
+  const charge = f.wheelCharge ?? 1
+  const level = Math.ceil(charge * 1000) / 10
+  return (
+    <B
+      a="wheels"
+      class="wide wheelControl"
+      aria-pressed={active}
+      disabled={paused}
+      label={`Reaction wheels · ${torque / 1000} kN·m pitch/yaw · ${num(roll / 1000, 1)} kN·m roll · ${num(charge * battery)} / ${battery} EC`}
+    >
+      <Icon i={RotateCcw} size={14} />
+      <span>Wheels {active ? 'on' : 'off'}</span>
+      <b class={level < 15 ? 'low' : ''}>{level}% EC</b>
+    </B>
+  )
+}
+
 export function Flight({ s }) {
   const f = s.f,
     m = measure(f),
@@ -299,6 +321,9 @@ export function Flight({ s }) {
               <B a="dock" class="soft wide" i={Target}>
                 Dock at Meridian
               </B>
+            )}
+            {(s.controls || f.wheels === false || f.wheelCharge < 0.15) && (
+              <WheelControl f={f} paused={s.pause} />
             )}
             <div class={'sas ' + (s.controls ? 'open' : '')}>
               {modes.map(([k, i, name]) => (

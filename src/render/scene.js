@@ -196,6 +196,30 @@ function fallback(s, x, y, height) {
                 g.restore()
               }
             }
+            if (partOf(m).shape === 'wheel') {
+              const radius = partOf(m).radius
+              for (const [scale, color] of [
+                [1, ink],
+                [0.92, '#ec984f'],
+                [0.74, ink],
+                [0.33, '#bcc8d8'],
+              ]) {
+                g.beginPath()
+                g.ellipse(
+                  cx,
+                  pos,
+                  radius * scale * Math.max(0.42, Math.cos(angle)),
+                  radius * scale,
+                  0,
+                  0,
+                  Math.PI * 2,
+                )
+                g.fillStyle = color
+                g.fill()
+              }
+              region(cx, pos - radius, pos + radius, radius)
+              continue
+            }
             shell(cx, pos - 0.25, pos + 0.25, 0.19, 0.18, '#7499bc')
             region(cx, pos - 0.25, pos + 0.25, 0.19)
           }

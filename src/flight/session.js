@@ -393,6 +393,10 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         state.warp = 1
         resetAxes()
         break
+      case 'wheels':
+        if (state.pause) return false
+        f.wheels = f.wheels === false
+        break
       case 'hold':
         if (!['prograde', 'retrograde', 'up', 'down', 'free'].includes(value)) return false
         manual()

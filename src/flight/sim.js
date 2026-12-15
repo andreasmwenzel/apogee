@@ -2,6 +2,7 @@ import { parallel } from '../vehicle/assembly.js'
 import { drift } from './kepler.js'
 import { wind, relative, surfaceMotion } from './rotation.js'
 import { terrainAt } from '../world/surface.js'
+import { attitudeTorque, recharge } from './wheels.js'
 import { loads } from './loads.js'
 import { parts, build } from '../vehicle/parts.js'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.js'
@@ -212,34 +213,18 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   if (f.auto && force) pilot(f, m, force, mass, dt)
   else {
     f.auto = false
-    // Gimbals act at the tail and reaction wheels have finite torque.
-    // The stability controller damps rates in simulation time.
     const center = massProperties(f)
     const arm = Math.max(0, center.length + center.y)
-    const moment = force * f.throttle * arm * 0.045 + 24000
+    const gimbal = force * f.throttle * arm * 0.045
     const restoring = Math.sin(alpha) * q * fins * arm * 0.65
     const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
     if (f.jets) jets = inertialForce(f, m, rcs)
-    const integrate = (rate, torque, inertia) => {
-      const damping = Math.exp(-2.3 * dt)
-      return (rate ?? 0) * damping + ((torque / inertia) * (1 - damping)) / 2.3
-    }
-    f.rate = integrate(f.rate, steer * moment + rcs.pitch - restoring, center.pitch)
-    f.yawRate = integrate(f.yawRate, yaw * moment + rcs.yaw, center.yaw)
-    f.rollRate = integrate(f.rollRate, roll * 4500 + rcs.roll, center.roll)
-    if (steer || f.throttle) f.align = false
-    if (f.hold || f.align) {
-      const vector = m.alt < b.H || f.gear ? hv : m
-      const velocity = Math.atan2(vector.horizontal, m.vr)
-      if (vector.horizontal > 0.0001 && !['up', 'down'].includes(f.hold))
-        f.yaw = wrap(f.yaw + clamp(wrap(Math.atan2(vector.vn, vector.vt) - f.yaw), -1.8 * dt, 1.8 * dt))
-      const target =
-        f.hold === 'up' ? 0 : f.hold === 'down' ? Math.PI : velocity + (f.hold === 'retrograde' ? Math.PI : 0)
-      const error = wrap(target - f.pitch)
-      f.rate = 0
-      f.pitch += clamp(error * Math.min(1, dt * 4), -1.8 * dt, 1.8 * dt)
-    }
-    if (f.hold || f.align || f.guidance) f.yawRate = 0
+    if (steer || yaw || f.throttle) f.align = false
+    const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
+    const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
+    f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch - restoring) * dt) / center.pitch
+    f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw) * dt) / center.yaw
+    f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll) * dt) / center.roll
     rotateBody(f, dt)
     if (f.chute) f.pitch *= Math.exp(-3 * dt)
     f.phase = f.orbit
@@ -324,6 +309,7 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)
   loads(f, rho, flow.v, dt)
+  recharge(f, dt)
   if (f.end) return
   const ground = terrainAt(b, n, f.t)
   if (
