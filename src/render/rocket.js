@@ -9,10 +9,12 @@ const black = '#172238',
   steel = '#576780',
   white = '#f3f4ef',
   grey = '#bac4d1',
-  silver = '#8694a7'
+  silver = '#8694a7',
+  glass = '#23496a',
+  alloy = '#bbc0c2'
 const tau = Math.PI * 2
 
-function decal(paint, booster) {
+function decal(paint, booster, length) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
   const g = canvas.getContext('2d')
@@ -39,6 +41,23 @@ function decal(paint, booster) {
       g.fillRect(x, 819 + j * 4, 18, 2)
     }
   }
+  // Recessed inspection covers and service markings share the existing skin.
+  for (const x of [174, 338, 686, 850]) {
+    g.lineWidth = 3
+    g.strokeStyle = '#747c84'
+    g.fillStyle = '#dce0e1'
+    g.beginPath()
+    g.roundRect(x - 24, 620, 48, 93, 8)
+    g.fill()
+    g.stroke()
+    g.fillStyle = steel
+    for (const dx of [-17, 14]) for (const y of [629, 703]) g.fillRect(x + dx, y, 3, 3)
+    g.fillRect(x - 10, 645, 20, 4)
+    g.fillStyle = '#bd512d'
+    g.fillRect(x - 10, 651, 20, 6)
+    g.fillStyle = '#435262'
+    g.fillRect(x - 8, 677, 16, 4)
+  }
   for (let x of [0, 512, 1024]) {
     g.save()
     g.translate(x, 0)
@@ -50,8 +69,14 @@ function decal(paint, booster) {
       g.fillStyle = steel
       g.fillRect(-12, 726, 24, 70)
     } else {
+      // Map the round insignia at a constant physical size on every tank.
+      const compact = length < 4.4
+      const aspect = (tau * 1.04) / length
+      g.translate(0, compact ? 425 : 166)
+      g.scale(1, aspect)
+      g.translate(0, -133)
       g.fillStyle = white
-      g.fillRect(-50, 38, 100, 650)
+      g.fillRect(-55, 68, 110, compact ? 132 : 627)
       g.fillStyle = paint
       g.beginPath()
       g.arc(0, 133, 54, 0, tau)
@@ -63,11 +88,12 @@ function decal(paint, booster) {
       g.lineTo(0, 142)
       g.lineTo(-40, 158)
       g.fill()
-      g.fillStyle = black
-      g.font = 'bold 75px sans-serif'
-      g.textAlign = 'center'
-      for (let i = 0; i < 6; i++) g.fillText('APOGEE'[i], 0, 291 + i * 76)
-      g.fillRect(-32, 770, 64, 5)
+      if (!compact) {
+        g.fillStyle = black
+        g.font = 'bold 75px sans-serif'
+        g.textAlign = 'center'
+        for (let i = 0; i < 6; i++) g.fillText('APOGEE'[i], 0, 274 + i * 72)
+      }
     }
     g.restore()
   }
@@ -85,7 +111,8 @@ export function rocket(config, count) {
   const up = new T.Vector3(0, 1, 0)
   const nozzles = [],
     jets = []
-  let tankSkin, boosterSkin
+  const tankSkins = new Map()
+  let boosterSkin
   let slot = 'engine'
   const materials = new Map()
   function part(geometry, color, x, y, z = 0) {
@@ -95,8 +122,9 @@ export function rocket(config, count) {
         new T.MeshPhongMaterial({
           color: color.isTexture ? 0xffffff : color,
           map: color.isTexture ? color : null,
-          shininess: color === black ? 44 : 18,
-          specular: color === black ? 0x394559 : 0x232323,
+          shininess: color === glass ? 85 : color === black ? 44 : 22,
+          specular:
+            color === glass ? 0xbdd9ff : color === alloy ? 0x686461 : color === black ? 0x394559 : 0x232323,
         }),
       )
     const obj = new T.Mesh(geometry, color.isMaterial ? color : materials.get(color))
@@ -172,6 +200,17 @@ export function rocket(config, count) {
       if (radial) position.applyAxisAngle(up, angle - Math.PI / 2)
       nozzles.push({ position, radius: r * scale, radial })
     }
+  }
+  function profile(y, color, points, x = 0) {
+    part(
+      new T.LatheGeometry(
+        points.map(([r, h]) => new T.Vector2(r, h)),
+        64,
+      ),
+      color,
+      x,
+      y,
+    )
   }
   function fin(x, y, r, dir, fins) {
     const previous = slot
@@ -302,13 +341,27 @@ export function rocket(config, count) {
       }
       enginePlate(x, base + 0.69, r * 0.73)
       tube(x, base + 0.69, r * 0.73, 0.31, steel, r)
+      tube(x, base + 0.96, r * 1.02, 0.05, alloy)
       tube(x, base + 1, r, 0.56, black)
       strip(x, base + 1, r, 0.5, steel, 20)
       tube(x, base + 1.56, r, bh, (boosterSkin ??= decal(paint, true)))
       tube(x, base + 1.69, r + 0.01, 0.22, paint)
       tube(x, base + bh + 1.56, r, 0.2, black)
-      tube(x, base + bh + 1.76, r, 0.6, white, r * 0.82)
-      tube(x, base + bh + 2.36, r * 0.82, 0.9, paint, 0.045)
+      tube(x, base + bh + 1.76, r, 0.38, white, r * 0.96)
+      tube(x, base + bh + 2.14, r * 0.96, 0.22, white, r * 0.86)
+      profile(
+        base + bh + 2.36,
+        paint,
+        [
+          [r * 0.86, 0],
+          [r * 0.72, 0.23],
+          [r * 0.51, 0.51],
+          [r * 0.23, 0.8],
+          [0.047, 0.9],
+          [0, 0.9],
+        ],
+        x,
+      )
       for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
     }
     for (const mesh of body.children.slice(start)) {
@@ -332,15 +385,38 @@ export function rocket(config, count) {
       engineCluster(0, y, p.r, p.bells, height)
       enginePlate(0, y + height + 0.045, 1)
       tube(0, y + height + 0.045, 0.97, 1.155 - height, steel, 1.03)
+      tube(0, y + 1.115, 1.036, 0.052, alloy)
+      tube(0, y + 1.167, 1.04, 0.033, black)
     } else if (slot === 'tank') {
       if (!config.sideOnly) {
         tube(0, y, 1.052, 0.32, black)
         tube(0, y + 0.32, 1.06, 0.15, paint)
         tube(0, y + 0.47, 1.04, 0.76, black)
         strip(0, y + 0.47, 1.043, 0.75, steel, 60)
-        tube(0, y + 1.23, 1.04, p.length, (tankSkin ??= decal(paint, false)))
-        for (const dir of [-1, 1])
-          box(0.92 * dir, y + 1.23 + p.length / 2, 0.49, 0.085, p.length, 0.094, grey)
+        if (!tankSkins.has(p.length)) tankSkins.set(p.length, decal(paint, false, p.length))
+        tube(0, y + 1.23, 1.04, p.length, tankSkins.get(p.length))
+        for (const dir of [-1, 1]) {
+          const start = y + 1.23
+          const conduit = part(
+            new T.CylinderGeometry(0.042, 0.042, p.length - 0.18, 10),
+            alloy,
+            0.91 * dir,
+            start + p.length / 2,
+            0.56,
+          )
+          for (let i = 0; i < 4; i++) {
+            const h = start + 0.11 + (i * (p.length - 0.22)) / 3
+            box(
+              conduit.position.x,
+              h,
+              0.56,
+              0.125,
+              i === 0 || i === 3 ? 0.21 : 0.055,
+              0.14,
+              i === 0 || i === 3 ? steel : grey,
+            ).rotation.y = dir * 1.02
+          }
+        }
         y += 1.23 + p.length
         tube(0, y, 1.055, 0.11, grey)
         tube(0, y + 0.11, 1.04, 0.22, paint)
@@ -377,27 +453,69 @@ export function rocket(config, count) {
       if ([1, 3, 6].includes(config.pod)) {
         tube(0, y, 1.05, 1.45 * pod.length, white)
         tube(0, y + pod.length, 1.06, 0.32, paint)
-        part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45)
+        part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45 * pod.length)
         y += 1.45 * pod.length + 1.05
       } else {
         const h = pod.length
-        tube(0, y, 1.06, 0.28, black)
-        tube(0, y + 0.28, 1.04, 1.13 * h, white, 0.89)
-        tube(0, y + 0.28 + 1.13 * h, 0.89, 0.54 * h, black, 0.75)
-        for (let i = -1; i <= 1; i++) {
-          const a = i * 0.58
-          part(
-            new T.CylinderGeometry(0.785, 0.88, 0.36 * h, 14, 1, true, a - 0.21, 0.42),
-            i === 1 ? '#7197b8' : '#294568',
-            0,
-            y + 0.28 + 1.4 * h,
-          )
+        tube(0, y, 1.06, 0.22, black)
+        tube(0, y + 0.22, 1.055, 0.06, alloy)
+        const sill = y + 0.28 + 1.13 * h
+        profile(y + 0.28, white, [
+          [1.05, 0],
+          [1.05, 0.1 * h],
+          [1.01, 0.52 * h],
+          [0.89, 1.13 * h],
+        ])
+        tube(0, sill, 0.89, 0.54 * h, black, 0.75)
+        for (let i = -2; i <= 2; i++) {
+          const a = i * 0.57
+          const pane = (angle, span, bottom, top, offset, color) => {
+            const r = (t) => 0.89 - 0.14 * t + offset
+            part(
+              new T.CylinderGeometry(
+                r(top),
+                r(bottom),
+                0.54 * h * (top - bottom),
+                10,
+                1,
+                true,
+                a + angle - span / 2,
+                span,
+              ),
+              color,
+              0,
+              sill + 0.27 * h * (top + bottom),
+            )
+          }
+          pane(0, 0.469, 0.082, 0.91, 0.004, steel)
+          pane(0, 0.414, 0.136, 0.86, 0.009, glass)
+          pane(-0.115, 0.057, 0.146, 0.85, 0.012, '#59768c')
+          pane(0.036, 0.323, 0.79, 0.852, 0.012, '#87a3b6')
         }
+        for (let i = 0; i < 12; i++) {
+          const a = ((i + 0.5) * tau) / 12
+          box(1.045 * Math.sin(a), y + 0.408, 1.045 * Math.cos(a), 0.062, 0.094, 0.029, steel).rotation.y = a
+        }
+        const hatch = box(0, y + 0.28 + 0.52 * h, -1.013, 0.55, 0.78 * h, 0.068, alloy)
+        hatch.rotation.x = 0.124 / h
+        box(0, hatch.position.y, -1.056, 0.478, 0.712 * h, 0.042, white).rotation.x = 0.124 / h
+        box(0.13, hatch.position.y - 0.12, -1.11, 0.132, 0.036, 0.045, paint)
         y += 0.28 + 1.67 * h
-        tube(0, y, 0.757, 0.87, white, 0.43)
+        profile(y, white, [
+          [0.75, 0],
+          [0.718, 0.139],
+          [0.602, 0.48],
+          [0.43, 0.87],
+        ])
         tube(0, y + 0.87, 0.43, 0.24, paint, 0.3)
         tube(0, y + 1.11, 0.31, 0.17, black, 0.25)
-        tube(0, y + 1.28, 0.25, 0.44, white, 0.04)
+        profile(y + 1.28, white, [
+          [0.25, 0],
+          [0.17, 0.24],
+          [0.078, 0.415],
+          [0.04, 0.44],
+          [0, 0.44],
+        ])
         y += 1.72
       }
     }
