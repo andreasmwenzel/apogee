@@ -255,7 +255,6 @@ function action(a) {
     send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) })
   ) {
     s.details = false
-    s.zoom = 1
   }
   if (a === 'afterCrash') {
     action('restart')

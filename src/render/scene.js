@@ -3,6 +3,7 @@ import { paints, parts } from '../vehicle/parts.js'
 import { bellCenters } from './engine.js'
 import { canExchange } from '../fleet/rendezvous.js'
 import { egress } from './crew-lift.js'
+import { terrainAt } from '../world/surface.js'
 import { drawField } from './field-art.js'
 import { clamp, measure, tau } from '../flight/sim.js'
 import { baySpace, looseFigures } from './loose-parts.js'
@@ -355,7 +356,8 @@ export function draw(s, time, pose) {
     alt = Math.max(0, m?.alt || 0)
   const zoom = s.camera.zoom,
     scale = zoom * (compact ? 0.81 : 1)
-  const flightSize = f && !f.fieldTrip ? ease(f.t / 1.6) : 0
+  const clearance = f ? Math.max(0, m.alt - terrainAt(b, m, f.t)) : 0
+  const flightSize = ease(clearance / 28)
   const baseH =
     Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
   const shipH = baseH * Math.min(1, ship.height / 17.3)
@@ -366,7 +368,7 @@ export function draw(s, time, pose) {
         clamp((zoom - 1) * 0.33, -0.055, 0.26) * h -
         flightSize * h * (compact ? 0.14 : 0.18)
   if (view) {
-    const flying = 0.35 * ease(alt / 70) + 0.65 * ease(alt / 1050)
+    const flying = 0.35 * ease(clearance / 70) + 0.65 * ease(clearance / 1050)
     const cam = s.camera
     cam.ease = !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7)
     lastView = time
@@ -379,7 +381,10 @@ export function draw(s, time, pose) {
           : ship.count <= 1 && ship.height < 8
             ? 0.245
             : null
-    const height = framing ? Math.min(h * framing, w * 0.6) * scale : shipH * (1 - 0.285 * flying)
+    const tracked = shipH * (1 - 0.285 * flying)
+    const height = framing
+      ? tracked + (Math.min(h * framing, w * 0.6) * scale - tracked) * (f.landed || f.chute ? 1 : flightSize)
+      : tracked
     const center =
       (h * (compact ? 0.47 : 0.46) - flightSize * h * 0.036) * (1 - flying) +
       h * (compact ? 0.443 : 0.465) * flying
@@ -481,7 +486,7 @@ export function draw(s, time, pose) {
       h * (compact ? 0.32 : 0.19),
       h * (compact ? 0.065 : 0.092),
     )
-  const flying = 0.35 * ease(alt / 70) + 0.65 * ease(alt / 1050),
+  const flying = 0.35 * ease(clearance / 70) + 0.65 * ease(clearance / 1050),
     height = shipH * (1 - 0.285 * flying)
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
   const center = lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
