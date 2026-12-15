@@ -1,5 +1,6 @@
-import { compile, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.js'
+import { legacyJoints, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.js'
 import { parts, catalogue, defaults } from './catalog.js'
+import { maxStageGroups } from './staging.js'
 export { parts, catalogue, defaults, starter, available, paints, paintNames, groups } from './catalog.js'
 
 const legacySlots = ['pod', 'upper', 'tank', 'engine']
@@ -11,8 +12,22 @@ export const complete = (c) =>
   !!c && spine(c).every((n) => Number.isInteger(n.index) && parts[n.slot]?.[n.index]) && !problem(c)
 export function design(input = {}) {
   const c = { ...defaults }
+  if (
+    Array.isArray(input.stageOrder) &&
+    input.stageOrder.length <= maxStageGroups &&
+    input.stageOrder.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length <= 70 &&
+        row.every((id) => typeof id === 'string' && /^[dic]\d{1,2}$/.test(id)),
+    )
+  )
+    c.stageOrder = input.stageOrder.map((row) => [...row])
   if ([50, 75].includes(input.fill)) c.fill = input.fill
-  if (input.airStart === true) c.airStart = true
+  if (input.airStart === true) {
+    c.airStart = true
+    if (input.earlyCore === true) c.earlyCore = true
+  }
   if ([1.5, 2].includes(input.target)) c.target = input.target
   for (const [slot, options] of Object.entries(catalogue)) {
     if (Number.isInteger(input[slot]) && options[input[slot]]) c[slot] = input[slot]
@@ -32,7 +47,9 @@ export function design(input = {}) {
     )
     .slice(0, 12)
     .map(({ index, angle, at }) => ({ index, angle, at }))
-  return input.nodes ? compose(c, restoreNodes(input.nodes)) : c
+  if (!input.nodes) return c
+  const nodes = restoreNodes(input.nodes)
+  return compose(c, input.joints ? nodes : legacyJoints(nodes))
 }
 export function install(config, part, point) {
   if (part.slot === 'utility') {
@@ -41,4 +58,4 @@ export function install(config, part, point) {
   }
   return place(config, part, quickPoint(config, part))
 }
-export const build = compile
+export { build } from './staging.js'

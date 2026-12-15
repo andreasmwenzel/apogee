@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { parachute } from '../vehicle/assembly.js'
 import { complete as assembled } from '../vehicle/parts.js'
 import {
   ArrowRight,
@@ -256,6 +257,9 @@ export function Deck({ state, log, s, dispatch }) {
             </div>
             <h1>{title}</h1>
             <p>{task}</p>
+            {leg === 2 && assembled(s.config) && !parachute(s.config) && (
+              <div class="bonus">Fit a parachute in Assembly to bring samples home.</div>
+            )}
             {job.mode > 0 && (
               <div class="bonus">
                 {cargo[job.mode]} · {job.target}

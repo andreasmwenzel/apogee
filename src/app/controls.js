@@ -3,7 +3,7 @@ import { canPark, lift, looseNode, stackSource } from '../vehicle/loose.js'
 import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.js'
 import { parts } from '../vehicle/parts.js'
 import { nearbyActions } from '../flight/eva.js'
-import { chart, canvas, view, w, h, pickEva } from '../render/scene.js'
+import { chart, canvas, view, draw, w, h, pickEva } from '../render/scene.js'
 import { available } from '../vehicle/parts.js'
 import { clamp } from '../flight/sim.js'
 
@@ -228,6 +228,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
+      if (s.showStages && $('#stageRail')) return action('stageList')
       if (s.lightPanel) return action('lighting')
       if (s.conditions) return action('conditions')
 
@@ -331,7 +332,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       d.targets = sockets(s, part, view, source)
       d.node = looseNode(part, source, s.symmetry)
       d.section = { node: d.node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
-      if (d.node.sides) {
+      if (d.node.sides && part.slot !== 'separator') {
         const nodes = [d.node, ...(source?.tail ?? [])]
         d.half = (geometry({ nodes }).height * s.bay.unit) / 2
         // Catalog parts are held by their connecting end. Parts already in
@@ -382,7 +383,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
     const root = source?.i === 0 && source.j == null
     const radius = d.touch ? 26 : 17
     const tip = y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0)
-    const surface = ['utility', 'boost', 'fins'].includes(part.slot)
+    const surface = ['utility', 'boost', 'fins', 'chute'].includes(part.slot)
     if (overBay && !free) {
       for (const t of d.targets) {
         const axial = d.half && t.joint
@@ -398,7 +399,7 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
           best = {
             ...p,
             point: { host: hit.node, angle: hit.angle, at: hit.at },
-            label: part.slot === 'utility' ? 'Surface' : 'Radial mount',
+            label: part.slot === 'chute' ? 'Pod mount' : part.slot === 'utility' ? 'Surface' : 'Radial mount',
           }
         }
       }
@@ -497,6 +498,9 @@ export function bindControls({ s, action, send, fit, paint, zoom, notify, editNo
       return
     }
     const p = point(e)
+    // A click can follow Undo before the next frame. Refresh the picking
+    // geometry before starting a drag against a different assembly.
+    if (s.view === 'build' && s.bay?.config !== s.config) draw(s, performance.now() / 1000)
     if (s.view === 'build' && e.button === 0 && (btn?.dataset.source || e.target === canvas)) {
       const loose = e.target === canvas && pickFigure(s.bay?.figures, p)
       if (loose) {

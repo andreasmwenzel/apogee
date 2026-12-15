@@ -1,4 +1,4 @@
-import { geometry, mountHeight, partOf, radial } from '../vehicle/assembly.js'
+import { geometry, mountHeight, partOf, radial, separatorOf } from '../vehicle/assembly.js'
 import { parts } from '../vehicle/catalog.js'
 import { G0, clamp, wrap } from './orbital-math.js'
 import { efficiency } from './propulsion.js'
@@ -19,10 +19,11 @@ export function rcsSupply(stages) {
 const layouts = new WeakMap()
 export function massProperties(f) {
   const count = f.capsule ? 0 : f.stages.length
-  let layout = layouts.get(f.config)
+  const config = f.hull ?? f.config
+  let layout = layouts.get(config)
   if (layout?.count !== count) {
-    layout = { ...geometry(f.config, count), count }
-    layouts.set(f.config, layout)
+    layout = { ...geometry(config, count), count }
+    layouts.set(config, layout)
   }
   let mass = 0,
     x = 0,
@@ -47,8 +48,13 @@ export function massProperties(f) {
     const fuel = p.fuel && stage?.full ? (p.fuel * stage.fuel) / stage.full : 0
     const bottom = base - layout.height
     add(p.dry + fuel, 0, bottom + size / 2, 0, size, 1.04)
+    if (n !== layout.rows.at(-1).n && separatorOf(n)) add(separatorOf(n).dry, 0, bottom, 0, 0.15, 1)
     for (const side of n.sides) {
       const a = partOf(side)
+      if (side.slot === 'chute') {
+        add(a.dry * side.copies, 0, bottom + size * 0.8, 0, 0.4, a.radial ? 1.35 : 0.6)
+        continue
+      }
       const branch = radial(side)
       if (branch && count < layout.sideRank) continue
       const k = side.copies

@@ -1,4 +1,7 @@
-import { parallel } from '../vehicle/assembly.js'
+import { impact } from './impact.js'
+import { canopyArea } from './parachute.js'
+import { stageHardware } from '../vehicle/staging.js'
+import { parallel, capsuleMass } from '../vehicle/assembly.js'
 import { drift } from './kepler.js'
 import { wind, relative, surfaceMotion } from './rotation.js'
 import { terrainAt } from '../world/surface.js'
@@ -23,7 +26,9 @@ export function start(bodies, id, config, auto = true, onFoot = false) {
     bodies,
     config,
     stages: onFoot ? [] : build(config),
-    podMass: onFoot ? 0 : parts.pod[config.pod].dry,
+    podMass: onFoot ? 0 : capsuleMass(config),
+    ...stageHardware(config),
+    chuteDeployed: false,
     origin: id,
     temperature: 285,
     peakHeat: 285,
@@ -191,6 +196,8 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   if (f.end) return
   const b = f.b,
     m = measure(f)
+  // Respect a delayed booster start while the core is still powering ascent.
+  if (f.auto && (f.stages[0].airStart !== false || !f.stages[1]?.fuel)) delete f.stages[0].waiting
   while (f.auto && f.stages[0].fuel <= 0 && f.stages.length > 1) stage(f)
   const firing = engines(f.stages)
   const mass = f.stages.reduce((n, s) => n + stageMass(s), 0)
@@ -205,6 +212,7 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   delete f.jets
   const flow = relative(f)
   const q = 0.5 * rho * flow.v * flow.v
+  const canopy = canopyArea(f, q, dt)
   const hv = surfaceMotion(f, m)
   const alpha = wrap(f.pitch - Math.atan2(hv.vt * Math.cos(f.yaw) + hv.vn * Math.sin(f.yaw), m.vr))
   const lateral = parallel(f.stages[0])
@@ -217,23 +225,26 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
     const arm = Math.max(0, center.length + center.y)
     const gimbal = force * f.throttle * arm * 0.045
     const restoring = Math.sin(alpha) * q * fins * arm * 0.65
+    // A blunt pod settles base first, with the canopy pulling at the nose.
+    const pull = Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
     const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
     if (f.jets) jets = inertialForce(f, m, rcs)
     if (steer || yaw || f.throttle) f.align = false
     const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
     const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
-    f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch - restoring) * dt) / center.pitch
+    f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch
     f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw) * dt) / center.yaw
     f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll) * dt) / center.roll
     rotateBody(f, dt)
-    if (f.chute) f.pitch *= Math.exp(-3 * dt)
-    f.phase = f.orbit
-      ? 'In orbit'
-      : m.vr < 0
-        ? 'Descent'
-        : f.throttle && force
-          ? 'Powered flight'
-          : 'Coasting'
+    f.phase = f.chute
+      ? 'Parachute'
+      : f.orbit
+        ? 'In orbit'
+        : m.vr < 0
+          ? 'Descent'
+          : f.throttle && force
+            ? 'Powered flight'
+            : 'Coasting'
   }
   let thrust = 0
   for (const s of firing) {
@@ -251,9 +262,8 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   const dot = clamp(tx * dx + ty * dy + tz * dz, -1, 1)
   const cd =
     0.23 + 0.27 * Math.exp(-(((mach - 1.05) / 0.31) ** 2)) + 0.11 * clamp(mach - 1) + 1.15 * (1 - dot * dot)
-  if (f.chute) f.chute = clamp(f.chute + dt * (flow.v > 45 ? 0.015 : 0.17))
-  const canopy = f.chute ? f.chute ** 2 * f.podMass * 0.4 : 0
-  const drag = q * (f.capsule ? 6.2 + canopy : (area + fins * 0.65) * cd)
+  const bodyDrag = f.capsule ? 6.2 + 2 * (1 - dot * dot) : (area + fins * 0.65) * cd
+  const drag = q * (bodyDrag + canopy)
   // Project the vehicle axis onto the plane perpendicular to the airflow.
   const lift = f.capsule ? 0 : q * (1.8 + fins * 5) * 2 * dot,
     bank = Math.cos(f.bank),
@@ -308,18 +318,15 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)
-  loads(f, rho, flow.v, dt)
+  loads(f, rho, flow.v, dt, dot)
   recharge(f, dt)
   if (f.end) return
   const ground = terrainAt(b, n, f.t)
-  if (
-    n.alt <= ground &&
-    n.vr < 0 &&
-    relative(f).v < 8 &&
-    ((f.gear && Math.cos(f.pitch) > 0.94) || f.chute) &&
-    ![0, 4].includes(b.id)
-  ) {
-    f.touchdown = { speed: relative(f).v, vertical: n.vr, body: b.id, t: f.t }
+  if (n.alt <= ground && n.vr < 0 && ![0, 4].includes(b.id)) {
+    if (!impact(f, relative(f).v, n.vr)) {
+      f.throttle = f.thrust = 0
+      return
+    }
     Object.assign(f, {
       x: n.ux * (b.R + ground),
       y: n.uy * (b.R + ground),
@@ -343,18 +350,14 @@ export function step(f, dt, steer = 0, yaw = 0, roll = 0, controls) {
     f.vy = surfaceV.y
     f.vz = surfaceV.z
     if (!f.visited.includes(b.id)) f.visited.push(b.id)
-    f.event = 'Touchdown on ' + b.name
+    f.event =
+      'Touchdown on ' +
+      b.name +
+      (f.touchdown.damage.length ? ' · Lost ' + f.touchdown.damage.map((d) => d.name).join(', ') : '')
     return
   }
   if (n.alt < ground - 0.01) {
-    f.end =
-      b.id === 0 || b.id === 4
-        ? 'Lost in atmosphere'
-        : f.gear
-          ? 'Landing gear failure'
-          : relative(f).v < 8
-            ? 'Soft landing'
-            : 'Impact'
+    f.end = [0, 4].includes(b.id) ? 'Lost in atmosphere' : 'Impact'
     f.throttle = 0
     return
   }

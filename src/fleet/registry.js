@@ -115,7 +115,7 @@ function eventText(e, flight) {
     case 'launch':
       return 'Liftoff'
     case 'staged':
-      return 'Stage separation'
+      return e.message || 'Stage separation'
     case 'encounter':
       return 'Entered ' + flight.b.name + ' sphere of influence'
     case 'orbit':

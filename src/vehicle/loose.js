@@ -1,18 +1,18 @@
 import { parts } from './catalog.js'
-import { compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.js'
+import { separatorOf, compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.js'
 
 // A stack is rooted at the nose. Lifting a joint takes all its descendants,
 // including mounted groups and the engines on those groups.
 export function looseNode(part, source, symmetry) {
   if (source && !source.engine) return source.part
   const { slot, index } = part
-  if (['fins', 'boost', 'utility'].includes(slot))
+  if (['fins', 'boost', 'utility', 'chute'].includes(slot))
     return restoreSide({ slot, index, at: 0.5, angle: 0, copies: symmetry })
   return { slot, index, sides: [] }
 }
 
 export function canPark(part) {
-  return !(['boost', 'fins'].includes(part.slot) && !part.index)
+  return part.slot !== 'separator' && !(['boost', 'fins'].includes(part.slot) && !part.index)
 }
 
 export function restoreLoose(items, level) {
@@ -28,7 +28,10 @@ export function restoreLoose(items, level) {
     const hardware = [clean, ...tail].flatMap((n) => [n, ...(n.sides ?? [])])
     if (
       hardware.some(
-        (n) => partOf(n).tier > level || (n.engine != null && parts.engine[n.engine].tier > level),
+        (n) =>
+          partOf(n).tier > level ||
+          separatorOf(n)?.tier > level ||
+          (n.engine != null && parts.engine[n.engine].tier > level),
       )
     )
       continue

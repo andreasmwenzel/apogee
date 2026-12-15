@@ -7,6 +7,8 @@ export const groups = {
   fins: 'Aero',
   upper: 'Orbital',
   utility: 'Surface',
+  chute: 'Recovery',
+  separator: 'Separation',
 }
 export const defaults = { pod: 0, tank: 1, engine: 1, boost: 1, fins: 1, upper: 0, paint: 0, mounts: [] }
 export const paintNames = [
@@ -134,6 +136,45 @@ const entries = {
     length: 1.1 + m / 13.5,
     info: m + ' t · ' + k + ' kN',
   })),
+  separator: [
+    { name: 'Inline separator', dry: 40, info: '40 kg · Stack joint' },
+    { name: 'Radial separator', dry: 25, radial: true, info: '25 kg per side' },
+    { name: 'Light separator', dry: 15, info: '15 kg · Stack joint' },
+  ],
+  chute: [
+    {
+      name: 'Parachute',
+      dry: 65,
+      area: 1200,
+      maxQ: 16000,
+      maxHeat: 18000,
+      openingLoad: 82000,
+      inflation: 0.18,
+      info: '65 kg · Main canopy',
+    },
+    {
+      name: 'Drogue',
+      dry: 30,
+      area: 90,
+      maxQ: 50000,
+      maxHeat: 40000,
+      openingLoad: 62000,
+      inflation: 0.34,
+      drogue: true,
+      info: '30 kg · High-speed braking',
+    },
+    {
+      name: 'Radial parachute',
+      dry: 40,
+      area: 500,
+      maxQ: 20000,
+      maxHeat: 18000,
+      openingLoad: 41000,
+      inflation: 0.22,
+      radial: true,
+      info: '40 kg each · Pair or quartet',
+    },
+  ],
   utility: [
     ['Survey camera', 85, 0.05, 'lens'],
     ['Relay dish', 145, 0.25, 'dish'],
@@ -201,9 +242,23 @@ const levels = {
   boost: [1, 4, 5, 3, 5, 6, 7],
   fins: [1, 1, 4, 2, 5, 6, 7],
   upper: [4, 4, 4, 5, 6, 7, 6, 1, 3],
+  chute: [2, 3, 4],
+  separator: [2, 3, 4],
   utility: [2, 3, 4, 1, 5, 4, 2, 5, 3, 7, 6, 6, 3, 5, 3, 5],
 }
 export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
+// Ground-relative contact speed in m/s, before any suspension travel.
+const impactSpeed = {
+  pod: 14,
+  tank: 6,
+  engine: 7,
+  upper: 7,
+  separator: 9,
+  boost: 7,
+  fins: 6,
+  utility: 5,
+  chute: 6,
+}
 export const parts = Object.fromEntries(
   Object.entries(entries).map(([slot, list]) => [
     slot,
@@ -213,13 +268,14 @@ export const parts = Object.fromEntries(
       index,
       id: slot + '-' + p.name.toLowerCase().replaceAll(' ', '-'),
       tier: levels[slot][index],
+      impact: slot === 'pod' && [1, 3, 6].includes(index) ? 12 : impactSpeed[slot],
     })),
   ]),
 )
 export const catalogue = {
   ...Object.fromEntries(
     Object.entries(parts)
-      .filter(([k]) => k !== 'utility')
+      .filter(([k]) => k !== 'utility' && k !== 'chute' && k !== 'separator')
       .map(([k, v]) => [k, v.map((p) => p.name)]),
   ),
   paint: paintNames,

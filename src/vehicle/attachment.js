@@ -1,5 +1,5 @@
 import { lift, looseNode } from './loose.js'
-import { compose, geometry, place, partOf, radial, surfaceHost, mountHeight } from './assembly.js'
+import { mounts, compose, geometry, place, partOf, radial, surfaceHost, mountHeight } from './assembly.js'
 
 // The remaining sockets keep their original world positions while the
 // selected branch is lifted. Never offer a joint on the branch itself.
@@ -18,6 +18,32 @@ export function sockets(s, part, view, source) {
   const add = (position, point, label) =>
     targets.push({ ...position, point, label, joint: rows.length > 0 && point.insert != null })
   const { slot } = part
+  if (slot === 'separator') {
+    for (const { host, branch, target } of mounts(
+      rows.map((r) => r.n),
+      part.radial,
+      true,
+    )) {
+      const row = rows[host]
+      const point = { host, branch }
+      if (!part.radial) add(project(0, row.base), point, 'Inline joint')
+      else
+        for (let k = 0; k < target.copies; k++) {
+          const a = target.angle + (2 * Math.PI * k) / target.copies
+          add(
+            project(1.2 * Math.sin(a), row.base + 1.23 + row.p.length * target.at, 1.2 * Math.cos(a)),
+            point,
+            'Radial joint',
+          )
+        }
+    }
+    return targets
+  }
+  if (slot === 'chute' && rows[0]?.n.slot === 'pod') {
+    if (part.radial) {
+      for (const x of [-1, 1]) add(project(x, rows[0].base + 1), { host: 0 }, 'Radial mount')
+    } else add(project(0, rows[0].top - (part.drogue ? 0.9 : 0.4)), { host: 0 }, 'Pod mount')
+  }
   const axial = ['pod', 'upper', 'tank', 'engine'].includes(slot)
   if (!rows.length && axial) add({ x, y }, { insert: 0 }, 'Start stack')
   const bottom = rows.at(-1)

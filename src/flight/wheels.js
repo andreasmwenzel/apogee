@@ -47,7 +47,7 @@ function targetRates(f, velocity) {
 // The rate controller also spends torque braking after key release. Limit
 // each axis first, then scale all wheel motors together on the last charge.
 export function attitudeTorque(f, inertia, dt, gimbal, steer, yaw, roll, velocity) {
-  const system = wheelSystem(f.config, f.capsule ? 0 : f.stages.length)
+  const system = wheelSystem(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
   const limit = f.wheels === false ? 0 : system.torque
   const rollLimit = f.wheels === false ? 0 : system.roll
   const target = velocity && targetRates(f, velocity)
@@ -78,7 +78,7 @@ export function attitudeTorque(f, inertia, dt, gimbal, steer, yaw, roll, velocit
 
 export function recharge(f, dt) {
   if ((f.wheelCharge ?? 1) >= 1) return
-  const system = wheelSystem(f.config, f.capsule ? 0 : f.stages.length)
+  const system = wheelSystem(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
   const solar = (system.generation * (f.irradiance ?? 0)) / terraFlux
   const alternator = f.thrust > 0 ? 4 * f.throttle : 0
   f.wheelCharge = clamp(f.wheelCharge + ((solar + alternator) * dt) / system.battery)

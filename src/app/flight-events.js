@@ -86,7 +86,19 @@ export function createFlightEvents({ s, runtime, save, notify, render, vessels, 
       const arrived = e.type === 'burn' && !s.f.node && s.f.meeting
       if (arrived || e.type === 'nodeRemoved') delete s.f.meeting
       vessels.record(e, runtime.session)
-      if (['launch', 'landed', 'docked', 'orbit', 'ended', 'sample', 'burn'].includes(e.type))
+      if (
+        [
+          'launch',
+          'landed',
+          'docked',
+          'orbit',
+          'ended',
+          'sample',
+          'burn',
+          'staged',
+          'stagingChanged',
+        ].includes(e.type)
+      )
         checkpointFlight()
       if (e.type === 'launch' || e.type === 'staged') trackAscent(s.f)
       if (e.message && e.tick !== rewardedTick) {

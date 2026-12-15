@@ -7,6 +7,7 @@ import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.js
 import { jumpOff, stepEva, newWalk, nearbyActions, packCapacity, packFuel } from './eva.js'
 import { rotateLanded } from './rotation.js'
 import { unlocked } from '../progress/program.js'
+import { stageHardware, stageSequence, moveAction } from '../vehicle/staging.js'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.js'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.js'
 import { design, complete, crewed, emptyDesign } from '../vehicle/parts.js'
@@ -91,8 +92,30 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
     Object.assign(state, fields)
     if (flight) {
       const { body, transfer, ...values } = flight
+      const hardware = stageHardware(values.config)
+      const legacy = values.parachute == null && !values.fieldTrip
+      if (legacy && !hardware.chutes.length)
+        hardware.chutes.push({ index: 0, copies: 1, group: 1, offset: 0 })
+      if (legacy || !values.chutes) {
+        values.chutes = hardware.chutes
+        const main = values.chutes.find((p) => p.index === 0)
+        if (main)
+          Object.assign(main, {
+            deployed: values.chuteDeployed ?? !!values.chute,
+            torn: !!values.chuteTorn,
+            open: values.chute || 0,
+            offset: values.chuteOffset ?? main.offset,
+          })
+      }
+      // Older guidance used an automatic entry phase. Resume on the same trajectory.
+      if (['Entry', 'Parachute'].includes(values.guidance)) delete values.guidance
       state.f = {
+        // Flights launched before recovery packs were introduced carried a built-in canopy.
+        ...hardware,
+        parachute: legacy || hardware.parachute,
+        podSeparator: legacy || hardware.podSeparator,
         ...values,
+        chuteDeployed: values.chuteDeployed ?? !!values.chute,
         bodies,
         b: bodies[body],
         transfer: transfer ? { ...transfer, target: bodies[transfer.target] } : null,
@@ -215,7 +238,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
       !nearbyActions(f).some((item) => item.action === type)
     )
       return false
-    if (f.capsule && !f.landed && !['pause', 'warp'].includes(type)) return false
+    if (f.capsule && !f.landed && ['pilot', 'throttle', 'trim'].includes(type)) return false
     switch (type) {
       case 'dock': {
         if (!canDock(f)) return false
@@ -257,17 +280,21 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
         if (!canDeployGear(f)) return false
         f.gear = !f.gear
         break
-      case 'entry':
       case 'land':
       case 'return':
         if (!startGuide(f, type)) return false
         state.pause = false
         resetAxes()
-        state.warp = type === 'land' ? 25 : type === 'entry' ? 10 : 500
+        state.warp = type === 'land' ? 25 : 500
         break
       case 'relaunch':
         if (!f.landed || f.eva || f.capsule || stats(f.stages).thrust <= stats(f.stages).mass * f.b.gravity)
           return false
+        // Canopies collapse on the surface. Fired packs are spent.
+        for (const pack of f.chutes) if (pack.deployed) pack.open = 0
+        f.chutes = f.chutes.filter((p) => !p.deployed)
+        f.chuteDeployed = f.chuteTorn = false
+        f.chute = 0
         Object.assign(f, {
           landed: false,
           gear: false,
@@ -427,14 +454,69 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
           f.align = false
         }
         break
-      case 'stage':
-        if (state.pause || f.stages.length <= 1) return false
+      case 'staging':
+        if (!moveAction(f, value)) return false
+        emit('stagingChanged')
+        break
+      case 'stageLock':
+        f.stageLocked = !f.stageLocked
+        emit('stagingChanged')
+        break
+      case 'stage': {
+        if (state.pause || f.stageLocked) return false
+        const group = stageSequence(f).find((row) => row.length)
+        if (!group) return false
         if (f.transfer || f.guidance) manual()
         if (f.node?.armed) clearNode('Maneuver cancelled · staging')
-        stage(f)
-        emit('staged', { remaining: f.stages.length, message: f.event })
+        const messages = []
+        const stack = f.stages
+        const before = stack.length
+        const coreRunning = stack[0].airStart === false
+        // Firing an upper joint releases everything below it, including
+        // lower stages whose commands were moved later in the sequence.
+        const target = Math.min(before, ...group.filter((a) => a.kind === 'drop').map((a) => a.rank))
+        while (!f.capsule && stack.length > target) {
+          stage(f)
+          messages.push(f.event)
+          f.thrust = 0
+        }
+        const dropped = target < before
+        if (dropped && !f.capsule) {
+          const active = stack[0]
+          if (!active.armed && !(coreRunning && target === before - 1)) active.waiting = true
+          delete active.armed
+        }
+        for (const a of group) {
+          if (a.kind === 'deploy') {
+            f.chutes.find((p) => p.index === a.pack).deployed = true
+            f.chuteDeployed = true
+            messages.push(a.part + ' deployed')
+          }
+          if (a.kind !== 'ignite' || a.rank > target) continue
+          const index = target - a.rank
+          if (index === 0) delete stack[0].waiting
+          else if (index === 1 && stack[0].airStart !== undefined) {
+            stack[0].airStart = false
+            stack[0].early = false
+          } else {
+            // A covered nozzle cannot fire through the attached stage.
+            stack[index].armed = true
+            messages.push(a.part + ' armed until separation')
+            continue
+          }
+          messages.push(a.part + ' activated')
+        }
+        if (dropped && stack[0].waiting) {
+          f.auto = false
+          messages.push('Coasting')
+        }
         f.event = ''
+        emit(dropped ? 'staged' : 'stagingChanged', {
+          remaining: stack.length,
+          message: messages.join(' · '),
+        })
         break
+      }
       case 'route': {
         const target = bodies[value]
         const plan = target && planRoute(f, target)
@@ -565,7 +647,7 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
           } else f.node.at += period(f)
         }
       }
-      if (f.stages.length !== n) emit('staged', { remaining: f.stages.length })
+      if (!f.landed && !f.end && f.stages.length !== n) emit('staged', { remaining: f.stages.length })
       if (f.orbit && !orbit) emit('orbit', { altitude: measure(f).alt })
       if (b !== f.b) emit('encounter', { previous: b.id })
       if (leg !== f.transfer?.leg)
@@ -597,8 +679,6 @@ export function createSession({ scale = 1, rotation = false, offset = 0, epoch =
             Approach: 5,
             'Lunar escape': 500,
             Homebound: 2000,
-            Entry: 10,
-            Parachute: 10,
             Descent: 25,
             Touchdown: 5,
           }[f.guidance] || 1

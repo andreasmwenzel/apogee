@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parts, emptyDesign, design, complete, build } from '../src/vehicle/parts.js'
+import { install, parts, emptyDesign, design, complete, build } from '../src/vehicle/parts.js'
 import { drop, geometry, place, quickPoint, spine, compose } from '../src/vehicle/assembly.js'
 import { assembleAt } from '../src/vehicle/attachment.js'
 import { lift, looseNode, restoreLoose, stackSource } from '../src/vehicle/loose.js'
@@ -12,7 +12,10 @@ const [pod] = parts.pod,
   engine = parts.engine[9]
 const stack = (...list) => list.reduce((c, p, i) => place(c, p, { insert: i }), emptyDesign())
 test('tanks share fuel until the next engine and serial stages fire independently', () => {
-  const c = stack(pod, small, large, engine, small, engine, large, engine)
+  const c = install(
+    install(stack(pod, small, large, engine, small, engine, large, engine), parts.separator[0]),
+    parts.separator[0],
+  )
   assert.ok(complete(c))
   const f = start(system(), 2, c, false)
   assert.deepEqual(
@@ -33,13 +36,16 @@ test('four side engines share a separation event and count toward mass and delta
   const c = stack(pod, large, engine)
   const tanks = place(c, small, { host: 1, at: 0.5, angle: 0 }, 4)
   assert.ok(!complete(tanks))
-  const full = place(tanks, engine, quickPoint(tanks, engine))
+  const full = install(place(tanks, engine, quickPoint(tanks, engine)), parts.separator[1])
   assert.ok(complete(full))
   assert.deepEqual(design(JSON.parse(JSON.stringify(full))), full)
   const f = start(system(), 2, full, false)
   const before = stats(f.stages)
   assert.equal(before.thrust, 5 * engine.force)
-  assert.equal(before.mass - stats(build(c)).mass, 4 * (small.fuel + small.dry + engine.dry))
+  assert.equal(
+    before.mass - stats(build(c)).mass,
+    4 * (small.fuel + small.dry + engine.dry + parts.separator[1].dry),
+  )
   spendDeltaV(f, 50)
   assert.ok(Math.abs(before.dv - stats(f.stages).dv - 50) < 0.01)
   stage(f)

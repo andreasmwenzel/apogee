@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, parts, design } from '../src/vehicle/parts.js'
+import { defaults, parts, design, install } from '../src/vehicle/parts.js'
 import { place, quickPoint } from '../src/vehicle/assembly.js'
 import { G0, stats, start, step, stage, system, measure } from '../src/flight/sim.js'
 import { createSession, performanceAt } from '../src/flight/session.js'
@@ -46,12 +46,28 @@ test('RCS assemblies persist, carry their own wet mass and separate with the cor
   assert.equal(rcsSupply(lower.stages).capacity, 0)
 })
 
+test('canopies and release joints contribute to attitude inertia until separated', () => {
+  const config = install(install(install(mount(), parts.separator[0]), parts.chute[0]), parts.chute[2])
+  const f = orbit(design(config))
+  for (let i = 0; i < 4; i++) {
+    const inertia = massProperties(f)
+    near(inertia.mass, stats(f.stages).mass)
+    assert.ok(inertia.pitch > 0 && inertia.yaw > 0 && inertia.roll > 0)
+    if (!f.capsule) stage(f)
+  }
+  assert.ok(f.capsule)
+  near(massProperties(f).mass, f.podMass)
+})
+
 test('per-engine atmospheric performance agrees with launch estimates and vacuum mass flow', () => {
   for (const engine of [0, 1, 5, 9]) {
     const config = { ...defaults, engine, boost: 0 }
     const f = start(system(), 2, config, false)
     const perf = performanceAt(config, f.b)
     const e = parts.engine[engine]
+    // Measure at sea level while ascending. A low-TWR engine at rest
+    // would immediately touch down and cut thrust.
+    f.vy = 1
     step(f, 1 / 60)
     near(f.thrust, perf.ratio * perf.mass * f.b.gravity)
     near(f.thrust, (e.force * e.seaIsp) / e.isp)

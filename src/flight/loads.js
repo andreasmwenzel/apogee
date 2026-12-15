@@ -18,8 +18,10 @@ function externalHeat(f, rho) {
 
 // Simplified stagnation heating and lumped shield energy balance. Calibrated
 // for this game's compact worlds, not an engineering or safety model.
-export function loads(f, rho, speed, dt) {
-  const nose = f.capsule ? 1.3 : 0.45
+export function loads(f, rho, speed, dt, alignment = -1) {
+  // Only the exposed base carries ablator. A nose-first entry bypasses it.
+  const protectedFace = f.capsule && alignment < -0.5
+  const nose = protectedFace ? 1.3 : 0.45
   const flux = 1.74e-4 * Math.sqrt(rho / nose) * speed ** 3
   f.heatFlux = flux
   const temp = f.temperature
@@ -27,7 +29,7 @@ export function loads(f, rho, speed, dt) {
   const radiation = cooling * 0.82 * 5.67e-8 * temp ** 4
   const capacity = f.capsule ? 15800 : 22000
   let energy = (flux + externalHeat(f, rho) - radiation) * dt
-  if (f.capsule) {
+  if (protectedFace) {
     // Consume a finite ablative layer once the face reaches pyrolysis.
     const excess = Math.max(0, energy + (temp - 1250) * capacity)
     const absorbed = Math.min(excess, f.shield * 12e6)

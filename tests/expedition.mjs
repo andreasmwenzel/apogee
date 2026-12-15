@@ -1,4 +1,4 @@
-import { assemble } from './vehicle.mjs'
+import { assemble, returnFlight } from './vehicle.mjs'
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -50,6 +50,17 @@ try {
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
+  if (!process.argv.includes('--navigation'))
+    await p.evaluate(() =>
+      run(
+        'build',
+        'category-chute',
+        'fit-chute-parachute',
+        'category-separator',
+        'fit-separator-inline-separator',
+        'pad',
+      ),
+    )
   const run = async (...args) => console.log(...args, await p.evaluate((args) => run(...args), args))
   const shot = async (name) => p.screenshot({ path: '/tmp/mission-' + name + '.jpg', quality: 90 })
 
@@ -159,11 +170,12 @@ try {
     await p.keyboard.up('a')
     await run('eva', 'relaunch', 'warp', 32)
     await shot('ascent')
-    await run('return', 55)
+    await run('return', 1)
+    await returnFlight(p)
     await shot('entry')
-    await run(65)
+    await run(3)
     await shot('chute')
-    await run('warp', 84)
+    await run(84)
     await shot('home')
     await run('program')
     await shot('program')

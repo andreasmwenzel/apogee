@@ -23,10 +23,14 @@ export function stats(stages) {
   return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
 }
 export function engines(s) {
-  return s.slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1).filter((e) => e.fuel > 0)
+  return s
+    .slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1)
+    .filter((e) => !e.waiting && e.fuel > 0 && e.force > 0)
 }
 function parallelBudget(stages, mass, requested = Infinity) {
   const stack = stages.map((s) => ({ ...s }))
+  // Budget assumes pending motors will eventually be ignited.
+  delete stack[0].waiting
   let total = 0
   while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
     const active = engines(stack)
@@ -50,6 +54,15 @@ function parallelBudget(stages, mass, requested = Infinity) {
 }
 
 export function stage(f) {
+  if (f.stages.length === 1 && f.podSeparator && !f.capsule) {
+    // The unpowered pod was included in the last stage's dry mass.
+    // Both halves keep the velocity and attitude they had at separation.
+    f.stages.push({ name: 'Command pod', dry: f.podMass, fuel: 0, full: 0, force: 0, isp: 1 })
+    f.capsule = true
+    f.shield = 48
+    f.gear = f.auto = f.align = false
+    f.throttle = 0
+  }
   if (f.stages.length < 2) return
   const spent = f.stages.shift()
   if (spent.rcs) {
@@ -63,6 +76,7 @@ export function stage(f) {
 
 export function spendDeltaV(f, dv) {
   if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
+  delete f.stages[0].waiting
   if (parallel(f.stages[0]) && !f.stages[0].airStart) {
     dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
     if (dv > 1e-6) stage(f)

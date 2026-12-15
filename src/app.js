@@ -96,7 +96,10 @@ const { park, openTracking, boardFlight, fleetAction } = createFleetActions({
   openMap,
   selectTarget,
 })
-const { planAction, fit, editAssembly, rename } = createWorkshop({ ...host, resetCamera })
+const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = createWorkshop({
+  ...host,
+  resetCamera,
+})
 newSession()
 const expedition = campaign(s, {
   onFlight: (state) => {
@@ -175,7 +178,7 @@ function render() {
 }
 function paint() {
   const UI = s.view === 'build' ? Assembly : s.view === 'map' ? Chart : s.f ? Flight : Pad
-  mount(element(UI, { s, editNode }), hud)
+  mount(element(UI, { s, editNode, moveStage }), hud)
   paintDebug()
   if (s.f && s.view === 'pad') {
     const m = measure(s.f)
@@ -199,6 +202,17 @@ function action(a) {
     (a === 'flightPlan' || (modal.open && modal.dataset.kind === 'plan' && a !== 'close'))
   )
     return planAction(a)
+  if (!s.count && a === 'stageList') {
+    s.showStages = !s.showStages
+    return render()
+  }
+  if (
+    !s.count &&
+    (a === 'staging' ||
+      /^(earlier|later)-/.test(a) ||
+      (modal.open && modal.dataset.kind === 'staging' && a !== 'close'))
+  )
+    return stagingAction(a)
   if (a === 'telemetry' || a === 'debug') {
     if (modal.open) modal.close()
     s.debug = !s.debug

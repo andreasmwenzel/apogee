@@ -8,6 +8,14 @@ New pilots start in **Career** with an empty assembly bay and nine catalog entri
 
 Build one central stack with a command module at the nose. Consecutive tanks share fuel with the engine below them. Each new tank and engine section adds a stage, fired from the bottom up. A self-contained upper stage is optional. Mount fins and equipment on individual tanks. The lowest stage can carry one set of boosters or side tanks with their own engines. Press **X** to cycle between Auto (paired side propulsion and fins, single equipment), two-way and four-way symmetry.
 
+Start with a single powered stage. A Scout, T-9, Kite and flight recorder can earn the first research unlock on Terra. At tier 2, **Separation** offers an inline separator for the joint between each pair of powered stages. For a Terra return, fit a **Recovery** parachute to the pod and another inline separator below it. At tier 3, fit radial separators to the boosters or side tanks as a set. Tier 4 adds a lighter inline separator.
+
+Click the **layers icon** in Assembly, on the launchpad or in flight to see all pending stages. The next group is highlighted at the bottom. Drag one action anywhere onto another stage to fire them together. Drop a stage number onto another number to reorder the stack, or onto an action to combine whole stages. Tap **+** beside a gap to insert an empty stage, or drop an action directly on **+** to split it out. Use **−** to remove an empty stage. Space skips empty stages. You can do this with the mouse or by touch while flying. Tap a stage for details and use **Move** beside any action to choose a destination without dragging. The Launch slot stays at the bottom. You can move either ignition out of it. For a core-only liftoff, put the booster ignition in a new stage above Launch. Liftoff still needs a thrust-to-weight ratio above 1. Firing an upper separator first releases everything below it and cancels actions on the discarded hardware. A covered engine staged early arms until its nozzle is clear. The full **Staging** editor pauses flight. Each press of **Space** fires one numbered group, counting down to 00. Use the arrows to move ignition into its own group for a coast, or combine it with separation. With boosters, the core can also ignite at launch or on a separate press before separation. The padlock blocks manual staging. Orbit assist stages engines automatically. In-flight edits affect only the current vessel.
+
+The pod can carry one **Parachute** (tier 2), one **Drogue** (tier 3) and a pair or quartet of **Radial parachutes** (tier 4). Set symmetry to 4 before fitting a quartet. The drogue slows a fast descent. By default it fires after pod separation, with the main and radials together one stage later. Move any of these actions earlier or later in Staging. Without a pod separator the canopies carry the attached stages too.
+
+Check each pack before pressing Space. **Safe** means the current pressure and heat are within limits. **Risky** indicates little margin or no airflow. **Unsafe** means deployment will tear or burn the canopy under current conditions. The main, drogue and radial pressure limits are 16, 50 and 20 kPa respectively. A pack staged in vacuum waits for airflow. Give canopies time to inflate, even when the indicator is green.
+
 **Clear vehicle** empties the stack and can be undone. **Blueprints** opens saved designs. Unfinished drafts persist across reloads. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
 
 **Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
@@ -48,7 +56,7 @@ On the launchpad, open **Fleet → Training** and start with **First light** on 
 - **Ascent** — Press Space for ignition. Steer with A and D or drag the pitch scale. Separate empty stages with Space. During coast, watch the ignition window. Hold Space for insertion and release inside the speed band. **Continue in orbit** carries this flight into the simulator.
 - **Docking** — Translate with WASD or the arrow keys. Space accelerates and X brakes. Lateral jets arrest drift on release. Closing speed persists. On Ember and Frost, compare the remaining range with the braking distance and track the rotating port. **Board Meridian** lets you refuel and undock.
 - **Landing** — Steer with A and D. The arc predicts where you will coast after releasing steering. Hold Space to brake. On Ember, the engine pulls right under thrust. On Frost, a plume at 12 m can push you off target. Start braking before the burn limit and allow time to trim sideways drift.
-- **Surface survey** — Choose **Deploy surface crew**. Walk the white dot into the green ring, take a sample and walk back. Board, relaunch and select **Return to Terra** in orbit. Recover the capsule for 25 science per new sample type.
+- **Surface survey** — Choose **Deploy surface crew**. Walk the white dot into the green ring, take a sample and walk back. Board, relaunch and select **Return to Terra** in orbit. Stage the pod separator and parachute during your return. Recover the landed capsule for 25 science per new sample type.
 
 Open **Cargo** for Express and Research objectives. Extra mass cuts your fuel margin. Each first delivery earns 10 science. Pod mass also affects docking and descent fuel. A better ascent earns more thruster fuel, and a better capture earns more landing fuel. A clear changes the next approach. A failed attempt preserves the conditions for practice.
 
@@ -91,13 +99,13 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
 
-1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. The catalog has 68 entries in seven categories, including two options to omit boosters or fins. All tiers are available in the sandbox.
+1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. Open **Staging**. Add a parachute, fit an inline separator below Scout and Meridian, and fit the radial separators to Twin 18. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
 3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
 4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.
 5. After capture, choose **Flight** and **Land on Selene**. The flight director cancels sideways motion, deploys the legs and brakes using the remaining propellant. Watch radar altitude and surface speed during the final approach.
 6. With a crew pod, choose **Start EVA**. Walk with **WASD** or the arrow keys, take a sample and board. Select **Relaunch** to climb back into orbit.
-7. Choose **Return to Terra**. Guidance waits for the departure angle, escapes Selene and corrects course for atmospheric entry. The capsule separates, faces its heat shield into the airflow and deploys a parachute as it slows. At touchdown choose **Recover flight**.
+7. Choose **Return to Terra**. Guidance waits for the departure angle, escapes Selene and corrects course for atmospheric entry. When guidance hands back control, press **Space** once per group to drop any remaining stages and separate the capsule. Use Retrograde to point the heat shield into the airflow. Stage the parachute on descent. For Scout on Terra, aim for about 2 km altitude and less than 140 m/s. At touchdown choose **Recover flight**.
 8. To start over, use the curved arrow beside the flight clock. On the pad, open the map to select a new launch location. All worlds except the star and the gas giant have launch sites.
 
 The design, settings, site and records are saved locally when browser storage is available. Open **Mission control → Save flight** to create one local checkpoint. Loading it restores the craft, remaining propellant, time, samples and guidance in a paused state. Resume with **P**. Reloading without saving loses changes since the checkpoint. File storage depends on the browser and the path used to open the game.
@@ -106,7 +114,8 @@ The design, settings, site and records are saved locally when browser storage is
 
 - **Docking** works in a low, nearly circular, eastward Terra orbit. Choose **Dock at Meridian** and watch the approach range. Transfer fuel from the station’s finite depot, then undock.
 - **Interplanetary flight** starts in a low orbit around a planet. Open the map and use the world selector. The transfer dialog estimates a departure window, coast duration and fuel budget. The planner assumes nearly coplanar orbits. A satellite along the way can still change the flight.
-- **Manual moon landing** requires deployed gear, a nearly upright craft and less than 8 m/s ground speed. The gear switches to radar altitude. For manual Terra recovery, lower periapsis into the atmosphere, cut thrust and select **Arm recovery** while descending above 600 m.
+- **Manual landing** on Terra or a moon works best with the gear down, low sideways drift and an upright vehicle. Deploying gear switches to radar altitude. The suspension can absorb about 17.7 m/s vertically on a light lander. Heavy landers bottom out sooner. Check the surface log for compression, energy absorbed and parts lost.
+- **Impact damage** starts at the point of contact. Engines tolerate 7 m/s, tanks 6 m/s, separators 9 m/s, probes 12 m/s and crew pods 14 m/s. A broken part absorbs some energy before the next part hits. A surviving upper stage can relaunch with enough fuel and thrust. A surviving pod can be recovered.
 - **Full size** in Settings uses an Earth-sized Terra and longer distances. The example rocket can reach low Terra orbit and recover in this mode. Use Standard for the lunar expedition.
 
 ## Reading Orbit Assist
@@ -153,7 +162,7 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | Map drag, right-drag, arrow keys or one-finger drag | Orbit the map camera |
 | Map wheel or pinch | Zoom around the locked object or the pointer when unlocked |
 | Map Backspace or backquote | Return to your active vehicle or launch world |
-| Space | Launch, separate the current stage or jump during EVA |
+| Space | Launch, activate the next staging group or jump during EVA |
 | A / D | Pitch from local vertical |
 | Q / E | Turn heading left / right |
 | R | Toggle the rocket thrusters or EVA pack |

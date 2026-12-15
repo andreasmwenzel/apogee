@@ -2,8 +2,19 @@
 import { useMemo } from 'preact/hooks'
 import { rehearse } from '../vehicle/rehearsal.js'
 import { Progress } from './research.jsx'
-import { spine, partOf, hardware, problem, quickPoint, place, surfaceHost } from '../vehicle/assembly.js'
-import { Footprints, Mountain, Plus, Copy } from 'lucide'
+import {
+  surfaceHost,
+  separatorOf,
+  parachute,
+  spine,
+  partOf,
+  hardware,
+  problem,
+  quickPoint,
+  place,
+} from '../vehicle/assembly.js'
+import { canopyIcon, StageToggle } from './staging.jsx'
+import { Footprints, Mountain, Plus, Copy, Unlink, SlidersHorizontal } from 'lucide'
 import { flightModes } from '../flight/coach.js'
 import {
   Wrench,
@@ -50,6 +61,8 @@ import { performanceAt } from '../flight/session.js'
 import { StageList } from './flight.jsx'
 
 const symbols = {
+  chute: canopyIcon,
+  separator: Unlink,
   pod: Box,
   tank: Cylinder,
   engine: Flame,
@@ -92,8 +105,9 @@ function Vehicle({ s, stats, build }) {
         <>
           <div class={'status ' + (ratio <= 1 ? 'bad' : '')}>
             <i />
-            {ratio > 1 ? 'Ready for launch' : 'Insufficient thrust'}
+            {ratio > 1 ? 'Ready for launch' : !thrust ? 'Add ignition to Launch' : 'Insufficient thrust'}
           </div>
+          {!build && !parachute(s.config) && <small class="needed">No parachute fitted</small>}
           <section>
             <Row i={Weight} label="Total mass">
               {num(mass / 1000, 1)} <small>t</small>
@@ -119,13 +133,14 @@ function Vehicle({ s, stats, build }) {
     </>
   )
 }
-export function Pad({ s }) {
+export function Pad({ s, moveStage }) {
   const b = s.bodies[s.site],
     stats = complete(s.config) ? performanceAt(s.config, b) : null,
     canExit = stats && crewed(s.config)
   return (
     <>
       <Conditions s={s} />
+      {!s.count && !s.conditions && <StageToggle s={s} moveStage={moveStage} stats={stats} />}
       {!s.count && !s.conditions && s.hangarFlights?.length > 0 && (
         <section class="padFleet panel">
           <B a="tracking" i={Satellite}>
@@ -257,7 +272,22 @@ function Mini({ part }) {
           <stop offset="1" stop-color="#9aaabe" />
         </linearGradient>
       </defs>
-      {part.slot === 'pod' ? (
+      {part.slot === 'chute' ? (
+        <g stroke="#ffe2be" stroke-width="1.2">
+          <path d="M3 23Q5 3 22 3T41 23Z" fill={part.radial ? '#3589e6' : part.drogue ? '#ffc048' : orange} />
+          <path d="M14 23Q15 5 22 3Q29 5 30 23Z" fill="#fff2d9" />
+          <path d="M3 23L20 40L14 23M30 23L24 40L41 23" fill="none" />
+          <rect x="17" y="38" width="10" height="7" rx="2" fill={metallic} />
+        </g>
+      ) : part.slot === 'separator' ? (
+        <g transform={part.radial ? 'rotate(90 22 24)' : ''}>
+          <rect x="3" y="14" width="38" height="20" rx="4" fill={metallic} />
+          <path d="M3 19H41V29H3Z" fill={dark} />
+          {[6, 16, 26].map((x) => (
+            <path d={'M' + x + ' 28l5-8h6l-5 8Z'} fill={i === 2 ? '#7ef0d1' : '#ffc354'} />
+          ))}
+        </g>
+      ) : part.slot === 'pod' ? (
         <g transform={'translate(0 ' + (13 - part.length * 10) + ')'}>
           <path
             d={i === 1 || i === 3 || i === 6 ? 'M8 36V20Q8 4 22 4T36 20V36Z' : 'M7 36L17 7H27L37 36Z'}
@@ -339,13 +369,33 @@ function Stand({ s }) {
     </B>
   )
 }
+function JointRow({ target, i, j }) {
+  if (target.separator == null) return null
+  const name = separatorOf(target)?.name ?? 'Built-in joint'
+  return (
+    <div class="branch">
+      <B a="category-separator" i={Unlink}>
+        {j != null ? target.copies + '× ' : ''}
+        {name}
+      </B>
+      <B a={'unfit-' + i + (j == null ? '' : '-' + j)} i={X} size={14} label={'Remove ' + name} />
+    </div>
+  )
+}
 const all = available()
-export function Assembly({ s }) {
+export function Assembly({ s, moveStage }) {
   const stats = complete(s.config) ? performanceAt(s.config, s.bodies[s.site]) : null
   const nodes = spine(s.config),
     fitted = hardware(s.config)
   const partCount = nodes.reduce(
-    (sum, n) => sum + 1 + n.sides.reduce((count, m) => count + m.copies * (m.engine == null ? 1 : 2), 0),
+    (sum, n) =>
+      sum +
+      1 +
+      Number(n.separator >= 0) +
+      n.sides.reduce(
+        (count, m) => count + m.copies * ((m.engine == null ? 1 : 2) + Number(m.separator >= 0)),
+        0,
+      ),
     0,
   )
   let mountIndex = 0
@@ -411,6 +461,9 @@ export function Assembly({ s }) {
                     p.name +
                     ' · Tier ' +
                     p.tier +
+                    ' · Impact limit ' +
+                    p.impact +
+                    ' m/s' +
                     (p.seaIsp
                       ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
                       : '') +
@@ -451,6 +504,20 @@ export function Assembly({ s }) {
       </div>
       <div class="panel summary">
         <Vehicle s={s} stats={stats} build />
+        {s.config.pod != null && (
+          <B
+            a={parachute(s.config) ? 'staging' : 'addPack'}
+            class="soft wide jointButton"
+            i={canopyIcon}
+            disabled={tier(s) < parts.chute[0].tier}
+          >
+            {parachute(s.config)
+              ? 'Parachute fitted'
+              : tier(s) < parts.chute[0].tier
+                ? 'Parachute · Tier 2'
+                : 'Add parachute'}
+          </B>
+        )}
         {stats && s.career && s.site === 2 && s.lab.level < 3 && <Stand s={s} />}
         {s.career && <Progress s={s} />}
         <h3>Assembly · {partCount}</h3>
@@ -478,6 +545,7 @@ export function Assembly({ s }) {
                       size={14}
                     />
                   </div>
+                  <JointRow target={m} i={i} j={j} />
                   {m.slot === 'tank' && (
                     <div class="branch">
                       <B
@@ -499,12 +567,13 @@ export function Assembly({ s }) {
                   )}
                 </>
               ))}
+              <JointRow target={n} i={i} />
             </>
           ))}
         </div>
         {stats && (
           <>
-            <h3>Stage sequence</h3>
+            <h3>Propellant</h3>
             <StageList stack={stats.stack} />
           </>
         )}
@@ -520,10 +589,16 @@ export function Assembly({ s }) {
           <span>Drop here to start a stack</span>
         </div>
       )}
+      {!s.dragPart && <StageToggle s={s} moveStage={moveStage} stats={stats} />}
       <div class="buildTools group">
         <B a="symmetry" label="Auto pairs propulsion and fins, single equipment · X" i={Copy} size={15}>
-          Symmetry {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
+          <span>Symmetry</span> {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
         </B>
+        {nodes.length > 0 && !s.dragPart && (
+          <B a="staging" i={SlidersHorizontal} size={15}>
+            Staging
+          </B>
+        )}
         {nodes.length > 0 && (
           <small>
             {s.dragPart && s.dragSource
@@ -531,7 +606,7 @@ export function Assembly({ s }) {
                 ? 'Move whole vehicle'
                 : 'Align the dots to attach · Esc to cancel'
               : stats
-                ? stats.stack.length + ' stage' + (stats.stack.length === 1 ? '' : 's')
+                ? stats.stack.length + ' powered stage' + (stats.stack.length === 1 ? '' : 's')
                 : problem(s.config)}
           </small>
         )}

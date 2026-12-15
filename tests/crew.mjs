@@ -1,4 +1,5 @@
-import { design } from '../src/vehicle/parts.js'
+import { returnFlight } from './vehicle.mjs'
+import { design, install, parts } from '../src/vehicle/parts.js'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -41,7 +42,7 @@ try {
   for (const leg of [1, 2]) {
     await page.addInitScript(
       (c) => localStorage.setItem('apogee-v1', JSON.stringify({ config: c, name: 'Academy' })),
-      design(),
+      install(install(design(), parts.chute[0]), parts.separator[0]),
     )
     await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=campaign')
     const text = await page.evaluate((leg) => {
@@ -64,7 +65,7 @@ try {
     }, leg)
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('[data-result="success"]').count(), 1, text)
-    const outcome = await page.evaluate((leg) => {
+    let outcome = await page.evaluate((leg) => {
       document.querySelector('.continueOrbit').click()
       fly(200)
       const act = (a) => {
@@ -91,13 +92,17 @@ try {
         act('warp')
         fly(8500)
         act('return')
-        fly(30000)
-        act('warp')
-        fly(22000)
-        act('recover')
       }
       return document.body.innerText
     }, leg)
+    if (leg === 2) {
+      await returnFlight(page)
+      outcome = await page.evaluate(() => {
+        fly(22000)
+        document.querySelector('#hud [data-do=recover]').click()
+        return document.body.innerText
+      })
+    }
     assert.match(outcome, leg === 1 ? /orbit/i : /Basalt delivered to Terra/i)
     assert.deepEqual(errors, [])
   }
