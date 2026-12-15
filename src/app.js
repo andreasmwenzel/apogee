@@ -15,7 +15,7 @@ import { tier } from './progress/program.js'
 import { complete } from './vehicle/parts.js'
 import { bindControls } from './app/controls.js'
 import { measure } from './flight/sim.js'
-import { resize, chart } from './render/scene.js'
+import { resize, chart, startupImages } from './render/scene.js'
 import { $, modal } from './app/markup.js'
 import { loadProfile } from './app/profile.js'
 import { createRooms } from './app/rooms.js'
@@ -255,7 +255,6 @@ function action(a) {
     send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) })
   ) {
     s.details = false
-    s.zoom = 1
   }
   if (a === 'afterCrash') {
     action('restart')
@@ -310,4 +309,37 @@ document.fonts.ready.then(layout)
 layout()
 render()
 if (params.get('mode') === 'campaign') expedition.open()
-requestAnimationFrame(frame)
+
+async function start() {
+  const splash = $('#startup')
+  // A failed stylesheet can leave the module running behind the reload link.
+  if (splash.dataset.failed) return
+  const step = $('#startup-step')
+  const onPad = !expedition.active && s.view === 'pad'
+  const pending = onPad ? startupImages(s.site).filter((image) => !image.complete) : []
+  if (pending.length) {
+    step.textContent = 'Loading ' + s.bodies[s.site].name + ' scenery'
+    // Scenery can finish in the background if the connection stalls.
+    let timer
+    const deadline = new Promise((resolve) => {
+      timer = setTimeout(resolve, 8000)
+    })
+    const scenery = Promise.allSettled(pending.map((image) => image.decode()))
+    await Promise.race([scenery, deadline])
+    clearTimeout(timer)
+  }
+  step.textContent = expedition.active
+    ? 'Opening training expeditions'
+    : onPad
+      ? 'Preparing the launchpad'
+      : 'Opening the hangar'
+  requestAnimationFrame((now) => {
+    frame(now)
+    splash.dispatchEvent(new Event('ready'))
+    splash.inert = true
+    splash.style.pointerEvents = 'none'
+    if (reduce.matches) splash.remove()
+    else splash.animate({ opacity: [1, 0] }, 200).finished.then(() => splash.remove())
+  })
+}
+start()

@@ -126,9 +126,10 @@ export function horizon(images) {
     float ridges=terrain(p*.015+27.);
     float fine=sampleField(p*.55);
     float shoal=deep+.42*ridges-.095;
-    // Keep open water around the launch island and its access road.
-    shoal-=.52*(1.-smoothstep(80.,340.,r));
-    shoal=max(shoal,(64.-r)*.003+.04*ridges);
+    // Match the northern beach in the air as the terrain mesh fades.
+    float inland=p.y+154.+.24*p.x-12.*sin(p.x*.04);
+    float beach=clamp(inland*.007,-.19,.135)+.15*ridges*smoothstep(0.,65.,abs(inland));
+    shoal=mix(beach,shoal,smoothstep(520.,1100.,r));
     vec2 nearPoint=eye+d.xz*travel;
     float distanceToPod=length(nearPoint);
     if(recovery)shoal=mix(-.19,shoal,smoothstep(26.,90.,distanceToPod));
@@ -270,6 +271,13 @@ export function horizon(images) {
           vec3 high=mix(vec3(.44,.71,.94),vec3(.045,.23,.60),smoothstep(0.,.41,height));
           vec3 distant=panorama(clouds,u,.49-el*1.36);
           coastSky=mix(coastSky,distant,smoothstep(.335,.496,abs(a)));
+          // Preserve warm skies at sunrise. In daylight use the cloud shapes
+          // from the panorama without its baked sunset light.
+          float noon=smoothstep(.08,.68,sunlight.y);
+          float luma=dot(coastSky,vec3(.24,.65,.11));
+          vec3 blue=mix(vec3(.79,.845,.89),vec3(.23,.41,.65),smoothstep(0.,.43,height));
+          vec3 midday=mix(blue,vec3(.98,.98,.965),smoothstep(.56,.96,luma)*.76);
+          coastSky=mix(mix(coastSky,vec3(luma),.22),midday,noon);
           col=mix(coastSky,high,ascent);
           col=mix(col,vec3(.023,.097,.245),smoothstep(.33,.8,el));
         }

@@ -1,7 +1,7 @@
 import { liftPose } from './crew-lift.js'
 import { legs } from './eva-motion.js'
 import { crewMember } from '../crew.js'
-import { terraSites } from '../world/terra.js'
+import { terraSites, shoreline, valleyHeight, seaLevel } from '../world/terra.js'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.js'
 // Shared orthographic projection for launch and EVA on Canvas.
 function drawApron(g, x, y, unit) {
@@ -327,6 +327,23 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose) {
     sky.addColorStop(1, '#abb961')
     g.fillStyle = sky
     g.fillRect(0, 0, w, h)
+    if (f.eva && walk.z < shoreline(walk.x) + 110) {
+      g.beginPath()
+      g.moveTo(0, 0)
+      for (let i = 0; i <= 36; i++) {
+        const dx = (w * i) / 36
+        g.lineTo(dx, cy + shoreline((dx - cx) / unit) * unit * depth)
+      }
+      g.lineTo(w, 0)
+      g.lineWidth = unit * 2
+      g.strokeStyle = '#edcf91'
+      g.stroke()
+      g.lineWidth = unit * 0.24
+      g.strokeStyle = '#c1fcf4'
+      g.stroke()
+      g.fillStyle = '#279ba8'
+      g.fill()
+    }
     const sites = terraSites(pad.launch ? null : f)
     for (const p of sites) line(cx, cy, cx + unit * p.x, cy + unit * depth * p.z, unit * 1.4, '#bca270')
     g.restore()
@@ -335,7 +352,13 @@ export function drawField(g, f, w, h, pad, explorer, zoom = 1, pose) {
         const seed = Math.sin(i * 117 + j * 359)
         const x = i * 7 + 3 * seed,
           z = j * 9 + seed * 4
-        if (seed < 0 || cy + z * depth * unit < horizon || Math.hypot(x, z) < 6) continue
+        if (
+          seed < 0 ||
+          cy + z * depth * unit < horizon ||
+          Math.hypot(x, z) < 6 ||
+          valleyHeight(x, z) < seaLevel + 0.7
+        )
+          continue
         if (
           port &&
           (Math.hypot(x - port.x, z - port.z) < 15 ||

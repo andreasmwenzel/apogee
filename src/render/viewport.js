@@ -274,12 +274,12 @@ export function viewport(canvas, images) {
     if (inValley) {
       visitor = visitorId
       if (!valley) {
-        valley = terraLandscape(terraSites(recovery ? f : null), site)
+        valley = terraLandscape(terraSites(recovery ? f : null), site, discard)
         scene.add(valley.root)
       }
       valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
       const fade = onTerra ? 0 : T.MathUtils.smoothstep(Math.max(radar, rangeToSite * 1.6), 120, 520)
-      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f))
+      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f), pose)
     }
     if (valley) valley.root.visible = inValley
     scene.fog = inValley ? mist : null
@@ -520,6 +520,7 @@ export function viewport(canvas, images) {
     const primaryLight = sunlight(s.bodies, primary, t, null, points)
     const ray = localVector(light, m)
     const day = T.MathUtils.smoothstep(ray.y, -0.16, 0.24)
+    crew?.illuminate(ray, day * light.visibility, primary.id === 2)
     // Exposure adapts between inner and outer planets. Direct illumination
     // still falls to zero in umbra. Hangar lights are confined to assembly.
     const exposure = clamp((s.bodies[2].D / light.distance) ** 0.34, 0.52, 1.35)

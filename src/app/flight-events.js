@@ -106,7 +106,6 @@ export function createFlightEvents({ s, runtime, save, notify, render, vessels, 
       if (s.sound) runtime.sound?.cue(e.type)
       if (e.type === 'launch') {
         runtime.sound?.tone(880, 0.4)
-        s.zoom = s.camera.zoom = 1
         render()
       }
       if (e.type === 'orbit' && !s.orbits.includes(e.body)) {

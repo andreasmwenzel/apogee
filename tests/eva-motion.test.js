@@ -115,8 +115,19 @@ test('crossing the heading seam takes the short turn and a blocked explorer stop
   send('trim', 0)
   send('steer', 1)
   f.walk.bearing = 0
-  f.walk.x = 140
+  // Stop at the basalt shelf. The old 140 m edge is open ground now.
+  f.walk.z = 0
+  f.walk.x = 20.19
   const stopped = advance(100)
   assert.ok(stopped.stride < 1e-8)
   assert.equal(advance(2).phase, stopped.phase)
+})
+
+test('the Terran keeps the moving joints and visor within a 40 mesh budget', () => {
+  const rig = astronaut('terran')
+  let meshes = 0
+  rig.root.traverse((node) => {
+    if (node.isMesh) meshes++
+  })
+  assert.ok(meshes <= 40)
 })

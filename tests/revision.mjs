@@ -48,12 +48,14 @@ try {
   await play(
     'pilot-manual',
     'acceptPlan',
+    'out',
     100,
     'launch',
     ...Array(12).fill(250),
     ...Array(8).fill(250),
     'cut',
   )
+  assert.equal(await page.locator('.flightZoom .zoom').textContent(), '0.74×', 'ignition preserves zoom')
   for (let i = 0; i < 25; i++) {
     await play(250)
     if (await page.locator('.breaking').count()) break

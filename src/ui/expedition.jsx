@@ -83,9 +83,11 @@ function Survey({ f, target }) {
   )
 }
 function FieldMap({ f, site }) {
-  const dots = terraSites(f),
-    scale = 43 / Math.max(90, Math.abs(f.walk.x), Math.abs(f.walk.z))
-  const pos = (n) => 50 + n * scale
+  const dots = terraSites(f)
+  const { x, z } = f.walk
+  const scale = 42 / Math.max(90, Math.hypot(x, z), ...dots.map((p) => Math.hypot(p.x - x, p.z - z)))
+  const east = (n) => 50 + (n - x) * scale
+  const south = (n) => 50 + (n - z) * scale
   return (
     <div class="surveyScreen">
       <svg viewBox="0 0 100 100" aria-label="Terra survey map">
@@ -95,17 +97,17 @@ function FieldMap({ f, site }) {
           <path d="M50 6V94M6 50H94" />
         </g>
         <g transform={'rotate(' + ((f.walk.bearing ?? 0) * 180) / Math.PI + ' 50 50)'}>
-          <path fill="#ffad67" d="M47 53L50 46L53 53Z" />
+          <circle cx={east(0)} cy={south(0)} r="3.5" fill="none" stroke="#ffad67" stroke-width="1.4" />
           {dots.map((p) => (
             <circle
-              cx={pos(p.x)}
-              cy={pos(p.z)}
+              cx={east(p.x)}
+              cy={south(p.z)}
               r="2.6"
               stroke="#75efc4"
               fill={f.findings?.includes(p.id) ? '#75efc4' : '#12333f'}
             />
           ))}
-          <circle cx={pos(f.walk.x)} cy={pos(f.walk.z)} r="2.2" fill="white" />
+          <circle cx="50" cy="50" r="2.2" fill="white" />
         </g>
       </svg>
       <small>{site?.name ?? 'Survey complete'}</small>
