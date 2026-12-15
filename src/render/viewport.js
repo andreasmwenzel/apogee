@@ -20,6 +20,7 @@ import { spaceport } from './spaceport.js'
 import { horizon } from './horizon.js'
 import * as T from 'three'
 import { padSteam } from './exhaust.js'
+import { looseLayer } from './loose-parts.js'
 import { vehicleLayer } from './vehicle-layer.js'
 import { random, terra } from './worlds.js'
 import { clamp, tau } from '../flight/sim.js'
@@ -98,7 +99,7 @@ export function viewport(canvas, images) {
   const beacon = surveyMarker()
   scene.add(crew.root, canopy, wake, beacon.root)
   let patch, patchBody
-  let bay
+  let bay, loose
   const platform = turntable()
   platform.children.forEach((o) => (o.receiveShadow = true))
   const sky = horizon({ ...images, terra }),
@@ -211,7 +212,7 @@ export function viewport(canvas, images) {
     const stars = T.MathUtils.smoothstep(altitudeRatio, 0.3, 0.78)
     const followHorizon = T.MathUtils.smoothstep(altitudeRatio, 0, 0.58)
     const range = Math.max(5.5, h / (2 * units * Math.tan((camera.fov * Math.PI) / 360)))
-    const deckHeight = ship.height / 2 + 0.12 + alt * localScale
+    const deckHeight = (build ? s.bay.frameHeight : ship.height) / 2 + 0.12 + alt * localScale
     const floor = build
       ? -1.48
       : Math.asin(clamp((1.05 - deckHeight + terrain * localScale) / range, -0.996, 0))
@@ -342,6 +343,12 @@ export function viewport(canvas, images) {
       reticle.quaternion.copy(camera.quaternion)
       reticle.scale.setScalar(ship.height * 0.56 + 8 / units)
       for (const mark of reticle.children) mark.material.opacity = clamp((0.32 - cam.zoom) * 9)
+    }
+    ship.root.position.set(0, 0, 0)
+    if (build) {
+      const { dx, dy, frameHeight } = s.bay
+      ship.root.position.set(dx / units, -dy / units, 0).applyQuaternion(camera.quaternion)
+      ship.root.position.y += (frameHeight - ship.height) / 2
     }
     ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
     ship.root.rotateY((f?.bank || 0) + padView)
@@ -543,6 +550,11 @@ export function viewport(canvas, images) {
     vehicle.updateDebris(f)
     aftermath(s, ship, h * renderer.getPixelRatio())
     renderer.render(scene, camera)
+    const figures = build ? s.bay.figures : []
+    if (figures.length || loose) {
+      loose ??= looseLayer(renderer, discard)
+      loose(figures, w, h, cam.azimuth)
+    }
   }
   return {
     model: vehicle.model,

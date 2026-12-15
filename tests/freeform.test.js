@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parts, emptyDesign, design, complete, build } from '../src/vehicle/parts.js'
 import { drop, geometry, place, quickPoint, spine, compose } from '../src/vehicle/assembly.js'
+import { assembleAt } from '../src/vehicle/attachment.js'
+import { lift, looseNode, restoreLoose, stackSource } from '../src/vehicle/loose.js'
 import { unlocked } from '../src/progress/program.js'
 import { start, system, stage, stats, spendDeltaV } from '../src/flight/sim.js'
 const [pod] = parts.pod,
@@ -55,4 +57,47 @@ test('research checks every internal tank and side engine', () => {
 test('legacy vehicles retain their flight data after converting to editable nodes', () => {
   const c = design()
   assert.deepEqual(build(compose(c, spine(c))), build(c))
+})
+
+test('a parked tank retains its mounted parts and is excluded from the active vehicle', () => {
+  const original = place(stack(pod, small, engine), parts.utility[3], { host: 1, at: 0.25, angle: 0 }, 4)
+  const source = stackSource(original, 1)
+  const bare = lift(original, source)
+  const parked = { node: looseNode(small, source), tail: source.tail, x: 0.2, y: 0.3 }
+  assert.deepEqual(bare, stack(pod))
+  const [item] = restoreLoose(JSON.parse(JSON.stringify([parked])), 1)
+  assert.deepEqual(item, parked)
+  const restored = assembleAt(bare, small, { insert: 1 }, 1, {
+    loose: item,
+    part: item.node,
+    tail: item.tail,
+  })
+  assert.deepEqual(restored, original)
+})
+
+test('loose side tanks retain their engines and symmetry and can return to the centerline', () => {
+  const core = stack(pod, large, engine)
+  const withTanks = place(core, small, { host: 1, at: 0.5, angle: 1 }, 4)
+  const vehicle = place(withTanks, engine, { host: 1, branch: 0 })
+  const side = spine(vehicle)[1].sides[0]
+  const [item] = restoreLoose([{ node: side, x: 0.1, y: 0.4 }], 1)
+  const source = { loose: item, part: item.node }
+  assert.deepEqual(assembleAt(core, small, { host: 1, at: 0.5, angle: 1 }, 1, source), vehicle)
+  assert.deepEqual(
+    assembleAt(core, small, { insert: 3 }, 1, source),
+    stack(pod, large, engine, small, engine),
+  )
+  const sideEngine = { i: 1, j: 0, engine: true, part: side }
+  assert.deepEqual(lift(vehicle, sideEngine), withTanks)
+  assert.deepEqual(looseNode(engine, sideEngine), { slot: 'engine', index: engine.index, sides: [] })
+})
+
+test('loose parts restore only valid positions and researched hardware', () => {
+  const node = looseNode(parts.utility[3], null, 2)
+  const item = { node, x: 0.25, y: 0.7 }
+  const advanced = { ...item, node: { slot: 'tank', index: 8, at: 0.5, angle: 1, copies: 2, engine: 8 } }
+  assert.deepEqual(restoreLoose([null, {}, { ...item, x: NaN }, { ...item, y: 2 }, advanced, item], 1), [
+    item,
+  ])
+  assert.deepEqual(restoreLoose([advanced], Infinity), [advanced])
 })

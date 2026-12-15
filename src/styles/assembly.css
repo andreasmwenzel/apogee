@@ -115,16 +115,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 4px;
+  padding: 6px 10px;
   translate: none;
   max-width: 155px;
   background: #0b1c32f2;
   border-width: 1px;
-}
-#part-ghost svg {
-  flex: none;
-  width: 32px;
-  height: 42px;
 }
 #part-ghost.valid {
   color: #aaffd9;
@@ -158,4 +153,11 @@
     height: 54px;
     padding: 14px;
   }
+}
+#attachmentNodes .connector {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #ffd7af;
+  background: #ff8d42;
+  box-shadow: 0 0 0 3px #13203399;
 }

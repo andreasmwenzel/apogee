@@ -9,11 +9,14 @@ import { $, modal, dialog, escapeText } from './markup.js'
 
 export function createWorkshop({ s, runtime, save, action, render, notify, resetCamera }) {
   const partList = available()
-  function edit(config) {
-    s.past.push(s.config)
+  const snapshot = () => ({ config: s.config, loose: s.loose, bayFrame: s.bayFrame })
+  function edit(config, loose = s.loose, bayFrame = s.bayFrame) {
+    s.past.push(snapshot())
     if (s.past.length > 50) s.past.shift()
     s.future = []
     s.config = config
+    s.loose = loose
+    s.bayFrame = bayFrame
     save()
   }
   function fit(part, point) {
@@ -24,7 +27,7 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     const config =
       point?.draft ?? place(s.config, part, point ?? quickPoint(s.config, part, s.camera.azimuth), s.symmetry)
     if (!config) return notify('No compatible attachment point')
-    edit(config)
+    edit(config, point?.loose, point?.bayFrame)
     runtime.sound?.tone(420, 0.09)
     render()
   }
@@ -44,7 +47,7 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     } else if (a.startsWith('recall-')) {
       const v = s.blueprints[Number(a.slice(7))]
       if (!unlocked(v.config, tier(s))) return alertDesign()
-      edit(design(v.config))
+      edit(design(v.config), s.loose, null)
       s.name = v.name.replace(/ #\d+$/, '')
       s.pilot = Object.hasOwn(flightModes, v.pilot) ? v.pilot : 'manual'
       s.trial = null
@@ -91,7 +94,7 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     }
     if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
     if (a === 'defaults') {
-      edit(emptyDesign())
+      edit(emptyDesign(), [], null)
       s.search = ''
       s.category = 'pod'
       resetCamera()
@@ -108,8 +111,8 @@ export function createWorkshop({ s, runtime, save, action, render, notify, reset
     if (a === 'undo' || a === 'redo') {
       const [from, to] = a === 'undo' ? [s.past, s.future] : [s.future, s.past]
       if (!from.length) return
-      to.push(s.config)
-      s.config = from.pop()
+      to.push(snapshot())
+      Object.assign(s, from.pop())
       save()
     }
   }

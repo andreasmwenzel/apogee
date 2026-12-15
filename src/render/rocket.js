@@ -237,17 +237,20 @@ export function rocket(config, count) {
 
       tube(0, y + r, 0.78, 1.2 - r, steel, 1.03)
     } else if (slot === 'tank') {
-      tube(0, y, 1.052, 0.32, black)
-      tube(0, y + 0.32, 1.06, 0.15, paint)
-      tube(0, y + 0.47, 1.04, 0.76, black)
-      strip(0, y + 0.47, 1.043, 0.75, steel, 60)
-      tube(0, y + 1.23, 1.04, p.length, (tankSkin ??= decal(paint, false)))
-      for (const dir of [-1, 1]) box(0.92 * dir, y + 1.23 + p.length / 2, 0.49, 0.085, p.length, 0.094, grey)
-      y += 1.23 + p.length
-      tube(0, y, 1.055, 0.11, grey)
-      tube(0, y + 0.11, 1.04, 0.22, paint)
-      tube(0, y + 0.33, 1.05, 0.2, black)
-      tube(0, y + 0.53, 1.06, 0.09, silver)
+      if (!config.sideOnly) {
+        tube(0, y, 1.052, 0.32, black)
+        tube(0, y + 0.32, 1.06, 0.15, paint)
+        tube(0, y + 0.47, 1.04, 0.76, black)
+        strip(0, y + 0.47, 1.043, 0.75, steel, 60)
+        tube(0, y + 1.23, 1.04, p.length, (tankSkin ??= decal(paint, false)))
+        for (const dir of [-1, 1])
+          box(0.92 * dir, y + 1.23 + p.length / 2, 0.49, 0.085, p.length, 0.094, grey)
+        y += 1.23 + p.length
+        tube(0, y, 1.055, 0.11, grey)
+        tube(0, y + 0.11, 1.04, 0.22, paint)
+        tube(0, y + 0.33, 1.05, 0.2, black)
+        tube(0, y + 0.53, 1.06, 0.09, silver)
+      }
       for (const [sideIndex, m] of n.sides.entries()) {
         if (radial(m) && count < layout.sideRank) continue
         meta = { node: row.i, sideIndex, rank: radial(m) ? layout.sideRank : row.rank }
