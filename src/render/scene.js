@@ -18,6 +18,13 @@ const pad = new Image(),
 pad.src = '/pad.png'
 sky.src = '/sky.png'
 export const view = viewport(modelCanvas, { pad, sky, atlas })
+
+// Only a saved vehicle opens on the pad. The hangar and expedition deck
+// can draw immediately while textures for later flights load in parallel.
+export function startupImages(site) {
+  return site === 2 ? (view ? [pad, sky] : [sky]) : [atlas]
+}
+
 export const canvas = document.querySelector('#scene'),
   g = canvas.getContext('2d')
 let fieldPick

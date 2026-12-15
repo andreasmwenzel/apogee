@@ -21,7 +21,7 @@ try {
   await page.keyboard.press('Space')
   await run('fit-pod-scout', 'category-upper', 'fit-upper-wisp')
   await page.reload()
-  await run('build')
+  await run(1, 'build')
   assert.equal(await page.locator('.stackParts > div').count(), 2)
   await run(
     'category-engine',
