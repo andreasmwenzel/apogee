@@ -2,7 +2,6 @@ import type { Host, Navigation, Vessels } from './controllers.ts'
 
 import { unlock } from '../progress/career.ts'
 import { savedFlight, storeFlight, tier, unlocked } from '../progress/program.ts'
-import { complete } from '../vehicle/parts.ts'
 import Confirm from '../ui/dialogs/Confirm.svelte'
 import { modal, dialog } from './markup.ts'
 
@@ -38,7 +37,8 @@ export function createProgramActions({
     save()
     s.career = career
     Object.assign(s, loadWorkshop(career), { past: [], future: [], search: '', category: 'pod' })
-    if (!complete(s.config)) s.view = 'build'
+    s.view = s.workshopView
+    resetCamera()
     s.selected = s.site
     newSession()
     save()

@@ -34,19 +34,73 @@ await test('old stock vehicles are retired while explicitly built copies survive
   assert.deepEqual(loadProfile(saved).loadWorkshop(false).config, sandbox.config)
 })
 
+await test('only legacy or unknown workshop locations infer the view from the vehicle', () => {
+  const sandbox = new URLSearchParams('mode=sandbox')
+  const config = design()
+  const legacy = loadProfile(memory({ config, pilot: 'coach' }), sandbox).state
+  assert.equal(legacy.view, 'pad')
+  assert.equal(legacy.pilot, 'coach')
+  assert.deepEqual(legacy.config, config)
+  for (const location of [undefined, 'map', 'flight', 42]) {
+    const read = (config: ReturnType<typeof design>) =>
+      loadProfile(memory({ workshops: { sandbox: { config, location } } }), sandbox).state
+    assert.equal(read(config).view, 'pad')
+    assert.equal(read(emptyDesign()).view, 'build')
+  }
+})
+
+await test('a map or cockpit save leaves a complete workshop draft in the VAB', () => {
+  const storage = memory()
+  const profile = loadProfile(storage, new URLSearchParams('mode=sandbox'))
+  const config = design()
+  Object.assign(profile.state, { config, view: 'map' })
+  profile.save()
+  assert.equal(loadProfile(storage).state.view, 'build')
+  const workshop = { ...profile.state }
+  Object.assign(profile.state, { view: 'pad', config: emptyDesign() })
+  profile.save(workshop)
+  const restored = loadProfile(storage).state
+  assert.equal(restored.view, 'build')
+  assert.deepEqual(restored.config, config)
+})
+
+await test('changing assistance keeps the previous choice on an unopened legacy draft', () => {
+  const storage = memory({
+    pilot: 'coach',
+    workshops: { career: { config: emptyDesign() }, sandbox: { config: design() } },
+  })
+  const profile = loadProfile(storage)
+  profile.state.pilot = 'manual'
+  profile.save()
+  assert.equal(loadProfile(storage).state.pilot, 'manual')
+  assert.equal(loadProfile(storage, new URLSearchParams('mode=sandbox')).state.pilot, 'coach')
+})
+
 await test('career and sandbox drafts are independent and room scale overrides stay local', () => {
   const storage = memory()
   const profile = loadProfile(storage)
   const draft = { ...emptyDesign(), pod: 0 }
-  Object.assign(profile.state, { name: 'Draft', config: draft })
+  Object.assign(profile.state, { name: 'Draft', config: draft, pilot: 'coach' })
   profile.save()
-  Object.assign(profile.state, { career: false, name: 'Rescue', config: design(), scale: 1.25 })
+  assert.equal(profile.loadWorkshop(false).pilot, 'manual')
+  Object.assign(profile.state, {
+    career: false,
+    name: 'Rescue',
+    config: design(),
+    scale: 1.25,
+    workshopView: 'pad',
+    pilot: 'assist',
+  })
   profile.save()
   const invited = loadProfile(storage, new URLSearchParams('mode=career&scale=full'))
   assert.equal(invited.state.scale, 'full')
+  assert.equal(invited.state.view, 'build')
+  assert.equal(invited.state.pilot, 'coach')
   assert.deepEqual(invited.state.config, draft)
   const sandbox = loadProfile(storage).state
   assert.equal(sandbox.scale, 1.25)
+  assert.equal(sandbox.view, 'pad')
+  assert.equal(sandbox.pilot, 'assist')
   assert.equal(sandbox.name, 'Rescue')
   assert.deepEqual(sandbox.config, design())
 })
