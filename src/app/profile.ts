@@ -43,10 +43,12 @@ export interface EvaMenu {
   walk: Walk
   inspect?: boolean
 }
+type WorkshopView = 'build' | 'pad'
 export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'count' | 'warp' | 'pause'> {
   name: string
   site: number
-  view: 'pad' | 'build' | 'map'
+  view: WorkshopView | 'map'
+  workshopView: WorkshopView
   scale: Scale
   rotation: boolean
   offset: number
@@ -149,9 +151,16 @@ export function loadProfile(
     : {
         sandbox: { name: saved.name, config: saved.config, site: saved.site },
       }
+  // Older profiles shared one pilot setting. Keep it on each existing draft
+  // before a change in one mode can overwrite the other mode's fallback.
+  for (const mode of ['career', 'sandbox']) {
+    const draft = workshops[mode]
+    if (record(draft) && draft.pilot === undefined) draft.pilot = saved.pilot
+  }
   function loadWorkshop(career: boolean) {
     const value = workshops[career ? 'career' : 'sandbox']
-    const draft = record(value) ? value : {}
+    // A profile from before separate workshops can have a pilot but no draft.
+    const draft = record(value) ? value : { pilot: saved.workshops ? undefined : saved.pilot }
     const frame = draft.bayFrame
     let config = record(draft.config) ? design(draft.config) : null
     if (
@@ -161,8 +170,17 @@ export function loadProfile(
       JSON.stringify(config) === JSON.stringify(design(career ? starter : {}))
     )
       config = null
+    const vehicle = config && (!career || unlocked(config, lab.level)) ? config : emptyDesign()
+    const workshopView: WorkshopView =
+      draft.location === 'build' || draft.location === 'pad'
+        ? draft.location
+        : complete(vehicle)
+          ? 'pad'
+          : 'build'
     return {
-      config: config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(),
+      config: vehicle,
+      workshopView,
+      pilot: pilot(draft.pilot),
       bayFrame:
         record(frame) && typeof frame.height === 'number' && frame.height > 0 && frame.height < 400
           ? {
@@ -186,7 +204,7 @@ export function loadProfile(
     }
   }
   const s: AppState = {
-    view: complete(initial.config) ? 'pad' : 'build',
+    view: initial.workshopView,
     scale:
       system?.scale ??
       inviteScale ??
@@ -208,7 +226,6 @@ export function loadProfile(
     future: [],
     selected: initial.site,
     zoom: 1,
-    pilot: pilot(saved.pilot),
     explorer: crewMember(saved.explorer).id,
     sound: saved.sound !== false,
     best: finite(saved.best) ? saved.best : 0,
@@ -237,6 +254,8 @@ export function loadProfile(
       config,
       loose: s.loose,
       bayFrame: s.bayFrame,
+      location: s.workshopView,
+      pilot,
       name,
       site,
       manual: true,

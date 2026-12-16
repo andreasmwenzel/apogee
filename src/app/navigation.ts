@@ -98,6 +98,11 @@ export function createNavigation({
       resetCamera()
       s.camera.azimuth = 0.23
     }
+    // The cockpit also uses the pad view. Only preflight navigation moves the draft.
+    if (!s.f && (a === 'pad' || a === 'build')) {
+      s.workshopView = a
+      save()
+    }
     if (a === 'map') openMap()
     if (a === 'system' || a === 'near') focus(a)
     if (a === 'track' && s.f) selectTarget('active', 'magnify')
@@ -137,7 +142,7 @@ export function createNavigation({
     }
     if (a === 'site' && !s.f && s.selected && s.selected !== 4) {
       s.site = s.selected
-      s.view = 'pad'
+      s.workshopView = s.view = 'pad'
       resetCamera()
       save()
     }

@@ -19,7 +19,7 @@ try {
   await page.keyboard.press('Space')
   await run('fit-pod-scout', 'category-upper', 'fit-upper-wisp')
   await page.reload()
-  await run(1, 'build')
+  await run(1)
   assert.equal(await page.locator('.stackParts > div').count(), 2)
   await run(
     'category-engine',
@@ -133,7 +133,9 @@ try {
   assert.equal((await lab()).level, 3)
   await run('program', 'sandbox', 'close')
   assert.equal(await page.locator('.emptyBay').count(), 1)
-  await run('program', 'career', 'close', 'category-tank')
+  await run('program', 'career', 'close')
+  assert.equal(await page.locator('body').getAttribute('data-view'), 'pad')
+  await run('build', 'category-tank')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
     'fit-tank-t-24',

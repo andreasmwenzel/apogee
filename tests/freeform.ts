@@ -171,7 +171,7 @@ try {
     const before = await config()
     await p.reload()
     assert.deepEqual(await config(), before)
-    await click('build')
+    assert.equal(await p.locator('body').getAttribute('data-view'), 'build')
     await p.waitForTimeout(300)
     const row = await bounds(p.locator('[data-source="2"]'))
     await p.mouse.move(row.x + 25, row.y + 12)
