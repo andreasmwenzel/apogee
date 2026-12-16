@@ -6,14 +6,14 @@ import type { Point } from '../vehicle/assembly.ts'
 import type { Draft } from './profile.ts'
 import { Staging } from '../ui/staging.tsx'
 import { editStaging } from '../vehicle/staging.ts'
-import { parts } from '../vehicle/catalog.ts'
+import { parts, partById } from '../vehicle/catalog.ts'
 import { removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.ts'
 import { flightModes } from '../flight/coach.ts'
 import { render as mount, h as element } from 'preact'
 import { FlightPlan } from '../ui/plan.tsx'
 import { rehearse } from '../vehicle/rehearsal.ts'
 import { tier, unlocked } from '../progress/program.ts'
-import { design, available, emptyDesign, complete } from '../vehicle/parts.ts'
+import { design, emptyDesign, complete } from '../vehicle/parts.ts'
 import { $, modal, dialog, escapeText } from './markup.ts'
 
 export function createWorkshop({
@@ -27,7 +27,6 @@ export function createWorkshop({
   resetCamera,
 }: Host<'s' | 'send' | 'runtime' | 'save' | 'action' | 'render' | 'notify'> &
   Pick<Navigation, 'resetCamera'>) {
-  const partList = available()
   const snapshot = () => ({ config: s.config, loose: s.loose, bayFrame: s.bayFrame })
   function edit(config: Design, loose = s.loose, bayFrame = s.bayFrame) {
     s.past.push(snapshot())
@@ -42,7 +41,7 @@ export function createWorkshop({
     part: Part | string | undefined,
     point?: Point & { draft?: Design; loose?: Draft['loose']; bayFrame?: Draft['bayFrame'] },
   ) {
-    if (typeof part === 'string') part = partList.find((p) => p.id === part)
+    if (typeof part === 'string') part = partById(part)
     if (!part) return
     if (s.view !== 'build') return
     if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')

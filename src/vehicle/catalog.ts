@@ -360,7 +360,7 @@ export const catalogue = {
   upper: parts.upper.map(nameOf),
   paint: paintNames,
 }
-export const available = (tier = Infinity): Part[] =>
-  Object.values(parts)
-    .flat()
-    .filter((p) => p.tier <= tier)
+const inventory: Part[] = Object.values(parts).flat()
+export const available = (tier = Infinity) => inventory.filter((p) => p.tier <= tier)
+export const partsAtTier = (tier: number) => inventory.filter((p) => p.tier === tier)
+export const partById = (id: string) => inventory.find((p) => p.id === id)

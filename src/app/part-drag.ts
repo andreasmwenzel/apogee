@@ -7,7 +7,8 @@ import { canvas, view, draw, w, h } from '../render/scene.ts'
 import { assembleAt, sockets, pickPart, pickFigure, type Socket } from '../vehicle/attachment.ts'
 import { canPark, lift, looseNode, stackSource, type DragSource, type Loose } from '../vehicle/loose.ts'
 import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
-import { available, parts, type Part, type Design } from '../vehicle/parts.ts'
+import { partById, parts, type Part } from '../vehicle/catalog.ts'
+import type { Design } from '../vehicle/parts.ts'
 
 interface Drag extends Point {
   id: number
@@ -29,7 +30,6 @@ interface Drag extends Point {
 }
 
 const $ = (q: string) => document.querySelector<HTMLElement>(q)
-const list = available()
 
 export function createPartDrag({
   s,
@@ -85,7 +85,7 @@ export function createPartDrag({
     }
     if (btn?.dataset.part && !btn.disabled) {
       btn.setPointerCapture(e.pointerId)
-      partDrag = { ...p, part: required(list.find((v) => v.id === btn.dataset.part)), id: e.pointerId }
+      partDrag = { ...p, part: required(partById(btn.dataset.part)), id: e.pointerId }
       return true
     }
     return false

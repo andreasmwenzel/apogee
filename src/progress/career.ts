@@ -1,7 +1,7 @@
 import type { Flight } from '../flight/sim.ts'
 import type { FlightEvent } from '../flight/session.ts'
 import { record, list, integer, finite } from '../validation.ts'
-import { available } from '../vehicle/parts.ts'
+import { partsAtTier } from '../vehicle/catalog.ts'
 
 // Each research gate combines one flight result with a science budget.
 // Side projects let players choose how to fund the next set of hardware.
@@ -68,7 +68,7 @@ export function research(lab: Laboratory) {
   return {
     ...next,
     gate,
-    parts: available(lab.level + 1).filter((p) => p.tier === lab.level + 1),
+    parts: partsAtTier(lab.level + 1),
     ready: lab.earned.includes(gate.id) && lab.balance >= next.cost,
   }
 }

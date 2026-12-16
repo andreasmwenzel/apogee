@@ -17,7 +17,6 @@ type Jet = {
   direction: T.Vector3
   id: string
 }
-export { paints } from '../vehicle/parts.ts'
 const black = '#172238',
   steel = '#576780',
   white = '#f3f4ef',
