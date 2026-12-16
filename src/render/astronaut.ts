@@ -1,4 +1,4 @@
-import { isMesh } from './resources.ts'
+import { isMesh, setVertexColor } from './resources.ts'
 import { required } from '../required.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -102,9 +102,7 @@ function model() {
         const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix)
         const n = geo.attributes.position.count
         if (!geo.index) geo.setIndex(Array.from({ length: n }, (_, i) => i))
-        const rgb = new Float32Array(n * 3)
-        for (let i = 0; i < rgb.length; i += 3) mesh.material.color.toArray(rgb, i)
-        geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
+        setVertexColor(geo, mesh.material.color)
         mesh.removeFromParent()
         return geo
       })

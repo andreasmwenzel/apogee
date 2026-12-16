@@ -1,3 +1,4 @@
+import { setVertexColor } from './resources.ts'
 import { sign } from './sign.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -26,10 +27,7 @@ export function spaceport() {
     rz = 0,
   ) {
     g.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z)
-    const rgb = new T.Color(color),
-      colors = new Float32Array(3 * g.attributes.position.count)
-    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
-    g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    setVertexColor(g, color)
     pieces.push(g)
   }
   const box = (
