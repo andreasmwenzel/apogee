@@ -25,20 +25,19 @@ export const aliases: Partial<Record<string, string>> = {
   arrowup: 'w',
   arrowdown: 's',
 }
-export const translations: Partial<Record<string, string>> = {
-  h: 'forward',
-  n: 'aft',
-  j: 'port',
-  l: 'starboard',
-  i: 'dorsal',
-  k: 'ventral',
-}
+export const translationPad = [
+  ['forward', 'H', 'Forward', 'Fwd'],
+  ['dorsal', 'I', 'Up', '↑'],
+  ['aft', 'N', 'Back', 'Aft'],
+  ['port', 'J', 'Left', '←'],
+  ['ventral', 'K', 'Down', '↓'],
+  ['starboard', 'L', 'Right', '→'],
+] as const
+export const translations: Partial<Record<string, string>> = Object.fromEntries(
+  translationPad.map(([action, key]) => [key.toLowerCase(), action]),
+)
 export const buttons: Partial<Record<string, string>> = {
-  ...Object.fromEntries(
-    Object.values(translations)
-      .filter((k) => k != null)
-      .map((k) => [k, k]),
-  ),
+  ...Object.fromEntries(translationPad.map(([action]) => [action, action])),
   jetUp: 'jetUp',
   jetDown: 'jetDown',
   walkUp: 'w',

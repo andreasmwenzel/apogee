@@ -21,7 +21,13 @@ export function canGuide(f: Flight) {
 export function canLand(f: Flight) {
   if (!canGuide(f) || f.b.H || f.b.id === 0) return false
   const m = measure(f)
-  return m.ap < f.b.R && stats(f.stages).thrust > stats(f.stages).mass * m.g * 1.3
+  const { thrust, mass } = stats(f.stages)
+  return m.ap < f.b.R && thrust > mass * m.g * 1.3
+}
+export function canRelaunch(f: Flight) {
+  if (!f.landed || f.eva || f.capsule) return false
+  const { thrust, mass } = stats(f.stages)
+  return thrust > mass * f.b.gravity
 }
 export function canReturn(f: Flight) {
   if (!canGuide(f) || !stats(f.stages).dv || (f.b.parent !== 2 && f.b.id !== 2)) return false

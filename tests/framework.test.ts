@@ -197,3 +197,17 @@ await test('time warp steps up and down without wrapping', () => {
   f.docked = true
   assert.equal(s.dispatch({ type: 'warp', value: 'up' }), false)
 })
+
+await test('valid holds take manual control and an unknown hold leaves the pilot alone', () => {
+  const session = fly()
+  const hold = (value: string) => session.dispatch({ type: 'hold', value })
+  assert.equal(hold('sideways'), false)
+  assert.equal(session.state.f?.auto, true)
+  for (const mode of ['prograde', 'retrograde', 'up', 'down']) {
+    assert.ok(hold(mode))
+    assert.equal(session.state.f?.hold, mode)
+    assert.equal(session.state.f?.auto, false)
+  }
+  assert.ok(hold('free'))
+  assert.equal(session.state.f?.hold, null)
+})

@@ -26,8 +26,7 @@ import { padVehicle } from '../world/spaceport.ts'
 import { fieldTarget } from '../world/survey.ts'
 import { nearbyActions, packFuel, packCapacity, packAcceleration } from '../flight/eva.ts'
 import { Clock } from './clock.tsx'
-import { stats } from '../flight/propulsion.ts'
-import { canReturn, canLand, canDeployGear } from '../flight/expedition.ts'
+import { canReturn, canLand, canDeployGear, canRelaunch } from '../flight/expedition.ts'
 
 export function FlightActions({ f, director }: { f: Flight; director: boolean }) {
   return (
@@ -357,7 +356,7 @@ export function Surface({ s }: { s: AppState }) {
                 {terra ? 'Explore Terra' : 'Start EVA'}
               </B>
             )}
-            {!f.capsule && stats(f.stages).thrust > stats(f.stages).mass * f.b.gravity && (
+            {canRelaunch(f) && (
               <B a="relaunch" i={Rocket} class="primary">
                 Relaunch
               </B>

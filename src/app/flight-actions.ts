@@ -1,6 +1,7 @@
 import type { Host, Navigation } from './controllers.ts'
 
 import { TestReport } from '../ui/research.tsx'
+import { isHoldMode } from '../flight/wheels.ts'
 import { planRoute, routeCost } from '../flight/routes.ts'
 import { render as mount, h as element } from 'preact'
 import { Orbit, Flame, Gauge, Timer } from 'lucide'
@@ -135,7 +136,7 @@ export function flightAction(
   if (a === 'auto') send('pilot', !f.auto)
   if (a.startsWith('hold-')) {
     const mode = a.slice(5)
-    if (matches(mode, ['prograde', 'retrograde', 'up', 'down', 'free'])) send('hold', mode)
+    if (isHoldMode(mode)) send('hold', mode)
   }
   render()
 }

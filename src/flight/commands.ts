@@ -6,13 +6,14 @@ import { closestSite } from '../world/terra.ts'
 import { unlocked } from '../progress/program.ts'
 import { design, crewed, launchDesign } from '../vehicle/parts.ts'
 import { stageSequence, moveAction } from '../vehicle/staging.ts'
+import { isHoldMode } from './wheels.ts'
 import { rcsSupply } from './rcs.ts'
 import { performanceAt, stats, fireStageGroup } from './propulsion.ts'
 import { planTransfer } from './moon-transfer.ts'
 import { planRoute, routeCost } from './routes.ts'
 import { station, canDock, rendezvous } from './docking.ts'
 import { jumpOff, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
-import { canDeployGear, startGuide } from './expedition.ts'
+import { canDeployGear, canRelaunch, startGuide } from './expedition.ts'
 import { sequence, canPlan, circularize, editNode, appendNode, minBurn, burnWarp } from './maneuvers.ts'
 import { start, measure } from './sim.ts'
 import type { FlightEvent } from './session.ts'
@@ -194,9 +195,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         state.warp = type === 'land' ? 25 : 500
         break
       case 'relaunch': {
-        if (!f.landed || f.eva || f.capsule) return false
-        const { thrust, mass } = stats(f.stages)
-        if (thrust <= mass * f.b.gravity) return false
+        if (!canRelaunch(f)) return false
         // Canopies collapse on the surface. Fired packs are spent.
         for (const pack of f.chutes) if (pack.deployed) pack.open = 0
         f.chutes = f.chutes.filter((p) => !p.deployed)
@@ -310,8 +309,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         f.wheels = f.wheels === false
         break
       case 'hold':
-        if (typeof value !== 'string' || !['prograde', 'retrograde', 'up', 'down', 'free'].includes(value))
-          return false
+        if (!isHoldMode(value)) return false
         manual()
         state.steer = 0
         f.align = false

@@ -5,6 +5,12 @@ import { geometry, partOf } from '../vehicle/assembly.ts'
 import { terraFlux } from '../world/ephemeris.ts'
 import { clamp } from './orbital-math.ts'
 
+export const holdModes = ['free', 'prograde', 'retrograde', 'up', 'down'] as const
+export type HoldMode = (typeof holdModes)[number]
+export function isHoldMode(value: unknown): value is HoldMode {
+  return holdModes.some((mode) => mode === value)
+}
+
 // Derive installed hardware from the retained stack, including older saves.
 // The shared bus stores a charge fraction so discarded banks take their share.
 type Velocity = { horizontal: number; vr: number; vt: number; vn: number }
