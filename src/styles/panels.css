@@ -1,0 +1,341 @@
+.dock {
+  position: absolute;
+  inset: auto var(--edge) 3.7%;
+  justify-content: space-between;
+  height: 64px;
+}
+.location {
+  padding: 0;
+  text-align: left;
+  gap: 15px;
+}
+.location img {
+  width: 54px;
+  filter: drop-shadow(0 0 10px #488ee842);
+}
+.location strong {
+  gap: 9px;
+  font-size: 21px;
+  font-weight: 620;
+}
+.location small {
+  margin-top: 6px;
+  font-size: 14px;
+  gap: 5px;
+  color: #c8d5e7;
+  letter-spacing: 0.012em;
+}
+.launch {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  min-height: 62px;
+  width: clamp(240px, 18.2vw, 305px);
+  font-size: 22px;
+  letter-spacing: 0.005em;
+  gap: 12px;
+  border-radius: 14px;
+}
+kbd {
+  display: inline-block;
+  font: 12px var(--mono);
+  line-height: 1.4;
+  letter-spacing: 0.03em;
+  padding: 3px 7px;
+  border: 1px solid #fff5;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #0002;
+}
+.launch kbd {
+  margin-left: 9px;
+  color: #fff9ef;
+  font-size: 12px;
+  background: #a032162e;
+}
+.camera {
+  gap: 12px;
+}
+.group {
+  border-radius: 12px;
+  background: #0b1628d9;
+  min-height: 46px;
+  padding: 2px;
+}
+.camera button {
+  min-width: 40px;
+}
+.camera .group svg {
+  width: 18px;
+}
+.camera > button.group {
+  width: 46px;
+}
+.zoom {
+  min-width: 43px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.counter,
+.resume,
+#notice {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+.counter {
+  top: 39%;
+  font: 800 92px 'Orbitron Variable';
+  text-shadow: 0 2px 25px #172b48;
+}
+#notice {
+  top: 14%;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+  padding: 13px 20px;
+  font-size: 15px;
+  text-align: center;
+  z-index: 4;
+}
+#notice.show {
+  opacity: 1;
+}
+.parts,
+.mapInfo {
+  width: 294px;
+  max-height: calc(100% - 2 * var(--edge));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.part {
+  margin-top: 16px;
+}
+.picker {
+  justify-content: space-between;
+  background: #ffffff0a;
+  border: var(--line);
+  border-radius: 9px;
+  margin-top: 6px;
+}
+.picker b {
+  font-size: 14px;
+  font-weight: 540;
+}
+.picker button {
+  min-height: 36px;
+  color: #b6d0ec;
+}
+.paints {
+  gap: 10px;
+  margin-top: 7px;
+}
+.paints button {
+  width: 35px;
+  min-height: 35px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+.paints button.on {
+  border-color: #fffb;
+}
+.paints i {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: var(--line);
+}
+.summary,
+.guidance {
+  right: var(--edge);
+  top: var(--edge);
+}
+.summary section {
+  margin-bottom: 0;
+}
+.buildBottom {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+.buildBottom span {
+  display: none;
+}
+[data-view='build'] canvas {
+  cursor: grab;
+}
+[data-view='map'] canvas {
+  cursor: crosshair;
+}
+select,
+input:not([type='range']) {
+  background: #192841;
+  border: var(--line);
+  border-radius: 8px;
+  width: 100%;
+  margin: 19px 0;
+  padding: 10px;
+}
+.planetInfo {
+  gap: 15px;
+  margin-top: 5px;
+}
+.planetInfo img {
+  width: 60px;
+}
+.planetInfo small {
+  display: block;
+  margin-top: 5px;
+}
+.moons {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.moons button {
+  font-size: 13px;
+  min-height: 34px;
+  flex: 1;
+  padding: 0 7px;
+}
+.mapInfo .wide {
+  margin-top: 18px;
+  font-size: 15px;
+}
+.mapTools,
+.mapFlight,
+.flightBar {
+  position: absolute;
+  left: calc(50% + 145px);
+  translate: -50%;
+  top: 24px;
+}
+.mapTools button,
+.group button {
+  font-size: 14px;
+}
+.on:not(.paints button) {
+  background: #ffffff14;
+  color: #ffab79;
+}
+.mapFlight {
+  top: auto;
+  bottom: 3%;
+  gap: 10px;
+  padding-left: 15px;
+}
+.mapFlight span {
+  font: 12px var(--mono);
+}
+.flightBar {
+  left: 50%;
+  top: var(--edge);
+  gap: 12px;
+  padding: 4px 8px;
+}
+#clock {
+  font: 15px var(--mono);
+}
+.instruments,
+.guidance,
+.throttle,
+.stages {
+  width: 246px;
+  padding: 18px;
+}
+.instruments .status {
+  margin: 0 0 14px;
+}
+.instruments section {
+  margin-bottom: 0;
+}
+.readings {
+  align-items: flex-start;
+  gap: 12px;
+}
+.readings div {
+  flex: 1;
+}
+.readings strong {
+  display: block;
+  padding-top: 4px;
+  font-size: 19px;
+  font-weight: 610;
+  white-space: nowrap;
+}
+.guidance button {
+  width: 100%;
+}
+.guidance small {
+  display: block;
+  margin-top: 11px;
+  line-height: 1.5;
+}
+.guidance b {
+  margin-left: auto;
+}
+.flightDeck {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  bottom: var(--edge);
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.flightDeck .panel {
+  position: static;
+}
+.throttle label,
+.stages label {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 550;
+  font-size: 15px;
+}
+.throttle input {
+  width: 100%;
+  margin: 12px 0;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+.throttle div {
+  display: flex;
+  gap: 10px;
+}
+.throttle button {
+  flex: 1;
+  min-height: 36px;
+}
+.fuel {
+  background: #ffffff1c;
+  height: 7px;
+  margin: 17px 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fuel i {
+  display: block;
+  height: 100%;
+  background: #65e2b6;
+  transform-origin: left;
+}
+.steer {
+  padding: 6px;
+  font-size: 17px;
+}
+.steer button {
+  touch-action: none;
+}
+.steer span {
+  width: 68px;
+  text-align: center;
+}
+.resume {
+  top: 47%;
+}

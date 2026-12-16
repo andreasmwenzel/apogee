@@ -1,0 +1,395 @@
+@media (max-width: 1150px) {
+  .library {
+    width: 292px;
+    padding: 13px;
+  }
+  .inventory button {
+    padding-right: 4px;
+    gap: 3px;
+  }
+  .inventory svg:first-child {
+    width: 34px;
+  }
+  .buildBottom {
+    gap: 6px;
+  }
+  .buildBottom button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 999px) {
+  .buildBottom {
+    left: 312px;
+    translate: 0;
+    right: 12px;
+  }
+  .buildHint {
+    left: 68%;
+  }
+  .mapTools {
+    left: 59%;
+  }
+  .mapTools button {
+    padding: 0 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  [data-view='map'] .flightBar {
+    left: 63%;
+  }
+}
+@media (max-height: 710px) {
+  .library {
+    gap: 8px;
+  }
+  .categories button {
+    min-height: 41px;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .categories button svg {
+    width: 16px;
+  }
+  .inventory button {
+    min-height: 48px;
+    padding: 1px 4px;
+  }
+  .library .paints {
+    padding-top: 5px;
+  }
+  .flightBar {
+    top: 8px;
+  }
+  .flightZoom {
+    top: 62px;
+  }
+  .instruments .row {
+    height: 26px;
+  }
+}
+@media (max-width: 759px) {
+  .library {
+    width: auto;
+    right: var(--edge);
+    top: 47%;
+    bottom: 64px;
+    gap: 7px;
+    padding: 9px;
+  }
+  .library .title {
+    position: absolute;
+    right: 14px;
+    top: 9px;
+  }
+  .library .title h2 {
+    display: none;
+  }
+  .library .search {
+    margin-right: 40px;
+  }
+  .library input[type='search'] {
+    height: 29px;
+  }
+  .shelf {
+    grid-template-columns: 1fr;
+    grid-template-rows: 42px 1fr;
+    gap: 3px;
+  }
+  .categories {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .categories button {
+    flex: 1;
+    min-width: 40px;
+    min-height: 40px;
+    gap: 2px;
+    font-size: 9px;
+  }
+  .categories svg {
+    width: 16px;
+  }
+  .inventory {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    grid-auto-rows: 50px;
+  }
+  .inventory button {
+    margin: 0;
+    padding: 2px;
+    min-height: 50px;
+    touch-action: pan-y;
+  }
+  .inventory strong {
+    font-size: 12px;
+  }
+  .inventory small {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  .inventory button > svg:first-child {
+    width: 27px;
+  }
+  .library .paints {
+    padding-top: 4px;
+  }
+  .library .paints button {
+    width: 23px;
+    min-height: 23px;
+  }
+  .library .paints i {
+    width: 17px;
+    height: 17px;
+  }
+  .buildHint {
+    left: 50%;
+    top: 9px;
+    font-size: 12px;
+  }
+  .buildBottom {
+    left: var(--edge);
+    bottom: 9px;
+    right: var(--edge);
+  }
+  .buildBottom > .group {
+    display: flex;
+    min-height: 38px;
+  }
+  .buildBottom button {
+    min-height: 33px;
+  }
+  .buildBottom .camera {
+    display: none;
+  }
+  .buildBottom .primary {
+    min-height: 40px;
+  }
+  .mapTools {
+    left: 50%;
+    top: 6px;
+  }
+  .mapTools button {
+    padding: 0 6px;
+    font-size: 12px;
+    min-height: 33px;
+  }
+  .mapZoom {
+    top: 52%;
+    right: 14px;
+  }
+  .helpLine {
+    display: none;
+  }
+  .mapFlight {
+    display: none;
+  }
+  [data-view='map'] .flightBar {
+    bottom: auto;
+    top: 50px;
+    left: 50%;
+  }
+  .mapInfo {
+    max-height: 39%;
+  }
+  .mapInfo .wide {
+    margin-top: 6px;
+  }
+  .flightZoom {
+    display: none;
+  }
+  .instruments,
+  .guidance {
+    width: 46%;
+    top: 54px;
+  }
+  .instruments .row:nth-child(n + 4) {
+    display: none;
+  }
+  .guidance .sas {
+    display: flex;
+    flex-wrap: wrap;
+    border: none;
+    padding: 0;
+    margin-top: 4px;
+  }
+  .guidance .sas button {
+    flex: 1;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 0;
+    gap: 0;
+  }
+  .guidance .sas svg {
+    display: block;
+  }
+  .guidance #tip {
+    display: none;
+  }
+  .flightBar {
+    top: 7px;
+  }
+  .flightDeck {
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .attitude {
+    bottom: 112px;
+    width: min(32vw, 15vh);
+  }
+  .axis button {
+    min-height: 30px;
+    min-width: 40px;
+  }
+  .axis {
+    gap: 2px;
+  }
+  .angles {
+    font-size: 10px;
+    translate: calc((min(32vw, 15vh) - 100%) / 2) 0;
+  }
+  .throttle small {
+    font-size: 11px;
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .throttle input {
+    margin: 5px 0;
+  }
+  .throttle,
+  .stages {
+    padding: 8px !important;
+  }
+  .stageRow {
+    gap: 4px;
+    margin: 4px 0;
+  }
+  .stageRow > span,
+  .stageRow:not(.current) {
+    display: none;
+  }
+  .stageRow label {
+    font-size: 12px;
+  }
+  .stages .primary {
+    min-height: 32px;
+  }
+  #notice {
+    top: 35%;
+    white-space: normal;
+  }
+}
+
+.inventory .grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  min-width: 18px;
+  touch-action: none;
+}
+.mobileMounts {
+  display: none;
+}
+@media (max-width: 999px) {
+  .mobileMounts {
+    display: flex;
+    position: absolute;
+    top: 12%;
+    right: 14px;
+    min-height: 34px;
+  }
+  .mobileMounts button {
+    min-height: 30px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 759px) {
+  .guidance {
+    padding: 8px;
+  }
+  .guidance .sas {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+  }
+  .guidance .sas button {
+    padding: 0;
+    min-width: 0;
+  }
+  .guidance .sas button:first-child {
+    grid-column: auto;
+  }
+  .flightDeck {
+    bottom: 10px;
+  }
+  .attitude {
+    bottom: 123px;
+  }
+  .mapInfo .moons button {
+    padding: 0 3px;
+  }
+  .buildHint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 759px) and (max-height: 730px) {
+  .attitude {
+    width: 90px;
+    bottom: 101px;
+  }
+  .angles {
+    translate: calc((90px - 100%) / 2) 0;
+  }
+  .throttle small,
+  .instruments section {
+    display: none;
+  }
+  .library {
+    top: 43%;
+  }
+  .axis button {
+    min-height: 25px;
+  }
+}
+@media (max-height: 570px) and (min-width: 760px) {
+  .instruments section,
+  .guidance #tip,
+  .throttle small,
+  .stages .stageRow:not(.current) {
+    display: none;
+  }
+  .attitude {
+    width: 108px;
+  }
+  .angles {
+    translate: calc((108px - 100%) / 2) 0;
+  }
+  .flightZoom {
+    display: none;
+  }
+  .guidance {
+    padding: 8px;
+  }
+  .buildHint {
+    display: none;
+  }
+  .dock .launch {
+    min-height: 38px;
+  }
+}
+
+.guidance #tip.activeGuidance {
+  display: block;
+  color: #b8e6ff;
+}
+@media (max-width: 759px), (max-height: 570px) {
+  .guidance #tip.activeGuidance {
+    margin-top: 5px;
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+}

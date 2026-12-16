@@ -1,0 +1,221 @@
+.planButton,
+.burnTitle,
+.burnTiming strong,
+.burnResult {
+  color: #ffcf78;
+}
+.burnTitle,
+.burnTiming,
+.burnHeading,
+.burnAxis,
+.burnActions,
+.burnResult {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.planner {
+  padding: 18px;
+  font-size: 14px;
+}
+.burnTitle h2 {
+  font-size: 20px;
+  color: white;
+}
+.burnTitle button,
+.burnHeading button {
+  margin-left: auto;
+  padding: 0 4px;
+  min-height: 30px;
+  color: #b8cde7;
+}
+.burnTitle button + button {
+  margin-left: 0;
+}
+.burnHeading span {
+  margin-right: -6px;
+}
+.burnTiming {
+  margin-top: 16px;
+}
+.burnTiming strong {
+  margin-right: auto;
+  font: 15px var(--mono);
+}
+.burnTiming button,
+.burnAxis button {
+  min-height: 32px;
+  width: 36px;
+  font-size: 13px;
+}
+.burnSlider {
+  width: 100%;
+  margin: 10px 0;
+  accent-color: #ffcb61;
+  cursor: pointer;
+}
+.burnHeading {
+  border-top: var(--line);
+  padding: 9px 0 4px;
+  color: #c4d1e2;
+}
+.burnHeading button {
+  color: #88e8ff;
+  font-size: 14px;
+}
+.burnAxis {
+  margin: 5px 0;
+}
+.burnAxis label {
+  flex: 1;
+  font-weight: 570;
+}
+.prograde label {
+  color: #a1e999;
+}
+.normal label {
+  color: #edb0ff;
+}
+.radial label {
+  color: #82ddff;
+}
+.burnAxis button {
+  background: #bedaff12;
+  padding: 0;
+}
+.burnAxis input[type='number'] {
+  margin: 0;
+  width: 80px;
+  padding: 6px 2px;
+  font: 14px var(--mono);
+  text-align: center;
+  appearance: textfield;
+}
+.burnAxis input::-webkit-inner-spin-button,
+.burnAxis input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.burnResult {
+  margin: 16px 0 12px;
+  border-block: var(--line);
+  padding: 14px 0;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.burnResult small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+}
+.burnCost {
+  color: #bfd0e5;
+}
+.burnCost b {
+  color: white;
+}
+.burnWarning {
+  color: #ff9d78;
+  margin-top: 5px;
+}
+.burnActions {
+  margin-top: 12px;
+}
+.burnActions .primary {
+  flex: 1;
+}
+.burnActions .soft {
+  width: 43px;
+  min-height: 46px;
+}
+.burnHint {
+  display: block;
+  line-height: 1.4;
+  margin-top: 12px;
+}
+@media (max-width: 759px) {
+  .mapInfo.planner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 4px 6px;
+    max-height: 43%;
+  }
+  .planner ~ .mapZoom {
+    top: 46%;
+  }
+  .burnTitle h2 {
+    font-size: 15px;
+  }
+  .burnHeading span,
+  .burnTitle > svg,
+  .burnHint {
+    display: none;
+  }
+  .burnTiming {
+    margin: 0;
+    gap: 4px;
+  }
+  .burnTiming strong {
+    font-size: 12px;
+  }
+  .burnTiming button,
+  .burnAxis button {
+    min-height: 28px;
+    width: 31px;
+    padding: 0;
+  }
+  .burnSlider,
+  .burnHeading,
+  .burnAxis,
+  .burnResult,
+  .burnActions {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .burnHeading,
+  .burnResult {
+    padding: 0;
+    border: none;
+    font-size: 13px;
+  }
+  .burnResult {
+    flex-wrap: nowrap;
+  }
+  .burnResult small {
+    display: inline;
+    margin-right: 4px;
+  }
+  .burnAxis input[type='number'] {
+    width: 35%;
+    padding: 3px;
+  }
+  .burnCost,
+  .burnWarning {
+    margin: 0;
+    font-size: 12px;
+  }
+  .planner .burnActions button {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .burnSlider {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .burnHeading {
+    grid-column: 2;
+    justify-content: space-between;
+  }
+  .burnHeading button {
+    min-height: 24px;
+  }
+}
+@media (max-width: 410px) {
+  .burnResult small {
+    display: block;
+    margin: 0;
+  }
+}

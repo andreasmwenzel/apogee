@@ -1,0 +1,209 @@
+.openPlan {
+  position: absolute;
+  top: calc(var(--edge) + 54px);
+  right: var(--edge);
+  font-size: 14px;
+  padding: 0 15px;
+  color: #dff3ff;
+}
+dialog[data-kind='plan'] {
+  width: min(798px, 95vw);
+  padding: 22px 25px;
+  background: #0d1927;
+}
+.blueprint,
+.planActions,
+.planStats,
+.runLegend,
+.files button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.blueprint {
+  margin: 7px 0 17px;
+  color: #afd2e7;
+  font-size: 14px;
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 32px;
+  border-block: var(--line);
+  padding: 16px 0;
+}
+.planGrid section {
+  margin: 0;
+  min-width: 0;
+}
+.planGrid h3 {
+  font-size: 15px;
+  color: #ffb67d;
+  font-weight: 650;
+  margin: 16px 0 9px;
+}
+.planGrid h3:first-child {
+  margin-top: 0;
+}
+.planGrid p {
+  font-size: 13px;
+  margin: 10px 0 5px;
+}
+.equipment {
+  font-size: 15px;
+}
+.planGrid .choices {
+  gap: 4px;
+}
+.planGrid button {
+  padding: 5px 8px;
+  min-height: 34px;
+  font-size: 13px;
+  background: #253446;
+  border-radius: 5px;
+}
+.planGrid button[aria-pressed='true'] {
+  background: #225c5a;
+  color: #aeffe3;
+  box-shadow: inset 0 0 0 1px #4ccba4;
+}
+.planGrid .wide {
+  margin-top: 12px;
+}
+.planStats {
+  margin: 14px 0 6px;
+  border-block: var(--line);
+  padding: 10px 0;
+}
+.planStats span,
+.planGrid small,
+.runLegend {
+  font-size: 12px;
+  color: #9fb9cf;
+}
+.planGrid small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 7px;
+}
+.planStats b {
+  display: block;
+  color: white;
+  font: 13px var(--mono);
+  margin-top: 3px;
+}
+.planStats b.bad,
+.planGrid .caution {
+  color: #ffaf83;
+}
+.planGrid ol {
+  padding: 0;
+  list-style: none;
+  margin: 12px 0;
+  max-height: 195px;
+  overflow: auto;
+}
+.planGrid li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 29px;
+  font-size: 13px;
+}
+.planGrid time,
+.planGrid li b {
+  font: 12px var(--mono);
+  color: #a4dff7;
+}
+.planGrid li b {
+  margin-left: auto;
+  color: #fff;
+}
+.planGrid svg[role='img'] {
+  width: 100%;
+  display: block;
+  background: #071320;
+}
+.runLegend span:first-child {
+  color: #94e4ff;
+}
+.runLegend span:last-child {
+  color: #ffac5c;
+}
+.files {
+  max-height: 110px;
+  overflow: auto;
+}
+.files button {
+  width: 100%;
+  margin: 2px 0;
+}
+.files small {
+  margin: 0;
+}
+.planActions {
+  margin-top: 14px;
+}
+.planActions button {
+  min-height: 41px;
+}
+@media (max-width: 759px) {
+  .openPlan {
+    font-size: 12px;
+    min-height: 34px;
+    top: calc(var(--edge) + 50px);
+  }
+  .planGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  dialog[data-kind='plan'] {
+    padding: 16px;
+  }
+  .buildBottom .planBuild {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+  .buildBottom span {
+    display: none;
+  }
+  .planActions {
+    position: sticky;
+    bottom: -16px;
+    background: #0d1927;
+    padding: 12px 0;
+  }
+  .planActions button {
+    font-size: 13px;
+  }
+}
+.breaking :is(header, #hud, #notice) {
+  visibility: hidden;
+}
+dialog[data-kind='end'] h2 {
+  color: #ff9c66;
+}
+dialog[data-kind='end'] .choices button {
+  font-size: 14px;
+  padding: 9px;
+}
+.planActions {
+  position: sticky;
+  bottom: -22px;
+  padding: 12px 0;
+  background: #0d1927;
+  margin: 0;
+}
+dialog[data-kind='plan'] section {
+  margin-block: 0;
+}
+dialog[data-kind='plan'] .planGrid {
+  padding: 10px 0;
+}
+dialog[data-kind='plan'] .planGrid li {
+  min-height: 25px;
+}
+dialog[data-kind='plan'] .blueprint {
+  margin-bottom: 7px;
+}

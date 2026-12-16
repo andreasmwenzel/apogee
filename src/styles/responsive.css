@@ -1,0 +1,507 @@
+@media (hover: hover) and (pointer: fine) {
+  button:hover:not(:disabled, .primary, .location) {
+    background-color: #ffffff19;
+    color: white;
+  }
+  .primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+  .location:hover {
+    color: #ffc4a8;
+  }
+}
+@media (min-width: 1600px) {
+  :root {
+    --head: 84px;
+  }
+  .vehicle {
+    padding: 26px;
+  }
+  .row {
+    height: 39px;
+    font-size: 16px;
+  }
+  .row b {
+    font-size: 17px;
+  }
+}
+@media (max-width: 1100px) {
+  :root {
+    --head: 66px;
+    --edge: 20px;
+  }
+  nav {
+    gap: 8px;
+  }
+  nav button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  aside {
+    gap: 1px;
+  }
+  aside i {
+    margin: 0 3px;
+  }
+  .vehicle {
+    width: 218px;
+    padding: 16px;
+  }
+  .vehicle h1 {
+    font-size: 23px;
+  }
+  .vehicle section {
+    margin: 13px 0;
+  }
+  .row {
+    height: 31px;
+    font-size: 13px;
+  }
+  .row b {
+    font-size: 14px;
+  }
+  .flightBar {
+    gap: 2px;
+  }
+  .instruments,
+  .throttle,
+  .guidance,
+  .stages {
+    width: 210px;
+    padding: 13px;
+  }
+}
+@media (max-width: 999px) {
+  .summary {
+    display: none;
+  }
+  .buildBottom {
+    right: var(--edge);
+    left: 320px;
+    translate: 0;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .buildBottom span {
+    display: block;
+    width: 100%;
+    text-align: center;
+    order: -1;
+    font-size: 13px;
+  }
+  .buildBottom button {
+    font-size: 14px;
+  }
+  nav {
+    left: 44%;
+  }
+  .camera {
+    gap: 6px;
+  }
+  .camera button {
+    min-width: 33px;
+  }
+  .location img {
+    width: 43px;
+  }
+  .location {
+    gap: 9px;
+  }
+  .mapTools,
+  .mapFlight {
+    left: 66%;
+  }
+}
+@media (max-height: 740px) and (min-width: 760px) {
+  .dock {
+    bottom: 1%;
+    height: 15%;
+  }
+  .launch {
+    min-height: 50px;
+    width: 218px;
+    font-size: 19px;
+  }
+  .parts {
+    padding: 15px;
+  }
+  .part {
+    margin-top: 8px;
+  }
+  .picker {
+    margin-top: 3px;
+  }
+  .picker button {
+    min-height: 31px;
+  }
+  .panel {
+    padding: 15px;
+  }
+  .vehicle .row {
+    height: 29px;
+  }
+  .vehicle section {
+    margin: 10px 0;
+  }
+}
+@media (max-width: 759px) {
+  :root {
+    --head: 99px;
+    --edge: 14px;
+  }
+  header {
+    height: var(--head);
+    padding-bottom: 46px;
+  }
+  aside i {
+    display: none;
+  }
+  aside svg {
+    width: 18px;
+  }
+  nav {
+    left: 0;
+    transform: none;
+    top: 53px;
+    height: 46px;
+    width: 100%;
+    gap: 0;
+    justify-content: space-evenly;
+    background: #101b2d;
+  }
+  nav button {
+    font-size: 13px;
+    gap: 6px;
+    flex: 1;
+  }
+  nav svg {
+    width: 16px;
+  }
+  .panel {
+    padding: 13px;
+    border-radius: 13px;
+  }
+  .vehicle {
+    width: 182px;
+    padding: 12px 13px;
+  }
+  .vehicle h1 {
+    font-size: 18px;
+    max-width: 117px;
+  }
+  .vehicle .status {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .vehicle:not(.expanded) section,
+  .vehicle:not(.expanded) .wide,
+  .vehicle:not(.expanded) .title button {
+    display: none;
+  }
+  .toggle {
+    display: flex;
+    position: absolute;
+    right: 5px;
+    top: 12px;
+  }
+  .expanded {
+    width: 226px;
+  }
+  .expanded .title {
+    padding-right: 33px;
+  }
+  #shade {
+    background: linear-gradient(0deg, #070f1fff, #070f1fdd 16%, transparent 26%);
+  }
+  .dock {
+    bottom: 13px;
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 13px;
+  }
+  .launch {
+    position: static;
+    translate: 0;
+    grid-area: 2/1/3/3;
+    width: 100%;
+    min-height: 52px;
+    font-size: 19px;
+  }
+  kbd {
+    display: none;
+  }
+  .location img {
+    width: 36px;
+  }
+  .location strong {
+    font-size: 17px;
+  }
+  .location small {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .camera > button.group {
+    display: none;
+  }
+  .camera .group {
+    min-height: 37px;
+  }
+  .camera button {
+    padding: 0 6px;
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .parts {
+    width: auto;
+    right: var(--edge);
+    top: 50%;
+    bottom: 69px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    padding: 12px;
+  }
+  .parts .title {
+    grid-column: 1/-1;
+  }
+  .parts h2 {
+    font-size: 17px;
+  }
+  .part {
+    margin: 0;
+    min-width: 0;
+  }
+  .picker {
+    margin-top: 3px;
+  }
+  .picker button {
+    padding: 0 4px;
+    min-height: 33px;
+  }
+  .picker b,
+  .part small {
+    font-size: 11px;
+    text-align: center;
+  }
+  .paints {
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .paints button {
+    width: 27px;
+    min-height: 27px;
+  }
+  .paints i {
+    width: 22px;
+    height: 22px;
+  }
+  .buildBottom {
+    left: var(--edge);
+    bottom: 12px;
+    justify-content: space-between;
+  }
+  .buildBottom span {
+    order: 0;
+    width: auto;
+  }
+  .buildBottom .group {
+    display: none;
+  }
+  .mapInfo {
+    width: auto;
+    right: var(--edge);
+    bottom: 10px;
+    top: auto;
+    max-height: 40%;
+  }
+  .mapInfo .title {
+    display: none;
+  }
+  .mapInfo select {
+    position: absolute;
+    right: 13px;
+    width: 44%;
+    margin: 0;
+    font-size: 13px;
+    padding: 8px;
+  }
+  .planetInfo {
+    margin: 0;
+    gap: 7px;
+  }
+  .planetInfo img {
+    width: 36px;
+  }
+  .planetInfo h1 {
+    font-size: 18px;
+  }
+  .planetInfo small {
+    font-size: 11px;
+    margin: 0;
+  }
+  .mapInfo section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 14px;
+    margin: 9px 0;
+    padding-top: 5px;
+  }
+  .mapInfo .row {
+    font-size: 12px;
+    height: 23px;
+  }
+  .mapInfo .row svg {
+    display: none;
+  }
+  .mapInfo .row b,
+  .mapInfo .row small {
+    font-size: 12px;
+  }
+  .mapInfo .wide {
+    min-height: 35px;
+    margin-top: 8px;
+  }
+  .mapInfo .moons button {
+    min-height: 29px;
+  }
+  .mapTools,
+  .mapFlight,
+  .flightBar {
+    left: 50%;
+    top: 8px;
+    min-height: 36px;
+    gap: 2px;
+  }
+  .mapTools button,
+  .mapFlight button,
+  .flightBar button {
+    padding: 0 9px;
+    font-size: 12px;
+    min-height: 32px;
+  }
+  .mapFlight {
+    top: 52%;
+    white-space: nowrap;
+  }
+  .mapFlight span {
+    font-size: 11px;
+  }
+  .instruments,
+  .guidance {
+    top: 63px;
+    width: 45%;
+    padding: 10px;
+  }
+  .instruments section {
+    margin-top: 8px;
+    padding-top: 5px;
+  }
+  .instruments .row {
+    height: 20px;
+    font-size: 11px;
+  }
+  .instruments .row b,
+  .instruments .row small {
+    font-size: 11px;
+  }
+  .instruments .row svg,
+  .instruments .row:nth-child(n + 4) {
+    display: none;
+  }
+  .instruments .status {
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .readings {
+    display: block;
+  }
+  .readings div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+  .readings strong,
+  .readings small {
+    font-size: 12px;
+    padding: 0;
+  }
+  .guidance button {
+    font-size: 13px;
+    padding: 0 7px;
+    min-height: 31px;
+  }
+  .guidance small {
+    font-size: 11px;
+  }
+  .flightDeck {
+    gap: 12px;
+  }
+  .flightDeck .panel {
+    width: 48%;
+  }
+  .flightDeck button {
+    font-size: 13px;
+    padding: 0;
+    min-height: 34px;
+  }
+  .flightDeck label {
+    font-size: 13px;
+  }
+  .steer {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    bottom: 129px;
+  }
+  .steer button {
+    width: 54px;
+  }
+  #notice {
+    top: 38%;
+    width: max-content;
+    max-width: 90%;
+    font-size: 14px;
+  }
+}
+@media (max-width: 385px) {
+  .location img {
+    display: none;
+  }
+  .picker button {
+    padding: 0 2px;
+  }
+  .parts {
+    gap: 6px;
+  }
+  .guidance svg {
+    display: none;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  #notice {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}
+.guidance .wide {
+  margin-top: 12px;
+  font-size: 14px;
+  min-height: 34px;
+}
+#progress {
+  color: #77ebca;
+  margin-top: 15px;
+  font-size: 15px;
+}
+#clock {
+  white-space: nowrap;
+}

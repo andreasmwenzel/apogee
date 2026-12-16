@@ -1,0 +1,215 @@
+#model {
+  pointer-events: none;
+}
+#scene,
+[data-view='map'] #scene {
+  cursor: grab;
+}
+#scene:active,
+[data-view='map'] #scene:active {
+  cursor: grabbing;
+}
+#hud .buildHint,
+#hud #part-ghost,
+#hud #mount-target,
+#hud .helpLine {
+  pointer-events: none;
+}
+.library {
+  top: var(--edge);
+  left: var(--edge);
+  bottom: var(--edge);
+  width: 326px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.library .title small {
+  font: 12px var(--mono);
+  padding-left: 4px;
+  color: #95aac7;
+}
+.library .search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: var(--line);
+  border-radius: 9px;
+  color: #abc0d8;
+  background: #060f206b;
+}
+.library input[type='search'] {
+  min-width: 0;
+  padding: 10px 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: white;
+  font-size: 14px;
+}
+.library input::placeholder {
+  color: #b0bed0;
+}
+.shelf {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 10px;
+}
+.categories,
+.inventory {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #42526a transparent;
+  overscroll-behavior: contain;
+}
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.categories button {
+  padding: 6px 1px;
+  min-height: 51px;
+  flex-direction: column;
+  gap: 5px;
+  color: #b9c9db;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+}
+.categories .active {
+  color: #ff9c64;
+  background: #ff72321b;
+  border-color: #ff906249;
+}
+.inventory button {
+  width: 100%;
+  padding: 7px 8px 7px 3px;
+  text-align: left;
+  gap: 5px;
+  background: #e4ebff0a;
+  border: 1px solid #b7cbee21;
+  border-radius: 10px;
+  cursor: grab;
+  margin-bottom: 7px;
+  touch-action: none;
+  min-height: 62px;
+  white-space: normal;
+}
+.inventory button:active {
+  cursor: grabbing;
+}
+.inventory span {
+  flex: 1;
+}
+.inventory strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.inventory small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #a3b7d2;
+}
+.inventory button > .grip {
+  color: #6d859c;
+}
+.inventory p {
+  font-size: 14px;
+  color: #b6c7e1;
+}
+.inventory .installed {
+  background: #1c4351;
+  border-color: #64d8c975;
+}
+.inventory .installed > .grip {
+  color: #79efca;
+}
+.library .paints {
+  border-top: var(--line);
+  padding-top: 13px;
+  justify-content: space-between;
+  gap: 0;
+  margin: 0;
+}
+.library .paints button {
+  min-height: 31px;
+  width: 31px;
+}
+.library .paints i {
+  width: 23px;
+  height: 23px;
+}
+.summary {
+  max-height: calc(100% - 2 * var(--edge));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.summary h3 {
+  margin: 13px 0;
+  padding-top: 16px;
+  border-top: var(--line);
+  font-size: 15px;
+  font-weight: 560;
+}
+.summary .attachments button {
+  justify-content: space-between;
+  width: 100%;
+  color: #c6d6f2;
+  font-size: 14px;
+}
+.buildHint,
+.helpLine {
+  position: absolute;
+  left: 52%;
+  translate: -50%;
+  top: var(--edge);
+  font-size: 14px;
+  color: #bcd0e6;
+  white-space: nowrap;
+  text-shadow: 0 2px 5px #091543;
+}
+.buildBottom {
+  left: 52%;
+  gap: 9px;
+  bottom: var(--edge);
+}
+.buildBottom .camera > button {
+  display: none;
+}
+#part-ghost,
+#mount-target {
+  position: absolute;
+  z-index: 5;
+}
+#part-ghost {
+  padding: 10px 14px;
+  translate: 15px 18px;
+  box-shadow: 0 4px 22px #020a1799;
+  background: #263c56;
+  border: var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+#mount-target {
+  translate: -50% -50%;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  border: 2px dashed #ffae79;
+  background: #ec834533;
+  box-shadow: 0 0 0 5px #15243772;
+}
+#mount-target.valid,
+#part-ghost.valid {
+  border: 2px solid #69efb9;
+  background: #105142be;
+}
+#mount-target.valid {
+  background: #4df5c744;
+}
