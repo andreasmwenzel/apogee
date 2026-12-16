@@ -159,7 +159,8 @@ export function loadProfile(
   }
   function loadWorkshop(career: boolean) {
     const value = workshops[career ? 'career' : 'sandbox']
-    const draft = record(value) ? value : {}
+    // A profile from before separate workshops can have a pilot but no draft.
+    const draft = record(value) ? value : { pilot: saved.workshops ? undefined : saved.pilot }
     const frame = draft.bayFrame
     let config = record(draft.config) ? design(draft.config) : null
     if (

@@ -65,6 +65,7 @@ await test('a map or cockpit save leaves a complete workshop draft in the VAB', 
 })
 
 await test('changing assistance keeps the previous choice on an unopened legacy draft', () => {
+  assert.equal(loadProfile(memory({ pilot: 'assist' })).state.pilot, 'assist')
   const storage = memory({
     pilot: 'coach',
     workshops: { career: { config: emptyDesign() }, sandbox: { config: design() } },
