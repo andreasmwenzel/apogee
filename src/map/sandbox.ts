@@ -246,18 +246,32 @@ export function createTraffic(bodies: Body[], definitions = sandbox) {
   })
 }
 
+function activeShip(f: Flight, name?: string): MapObject {
+  return { id: 'active', kind: 'ship', name: name ?? 'Active vehicle', b: f.b, state: f, vertices: [] }
+}
+
+// Keep the same priority as mapObjects. Selecting a target only needs its parent.
+export function mapTarget(s: MapState, id: MapKey) {
+  if (typeof id !== 'string') return
+  if (id === 'active' && s.f) return activeShip(s.f, s.name)
+  const matches = (o: Traffic) => o.id === id
+  return s.owned?.find(matches) ?? s.fleet?.peers.find(matches) ?? s.traffic?.find(matches)
+}
+
+function sample(track: Traffic, t: number): MapObject {
+  return { ...track, state: track.at(t) }
+}
+
+export function selectedObject(s: MapState, t: number) {
+  if (!s.objectId) return
+  const target = mapTarget(s, s.objectId)
+  return target && 'at' in target ? sample(target, t) : target
+}
+
 export function mapObjects(s: MapState, t: number) {
   const traffic = [...(s.owned ?? []), ...(s.fleet?.peers ?? []), ...(s.traffic ?? [])]
-  const objects: MapObject[] = traffic.map((object) => ({ ...object, state: object.at(t) }))
-  if (s.f)
-    objects.unshift({
-      id: 'active',
-      kind: 'ship',
-      name: s.name ?? 'Active vehicle',
-      b: s.f.b,
-      state: s.f,
-      vertices: [],
-    })
+  const objects = traffic.map((object) => sample(object, t))
+  if (s.f) objects.unshift(activeShip(s.f, s.name))
   return objects
 }
 

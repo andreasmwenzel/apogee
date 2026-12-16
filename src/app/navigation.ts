@@ -1,7 +1,7 @@
 import type { Host, NodeAxis } from './controllers.ts'
 import { required } from '../required.ts'
-import { mapTime, localVector, sunlight, epochs } from '../world/ephemeris.ts'
-import { mapObjects } from '../map/sandbox.ts'
+import { localVector, sunlight, epochs } from '../world/ephemeris.ts'
+import { mapTarget } from '../map/sandbox.ts'
 import { canPlan } from '../flight/maneuvers.ts'
 import { clamp, measure } from '../flight/sim.ts'
 import { chart } from '../render/scene.ts'
@@ -19,7 +19,7 @@ export function createNavigation({
     Object.assign(s.camera, { zoom: 1, azimuth: 0, tilt: 0 })
   }
   function selectTarget(value: string | number, mode: string, instant = false) {
-    const object = mapObjects(s, mapTime(s)).find((o) => o.id === value)
+    const object = mapTarget(s, value)
     const id = object?.b.id ?? Number(value)
     const b = s.bodies[id]
     if (!b) return

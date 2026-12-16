@@ -32,8 +32,10 @@
   import Stand from './Stand.svelte'
   import JointRow from './JointRow.svelte'
   let { s, moveStage }: { s: AppState; moveStage: MoveStage } = $props()
-  const stats = $derived(draftPerformance(s.config, s.bodies[s.site]))
-  const nodes = $derived(spine(s.config))
+  const config = $derived(s.config)
+  const body = $derived(s.bodies[s.site])
+  const stats = $derived(draftPerformance(config, body))
+  const nodes = $derived(spine(config))
   const partCount = $derived(
     nodes.reduce(
       (sum, n) =>

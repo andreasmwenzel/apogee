@@ -2,7 +2,7 @@
   import type { AppState } from '../../app/profile.ts'
   import type { EditNode } from '../../app/controllers.ts'
   import { Lock, LockOpen, Satellite } from 'lucide'
-  import { mapObjects } from '../../map/sandbox.ts'
+  import { selectedObject } from '../../map/sandbox.ts'
   import { mapTime } from '../../world/ephemeris.ts'
   import WorldClock from '../light/WorldClock.svelte'
   import PreviewClock from '../light/PreviewClock.svelte'
@@ -27,8 +27,8 @@
   const f = $derived(s.f)
   const b = $derived(s.bodies[s.selected])
   const parent = $derived(b.parent ? s.bodies[b.parent] : null)
-  const objects = $derived(mapObjects(s, mapTime(s)))
-  const object = $derived(objects.find((o) => o.id === s.objectId))
+  const traffic = $derived(s.traffic)
+  const object = $derived(selectedObject(s, mapTime(s)))
   const pair = $derived(
     object?.owned && object.mode === 'coast' && f?.b === object.b && canPlan(f) && !f.node,
   )
@@ -77,7 +77,7 @@
         {/each}
       </optgroup>
       <optgroup label="Orbital traffic">
-        {#each objects.filter((o) => !o.owned && o.id !== 'active' && o.kind !== 'pilot') as o}
+        {#each traffic as o}
           <option value={o.id}>
             {o.name} · {o.b.name}
           </option>
