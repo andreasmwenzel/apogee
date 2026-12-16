@@ -59,7 +59,7 @@ Press **Space** to launch from the pad. **Manual** is the default. You control t
 
 **Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
 
-1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship is still in the world.
+1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship stays in your solar system.
 2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
 3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
 4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
@@ -210,12 +210,14 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 ## Development
 
-Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact game and Svelte solar system picker separately. Node runs the headless game and the hosted backend.
 
 Work in short-lived branches from `main` and open small pull requests back to it. See [contributing](CONTRIBUTING.md) for the review process.
 
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
-- `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
+- `npm run check` checks formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and the web, offline and hosted builds.
+- `npm run ci` runs the [pull request checks](CONTRIBUTING.md#check-your-work), including coverage and two-profile Chrome tests with a temporary Convex database. It needs no hosted credentials.
+- `npm run demo:systems` starts the [local picker demo](docs/convex.md#try-the-svelte-solar-system-picker) with a temporary pilot.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
@@ -223,6 +225,8 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.
+
+For a [release](docs/releases.md), run `npm run ci:release` locally. Pushing a version tag on a commit from `main` prepares a GitHub draft with the offline game, hosted archive and checksums. A maintainer reviews and publishes it.
 
 The [Classic release](https://github.com/andreasmwenzel/apogee/releases/tag/classic) preserves the original offline build with its SHA-256 checksum. Use a separate browser profile for Classic to protect current saves.
 

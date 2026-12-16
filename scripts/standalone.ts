@@ -27,7 +27,10 @@ const licenses = [
   ].map((name) => name + '\n' + readFileSync(`node_modules/${name}/LICENSE`, 'utf8')),
   'valibot\n' + readFileSync('node_modules/valibot/LICENSE.md', 'utf8'),
 ].join('\n\n')
-writeFileSync('dist/LICENSES.txt', licenses)
+writeFileSync(
+  'dist/LICENSES.txt',
+  licenses + '\n\nsvelte\n' + readFileSync('node_modules/svelte/LICENSE.md', 'utf8'),
+)
 
 const html = read('index.html')
   .replace(

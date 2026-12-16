@@ -44,6 +44,7 @@ export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
   ${button('scale-full', 'Full size', 'Full size · 6,371 km', 'soft wide ' + (s.scale === 'full' ? 'on' : ''), !!s.f || !!s.count)}
   ${s.f || s.count ? '<p>Return to the launchpad to change scale.</p>' : ''}
   ${button('room', 'Multiplayer', 'Multiplayer', 'soft wide')}
+  ${location.pathname === '/play' ? '<p><a href="/account" style="color:inherit">Pilot account and sign out</a></p>' : ''}
   <h3>Planet rotation</h3><p>Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital velocity above the atmosphere.</p>
   <div class="choices">${button('rotateOn', 'Rotating', 'Rotating', s.rotation ? 'on' : '', !!s.f || !!s.count)}${button('rotateOff', 'Static', 'Static', s.rotation ? '' : 'on', !!s.f || !!s.count)}</div>
   <h3>Flight control</h3>

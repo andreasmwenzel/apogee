@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/convex/schemas/convex.schema.json",
+  "aiFiles": { "enabled": false },
+  "authKit": {
+    "dev": {
+      "configure": {
+        "redirectUris": ["http://localhost:3000/callback"],
+        "appHomepageUrl": "http://localhost:3000"
+      },
+      "localEnvVars": false
+    }
+  }
+}

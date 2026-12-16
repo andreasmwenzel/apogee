@@ -29,11 +29,27 @@ See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibil
 
 ## Check your work
 
-Use `npm run fmt` to format changes and `npm run lint` to check them. Run `npm run check` before submitting code. It runs the same formatting, lint, strict TypeScript, Node test and build checks as CI. Find focused browser suites in [package.json](package.json) and run one Node test file with a command such as `node --test tests/checkpoint.test.ts`.
+Use Node 24 and `npm ci` at the repository root. `npm run fmt` formats changes, including Svelte files. `npm run lint` checks changed JavaScript and TypeScript. The [workflow](.github/workflows/pr.yml) runs on pull requests to `main`, pushes to `main` and manual dispatch.
+
+| Run                    | What it checks                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`        | Formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and all builds.                             |
+| `npm run test:svelte`  | Component tests in headless Chrome.                                                                                    |
+| `npm run test:backend` | Node session handling and in-memory Convex tests.                                                                      |
+| `npm run coverage`     | Both focused suites and their coverage thresholds.                                                                     |
+| `npm run test:hosted`  | Account switching, token renewal and live updates in Chrome against the last build and a disposable Convex deployment. |
+| `npm run ci`           | All pull request checks in order, including a fresh build.                                                             |
+| `npm run ci:release`   | CI plus the full game browser suite and [release rehearsal](docs/releases.md).                                         |
+
+Use `npm run check:svelte` for component diagnostics. The picker workspace keeps the checker on its supported TypeScript 6 dependency while the root compiler uses TypeScript 7. `npm run check:backend` typechecks the Convex functions. Root TypeScript checks the Node server. Run one Node test file with `node --test tests/checkpoint.test.ts`.
+
+Open `coverage/index.html` or download the **hosted-coverage** artifact from the CI run. [Vitest](vitest.config.ts) enforces separate line and branch minimums for Svelte components, Node server modules and Convex functions. The reports cover the focused suites only. Generated bindings, boot scripts and deployment config are excluded. The existing game tests and [isolated Convex integration tests](docs/convex.md) run separately. CI uses synthetic identities and requires no WorkOS, Convex or R2 credentials.
 
 For browser changes, install Google Chrome and run the relevant suite after building, for example `npm run test:map`. Playwright uses the Chrome channel. Check both WebGL and the Canvas fallback for rendering changes. The full `npm run test:browser` command rebuilds first. For documentation alone, check the links and examples you changed.
 
 ## Open a pull request
+
+Pull requests to `main` must be up to date and pass all five checks. The [hosted solar systems plan](docs/solar-systems.md) links the Phase 1 issues.
 
 Push your branch to your fork with `git push -u origin HEAD` and open a pull request against `andreasmwenzel/apogee` on `main`. Describe what changed for players, how to reproduce it and which checks passed. Include a screenshot for visible changes when useful. Mention any checks you could not run.
 

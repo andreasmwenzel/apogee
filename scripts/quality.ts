@@ -80,5 +80,5 @@ if (mode !== 'fmt') {
 }
 if (mode !== 'lint') {
   const options = [flags.includes('--check') ? '--check' : '--write']
-  run('oxfmt', options, /\.(?:[cm]?[jt]sx?|css|html|md|jsonc?|ya?ml)$/i)
+  run('oxfmt', options, /\.(?:[cm]?[jt]sx?|css|html|svelte|md|jsonc?|ya?ml)$/i)
 }

@@ -1,7 +1,10 @@
 import { existsSync, globSync, readFileSync } from 'node:fs'
 
 const problems: string[] = []
-for (const path of globSync(['{art,scripts,server,src,tests}/**/*.{ts,tsx,css,py}', '*.ts', 'index.html'])) {
+for (const path of globSync(
+  ['{art,scripts,server,src,tests}/**/*.{ts,tsx,svelte,css,py}', '*.ts', 'index.html'],
+  { exclude: ['**/node_modules/**'] },
+)) {
   const text = readFileSync(path, 'utf8')
   const lines = text.split('\n').length - Number(text.endsWith('\n'))
   if (lines > 1000)
