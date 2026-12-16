@@ -8,9 +8,10 @@ The two 1600 × 900 mockups below show the intended density and visual hierarchy
 
 [![Ascent with a compact stage sequence on the left, instruments around the navball and an open horizon](design/flight.png)](design/flight.png)
 
-The spacecraft and its surroundings should draw the eye first. Use the gallery to test individual controls and the [full game view](../src/ui/flight/Flight.svelte) to judge layout.
+Use the flight mockup as the baseline for how little UI stays visible. The spacecraft and its surroundings should draw the eye first. Use the gallery to test individual controls and the [full game view](../src/ui/flight/Flight.svelte) to judge layout.
 
 - Overlay Svelte instruments on the full flight surface. Keep the center and horizon clear. Leave gaps between controls open to camera input, including inside transparent wrappers.
+- **Leave the upper-right corner below the menu icons clear for friend notifications.** A request such as “Kit wants to pilot the lander” can appear there briefly. Keep that space empty and available for camera input when idle. Incoming requests should never move instruments, cover warnings or take keyboard focus from the pilot.
 - Ask what the pilot needs to see or do **right now**. Keep frequent readings and immediate actions small, legible and in predictable places near the edges. Group related readings around an instrument before adding another panel.
 - Show a warning or maneuver cue when it becomes relevant. Clear it when the condition passes. Put setup, editing and detailed breakdowns one tap away. Keep essential actions available by touch and keyboard.
 - Use small icons and restrained color for routine actions. Keep the touch area at least 44 × 44 CSS pixels even when the visible control is smaller. At larger UI scales, collapse secondary detail first. Scaling the HUD should never resize the scene or change camera zoom.
