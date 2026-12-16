@@ -36,7 +36,7 @@ try {
     .waitFor()
   await page.locator('[data-play]').dispatchEvent('click')
   await page.waitForSelector('.ascentHUD', { state: 'attached' })
-  const log = await clock.evaluate((advance) => {
+  const log = await clock.evaluate(async (advance) => {
     const hud = document.querySelector('.ascentHUD')
     if (!(hud instanceof HTMLElement)) throw Error('Missing ascent HUD')
     const event = (key: string, pressed: boolean) =>
@@ -53,6 +53,9 @@ try {
     let steering = false,
       burn = false
     for (let i = 0; i < 700 && hud.isConnected; i++) {
+      // Real animation callbacks yield to microtasks between frames. Let Svelte
+      // publish the previous frame's pitch before the pilot reads its instruments.
+      await Promise.resolve()
       const phase = hud.dataset.phase
       if (!phase) throw Error('Missing ascent phase')
       phases.add(phase)
