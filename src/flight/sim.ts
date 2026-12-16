@@ -1,4 +1,3 @@
-import { required } from '../required.ts'
 import type { Touchdown } from './impact.ts'
 import type { Body } from '../world/system.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -15,7 +14,7 @@ import { loads } from './loads.ts'
 import { parts, build } from '../vehicle/parts.ts'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.ts'
 import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.ts'
-import { engines, stage, spendDeltaV, stageMass, efficiency, availableThrust } from './propulsion.ts'
+import { engines, stage, stageMass, efficiency, availableThrust } from './propulsion.ts'
 
 // Stable entry point for simulation consumers and the relay.
 export { planets, system } from '../world/system.ts'
@@ -156,6 +155,18 @@ export interface Flight extends ReturnType<typeof initialFlight> {
 export function start(bodies: Body[], id: number, config: Design, auto = true, onFoot = false): Flight {
   return initialFlight(bodies, id, config, auto, onFoot)
 }
+
+// Guidance trials share the live system but must not spend fuel, open canopies
+// or record stage separations on the pilot's ship.
+export function trialFlight(f: Flight): Flight {
+  return {
+    ...f,
+    testFlight: undefined,
+    chutes: structuredClone(f.chutes),
+    stages: structuredClone(f.stages),
+  }
+}
+
 // x/y span the ecliptic. The launch meridian is +y, local east +x and north -z.
 export type OrbitalState = Pick<Flight, 'b' | 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>
 export type Measurement = ReturnType<typeof measure>
@@ -478,79 +489,4 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
 
 export function stableOrbit(b: Body, m: Measurement) {
   return m.pe > b.H && Number.isFinite(m.ap) && (!b.soi || m.ap < b.soi - b.R)
-}
-
-// Guided transfers use instantaneous burns. Between burns the regular physics
-// integrator flies the ship, including encounters with other moons.
-export function planTransfer(f: Flight, target: Body) {
-  const m = measure(f)
-  if (
-    !f.orbit ||
-    f.auto ||
-    f.docked ||
-    f.guidance ||
-    f.transfer ||
-    f.node ||
-    target.parent !== f.b.id ||
-    !target.parent ||
-    m.vt < 0 ||
-    m.inclination > 0.002 ||
-    m.ap + f.b.R > target.D * 0.5
-  )
-    return
-  const semimajor = (m.r + target.D) / 2
-  const duration = Math.PI * Math.sqrt(semimajor ** 3 / f.b.mu)
-  const v = Math.sqrt(f.b.mu * (2 / m.r - 1 / semimajor))
-  const phase = wrap(m.angle + Math.PI - target.phase - target.rate * (f.t + duration))
-  const dv = Math.hypot(m.vr, v - m.vt, m.vn)
-  const capture = target.rate * target.D - (v * m.r) / target.D + Math.sqrt(target.mu / (1.3 * target.R))
-  return { v, duration, phase, dv, capture }
-}
-function impulse(f: Flight, m: Measurement, vt: number) {
-  const dv = Math.hypot(m.vr, vt - m.vt, m.vn)
-  if (dv && !spendDeltaV(f, dv)) return false
-  f.vx = vt * m.ex
-  f.vy = vt * m.ey
-  f.vz = 0
-  f.align = true
-  return true
-}
-export function transferStep(f: Flight, dt: number) {
-  const x = required(f.transfer),
-    target = x.target
-  const abort = (reason: string) => {
-    f.transfer = null
-    f.event = reason
-  }
-  if (x.leg === 'Wait') {
-    // Search for the next departure with the moon at the opposite apsis on arrival.
-    const plan = planTransfer({ ...f, transfer: null }, target)
-    if (!plan) return abort('Departure orbit lost')
-    if (Math.abs(plan.phase) < 0.002) {
-      if (!impulse(f, measure(f), plan.v)) return abort('Insufficient fuel for transfer')
-      x.leg = 'Cruise'
-      x.eta = f.t + plan.duration
-      f.event = 'Departure burn complete'
-    }
-  }
-  step(f, dt)
-  if (!f.transfer) return
-  if (x.leg === 'Cruise') {
-    if (f.b === target) {
-      const m = measure(f),
-        a = (m.r + target.R * 1.3) / 2
-      if (!impulse(f, m, Math.sqrt(target.mu * (2 / m.r - 1 / a))))
-        return abort('Insufficient fuel for capture')
-      x.leg = 'Capture'
-      x.eta = f.t + Math.PI * Math.sqrt(a ** 3 / target.mu)
-      f.event = target.name + ' capture burn'
-    } else if (f.b.id !== target.parent || f.t > required(x.eta) + 100)
-      return abort('Trajectory missed ' + target.name)
-  }
-  if (x.leg === 'Capture' && f.t >= required(x.eta)) {
-    const m = measure(f)
-    if (!impulse(f, m, m.circular)) return abort('Insufficient fuel to circularize')
-    f.transfer = null
-    f.event = 'Arrival · ' + target.name + ' orbit'
-  }
 }

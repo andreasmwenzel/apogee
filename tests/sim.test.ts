@@ -1,16 +1,7 @@
+import { transferStep } from '../src/flight/moon-transfer.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  system,
-  defaults,
-  build,
-  stats,
-  stage,
-  step,
-  start,
-  measure,
-  transferStep,
-} from '../src/flight/sim.ts'
+import { system, defaults, build, stats, stage, step, start, measure } from '../src/flight/sim.ts'
 function assisted(scale = 1, id = 2) {
   const f = start(system(scale), id, defaults)
   for (let i = 0; i < 60 * 500 && f.auto && !f.end; i++) step(f, 1 / 60)

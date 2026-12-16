@@ -95,3 +95,10 @@ export function spendDeltaV(f: Flight, dv: number) {
   }
   return true
 }
+
+export function matchVelocity(f: Flight, vx: number, vy: number, vz: number) {
+  const dv = Math.hypot(vx - f.vx, vy - f.vy, vz - f.vz)
+  if (dv > 1e-6 && !spendDeltaV(f, dv)) return false
+  Object.assign(f, { vx, vy, vz })
+  return true
+}

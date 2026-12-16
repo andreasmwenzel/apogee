@@ -10,7 +10,8 @@ import { liftX } from '../world/spaceport.ts'
 import { rcsSupply } from './rcs.ts'
 import { availableThrust, engines } from './propulsion.ts'
 import { closestSite } from '../world/terra.ts'
-import { planRoute, routeDt, routeStep } from './routes.ts'
+import { planTransfer, transferStep } from './moon-transfer.ts'
+import { planRoute, routeCost, routeDt, routeStep } from './routes.ts'
 import { station, canDock, dockedTick, dockStep, rendezvous } from './docking.ts'
 import { jumpOff, stepEva, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
@@ -19,19 +20,7 @@ import { stageHardware, stageSequence, moveAction } from '../vehicle/staging.ts'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.ts'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.ts'
 import { design, crewed, launchDesign } from '../vehicle/parts.ts'
-import {
-  stableOrbit,
-  system,
-  build,
-  stats,
-  start,
-  step,
-  stage,
-  measure,
-  transferStep,
-  planTransfer,
-  clamp,
-} from './sim.ts'
+import { stableOrbit, system, build, stats, start, step, stage, measure, clamp } from './sim.ts'
 
 export function performanceAt(config: Design, body: Body) {
   const stack = build(config),
@@ -620,7 +609,7 @@ export function createSession({
         if (!finite(value)) return false
         const target = bodies[value]
         const plan = target && planRoute(f, target)
-        if (!plan || plan.dv + plan.capture + plan.correction > stats(f.stages).dv) return false
+        if (!plan || routeCost(plan) > stats(f.stages).dv) return false
         f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
         f.hold = null
         state.pause = false
