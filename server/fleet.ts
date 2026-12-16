@@ -29,7 +29,7 @@ interface UpgradeServer {
 }
 export function serveFleet(
   server: UpgradeServer,
-  authorize?: (request: IncomingMessage) => AbortSignal | undefined,
+  authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
@@ -37,8 +37,8 @@ export function serveFleet(
   let serial = 0
   server.on('upgrade', (request, socket, head) => {
     if (!request.url?.startsWith('/fleet?')) return
-    const session = authorize?.(request)
-    if (authorize && (!session || session.aborted)) return socket.destroy()
+    const session = authorize === 'local' ? undefined : authorize(request)
+    if (authorize !== 'local' && (!session || session.aborted)) return socket.destroy()
     const { origin, host } = request.headers
     const query = new URLSearchParams(request.url.slice(7))
     const name = query.get('room')

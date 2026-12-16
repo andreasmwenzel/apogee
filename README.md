@@ -83,9 +83,11 @@ Open the trophy for personal bests and the room standings. The room keeps scores
 
 ## Fly together
 
-With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
+For a game on a trusted local network, run `npm ci`, `npm run build`, then `npm run preview -- --host --port 3000`. Open the **Network** URL printed by Vite before copying an invite. Use the same browser, address and port as before to keep access to your local saves. A localhost link works only on the host. Anyone who can reach this preview can play. Keep it off the public internet.
 
-1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-as-the-first-pilot) and use `npm start`. This server checks admission before serving the game or connecting a pilot to a room. Admission currently supports the configured owner. To try the account flow locally with a temporary pilot, run `npm run demo`.
+
+1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. A room code selects a room among pilots who already have access to that server. Each room holds up to 32 connections per scale.
 2. For an automated ascent, select **Flight plan → Orbit assist**, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
@@ -217,7 +219,7 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
 - `npm run check` checks formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and the web, offline and hosted builds.
 - `npm run ci` runs the [pull request checks](CONTRIBUTING.md#check-your-work), including coverage and two-profile Chrome tests with a temporary Convex database. It needs no hosted credentials.
-- `npm run demo:systems` starts the [local hosted demo](docs/convex.md#try-the-svelte-solar-system-picker) with a temporary pilot.
+- `npm run demo` starts the [local hosted demo](docs/convex.md#try-the-hosted-app-locally) with a temporary pilot.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.

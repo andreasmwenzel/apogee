@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { serveFleet } from './server/fleet.ts'
 
 function multiplayer({ httpServer }: ViteDevServer | PreviewServer) {
-  if (httpServer) serveFleet(httpServer)
+  if (httpServer) serveFleet(httpServer, 'local')
 }
 
 export default defineConfig({

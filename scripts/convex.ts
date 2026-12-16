@@ -92,7 +92,7 @@ else if (mode === 'play') {
   // Only pass public configuration to the game. The deploy key stays in the launcher.
   const clientId = await inspect('env', 'get', 'WORKOS_CLIENT_ID')
   const { url } = z.object({ url: z.url() }).parse(JSON.parse(await inspect('function-spec')))
-  execFileSync(process.execPath, ['server/start-hosted.ts'], {
+  execFileSync(process.execPath, ['server/start.ts'], {
     cwd: root,
     env: { PATH: process.env.PATH, WORKOS_CLIENT_ID: clientId, CONVEX_URL: url },
     stdio: 'inherit',

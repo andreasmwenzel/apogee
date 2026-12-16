@@ -2,11 +2,14 @@
 
 Use Node 24 and `npm ci`. Claude and Codex use the same commands from the checkout root. The CLI and its docs in `node_modules/convex/docs/` match the lockfile.
 
-| Command                 | Target                   | What happens                                                     |
-| ----------------------- | ------------------------ | ---------------------------------------------------------------- |
-| `npm run test:convex`   | Temporary local database | Generate types, typecheck functions and run an internal query    |
-| `npm run convex:status` | Shared hosted dev        | Show the deployment URL and function signatures                  |
-| `npm run convex:dev`    | Shared hosted dev        | Push this checkout's functions immediately and watch for changes |
+| Command                 | Target                   | What happens                                                      |
+| ----------------------- | ------------------------ | ----------------------------------------------------------------- |
+| `npm run test:convex`   | Temporary local database | Check functions, admission, persistence and ownership             |
+| `npm run test:hosted`   | Temporary local database | Run the Convex checks and the browser flow against the last build |
+| `npm run demo`          | Temporary local database | Build and try the hosted app with a synthetic pilot               |
+| `npm run dev:hosted`    | Shared hosted dev        | Serve the last build locally with real WorkOS sign-in             |
+| `npm run convex:status` | Shared hosted dev        | Show the deployment URL and function signatures                   |
+| `npm run convex:dev`    | Shared hosted dev        | Push this checkout's functions immediately and watch for changes  |
 
 ## Work in parallel
 
@@ -14,11 +17,11 @@ Use `npm run test:convex` after changing Convex code. Each run copies the functi
 
 Keep `npm run check` independent of hosted services. Use synthetic players, a fake identity provider and temporary storage for automated tests. Keep the standalone game playable offline.
 
-## Try the Svelte solar system picker
+## Try the hosted app locally
 
-Run `npm run demo:systems` to build the game and start a loopback demo with an isolated Convex database and a synthetic pilot. Open the printed **login URL** in two separate browser profiles. Choose **Solar systems**. Create a Career system in one window, create a Sandbox system in the other and switch between them. Both windows should show the same selection and UTC timestamps. Ctrl+C ends the demo and discards its database.
+Run `npm run demo` to build the game and start a loopback demo with an isolated Convex database and a synthetic pilot. Open the printed **login URL** in two separate browser profiles. Choose **Solar systems**. Create a Career system in one window, create a Sandbox system in the other and switch between them. Both windows should show the same selection and UTC timestamps. Ctrl+C ends the demo and discards its database.
 
-The demo generates a temporary key pair and changes only the disposable project's JWT verification key. The normal hosted server keeps using WorkOS. After a coordinated dev push, use `npm run start:hosted` and choose **Solar systems** from the pilot account. The selection belongs to the pilot. **Play Apogee** still opens the browser's local saves. Nothing in the picker advances a clock or imports a ship.
+The demo generates a temporary key pair and changes only the disposable project's JWT verification key. The normal hosted server keeps using WorkOS. After a coordinated dev push, use `npm run dev:hosted` and choose **Solar systems** from the pilot account. The selection belongs to the pilot. **Play Apogee** still opens the browser's local saves. Nothing in the picker advances a clock or imports a ship.
 
 The [static SvelteKit app](../web/src/routes) uses one authenticated Convex client per tab. The [Node server](../server/hosted.ts) owns the HttpOnly session cookie and keeps the WorkOS refresh token in process memory. `GET /session` returns the public Convex URL and a random ID for this login. The [client](../web/src/lib/Session.svelte) includes that ID when requesting a short-lived access token from `POST /token`. A tab from a previous login cannot fetch a token for the next pilot.
 
@@ -30,7 +33,7 @@ Profile and system reads and writes go straight to Convex. [Player admission](..
 - Key the list by document ID. Each [row](../web/src/lib/SystemRow.svelte) derives its name, mode, UTC time and selection separately. A fresh result can contain new objects for unchanged rows.
 - Keep the draft and submission state in the [form](../web/src/lib/CreateSystem.svelte). Remote changes should preserve focus and unsaved edits.
 
-After building, run `npm run test:hosted` to check the [full flow](../tests/systems.ts) against a disposable Convex deployment. Chrome observes DOM mutations during typing, token renewal, a pilot rename and remote selection. The test also reconnects a disconnected client, signs out with a second tab open and enters and leaves the game. Use `npm run test:direct` to build and exercise just the SPA and its subscriptions.
+After building, run `npm run test:hosted` to check the [full flow](../tests/hosted.ts) against a disposable Convex deployment. Chrome observes DOM mutations during typing, token renewal, a pilot rename and remote selection. The test also reconnects a disconnected client, signs out with a second tab open and enters and leaves the game.
 
 ## Share one development deployment
 
@@ -45,11 +48,11 @@ Coordinate before running `npm run convex:dev`. Only one checkout should publish
 1. In the Convex dashboard, open the **development** deployment and choose **Settings → Integrations → WorkOS Authentication**. A team admin creates the [Convex-managed WorkOS team](https://docs.convex.dev/auth/authkit). If your email already belongs to a WorkOS team, add and verify an unused address or supported email alias in your [Convex profile](https://dashboard.convex.dev/profile) and select it in the integration. Leave the other team intact.
 2. Provision the development environment for this deployment. Confirm that Convex lists `WORKOS_CLIENT_ID` and `WORKOS_API_KEY` in its environment variables. Keep the API key server-side. The scoped deploy key cannot create the team.
 3. Open the linked WorkOS dashboard and [disable public signup](https://workos.com/docs/authkit/invite-only-signup) under **Authentication → Sign up**. Keep email verification enabled. The dashboard team and the game roster are separate.
-4. The next coordinated `npm run convex:dev` applies the [development config](../convex.json). Check **Applications → Redirects** in WorkOS. The planned Node callback is `http://localhost:3000/callback` and the homepage after sign-out is `http://localhost:3000`. Set **Initiate login URI** to `http://localhost:3000/login` and confirm the sign-out URI points to the homepage. These addresses require the browser to reach Apogee on its own port 3000, for example through port forwarding.
+4. The next coordinated `npm run convex:dev` applies the [development config](../convex.json). Check **Applications → Redirects** in WorkOS. The Node callback is `http://localhost:3000/callback` and the homepage after sign-out is `http://localhost:3000`. Set **Initiate login URI** to `http://localhost:3000/login` and confirm the sign-out URI points to the homepage. These addresses require the browser to reach Apogee on its own port 3000, for example through port forwarding.
 
 ## Sign in as the first pilot
 
-Use `npm run build` then `npm run start:hosted` from the checkout with the account feature. This runs the private server on loopback using the dev deployment's public URL and WorkOS client ID. The WorkOS API key stays in Convex. For a separate host, configure `WORKOS_CLIENT_ID`, `CONVEX_URL` and the HTTPS `APOGEE_ORIGIN` and run `node server/start-hosted.ts` behind a proxy that preserves the original Host header. Register the corresponding redirects first. The regular `npm start` and Vite server still allow local play without signing in. Keep them private.
+Run `npm run build` then `npm run dev:hosted` to test a coordinated deployment. This runs the private server on loopback using the dev deployment's public URL and WorkOS client ID. The WorkOS API key stays in Convex. For a separate host, configure `WORKOS_CLIENT_ID`, `CONVEX_URL` and the HTTPS `APOGEE_ORIGIN` and run `npm start` behind a proxy that preserves the original Host header. Register the corresponding redirects first. Only the Vite game servers (`npm run dev` and `npm run preview`) allow play without an account. Use them on trusted networks only.
 
 1. Check `npm run convex:status` for the player functions on dev. Leave public signup disabled. Opening the homepage should offer **Sign in**. A request to `/account` without a session should return HTTP 401.
 2. With the owner's authorization, invite their player email in **WorkOS → Users → Invites**. This is a real application invitation. Accept it in a browser that can reach the callback and verify the address. Expect admission to be denied until the next step.
@@ -57,7 +60,7 @@ Use `npm run build` then `npm run start:hosted` from the checkout with the accou
 4. Sign in and change the display name, then select **Play Apogee**. Use **Settings → Pilot account and sign out** to return. Sign out and confirm the private page and fleet connection no longer work in that session.
 5. Restart the Node server. Sign in from a separate browser profile or device and compare the display name and Convex player ID. Expect one matching row. Progress and craft still live in browser storage until the save tasks land.
 
-Hosted sessions last up to eight hours and live in one server process. A restart requires signing in again. Use `npm run check`, `npm run test:convex` and, after building, `npm run test:accounts` for the automated checks. These tests use synthetic identities and send no invitations.
+Hosted sessions last up to eight hours and live in one server process. A restart requires signing in again. Run `npm run ci` to build and check both the game and the hosted app. These tests use synthetic identities and send no invitations.
 
 ## Maintain the T3 connection
 

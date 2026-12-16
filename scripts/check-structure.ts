@@ -1,6 +1,15 @@
+import manifest from '../package.json' with { type: 'json' }
 import { existsSync, globSync, readFileSync } from 'node:fs'
 
 const problems: string[] = []
+
+for (const guide of globSync(['*.md', 'docs/*.md'])) {
+  for (const [, command] of readFileSync(guide, 'utf8').matchAll(/\bnpm run ([\w:-]+)/g)) {
+    if (!Object.hasOwn(manifest.scripts, command))
+      problems.push(guide + ' references missing script ' + command)
+  }
+}
+
 for (const path of globSync(
   ['{art,scripts,server,src,tests,web/src,web/tests}/**/*.{ts,svelte,css,py}', '*.ts', 'index.html'],
   { exclude: ['**/node_modules/**'] },

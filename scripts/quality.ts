@@ -76,9 +76,9 @@ function run(tool: 'oxfmt' | 'oxlint', options: string[], pattern: RegExp) {
 if (mode !== 'fmt') {
   const options = ['--deny-warnings', '--type-aware']
   if (mode === 'fix' || flags.includes('--fix')) options.push('--fix')
-  run('oxlint', options, /\.[cm]?[jt]sx?$/i)
+  run('oxlint', options, /\.(?:[cm]?[jt]s|svelte)$/i)
 }
 if (mode !== 'lint') {
   const options = [flags.includes('--check') ? '--check' : '--write']
-  run('oxfmt', options, /\.(?:[cm]?[jt]sx?|css|html|svelte|md|jsonc?|ya?ml)$/i)
+  run('oxfmt', options, /\.(?:[cm]?[jt]s|css|html|svelte|md|jsonc?|ya?ml)$/i)
 }

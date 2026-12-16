@@ -8,24 +8,29 @@ import { instruments } from '../src/ascent/instruments.svelte.ts'
 import { required } from '../src/required.ts'
 
 test('a room status update preserves the focused draft until the dialog is dismissed', async () => {
-  const room = surface(Room)
+  const modal = document.createElement('dialog')
+  document.body.append(modal)
+  const { dialog } = await import('../src/app/markup.ts')
+  const room = dialog(Room, 'room')
   const props = { invite: 'https://example.org/play?room=jo', publicRoom: false, join: () => {} }
   try {
-    room.paint(document.body, { ...props, label: 'Connecting' })
+    room('Multiplayer', { ...props, label: 'Connecting' })
     const code = page.getByLabelText('Room code')
     await code.fill('lunar')
     const field = code.element()
-    room.paint(document.body, { ...props, label: '2 online' })
+    room('Multiplayer', { ...props, label: '2 online' })
     expect(code.element()).toBe(field)
     expect(document.activeElement).toBe(field)
     await expect.element(code).toHaveValue('lunar')
     await expect.element(page.getByText('2 online')).toBeVisible()
-    room.clear()
+    modal.close()
+    room('Multiplayer', { ...props, label: '3 online' })
     expect(field.isConnected).toBe(false)
-    room.paint(document.body, { ...props, label: '3 online' })
     await expect.element(code).toHaveValue('')
+    await expect.element(page.getByRole('heading', { name: 'Multiplayer' })).toBeVisible()
   } finally {
-    room.clear()
+    modal.close()
+    modal.remove()
   }
 })
 

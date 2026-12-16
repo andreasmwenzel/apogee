@@ -8,6 +8,8 @@ Use Svelte 5 for the pilot interface and game controls. There are two browser en
 - **Play Apogee** loads the game document at `/play`. Vite also builds this game for local use and the offline HTML edition. The [HUD](src/ui/Hud.svelte) chooses assembly, pad, map or flight. [Dialogs](src/app/markup.ts) use the same mount lifecycle. Use components for markup and interaction state, and send pilot actions through the existing controllers.
 - The [display adapter](src/ui/surface.svelte.ts) publishes snapshots at the HUD cadence. A mounted control survives a new frame. Copy mutable values that the UI reads when adding new simulation fields. Keep immutable body and design references stable. The renderers draw from the simulation on their own schedule. The physics loop never depends on Svelte or a database subscription.
 
+[The private server](server/start.ts) requires a configured identity provider. [Vite](vite.config.ts) serves the game directly for development and local previews. Both use the [fleet relay](server/fleet.ts) for visible orbits and room scores. The hosted server passes a session check and disconnects sockets on sign-out. Vite explicitly enables local play. Each browser still owns its flight clock.
+
 The hosted app currently syncs a pilot and the solar system catalog. Flight saves stay in the browser. An authoritative game server and object storage are [planned separately](docs/solar-systems.md).
 
 ## One flight session

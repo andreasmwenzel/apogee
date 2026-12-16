@@ -15,7 +15,7 @@ const orbit = [2, 0, 690000, 0, Math.sqrt(terra.mu / 690000), 0, 0, 25]
 
 async function relay(t: TestContext) {
   const server = createServer()
-  serveFleet(server)
+  serveFleet(server, 'local')
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()

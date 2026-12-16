@@ -31,7 +31,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['web/src/**/*.svelte', 'server/**/*.ts', 'convex/**/*.ts'],
-      exclude: ['convex/_generated/**', 'convex/*.config.ts', 'server/start*.ts'],
+      exclude: ['convex/_generated/**', 'convex/*.config.ts', 'server/start.ts'],
       reporter: ['text', 'html', 'lcovonly', 'json-summary'],
       reportOnFailure: true,
       thresholds: {

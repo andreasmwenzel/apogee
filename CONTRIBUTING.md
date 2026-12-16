@@ -18,6 +18,8 @@ npm run dev
 
 Open the URL Vite prints in a separate browser profile so test flights cannot overwrite your saves. New pilots start in Career. Append `?mode=sandbox` to try all parts or `?mode=campaign` for training expeditions. The dev server also runs the multiplayer relay.
 
+For changes to login, accounts or solar systems, run `npm run demo` instead. It builds both entry points and prints a login URL for a temporary pilot. See the [hosted development guide](docs/convex.md) for the separate shared deployment.
+
 ## Make a focused change
 
 See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibility. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
@@ -29,7 +31,7 @@ See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibil
 
 ## Check your work
 
-Use Node 24 and `npm ci` at the repository root. `npm run fmt` formats changes, including Svelte files. `npm run lint` checks changed JavaScript and TypeScript. The [workflow](.github/workflows/pr.yml) runs on pull requests to `main`, pushes to `main` and manual dispatch.
+Use Node 24 and `npm ci` at the repository root. `npm run fmt` formats changes, including Svelte files. `npm run lint` checks changed JavaScript, TypeScript and Svelte files. The [workflow](.github/workflows/pr.yml) runs on pull requests to `main`, pushes to `main` and manual dispatch.
 
 | Run                    | What it checks                                                                                                         |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |

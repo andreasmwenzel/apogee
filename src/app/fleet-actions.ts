@@ -16,17 +16,7 @@ import { num } from '../ui/components/model.ts'
 import { modal, dialog } from './markup.ts'
 
 const fleetCommands = new Set(['previousShip', 'nextShip', 'tracking', 'newCraft', 'spaceCenter'])
-const vesselCommands = new Set([
-  'take',
-  'revisit',
-  'repeat',
-  'locate',
-  'visit',
-  'give',
-  'receive',
-  'economy',
-  'fast',
-])
+const vesselCommands = new Set(['take', 'revisit', 'repeat', 'locate', 'visit', 'economy', 'fast'])
 export function isFleetAction(command: string) {
   return fleetCommands.has(command) || vesselCommands.has(command.split('-', 1)[0])
 }
@@ -165,18 +155,6 @@ export function createFleetActions({
     const name = other.name
     const { range, speed } = separation(f, target)
     if (canExchange(f, other)) {
-      if (command === 'give' || command === 'receive') {
-        const kg = vessels.transfer(
-          runtime.session,
-          id,
-          command === 'give',
-          Number(required(modal.querySelector('input')).value),
-        )
-        if (!kg) return notify('No spare fuel or tank space.')
-        modal.close()
-        if (!science({ type: 'exchange' })) notify(num(kg) + ' kg transferred · ' + other.name)
-        return render()
-      }
       const own = tankLevels(f),
         remote = tankLevels(target)
       const capacity = Math.max(
@@ -192,6 +170,13 @@ export function createFleetActions({
         range,
         speed,
         capacity,
+        transfer(direction: 'send' | 'receive', amount: number) {
+          const kg = vessels.transfer(runtime.session, id, direction === 'send', amount)
+          if (!kg) return notify('No spare fuel or tank space.')
+          modal.close()
+          if (!science({ type: 'exchange' })) notify(num(kg) + ' kg transferred · ' + other.name)
+          render()
+        },
       })
       return
     }
@@ -234,7 +219,7 @@ export function createFleetActions({
     }
     if (a === 'spaceCenter' || a === 'newCraft') return returnToPort(null, a === 'newCraft')
     const [op, id, index] = a.split('-')
-    if (['visit', 'give', 'receive', 'economy', 'fast'].includes(op)) return visitVessel(id, op)
+    if (['visit', 'economy', 'fast'].includes(op)) return visitVessel(id, op)
     const entry = vessels.find(id)
     if (!entry) return
     if (op === 'locate') {

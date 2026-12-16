@@ -4,7 +4,7 @@ import { ConvexHttpClient } from 'convex/browser'
 import type { Page, WebSocketRoute } from 'playwright'
 import { list, select, rename } from '../src/hosted/api.ts'
 import { collectErrors, launchChrome } from './browser-helpers.ts'
-import { origin, server, issued, renewed } from './system-fixture.ts'
+import { origin, server, issued, renewed } from './hosted-fixture.ts'
 import { issue, url } from './isolated-identity.ts'
 
 const db = new ConvexHttpClient(url)
@@ -145,12 +145,10 @@ try {
   await laptop.getByRole('button', { name: 'Save' }).click()
   await laptop.getByText('Display name saved.').waitFor()
   await phone.getByRole('heading', { name: 'Vega' }).waitFor()
-  if (!process.argv.includes('--direct')) {
-    await laptop.getByRole('link', { name: 'Play Apogee' }).click()
-    await laptop.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
-    await laptop.getByText('Pilot account and sign out').click()
-    assert.equal(await name.inputValue(), 'Vega')
-  }
+  await laptop.getByRole('link', { name: 'Play Apogee' }).click()
+  await laptop.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
+  await laptop.getByText('Pilot account and sign out').click()
+  assert.equal(await name.inputValue(), 'Vega')
   assert.deepEqual(errors.flat(), [])
   console.log('Account edits and solar systems share live pilot data.')
 } finally {

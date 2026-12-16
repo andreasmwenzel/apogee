@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -15,12 +15,7 @@ try {
   })
   assert.equal(readFileSync('releases/SHA256SUMS', 'utf8'), sums.join(''))
   execFileSync('tar', ['-xzf', resolve('releases/apogee-hosted.tar.gz')], { cwd })
-  for (const file of [
-    'dist/index.html',
-    'dist/web/index.html',
-    'server/start-hosted.ts',
-    'convex/systems.ts',
-  ]) {
+  for (const file of ['dist/index.html', 'dist/web/index.html', 'server/start.ts', 'convex/systems.ts']) {
     assert.ok(existsSync(join(cwd, file)), file)
   }
   for (const file of ['.env.local', '.convex', 'node_modules', 'src/ui/node_modules', 'convex/_generated']) {
@@ -30,6 +25,20 @@ try {
     cwd,
     stdio: 'inherit',
   })
+  for (const dependency of ['svelte', 'three', 'lucide']) {
+    assert.ok(
+      !existsSync(join(cwd, 'node_modules', dependency)),
+      'Unexpected browser dependency ' + dependency,
+    )
+  }
+  const unconfigured = spawnSync(process.execPath, ['server/start.ts'], {
+    cwd,
+    env: { PATH: process.env.PATH, PORT: '0' },
+    timeout: 5000,
+    encoding: 'utf8',
+  })
+  assert.equal(unconfigured.status, 1, 'A missing hosted configuration must stop startup')
+  assert.match(unconfigured.stderr, /Missing hosted account configuration/)
   const listener = createServer().listen(0, '127.0.0.1')
   await once(listener, 'listening')
   const address = listener.address()
@@ -38,7 +47,7 @@ try {
   listener.close()
   await once(listener, 'close')
 
-  const child = spawn(process.execPath, ['server/start-hosted.ts'], {
+  const child = spawn(process.execPath, ['server/start.ts'], {
     cwd,
     stdio: ['ignore', 'pipe', 'inherit'],
     env: {
@@ -56,7 +65,9 @@ try {
     const response = await fetch(origin)
     assert.equal(response.status, 200)
     assert.match(await response.text(), /_app\/immutable/)
-    assert.equal((await fetch(origin + '/systems')).status, 401)
+    for (const path of ['/play', '/systems', '/account']) {
+      assert.equal((await fetch(origin + path)).status, 401, path)
+    }
   } finally {
     child.kill()
     await closed

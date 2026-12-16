@@ -32,6 +32,6 @@ For a transient failure, rerun the failed jobs on the same tag. If a draft alrea
 
 ## Hosted installations
 
-Extract into a fresh directory and use Node 24 with `npm ci --omit=dev`. Configure `APOGEE_ORIGIN`, `CONVEX_URL` and `WORKOS_CLIENT_ID` as described in the [hosted setup guide](https://github.com/andreasmwenzel/apogee/blob/main/docs/convex.md). Run `node server/start-hosted.ts` behind the configured HTTPS proxy. The public relay command `npm start` allows anonymous play.
+Extract into a fresh directory and use Node 24 with `npm ci --omit=dev`. The archive includes the compiled browser assets. Only the Node server needs installed runtime dependencies. Configure `APOGEE_ORIGIN`, `CONVEX_URL` and `WORKOS_CLIENT_ID` as described in the [hosted setup guide](https://github.com/andreasmwenzel/apogee/blob/main/docs/convex.md). Run `npm start` behind the configured HTTPS proxy. The server requires the WorkOS client ID and Convex URL at startup. Set `HOST` and `PORT` to override the default `127.0.0.1:3000` listener.
 
 Coordinate any Convex schema or function rollout from the matching source tag separately. Back up data and check backward compatibility first. Keep the previous archive and configuration for rollback. Reverting the Node service leaves the database unchanged.

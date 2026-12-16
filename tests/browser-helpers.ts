@@ -1,8 +1,8 @@
-import type { Server } from 'node:http'
+import type { Server } from 'node:net'
 import { chromium, type CDPSession, type Locator, type Page } from 'playwright'
 import { required } from '../src/required.ts'
 
-export function localServerURL(server: Server) {
+export function localServerURL(server: Pick<Server, 'address'>) {
   const address = server.address()
   if (!address || typeof address === 'string') throw Error('Expected a listening TCP server')
   return 'http://127.0.0.1:' + address.port

@@ -14,6 +14,7 @@
     range,
     speed,
     capacity,
+    transfer,
   }: {
     own: Levels
     remote: Levels
@@ -23,6 +24,7 @@
     range: number
     speed: number
     capacity: number
+    transfer: (direction: 'send' | 'receive', kg: number) => void
   } = $props()
   let amount = $state(untrack(() => Math.min(1000, Math.floor(capacity))))
 </script>
@@ -38,10 +40,18 @@
 <h3>Fuel to transfer · <output>{amount}</output> kg</h3>
 <input aria-label="Fuel in kilograms" type="range" min="0" max={Math.floor(capacity)} bind:value={amount} />
 <div class="choices">
-  <ActionButton a={'give-' + id} class="soft" disabled={own.fuel < 1 || remote.full - remote.fuel < 1}>
+  <ActionButton
+    onclick={() => transfer('send', amount)}
+    class="soft"
+    disabled={own.fuel < 1 || remote.full - remote.fuel < 1}
+  >
     Send fuel
   </ActionButton>
-  <ActionButton a={'receive-' + id} class="primary" disabled={remote.fuel < 1 || own.full - own.fuel < 1}>
+  <ActionButton
+    onclick={() => transfer('receive', amount)}
+    class="primary"
+    disabled={remote.fuel < 1 || own.full - own.fuel < 1}
+  >
     Receive fuel
   </ActionButton>
 </div>

@@ -1,41 +1,28 @@
 import type { Component } from 'svelte'
 import { required } from '../required.ts'
 import { surface } from '../ui/surface.svelte.ts'
-import Title from '../ui/dialogs/Title.svelte'
+import Dialog from '../ui/dialogs/Dialog.svelte'
 
 export const $ = <T extends HTMLElement = HTMLElement>(q: string) => required(document.querySelector<T>(q), q)
 export const modal = $<HTMLDialogElement>('dialog')
-const heading = surface(Title)
 let dispose: (() => void) | undefined
 
-function dismiss() {
-  heading.clear()
+modal.addEventListener('close', () => {
+  // A new dialog can open before the previous close event arrives.
+  if (modal.open) return
   dispose?.()
   dispose = undefined
-  modal.replaceChildren()
-}
-modal.addEventListener('close', () => {
-  if (!modal.open) dismiss()
 })
 
-// Native dialog owns focus, Escape and the top layer. Repainting the same
-// editor preserves scroll position, draft inputs and pointer capture.
+// The native dialog handles focus and Escape. Keep the same Svelte editor
+// mounted during updates so drafts, scroll position and pointer capture survive.
 export function dialog<Props extends Record<string, unknown>>(screen: Component<Props>, kind = '', id = '') {
-  const view = surface(screen)
-  let target: HTMLElement = modal
+  const view = surface<{ title: string; id: string; screen: Component<Props>; props: Props }>(Dialog)
   return (title: string, props: Props) => {
-    if (!modal.open || dispose !== view.clear) {
-      dismiss()
-      dispose = view.clear
-      if (title) heading.paint(modal, { title })
-      if (id) {
-        target = document.createElement('div')
-        target.id = id
-        modal.append(target)
-      }
-    } else if (title) heading.paint(modal, { title })
+    if (!modal.open || dispose !== view.clear) dispose?.()
+    dispose = view.clear
     modal.dataset.kind = kind
-    view.paint(target, props)
+    view.paint(modal, { title, id, screen, props })
     if (!modal.open) modal.showModal()
   }
 }

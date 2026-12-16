@@ -14,6 +14,9 @@ import {
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+const mode = process.argv[2]
+if (mode && mode !== '--hosted' && mode !== '--demo') throw Error('Expected --hosted or --demo')
+
 // Convex writes deployment selection, generated code and database files beside the project.
 // Give each test run its own project, even when a developer has configured hosted dev here.
 const cwd = mkdtempSync(join(tmpdir(), 'apogee-convex-'))
@@ -50,9 +53,7 @@ try {
   const migrate = () => convex('run', 'smoke:check').trim()
   const initial = migrate()
   assert.ok(initial.length > 2)
-  const demo = process.argv.includes('--demo')
-  const direct = process.argv.includes('--direct')
-  if (!demo && !direct) {
+  if (mode !== '--demo') {
     assert.equal(convex('run', 'players:current').trim(), '')
     assert.equal(
       convex(
@@ -89,7 +90,7 @@ try {
     console.log('Private solar system reads, creation and selection checks passed.')
   }
 
-  if (demo || direct || process.argv.includes('--systems')) {
+  if (mode) {
     // Only the disposable project trusts this run's synthetic WorkOS tokens.
     const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
     const keys = [{ ...publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'test' }]
@@ -101,9 +102,7 @@ try {
     )
     writeFileSync(join(cwd, 'test.pem'), privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
     symlinkSync(resolve('tests'), join(cwd, 'tests'), 'junction')
-    const script = demo
-      ? 'node tests/system-fixture.ts'
-      : 'node tests/systems.ts' + (direct ? ' --direct' : '')
+    const script = mode === '--demo' ? 'node tests/hosted-fixture.ts' : 'node tests/hosted.ts'
     console.log(convex('dev', '--once', '--start', script))
   }
 } finally {

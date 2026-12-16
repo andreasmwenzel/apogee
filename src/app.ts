@@ -9,6 +9,7 @@ import { changeSetting } from './app/settings.ts'
 import { connectFleet } from './fleet/client.ts'
 import { createSound } from './app/sound.ts'
 import { surfaceMotion } from './flight/rotation.ts'
+import Notice from './ui/Notice.svelte'
 import Hud from './ui/Hud.svelte'
 import Diagnostics from './ui/flight/Diagnostics.svelte'
 import { surface, displayState } from './ui/surface.svelte.ts'
@@ -31,8 +32,14 @@ import { flightAction } from './app/flight-actions.ts'
 
 const cockpitView = surface(Hud)
 const debugView = surface(Diagnostics)
-const hud = $('#hud'),
-  notice = $('#notice')
+const hud = $('#hud')
+const main = $('main')
+const notices = surface(Notice)
+notices.paint(main, {})
+function notify(text: string) {
+  notices.paint(main, { message: { text } })
+}
+
 const runtime: Runtime = {
   session: createSession(),
   workshop: null,
@@ -59,16 +66,9 @@ for (const k of ['f', 'bodies', 'warp', 'count', 'pause'] as const)
 const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
 const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-let noticeTimer: ReturnType<typeof setTimeout>
 function audio() {
   if (s.sound && window.AudioContext) runtime.sound ??= createSound()
   runtime.sound?.enable(s.sound)
-}
-function notify(t: string) {
-  notice.textContent = t
-  notice.classList.add('show')
-  clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => notice.classList.remove('show'), 3000)
 }
 // Services shared by browser controllers. Only runtime holds the replaceable session.
 const host = { s, runtime, save, send, render, notify, action }

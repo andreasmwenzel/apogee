@@ -16,8 +16,6 @@
 body,
 h1,
 h2,
-dl,
-dd,
 p {
   margin: 0;
 }
@@ -25,8 +23,6 @@ header,
 nav,
 .logo,
 .title,
-.actions,
-dl div,
 .system,
 fieldset,
 label {
@@ -35,8 +31,7 @@ label {
   gap: 1rem;
 }
 header,
-.title,
-dl div {
+.title {
   justify-content: space-between;
 }
 header {
@@ -83,7 +78,6 @@ h2 {
 }
 p,
 footer,
-dt,
 .quiet {
   color: var(--muted);
 }
@@ -150,8 +144,7 @@ button:not(:disabled):hover {
   filter: brightness(1.2);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.system,
-.new {
+.system {
   width: 100%;
   margin-bottom: 0.6rem;
   border: 1px solid var(--line);
@@ -189,12 +182,6 @@ button:not(:disabled):hover {
 .check {
   margin-left: auto;
   color: var(--accent);
-}
-.new {
-  background: none;
-  color: var(--accent);
-  border-style: dashed;
-  text-align: center;
 }
 .detail {
   background: #0b192b;
@@ -245,16 +232,6 @@ legend {
   padding: 0.55rem 0.4rem;
   color: var(--muted);
 }
-dl div {
-  border-top: 1px solid var(--line);
-  padding-top: 0.8rem;
-  margin-top: 0.8rem;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-.mode {
-  text-transform: capitalize;
-}
 [role='alert'] {
   color: #ffc490;
   margin-top: 1rem;
@@ -275,9 +252,6 @@ dl div {
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .actions {
-    flex-wrap: wrap;
   }
   footer a {
     display: block;
