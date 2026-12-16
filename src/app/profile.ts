@@ -1,4 +1,4 @@
-import { record, list, finite, integer } from '../vehicle/validation.ts'
+import { record, list, finite, integer } from '../validation.ts'
 import { planets } from '../world/system.ts'
 import { restoreLoose } from '../vehicle/loose.ts'
 import { crewMember } from '../crew.ts'

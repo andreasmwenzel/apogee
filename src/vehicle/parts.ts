@@ -1,6 +1,6 @@
 import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
 import type { Point } from './assembly.ts'
-import { record, list, integer, finite } from './validation.ts'
+import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
 import { legacyJoints, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.ts'

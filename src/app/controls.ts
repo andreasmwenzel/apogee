@@ -300,7 +300,7 @@ export function bindControls({
     }
     if (k === 'h' && s.view === 'pad' && s.f && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && s.f && !e.repeat) return action('telemetry')
-    if (s.view === 'build' && k === 'x' && !e.repeat && !partDrag) return action('symmetry')
+    if (s.view === 'build' && k === 'x' && !e.repeat) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
@@ -404,7 +404,7 @@ export function bindControls({
     const d = partDrag,
       { part, source } = d
     if (!d.moving) {
-      if ((!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) || !s.bay) return
+      if (!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) return
       d.moving = true
       d.targets = sockets(s, part, view, source)
       const node = looseNode(part, source, s.symmetry)

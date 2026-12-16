@@ -11,7 +11,11 @@ import { dockedTick } from '../flight/docking.ts'
 import { createSession, isCheckpoint, restoreFlight } from '../flight/session.ts'
 
 export type Registry = ReturnType<typeof registry>
-type ArchiveMode = 'lost' | 'recovered' | 'retired'
+const archiveModes = ['lost', 'recovered', 'retired'] as const
+export type ArchiveMode = (typeof archiveModes)[number]
+export function isArchived(mode: string): mode is ArchiveMode {
+  return archiveModes.some((value) => mode === value)
+}
 export type VesselMode = ReturnType<typeof vesselMode> | ArchiveMode
 type VesselCheckpoint = Checkpoint & { flight: NonNullable<Checkpoint['flight']> }
 interface LogEntry {
@@ -37,7 +41,6 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
 const prefix = 'apogee-vessel-v1-'
 const integrated = new Set(['transit', 'ballistic'])
 const moving = new Set(['surface', 'coast', 'docked'])
-const archived = new Set(['lost', 'recovered', 'retired'])
 function isVesselCheckpoint(value: unknown): value is VesselCheckpoint {
   return isCheckpoint(value) && value.flight !== null
 }
@@ -64,7 +67,7 @@ function isMode(value: unknown): value is VesselMode {
   return (
     typeof value === 'string' &&
     (moving.has(value) ||
-      archived.has(value) ||
+      isArchived(value) ||
       integrated.has(value) ||
       value === 'suspended' ||
       value === 'impact')
@@ -176,7 +179,7 @@ export function replaySnapshot(checkpoint: Checkpoint, clock: number) {
   return snapshot
 }
 export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number): OwnedTraffic | undefined {
-  if (archived.has(entry.mode)) return
+  if (isArchived(entry.mode)) return
   const { flight } = entry.checkpoint
   const b = bodies[flight.body]
   // Propagate a fresh position for each sample. Keep the tank references so
@@ -428,7 +431,7 @@ export function registry(storage: Store | undefined, onFailure = () => {}) {
   }
   function take(id: string) {
     const entry = entries.get(id)
-    if (!entry || active || archived.has(entry.mode)) return
+    if (!entry || active || isArchived(entry.mode)) return
     pilots.delete(entry)
     const checkpoint = vesselSnapshot(entry, clock)
     active = entry
@@ -452,7 +455,7 @@ export function registry(storage: Store | undefined, onFailure = () => {}) {
       return clock
     },
     get fleet() {
-      return this.entries.filter((e) => !archived.has(e.mode))
+      return this.entries.filter((e) => !isArchived(e.mode))
     },
     get entries() {
       return [...entries.values()].sort((a, b) => b.updated - a.updated || b.number - a.number)

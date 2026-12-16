@@ -1,7 +1,7 @@
 import { required } from '../required.ts'
 import type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 import type { Assembly, Surface } from './parts.ts'
-import { record, list, integer, finite } from './validation.ts'
+import { record, list, integer, finite } from '../validation.ts'
 import type { Design, Side, StackNode } from './parts.ts'
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
 import { parts } from './catalog.ts'

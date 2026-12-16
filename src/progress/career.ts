@@ -1,6 +1,6 @@
 import type { Flight } from '../flight/sim.ts'
 import type { FlightEvent } from '../flight/session.ts'
-import { record, list, integer, finite } from '../vehicle/validation.ts'
+import { record, list, integer, finite } from '../validation.ts'
 import { available } from '../vehicle/parts.ts'
 
 // Each research gate combines one flight result with a science budget.

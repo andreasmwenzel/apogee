@@ -1,9 +1,9 @@
 import type { Host, Navigation, Events } from './controllers.ts'
 import { required } from '../required.ts'
 import type { Checkpoint } from '../flight/session.ts'
-import type { Vessel } from '../fleet/registry.ts'
+import type { ArchiveMode, Vessel } from '../fleet/registry.ts'
 import { tankLevels, canExchange, rendezvousPlans, separation } from '../fleet/rendezvous.ts'
-import { replaySnapshot } from '../fleet/registry.ts'
+import { isArchived, replaySnapshot } from '../fleet/registry.ts'
 import { Tracking } from '../ui/tracking.tsx'
 import { canPlan } from '../flight/maneuvers.ts'
 import { render as mount, h as element } from 'preact'
@@ -57,7 +57,7 @@ export function createFleetActions({
     mount(element(Tracking, { s, entries: vessels.entries, activeId: vessels.active?.id }), root)
     modal.showModal()
   }
-  function park(terminal?: 'lost' | 'recovered' | 'retired') {
+  function park(terminal?: ArchiveMode) {
     vessels.park(runtime.session, terminal)
     if (runtime.workshop) {
       Object.assign(s, runtime.workshop)
@@ -307,7 +307,7 @@ export function createFleetActions({
         modal.close()
         return action('pad')
       }
-      if (['lost', 'retired', 'recovered'].includes(entry.mode)) return
+      if (isArchived(entry.mode)) return
       const cancelled = s.f?.node?.armed
       park()
       const checkpoint = vessels.take(id)

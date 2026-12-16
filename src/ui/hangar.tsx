@@ -1,3 +1,4 @@
+import { vesselStatus } from './vessel-status.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Body } from '../world/system.ts'
 import type { MoveStage } from '../app/controllers.ts'
@@ -170,21 +171,7 @@ export function Pad({ s, moveStage }: { s: AppState; moveStage: MoveStage }) {
                 <span>
                   {name}
                   <small>
-                    {body.name} ·{' '}
-                    {
-                      {
-                        coast: 'In orbit',
-                        transit: 'In transit',
-                        ballistic: 'Coasting',
-                        surface: 'Landed',
-                        docked: 'Docked',
-                        suspended: 'Paused',
-                        impact: 'Impact course',
-                        lost: 'Lost',
-                        recovered: 'Recovered',
-                        retired: 'Retired',
-                      }[mode]
-                    }
+                    {body.name} · {mode === 'suspended' ? 'Paused' : vesselStatus[mode]}
                   </small>
                 </span>
               </B>

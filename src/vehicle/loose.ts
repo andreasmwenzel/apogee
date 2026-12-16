@@ -1,5 +1,5 @@
 import type { Design, Part, Side, StackNode } from './parts.ts'
-import { list, record, finite } from './validation.ts'
+import { list, record, finite } from '../validation.ts'
 import { required } from '../required.ts'
 export interface Loose {
   x: number

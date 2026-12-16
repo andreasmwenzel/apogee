@@ -1,3 +1,4 @@
+import { finite } from '../validation.ts'
 import type { Walk } from './eva.ts'
 export { isCheckpoint, parseCheckpoint } from './checkpoint.ts'
 import { required } from '../required.ts'
@@ -84,7 +85,6 @@ export interface SessionOptions {
   epoch?: number
   checkpoint?: Checkpoint
 }
-const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 export interface Command {
   type: string
   value?: unknown
@@ -430,7 +430,6 @@ export function createSession({
       // from any current rate, including the ones guidance picks. 1 returns to
       // real time.
       case 'warp': {
-        if (f.docked) return false
         const rates = [
           1,
           5,
