@@ -19,15 +19,22 @@ const licenses = [
   readFileSync('LICENSE', 'utf8'),
   ...[
     'three',
-    'preact',
     'lucide',
     '@fontsource-variable/inter-tight',
     '@fontsource-variable/orbitron',
     '@fontsource/space-mono',
   ].map((name) => name + '\n' + readFileSync(`node_modules/${name}/LICENSE`, 'utf8')),
+  'svelte\n' + readFileSync('node_modules/svelte/LICENSE.md', 'utf8'),
   'valibot\n' + readFileSync('node_modules/valibot/LICENSE.md', 'utf8'),
 ].join('\n\n')
-writeFileSync('dist/LICENSES.txt', licenses)
+const hosted = [
+  licenses,
+  'convex\n' + readFileSync('node_modules/convex/LICENSE', 'utf8'),
+  ...['@sveltejs/kit', 'convex-svelte'].map(
+    (name) => name + '\n' + readFileSync('web/node_modules/' + name + '/LICENSE', 'utf8'),
+  ),
+]
+writeFileSync('dist/LICENSES.txt', hosted.join('\n\n'))
 
 const html = read('index.html')
   .replace(

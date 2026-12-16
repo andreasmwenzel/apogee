@@ -1,8 +1,18 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "semi": false,
+  "svelte": true,
   "singleQuote": true,
   "printWidth": 110,
   "trailingComma": "all",
-  "ignorePatterns": ["dist/**", "package-lock.json", "public/**", "docs/screenshots/**"]
+  "ignorePatterns": [
+    "web/.svelte-kit/**",
+    "web/build/**",
+    "dist/**",
+    "coverage/**",
+    "releases/**",
+    "package-lock.json",
+    "public/**",
+    "docs/screenshots/**"
+  ]
 }

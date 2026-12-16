@@ -27,13 +27,18 @@ interface UpgradeServer {
   on(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown
   once(event: 'close', listener: () => void): unknown
 }
-export function serveFleet(server: UpgradeServer) {
+export function serveFleet(
+  server: UpgradeServer,
+  authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
+) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
   const alive = new WeakSet<WebSocket>()
   let serial = 0
   server.on('upgrade', (request, socket, head) => {
     if (!request.url?.startsWith('/fleet?')) return
+    const session = authorize === 'local' ? undefined : authorize(request)
+    if (authorize !== 'local' && (!session || session.aborted)) return socket.destroy()
     const { origin, host } = request.headers
     const query = new URLSearchParams(request.url.slice(7))
     const name = query.get('room')
@@ -50,6 +55,8 @@ export function serveFleet(server: UpgradeServer) {
       return socket.destroy()
 
     sockets.handleUpgrade(request, socket, head, (ws) => {
+      const disconnect = () => ws.terminate()
+      session?.addEventListener('abort', disconnect, { once: true })
       const room = rooms.get(key) ?? new Map<WebSocket, Pilot>()
       rooms.set(key, room)
       const prefix = prefixes[serial % prefixes.length]
@@ -68,6 +75,7 @@ export function serveFleet(server: UpgradeServer) {
       ws.on('pong', () => alive.add(ws))
       ws.on('error', () => ws.terminate())
       ws.on('close', () => {
+        session?.removeEventListener('abort', disconnect)
         room.delete(ws)
         if (!room.size) rooms.delete(key)
         else broadcast({ count: room.size, pilot: { ...pilot, orbit: null, scores: [] } })

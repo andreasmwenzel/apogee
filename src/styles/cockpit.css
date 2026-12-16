@@ -129,13 +129,13 @@
 .stageRow > div {
   flex: 1;
 }
-.stageRow label {
+.stageRow .stageLabel {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
   font-weight: 520;
 }
-.stageRow.current label {
+.stageRow.current .stageLabel {
   color: white;
 }
 .stageRow .fuel {

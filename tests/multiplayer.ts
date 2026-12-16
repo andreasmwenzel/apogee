@@ -2,15 +2,9 @@ import { localServerURL, launchChrome } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
-import sirv from 'sirv'
-import { serveFleet } from '../server/fleet.ts'
+import { preview } from 'vite'
 
-const server = createServer(sirv('dist'))
-serveFleet(server)
-server.listen(0, '127.0.0.1')
-await once(server, 'listening')
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await launchChrome('canvas')
 try {
   const pilot = await browser.newPage()
@@ -25,7 +19,7 @@ try {
       .locator('[data-do="' + action + '"]:visible')
       .first()
       .click()
-  await pilot.goto(localServerURL(server) + '/?mode=sandbox')
+  await pilot.goto(localServerURL(server.httpServer) + '/?mode=sandbox')
   await assemble(pilot)
   await click(pilot, 'room')
   await pilot.getByLabel('Room code').fill('test-flight')
@@ -77,5 +71,5 @@ try {
   console.log('Invited pilot reached orbit, paused, burned, coasted and disconnected on a paused map')
 } finally {
   await browser.close()
-  server.close()
+  await server.close()
 }

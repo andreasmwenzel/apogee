@@ -59,7 +59,7 @@ Press **Space** to launch from the pad. **Manual** is the default. You control t
 
 **Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
 
-1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship is still in the world.
+1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship stays in your solar system.
 2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
 3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
 4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
@@ -83,9 +83,11 @@ Open the trophy for personal bests and the room standings. The room keeps scores
 
 ## Fly together
 
-With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
+For a game on a trusted local network, run `npm ci`, `npm run build`, then `npm run preview -- --host --port 3000`. Open the **Network** URL printed by Vite before copying an invite. Use the same browser, address and port as before to keep access to your local saves. A localhost link works only on the host. Anyone who can reach this preview can play. Keep it off the public internet.
 
-1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-as-the-first-pilot) and use `npm start`. This server checks admission before serving the game or connecting a pilot to a room. Admission currently supports the configured owner. To try the account flow locally with a temporary pilot, run `npm run demo`.
+
+1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. A room code selects a room among pilots who already have access to that server. Each room holds up to 32 connections per scale.
 2. For an automated ascent, select **Flight plan → Orbit assist**, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
@@ -210,12 +212,14 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 ## Development
 
-Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Svelte 5 powers the game controls and the static SvelteKit app for accounts and solar systems. See the [frontend decision](ARCHITECTURE.md#frontend-decision) for how the two builds share the same origin. Node runs the headless game and the hosted backend.
 
 Work in short-lived branches from `main` and open small pull requests back to it. See [contributing](CONTRIBUTING.md) for the review process.
 
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
-- `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
+- `npm run check` checks formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and the web, offline and hosted builds.
+- `npm run ci` runs the [pull request checks](CONTRIBUTING.md#check-your-work), including coverage and two-profile Chrome tests with a temporary Convex database. It needs no hosted credentials.
+- `npm run demo` starts the [local hosted demo](docs/convex.md#try-the-hosted-app-locally) with a temporary pilot.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
@@ -223,6 +227,8 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.
+
+For a [release](docs/releases.md), run `npm run ci:release` locally. Pushing a version tag on a commit from `main` prepares a GitHub draft with the offline game, hosted archive and checksums. A maintainer reviews and publishes it.
 
 The [Classic release](https://github.com/andreasmwenzel/apogee/releases/tag/classic) preserves the original offline build with its SHA-256 checksum. Use a separate browser profile for Classic to protect current saves.
 

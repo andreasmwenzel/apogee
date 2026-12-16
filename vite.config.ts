@@ -1,13 +1,15 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, transformWithOxc, type ViteDevServer, type PreviewServer } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { serveFleet } from './server/fleet.ts'
 
 function multiplayer({ httpServer }: ViteDevServer | PreviewServer) {
-  if (httpServer) serveFleet(httpServer)
+  if (httpServer) serveFleet(httpServer, 'local')
 }
 
 export default defineConfig({
   plugins: [
+    svelte({ configFile: false }),
     {
       name: 'apogee-splash',
       async transformIndexHtml(html) {

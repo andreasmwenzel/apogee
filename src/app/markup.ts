@@ -1,31 +1,28 @@
+import type { Component } from 'svelte'
 import { required } from '../required.ts'
-import type { IconNode } from 'lucide'
-import { X } from 'lucide'
+import { surface } from '../ui/surface.svelte.ts'
+import Dialog from '../ui/dialogs/Dialog.svelte'
 
-const $ = <T extends HTMLElement = HTMLElement>(q: string) => required(document.querySelector<T>(q), q)
-const modal = $<HTMLDialogElement>('dialog')
-const icon = (i: IconNode, n = 20) =>
-  `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i
-    .map(
-      ([tag, attrs]) =>
-        '<' +
-        tag +
-        ' ' +
-        Object.entries(attrs)
-          .map(([a, v]) => a + '="' + v + '"')
-          .join(' ') +
-        '/>',
-    )
-    .join('')}</svg>`
-const button = (action: string, label: string, content: string, cls = '', disabled = false) =>
-  `<button type="button" data-do="${action}" aria-label="${label}" title="${label}" class="${cls}" ${disabled ? 'disabled' : ''}>${content}</button>`
-const ui = (a: string, i: IconNode, l: string, c = '') => button(a, l, icon(i), c)
-const escapeText = (t: string) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
-const row = (i: IconNode, label: string, value: string | number, unit = '') =>
-  `<div class="row">${icon(i, 17)}${label}<b>${value} <small>${unit}</small></b></div>`
-function dialog(title: string, html: string, kind = '') {
-  modal.dataset.kind = kind
-  modal.innerHTML = '<div class="title"><h2>' + title + '</h2>' + ui('close', X, 'Close') + '</div>' + html
-  modal.showModal()
+export const $ = <T extends HTMLElement = HTMLElement>(q: string) => required(document.querySelector<T>(q), q)
+export const modal = $<HTMLDialogElement>('dialog')
+let dispose: (() => void) | undefined
+
+modal.addEventListener('close', () => {
+  // A new dialog can open before the previous close event arrives.
+  if (modal.open) return
+  dispose?.()
+  dispose = undefined
+})
+
+// The native dialog handles focus and Escape. Keep the same Svelte editor
+// mounted during updates so drafts, scroll position and pointer capture survive.
+export function dialog<Props extends Record<string, unknown>>(screen: Component<Props>, kind = '', id = '') {
+  const view = surface<{ title: string; id: string; screen: Component<Props>; props: Props }>(Dialog)
+  return (title: string, props: Props) => {
+    if (!modal.open || dispose !== view.clear) dispose?.()
+    dispose = view.clear
+    modal.dataset.kind = kind
+    view.paint(modal, { title, id, screen, props })
+    if (!modal.open) modal.showModal()
+  }
 }
-export { $, modal, button, icon, row, escapeText, ui, dialog }

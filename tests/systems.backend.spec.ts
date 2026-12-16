@@ -1,0 +1,77 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+import { defineTestApp } from 'convex-test'
+import schema from '../convex/schema.ts'
+import * as players from '../convex/players.ts'
+import * as systems from '../convex/systems.ts'
+
+const { api, internal, createTest } = defineTestApp({ schema }).defineModules({ players, systems })
+const owner = { subject: 'user_jo', client_id: 'client_test', sid: 'session' }
+beforeEach(() => {
+  vi.stubEnv('APOGEE_OWNER_ID', owner.subject)
+  vi.stubEnv('WORKOS_CLIENT_ID', owner.client_id)
+})
+
+test('WorkOS must verify the admitted identity before creating a single pilot', async () => {
+  const db = createTest()
+  const jo = db.withIdentity(owner)
+  vi.stubEnv('WORKOS_API_KEY', 'synthetic')
+  const verify = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: owner.subject, email_verified: false }))
+    .mockResolvedValueOnce(Response.json({ id: 'user_other', email_verified: true }))
+    .mockImplementation(async () => Response.json({ id: owner.subject, email_verified: true }))
+  vi.stubGlobal('fetch', verify)
+  expect(await db.action(api.players.signIn)).toBeNull()
+  expect(await jo.action(api.players.signIn)).toBeNull()
+  expect(await jo.action(api.players.signIn)).toBeNull()
+  expect(await jo.query(api.players.current)).toBeNull()
+  const first = await jo.action(api.players.signIn)
+  expect(first?.role).toBe('admin')
+  await jo.mutation(api.players.rename, { displayName: ' Jo ' })
+  expect(await jo.action(api.players.signIn)).toEqual({ ...first, displayName: 'Jo' })
+  expect(verify).toHaveBeenCalledTimes(4)
+})
+
+test('selection keeps both clocks intact and never crosses a player boundary', async () => {
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const jo = db.withIdentity(owner)
+  const hidden = await db.run(async (ctx) => {
+    const pilot = await ctx.db.insert('players', { workosId: 'user_kit', displayName: 'Kit', role: 'player' })
+    return ctx.db.insert('systems', {
+      owner: pilot,
+      name: 'Hidden',
+      mode: 'career',
+      revision: 0,
+      systemTime: 21,
+    })
+  })
+  expect(await jo.mutation(api.systems.create, { name: '  ', mode: 'career' })).toBe(false)
+  expect(await jo.mutation(api.systems.create, { name: ' Ares ', mode: 'career' })).toBe(true)
+  const first = (await jo.query(api.systems.list))?.systems[0]
+  expect(first).toMatchObject({ name: 'Ares', selected: true })
+  if (!first) throw Error('Missing system')
+  expect(await jo.mutation(api.systems.create, { name: 'Selene', mode: 'sandbox' })).toBe(true)
+  expect(await jo.mutation(api.systems.select, { id: first.id })).toBe(true)
+  for (const id of ['invalid', hidden]) expect(await jo.mutation(api.systems.select, { id })).toBe(false)
+  const list = await jo.query(api.systems.list)
+  expect(list?.systems).toHaveLength(2)
+  expect(list?.systems).toContainEqual(first)
+  const other = db.withIdentity({ ...owner, subject: 'user_kit' })
+  expect(await other.query(api.systems.list)).toBeNull()
+  expect(await other.mutation(api.systems.select, { id: first.id })).toBe(false)
+  expect(await other.mutation(api.systems.create, { name: 'Attempt', mode: 'sandbox' })).toBe(false)
+})
+
+test('logout invalidates only the caller’s session, including its existing access token', async () => {
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const laptop = db.withIdentity(owner)
+  const phone = db.withIdentity({ ...owner, sid: 'phone' })
+  await laptop.mutation(api.players.signOut)
+  await laptop.mutation(api.players.signOut)
+  expect(await laptop.query(api.players.current)).toBeNull()
+  expect(await laptop.query(api.systems.list)).toBeNull()
+  expect(await laptop.mutation(api.players.rename, { displayName: 'Denied' })).toBeNull()
+  expect(await phone.query(api.players.current)).toMatchObject({ displayName: 'Pilot' })
+})

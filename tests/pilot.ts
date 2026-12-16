@@ -1,18 +1,12 @@
 import { installFlightDriver, flightClock } from './flight-driver.ts'
 import { localServerURL, launchChrome, collectErrors } from './browser-helpers.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
-import sirv from 'sirv'
-import { serveFleet } from '../server/fleet.ts'
+import { preview } from 'vite'
 import assert from 'node:assert/strict'
 
 const browser = await launchChrome('canvas')
-const server = createServer(sirv('dist'))
-serveFleet(server)
-server.listen(0, '127.0.0.1')
-await once(server, 'listening')
-const url = localServerURL(server) + '/?mode=campaign'
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const url = localServerURL(server.httpServer) + '/?mode=campaign'
 try {
   const observer = await browser.newPage()
   await observer.goto(url)
@@ -36,7 +30,7 @@ try {
     .waitFor()
   await page.locator('[data-play]').dispatchEvent('click')
   await page.waitForSelector('.ascentHUD', { state: 'attached' })
-  const log = await clock.evaluate((advance) => {
+  const log = await clock.evaluate(async (advance) => {
     const hud = document.querySelector('.ascentHUD')
     if (!(hud instanceof HTMLElement)) throw Error('Missing ascent HUD')
     const event = (key: string, pressed: boolean) =>
@@ -53,6 +47,9 @@ try {
     let steering = false,
       burn = false
     for (let i = 0; i < 700 && hud.isConnected; i++) {
+      // Real animation callbacks yield to microtasks between frames. Let Svelte
+      // publish the previous frame's pitch before the pilot reads its instruments.
+      await Promise.resolve()
       const phase = hud.dataset.phase
       if (!phase) throw Error('Missing ascent phase')
       phases.add(phase)
@@ -91,5 +88,5 @@ try {
   console.log('Campaign ascent and orbit handoff passed with keyboard controls at 8 FPS')
 } finally {
   await browser.close()
-  server.close()
+  await server.close()
 }

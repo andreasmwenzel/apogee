@@ -8,3 +8,18 @@ dist
 .DS_Store
 playwright-report/
 test-results/
+
+# Convex local deployments and generated types
+.convex/
+convex/_generated/
+
+# Local coverage reports and release packages
+coverage/
+releases/
+.vitest/
+
+# Keep private planning notes out of public changes
+.scratch/
+
+web/.svelte-kit/
+web/build/

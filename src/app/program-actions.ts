@@ -3,7 +3,8 @@ import type { Host, Navigation, Vessels } from './controllers.ts'
 import { unlock } from '../progress/career.ts'
 import { savedFlight, storeFlight, tier, unlocked } from '../progress/program.ts'
 import { complete } from '../vehicle/parts.ts'
-import { modal, dialog, button } from './markup.ts'
+import Confirm from '../ui/dialogs/Confirm.svelte'
+import { modal, dialog } from './markup.ts'
 
 export function createProgramActions({
   s,
@@ -63,11 +64,12 @@ export function createProgramActions({
     restoreFlight,
     loadFlight() {
       if (!s.f) return restoreFlight()
-      dialog(
-        'Replace current flight?',
-        '<p>Unsaved progress on this flight will be lost.</p>' +
-          button('restoreFlight', 'Load flight', 'Load checkpoint', 'primary wide'),
-      )
+      dialog(Confirm)('Replace current flight?', {
+        message: 'Unsaved progress on this flight will be lost.',
+        action: 'restoreFlight',
+        label: 'Load flight',
+        text: 'Load checkpoint',
+      })
     },
     unlock() {
       if (!s.career || !unlock(s.lab)) return

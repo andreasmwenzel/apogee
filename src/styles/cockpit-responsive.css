@@ -270,7 +270,7 @@
   .stageRow:not(.current) {
     display: none;
   }
-  .stageRow label {
+  .stageRow .stageLabel {
     font-size: 12px;
   }
   .stages .primary {

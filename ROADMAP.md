@@ -31,6 +31,6 @@ Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, l
 2. Add finite-duration node burns, more realistic control actuators and independent damage per part. Check guidance with low-thrust craft and high-inclination departure orbits.
 3. Add port alignment, manual docking and more vehicles. Extend utility parts with an electrical budget and independent science experiments.
 4. Expand the four-objective campaign with contracts and multiple save slots.
-5. Introduce a server-owned timeline, validated player commands, shared warp rules and snapshot reconciliation for future docking between players.
+5. Let friends [fly together in a player's solar system](docs/solar-systems.md). The host controls time warp. The server keeps the shared clock, validates commands and reconciles snapshots for future docking between players.
 
 See the [flight guide](README.md) for controls and the [architecture notes](ARCHITECTURE.md) for module boundaries, scientific references and model assumptions.

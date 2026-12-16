@@ -1,0 +1,59 @@
+# Apogee
+
+These terms describe the [proposed hosted solar systems and global flight atlas](docs/solar-systems.md). The [flight guide](README.md#fly-together) describes what players can do today.
+
+## Solar systems and players
+
+**Player account** — A player's persistent identity across devices and hosted sessions. One player can host a solar system and fly as a guest in others.
+
+**Administrator** — The player who can invite new people into the private game. Hosting a solar system does not grant this role.
+
+**Friends list** — The players someone has connected with in Apogee and can invite to fly.
+
+**Solar system** — Each player gets a persistent solar system with its own clock, fleet, crew and history. Terra and Selene are bodies within it.
+
+**Hosted session** — A visit by other players to the owner's solar system. The owner is the **host** and the visitors are **guests**.
+
+**Builder** — The player who created a craft in this solar system. A **pilot** is a player who has flown it. One craft can have several pilots over its lifetime.
+
+**Control unit** — A command pod or remote control module through which a pilot flies a spacecraft. A separated stage needs a working control unit of its own for independent flight.
+
+**Flight permission** — A player's authorization to pilot a specific control unit. Builders automatically receive permission for every control unit on a ship they build.
+
+**Docking** — Joining two ships into one combined craft. **Separation** splits a craft into independent spacecraft, whether by undocking or decoupling.
+
+**Port lock** — A restriction the host places on a specific docking port to prevent a visiting pilot from undocking there.
+
+**Flight** — One spacecraft's journey. Several players can fly separate ships on the same **mission**, a shared goal such as a rescue.
+
+**Vehicle Assembly Building (VAB)** — The workshop where a player builds and revises a vehicle.
+
+**Draft** — The vehicle currently being edited in the VAB, including loose parts. A draft can be ready to fly while the player is still working on it.
+
+**Blueprint** — A reusable vehicle design in a player's collection, grouped by its source solar system. Building a copy creates another ship with its own control units and history.
+
+## Time and history
+
+**Real time** — When someone played, according to the calendar outside the game.
+
+**System time** — The simulated date and time shared by everyone in the same solar system. **Time warp** speeds up this clock.
+
+**Common calendar** — The link between system time and planetary positions across solar systems. With the same settings, the same date and time give the same sky and transfer windows.
+
+**Mission time** — The elapsed time on one flight's clock. Two ships on the same mission can have different mission times.
+
+**System snapshot** — The state of an entire solar system at one instant, including every ship. A flight checkpoint covers a single flight.
+
+**Restore** — Returning the whole solar system to the state captured in a snapshot. This changes live play for everyone in that system.
+
+## Flight history
+
+**Global flight atlas** — A historical view of flights across solar systems, arranged by system time.
+
+**Trajectory** — The path a craft took through space over time.
+
+**Flight log** — The record of what happened during a flight, including who piloted the craft.
+
+**Attribution** — Public credit for a pilot's contribution to a flight. A pilot can appear anonymously in a shared replay while remaining in the host's flight log.
+
+**Replay** — A read-only view of a recorded flight. The viewer can rewind or fast-forward without changing live play.

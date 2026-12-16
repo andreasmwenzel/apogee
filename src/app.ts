@@ -9,11 +9,10 @@ import { changeSetting } from './app/settings.ts'
 import { connectFleet } from './fleet/client.ts'
 import { createSound } from './app/sound.ts'
 import { surfaceMotion } from './flight/rotation.ts'
-import { render as mount, h as element } from 'preact'
-import { Assembly } from './ui/assembly.tsx'
-import { Pad } from './ui/launchpad.tsx'
-import { Flight, Diagnostics } from './ui/flight.tsx'
-import { Chart } from './ui/map.tsx'
+import Notice from './ui/Notice.svelte'
+import Hud from './ui/Hud.svelte'
+import Diagnostics from './ui/flight/Diagnostics.svelte'
+import { surface, displayState } from './ui/surface.svelte.ts'
 import { navball } from './ui/navball.ts'
 import { tier } from './progress/program.ts'
 import { complete } from './vehicle/parts.ts'
@@ -31,8 +30,16 @@ import { createFlightEvents } from './app/flight-events.ts'
 import { createFrame } from './app/frame.ts'
 import { flightAction } from './app/flight-actions.ts'
 
-const hud = $('#hud'),
-  notice = $('#notice')
+const cockpitView = surface(Hud)
+const debugView = surface(Diagnostics)
+const hud = $('#hud')
+const main = $('main')
+const notices = surface(Notice)
+notices.paint(main, {})
+function notify(text: string) {
+  notices.paint(main, { message: { text } })
+}
+
 const runtime: Runtime = {
   session: createSession(),
   workshop: null,
@@ -59,21 +66,14 @@ for (const k of ['f', 'bodies', 'warp', 'count', 'pause'] as const)
 const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
 const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-let noticeTimer: ReturnType<typeof setTimeout>
 function audio() {
   if (s.sound && window.AudioContext) runtime.sound ??= createSound()
   runtime.sound?.enable(s.sound)
 }
-function notify(t: string) {
-  notice.textContent = t
-  notice.classList.add('show')
-  clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => notice.classList.remove('show'), 3000)
-}
 // Services shared by browser controllers. Only runtime holds the replaceable session.
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
-const { header, roomStatus, flightRoom, joinRoom, copyInvite } = createRooms({ s, tickFleet })
+const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet })
 const { program, settings, guide, finish } = createDialogs({ s, vessels })
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,
@@ -168,7 +168,7 @@ const { frame } = createFrame({
   checkpointFlight,
 })
 function render() {
-  header()
+  roomStatus()
   const cockpit = s.view === 'pad' && !!s.f
   const changed =
     document.body.dataset.view !== s.view || cockpit !== document.body.classList.contains('cockpit')
@@ -181,9 +181,7 @@ function render() {
   runtime.dirty = true
 }
 function paint() {
-  const UI = s.view === 'build' ? Assembly : s.view === 'map' ? Chart : s.f ? Flight : Pad
-  const props = { s, editNode, moveStage }
-  mount(element(UI, props), hud)
+  cockpitView.paint(hud, { s: displayState(s), editNode, moveStage })
   paintDebug()
   if (s.f && s.view === 'pad') {
     const m = measure(s.f)
@@ -196,7 +194,8 @@ function paint() {
 }
 function paintDebug() {
   const root = $('#diagnostics')
-  if (s.debug || root.firstChild) mount(s.debug ? element(Diagnostics, { s, span: chart.span }) : null, root)
+  if (s.debug) debugView.paint(root, { s: displayState(s), span: chart.span })
+  else debugView.clear()
 }
 function layout() {
   resize()
@@ -242,10 +241,6 @@ function action(a: string): void {
     return expedition.open()
   }
   if (a === 'room') return flightRoom()
-  if (a === 'copyInvite') {
-    copyInvite().catch(() => notify('Unable to copy the room invitation'))
-    return
-  }
   if (a === 'publicRoom') return joinRoom('public')
   if (a === 'newRoom') return joinRoom(crypto.getRandomValues(new Uint32Array(2)).join('-'))
   const programAction = Object.entries(programActions).find(([key]) => key === a)

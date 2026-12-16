@@ -1,0 +1,68 @@
+<script lang="ts">
+  import type { AppState } from '../../app/profile.ts'
+  import { required } from '../../required.ts'
+  import { Footprints, Rocket, ShieldCheck, Save } from 'lucide'
+  import ActionButton from '../components/ActionButton.svelte'
+  import Zoom from '../components/Zoom.svelte'
+  import { num, time } from '../components/model.ts'
+  import { crewed } from '../../vehicle/parts.ts'
+  import Clock from '../clock/Clock.svelte'
+  import { canRelaunch } from '../../flight/expedition.ts'
+  import EvaHud from './EvaHud.svelte'
+  let { s }: { s: AppState } = $props()
+  const f = $derived(required(s.f))
+  const terra = $derived(f.b.id === 2)
+</script>
+
+<Clock {s} />
+{#if f.eva}<EvaHud {s} />{:else}
+  <div class="panel surfaceLog">
+    <div class="status">
+      <i></i>
+      {f.capsule ? 'Recovery zone' : 'Touchdown'}
+    </div>
+    <h2>{f.b.name}</h2>
+    <p>
+      {s.pilot === 'coach' && f.survey && !f.capsule
+        ? 'Relaunch, then choose Return to Terra in orbit.'
+        : f.b.terrain}
+    </p>
+    <div class="summaryLine">
+      <small>Landing speed</small>
+      <b>{num(f.touchdown?.speed ?? 0, 2)} m/s</b>
+    </div>
+    {#if f.touchdown?.suspension}<div class="summaryLine">
+        <small>Suspension</small>
+        <b>
+          {num(f.touchdown.suspension.compression * 100)}% ·{' '}
+          {num(f.touchdown.suspension.absorbed / 1000, 1)} kJ
+        </b>
+      </div>{/if}
+    {#if !!f.touchdown?.damage?.length}<div class="impactLog">
+        Lost ·{' '}
+        {f.touchdown.damage.map((d) => (d.copies > 1 ? d.copies + '× ' : '') + d.name).join(', ')}
+      </div>{/if}
+    <div class="summaryLine">
+      <small>Mission time</small>
+      <b>{time(f.t)}</b>
+    </div>
+    <div class="summaryLine">
+      <small>Samples</small>
+      <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
+    </div>
+    <ActionButton a="program" class="soft wide" i={Save}>Mission control</ActionButton>
+  </div>
+  <div class="surfaceActions group">
+    {#if crewed(f.config)}<ActionButton a="eva" class="soft" i={Footprints}>
+        {terra ? 'Explore Terra' : 'Start EVA'}
+      </ActionButton>{/if}
+    {#if canRelaunch(f)}<ActionButton a="relaunch" i={Rocket} class="primary">Relaunch</ActionButton>{/if}
+    <ActionButton a="recover" class={f.capsule ? 'primary' : 'soft'} i={ShieldCheck}>
+      {f.capsule ? 'Recover flight' : 'End flight'}
+    </ActionButton>
+  </div>
+  <div class="flightZoom">
+    <Zoom {s} />
+  </div>
+{/if}
+{#if s.pause}<ActionButton a="pause" class="primary resume">Resume</ActionButton>{/if}

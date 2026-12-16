@@ -1,0 +1,105 @@
+<script lang="ts">
+  import type { AppState } from '../../app/profile.ts'
+  import { isSlot, parts, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
+  import { surfaceHost, hardware, quickPoint, place } from '../../vehicle/assembly.ts'
+  import { Check, RotateCcw, GripVertical, Search } from 'lucide'
+  import ActionButton from '../components/ActionButton.svelte'
+  import Icon from '../components/Icon.svelte'
+  import { tier } from '../../progress/program.ts'
+  import { draftPerformance } from '../../flight/propulsion.ts'
+  import { symbols, all } from './model.ts'
+  import Mini from './Mini.svelte'
+  let { s, stats }: { s: AppState; stats: ReturnType<typeof draftPerformance> } = $props()
+  const fitted = $derived(hardware(s.config))
+  const filtered = $derived(
+    s.search
+      ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
+      : [...parts[s.category]],
+  )
+  const list = $derived(s.career ? filtered.toSorted((a, b) => a.tier - b.tier) : filtered)
+</script>
+
+<div class="panel library">
+  <div class="title">
+    <h2>
+      Parts{' '}
+      <small>
+        {s.career ? available(tier(s)).length + '/' : ''}
+        {all.length}
+      </small>
+    </h2>
+    <ActionButton a="defaults" label="Clear vehicle" i={RotateCcw} />
+  </div>
+  <label class="search">
+    <Icon i={Search} size={15} />
+    <input type="search" value={s.search} id="search" aria-label="Find a part" placeholder="Find a part" />
+  </label>
+  <div class="shelf">
+    <div class="categories">
+      {#each Object.entries(groups) as [k, title]}
+        <ActionButton
+          a={'category-' + k}
+          class={!s.search && s.category === k ? 'active' : ''}
+          i={isSlot(k) ? symbols[k] : undefined}
+          label={title}
+        >
+          {title}
+        </ActionButton>
+      {/each}
+    </div>
+    {#key s.category}<div class="inventory">
+        {#each list as p (p.id)}
+          {@const on = fitted.includes(p)}
+          {@const next =
+            stats &&
+            s.career &&
+            !on &&
+            p.tier <= tier(s) &&
+            place(s.config, p, quickPoint(s.config, p), s.symmetry)}
+          {@const alt = next ? draftPerformance(next, s.bodies[s.site]) : null}
+          {@const change = (n: number, d: number) => (n > 0 ? '+' : '') + n.toFixed(d)}
+          <ActionButton
+            disabled={p.tier > tier(s)}
+            data-part={p.id}
+            a={'fit-' + p.id}
+            class={on ? 'installed' : ''}
+            label={p.name +
+              ' · Tier ' +
+              p.tier +
+              ' · Impact limit ' +
+              p.impact +
+              ' m/s' +
+              ('seaIsp' in p && p.seaIsp
+                ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
+                : '') +
+              (p.slot === 'pod' ? ' · ' + p.torque / 1000 + ' kN·m wheels · ' + p.battery + ' EC' : '') +
+              (surfaceHost('upper', p)
+                ? ' · Mount on a tank or orbital stage'
+                : ' · Drag to mount or click to fit')}
+          >
+            <Mini part={p} />
+            <span>
+              <strong>{p.name}</strong>
+              <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+              {#if alt && stats}<small class="delta">
+                  {change(alt.dv - stats.dv, 0)} m/s · {change(alt.ratio - stats.ratio, 2)} TWR
+                </small>{/if}
+            </span>
+            <span class="grip">
+              <Icon i={on ? Check : GripVertical} size={14} />
+            </span>
+          </ActionButton>
+        {/each}
+        {#if !list.length}<p>No matching parts</p>{/if}
+      </div>{/key}
+  </div>
+  <div class="paints">
+    {#each paints as p, i}
+      <ActionButton a={'paint-' + i} class={s.config.paint === i ? 'on' : ''} label={paintNames[i]}>
+        <i style:background={p}>
+          {#if i === s.config.paint}<Icon i={Check} size={14} />{/if}
+        </i>
+      </ActionButton>
+    {/each}
+  </div>
+</div>

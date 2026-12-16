@@ -1,5 +1,17 @@
 # Apogee architecture
 
+## Frontend decision
+
+Use Svelte 5 for the pilot interface and game controls. There are two browser entry points so the game can also run from a single file with no network or login.
+
+- The [static SvelteKit app](web/src/routes) owns sign-in, the account and solar system selection. [Node](server/hosted.ts) serves the SPA at `/`, `/account` and `/systems` and handles WorkOS callbacks, cookies and token refresh. The [session component](web/src/lib/Session.svelte) connects directly to Convex. Subscribe to the data a page needs, key collections by ID and keep edits local until a mutation succeeds. See the [live update checks](docs/convex.md#keep-svelte-updates-small).
+- **Play Apogee** loads the game document at `/play`. Vite also builds this game for local use and the offline HTML edition. The [HUD](src/ui/Hud.svelte) chooses assembly, pad, map or flight. [Dialogs](src/app/markup.ts) use the same mount lifecycle. Use components for markup and interaction state, and send pilot actions through the existing controllers.
+- The [display adapter](src/ui/surface.svelte.ts) publishes snapshots at the HUD cadence. A mounted control survives a new frame. Copy mutable values that the UI reads when adding new simulation fields. Keep immutable body and design references stable. The renderers draw from the simulation on their own schedule. The physics loop never depends on Svelte or a database subscription.
+
+[The private server](server/start.ts) requires a configured identity provider. [Vite](vite.config.ts) serves the game directly for development and local previews. Both use the [fleet relay](server/fleet.ts) for visible orbits and room scores. The hosted server passes a session check and disconnects sockets on sign-out. Vite explicitly enables local play. Each browser still owns its flight clock.
+
+The hosted app currently syncs a pilot and the solar system catalog. Flight saves stay in the browser. An authoritative game server and object storage are [planned separately](docs/solar-systems.md).
+
 ## One flight session
 
 Try `rg -n stageLock src tests` to trace a button from [app routing](src/app.ts) to [command dispatch](src/flight/commands.ts). Keep rewards in [flight observers](src/app/flight-events.ts) so [rehearsals](src/vehicle/rehearsal.ts) can run the same physics without advancing a career.
@@ -18,7 +30,7 @@ Boarding another ship replaces the [session](src/flight/session.ts). Controllers
 
 ## Time and coordinates
 
-World time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
+System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
 
 Flight uses SI units and radians. The launch site starts on +Y, north points along −Z and orbital angles increase clockwise. Use inertial velocity for orbits, [air-relative velocity](src/flight/rotation.ts) for drag and ground-relative velocity for touchdown.
 
