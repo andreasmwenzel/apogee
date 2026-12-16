@@ -9,7 +9,8 @@ p.on('pageerror', (e) => errors.push(e.message))
 p.on('console', (e) => {
   if (e.type() === 'error') console.error(e.text())
 })
-await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox', { waitUntil: 'networkidle' })
+await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+await p.locator('#startup').waitFor({ state: 'detached' })
 await assemble(p)
 const shot = async (name: string) => {
   await p.waitForTimeout(350)
