@@ -16,7 +16,7 @@ export function trackAscent(f: Flight) {
   if ((log.count ?? 0) > f.stages.length && (log.fraction ?? 0) > 0.05)
     log.discarded = Math.round((log.fraction ?? 0) * 100)
   log.count = f.stages.length
-  log.fraction = stage.fuel / stage.full
+  log.fraction = stage?.full ? stage.fuel / stage.full : 0
   if (f.throttle > 0) {
     if (log.cutAt === undefined) return
     if ((log.cutAp ?? 0) >= 0.94 * orbitTarget(f.b, f.config) && measure(f).alt >= f.b.H) log.inserting = true
@@ -27,7 +27,8 @@ export function trackAscent(f: Flight) {
   if (log.cutAt === undefined) {
     const m = measure(f)
     log.cutAt = m.alt
-    log.cutAp = m.ap
+    // Hyperbolic escape has no finite apoapsis. Keep the above-target comparison JSON safe.
+    log.cutAp = Number.isFinite(m.ap) ? m.ap : Number.MAX_VALUE
   }
 }
 

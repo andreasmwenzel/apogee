@@ -1,6 +1,6 @@
 # Apogee
 
-Build a rocket from an empty assembly bay, fly it into orbit and bring the crew home. Apogee is a browser spaceflight game with a persistent fleet, a fictional solar system and a multiplayer relay for flying alongside friends.
+Build a rocket from an empty assembly bay, fly it into orbit and bring the crew home. Apogee is a browser spaceflight game with a persistent fleet, a fictional solar system and host-controlled multiplayer worlds.
 
 [![An Apogee rocket lifting off from Meridian](docs/screenshots/13-ignition.jpg)](docs/screenshots/README.md)
 
@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Start in **Career** to unlock parts, append `?mode=sandbox` for all parts or use `?mode=campaign` for training expeditions. You can also [build an offline copy](#fly-offline) or [host a multiplayer game](#fly-together).
+Open the local URL printed by Vite. Start in **Career** to unlock parts, append `?mode=sandbox` for all parts or use `?mode=campaign` for training expeditions. Open **Worlds** (the globe in the top bar) to [fly a shared mission or browse the atlas](#persistent-worlds). You can also [build an offline copy](#fly-offline) or [host a multiplayer game](#fly-together).
 
 New contributors can start with the [setup and PR guide](CONTRIBUTING.md) and the [architecture notes](ARCHITECTURE.md). Please [report vulnerabilities privately](SECURITY.md).
 
@@ -84,6 +84,31 @@ Open the trophy for personal bests and the room standings. The room keeps scores
 ## Fly together
 
 With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
+
+### Persistent worlds
+
+1. Open **Worlds** or visit [the local Worlds lobby](http://localhost:3000/?worlds). Choose a callsign. Back up **Pilot key & recovery** privately. Anyone with your key controls your worlds. The server has no email recovery.
+2. Name a world and choose **Create world**. The clock starts paused at the current UTC date. Every world uses the same planetary calendar, Standard scale and rotation. Each has its own fleet. You can create several.
+3. Choose **Open assembly**. Build a ship, choose your flight plan and launch. Worlds use all parts. The workshop starts with a copy of your local Sandbox draft and blueprints and saves separately in this browser. Your Career, local fleet and offline saves stay separate.
+4. Press **P** to resume. Open **Worlds** or press **F** to set the warp ceiling. Powered flight and close encounters can slow the whole world. Only the host sets time. Menus and the atlas leave the simulation running until you pause. Leaving freezes the world.
+5. In **Crew**, choose **Start hosting** and send the session link to a friend. Guests enter a callsign and choose **Join**. Assign a ship and crew in **Fleet**, or use **Allow launches** in **Crew**. Returning members can rejoin while you are hosting. **Remove** revokes membership and replaces the link.
+6. Fly separate ships and follow one another on the live map. When both are coasting around the same body, select **Rendezvous** in the world fleet to arm an approach. The other pilot should hold course. Within 100 m and below 1 m/s relative speed, either pilot can send fuel from their own ship.
+7. **Leave controls** keeps the ship flying. **Save blueprint** copies its design to Flight plan in your Worlds workshop. Use it in another world without carrying over fuel, crew or flight history.
+8. **History** lets the host save the entire fleet and create a private branch from a snapshot. The old world stays available. Branching ends the current hosted session. The new fleet starts unassigned.
+
+### Flight atlas
+
+Open **Flight atlas** from the lobby or a world. Scrub the shared calendar, play through launches, filter by destination or result, or select and follow a ship. Each record shows the real launch date, simulated date and elapsed mission time. Paths interpolate recorded positions. Dashed segments flag sparse coverage.
+
+The atlas includes your worlds, the one you are visiting and worlds shared on this server. In **History**, the owner can publish or unpublish all flight paths and outcomes, including losses. Public records include world and ship names. They omit pilot keys, callsigns, invitations and designs. Keep names suitable for sharing.
+
+### Server data
+
+Node 24 runs the simulation and SQLite archive in one process. Keep the database outside the web root. The default is `~/.local/share/apogee/worlds.sqlite` for `npm start` and `development.sqlite` in the same directory for Vite. Set `APOGEE_DB` to change the path. Stop the process before copying the archive for backup. Only one server can open that file at once. The server saves flight progress every two seconds, at most once per change while idle, and on clean shutdown.
+
+`APOGEE_PLAYERS` limits simultaneous Worlds connections including lobbies (default 20). `APOGEE_ROOM_SIZE` limits each world including the host (default 4). These limits do not restrict registration or access to the site. Use a trusted network or a private access gate and HTTPS before giving remote players access. The original relay uses separate limits.
+
+### Independent relay flights
 
 1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
 2. For an automated ascent, select **Flight plan → Orbit assist**, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
@@ -220,6 +245,7 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
 - `npm run test:world` flies two ships through switching, replanning, fuel transfer, reloading and revisiting a launch against the current build.
+- `npm run test:worlds` uses the last build and two isolated browser profiles to exercise multiplayer, the atlas and snapshot recovery in Canvas and WebGL.
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.

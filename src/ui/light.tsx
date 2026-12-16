@@ -97,6 +97,15 @@ export function Conditions({ s }: { s: AppState }) {
 }
 
 export function PreviewClock({ s }: { s: AppState }) {
+  if (s.worlds)
+    return (
+      <div class="previewClock group">
+        <B a="worlds">
+          World time ·{' '}
+          {new Date((s.bodies[2].epoch ?? 0) * 1000).toISOString().slice(0, 19).replace('T', ' ')} UTC
+        </B>
+      </div>
+    )
   return (
     <div class="previewClock group">
       <B

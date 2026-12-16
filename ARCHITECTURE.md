@@ -29,3 +29,11 @@ Flight uses SI units and radians. The launch site starts on +Y, north points alo
 ## Model limits
 
 [Drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/) and [fin stability](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-aerodynamics/) are tuned for play. [Entry heating](src/flight/loads.ts) uses the [Sutton–Graves approximation](https://ntrs.nasa.gov/api/citations/20220018610/downloads/AIAA_Aviation_2022_Paper-6.pdf?attachment=true#page=2) with one thermal mass. Full-size Terra approximates [Earth](https://science.nasa.gov/earth/facts/). Skipping ahead to a departure window bypasses thermal cycles. The [eclipse forecast](src/world/forecast.ts) can miss grazing events.
+
+## Persistent worlds
+
+The [Worlds client](src/worlds/client.tsx) sends inputs through a separate same-origin WebSocket at `/worlds`. In this mode the [frame loop](src/app/frame.ts) draws server snapshots without advancing a second simulation or publishing to the independent relay. The host controls world time. The [server](server/worlds.ts) binds the connection to the hash of a browser-generated pilot key. A callsign is a label. Invite secrets live in memory and enter through the URL fragment. [World commands](server/world.ts) check membership, ownership and the current assignment before acting.
+
+The [timeline](server/timeline.ts) advances all live sessions on one 60 Hz clock. World time is Unix seconds. The launch epoch plus mission time gives the same world time for every live ship. The independent real launch timestamp is for sorting and inspection. The host sets a ceiling. A spacecraft near a burn or encounter can limit the step for everyone. Free fall can advance analytically between events. Long skips approximate heating and attitude. Walking uses real-time steps.
+
+The [SQLite archive](server/archive.ts) commits the clock and dirty ships together and validates serialized checkpoints before commit. Snapshots retain 12 manual, six periodic and three pre-hosting recovery points. A branch copies the fleet with new IDs and a link to each original flight. [Atlas playback](src/atlas/model.ts) uses the shared calendar, omitting the repeated path before the fork when the parent flight is visible. The atlas serves pages of trajectories with bounded sampling. A client currently loads all accessible pages before playback.

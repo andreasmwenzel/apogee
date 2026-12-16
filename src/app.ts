@@ -1,3 +1,4 @@
+import { worldClient } from './worlds/client.tsx'
 import type { Runtime, Send } from './app/controllers.ts'
 import { createSession } from './flight/session.ts'
 import { required } from './required.ts'
@@ -50,14 +51,27 @@ try {
   storage = window.localStorage
 } catch {}
 const params = new URLSearchParams(location.search)
-const profile = loadProfile(storage, params)
+const online = params.has('worlds') && location.protocol !== 'file:'
+if (online) params.set('mode', 'sandbox')
+const workshops = online
+  ? {
+      getItem: () => storage?.getItem('apogee-world-workshop') ?? storage?.getItem('apogee-v1'),
+      setItem: (_key: string, value: string) => storage?.setItem('apogee-world-workshop', value),
+    }
+  : storage
+const profile = loadProfile(workshops, params)
 const { state: s, loadWorkshop } = profile
+if (online) Object.assign(s, { worlds: true, scale: 1, offset: 0, rotation: true })
 const save = () => profile.save(runtime.workshop)
 Object.defineProperty(s, 'following', { get: () => chart.following })
 for (const k of ['f', 'bodies', 'warp', 'count', 'pause'] as const)
   Object.defineProperty(s, k, { get: () => runtime.session.state[k] })
-const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
-const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
+let worlds: ReturnType<typeof worldClient> | undefined
+const send: Send = (...args) =>
+  worlds ? worlds.send(...args) : runtime.session.dispatch({ type: args[0], value: args[1] })
+const vessels = online
+  ? registry(undefined)
+  : registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 let noticeTimer: ReturnType<typeof setTimeout>
 function audio() {
@@ -167,6 +181,7 @@ const { frame } = createFrame({
   reward,
   checkpointFlight,
 })
+if (online) worlds = worldClient({ ...host, paint })
 function render() {
   header()
   const cockpit = s.view === 'pad' && !!s.f
@@ -203,6 +218,33 @@ function layout() {
   runtime.dirty = true
 }
 function action(a: string): void {
+  if (a === 'worlds' && !online) return location.assign(location.pathname + '?worlds')
+  if (worlds) {
+    if (
+      isFleetAction(a) ||
+      [
+        'worlds',
+        'room',
+        'program',
+        'missions',
+        'revert',
+        'restart',
+        'recover',
+        'fieldTrip',
+        'settings',
+      ].includes(a)
+    )
+      return worlds.show()
+    if (
+      a.startsWith('preview') ||
+      a.startsWith('epoch-') ||
+      a.startsWith('scale-') ||
+      a === 'rotateOn' ||
+      a === 'rotateOff' ||
+      Object.hasOwn(programActions, a)
+    )
+      return
+  }
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
   if (
@@ -311,7 +353,7 @@ function action(a: string): void {
 }
 bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: invalidate })
 modal.addEventListener('close', () => {
-  if (s.f?.end) action('restart')
+  if (!online && s.f?.end) action('restart')
 })
 modal.addEventListener('click', (e) => {
   if (e.target === modal && e.clientX < modal.getBoundingClientRect().left) modal.close()
@@ -319,6 +361,7 @@ modal.addEventListener('click', (e) => {
 window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
+  if (online) return
   checkpointFlight()
   if (s.f) {
     s.best = Math.max(s.best, s.f.peak)
@@ -326,7 +369,7 @@ window.addEventListener('pagehide', () => {
   }
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && s.f) {
+  if (!online && document.hidden && s.f) {
     send('pause', true)
     render()
   }

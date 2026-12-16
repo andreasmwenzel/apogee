@@ -1,9 +1,12 @@
+import { dataFile } from './server/archive.ts'
+import { serveWorlds } from './server/worlds.ts'
 import { defineConfig, transformWithOxc, type ViteDevServer, type PreviewServer } from 'vite'
 import { readFile } from 'node:fs/promises'
 import { serveFleet } from './server/fleet.ts'
 
 function multiplayer({ httpServer }: ViteDevServer | PreviewServer) {
   if (httpServer) serveFleet(httpServer)
+  if (httpServer) serveWorlds(httpServer, process.env.APOGEE_DB ?? dataFile('development.sqlite'))
 }
 
 export default defineConfig({

@@ -102,13 +102,13 @@ export function flightAction(
       const days = (t: number) => num(t / 86400, 1) + ' days'
       dialog(
         'Fly to ' + b.name + '?',
-        `<p>Guidance will wait in parking orbit, burn for escape, correct course in solar orbit and capture at ${b.name}. Time accelerates automatically. Moon encounters can disrupt insertion.</p><section>${row(Timer, 'Window opens in', days(plan.depart - f.t))}${row(Timer, 'Solar coast', days(plan.duration))}${row(Flame, 'Estimated delta-v', num(required), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('departPlanet', 'Depart for ' + b.name, remaining < required ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < required)}`,
+        `<p>Guidance will wait in parking orbit, burn for escape, correct course in solar orbit and capture at ${b.name}. ${s.worlds ? 'Ask the host to set warp.' : 'Time accelerates automatically.'} Moon encounters can disrupt insertion.</p><section>${row(Timer, 'Window opens in', days(plan.depart - f.t))}${row(Timer, 'Solar coast', days(plan.duration))}${row(Flame, 'Estimated delta-v', num(required), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('departPlanet', 'Depart for ' + b.name, remaining < required ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < required)}`,
       )
       return
     }
     dialog(
       'Fly to ' + b.name + '?',
-      `<p>Guidance will wait for alignment, perform three instantaneous burns and accelerate time between maneuvers. Use manual controls to cancel.</p><section>${row(Timer, 'Transfer coast', time(plan.duration))}${row(Flame, 'Estimated delta-v', num(plan.dv + plan.capture), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('depart', 'Begin transfer', remaining < plan.dv ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < plan.dv)}`,
+      `<p>Guidance will wait for alignment, perform three instantaneous burns${s.worlds ? '. The host sets warp between maneuvers.' : ' and accelerate time between maneuvers.'} Use manual controls to cancel.</p><section>${row(Timer, 'Transfer coast', time(plan.duration))}${row(Flame, 'Estimated delta-v', num(plan.dv + plan.capture), 'm/s')}${row(Gauge, 'Available delta-v', num(remaining), 'm/s')}</section>${button('depart', 'Begin transfer', remaining < plan.dv ? 'Insufficient fuel' : 'Begin transfer', 'primary wide', remaining < plan.dv)}`,
     )
     return
   }

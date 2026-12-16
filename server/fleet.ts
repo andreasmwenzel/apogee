@@ -23,7 +23,7 @@ function send(socket: WebSocket, data: RelayMessage) {
   else socket.send(JSON.stringify(data))
 }
 
-interface UpgradeServer {
+export interface UpgradeServer {
   on(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown
   once(event: 'close', listener: () => void): unknown
 }

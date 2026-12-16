@@ -1,0 +1,264 @@
+#world-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  isolation: isolate;
+  pointer-events: auto;
+  background: radial-gradient(ellipse at 78% -30%, #1b4164, transparent 60%), #071321;
+  overflow: auto;
+  overscroll-behavior: contain;
+  height: 100dvh;
+  color: #edf6ff;
+}
+.w-shell {
+  margin: auto;
+  width: min(100% - 36px, 940px);
+  padding-bottom: 60px;
+  & .w-bar,
+  & .w-line,
+  & form,
+  & .w-row,
+  & .w-tabs,
+  & .w-kicker,
+  & h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  & .w-bar {
+    height: 80px;
+    border-bottom: var(--line);
+    margin-bottom: clamp(24px, 6vh, 68px);
+  }
+  & .w-bar span:first-of-type {
+    font:
+      700 14px 'Orbitron Variable',
+      sans-serif;
+    letter-spacing: 0.22em;
+    margin-right: auto;
+  }
+  & .w-bar span:last-of-type {
+    max-width: 29%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .w-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: clamp(20px, 5vw, 60px);
+    align-items: start;
+  }
+  & .w-box,
+  & .w-atlas {
+    padding: 22px;
+    border: var(--line);
+    background: #182d435c;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  & .w-atlas {
+    background: linear-gradient(110deg, #154563, #11304d);
+    padding-block: 26px;
+  }
+  & .w-kicker {
+    font: 13px var(--mono);
+    color: #76d7d3;
+  }
+  & h1 {
+    font-size: clamp(34px, 5vw, 56px);
+    line-height: 1.04;
+    letter-spacing: -0.034em;
+    margin: 15px 0;
+    overflow-wrap: anywhere;
+  }
+  & h2 {
+    font-size: 20px;
+  }
+  & h3 {
+    margin-top: 22px;
+  }
+  & p {
+    color: #b4c9df;
+    line-height: 1.5;
+    margin: 12px 0 20px;
+  }
+  & time {
+    font: clamp(14px, 2vw, 19px) var(--mono);
+    color: #a5d9ff;
+  }
+  & button,
+  & input:not([type='range']),
+  & select {
+    margin: 0;
+    border-radius: 7px;
+    border: 1px solid #98c3f131;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+    background: #1a334d;
+    color: inherit;
+    min-width: 0;
+  }
+  & button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & button:hover:not(:disabled),
+  & button[aria-pressed='true'] {
+    background: #295577;
+    color: white;
+    border-color: #74bded;
+  }
+  & input:not([type='range']) {
+    flex: 1;
+    background: #061426;
+    user-select: text;
+  }
+  & input::placeholder {
+    color: #9eb5ca;
+  }
+  & select {
+    width: auto;
+    max-width: 165px;
+  }
+  & summary {
+    cursor: pointer;
+    color: #b4c9df;
+  }
+  & button.w-primary {
+    background: #ff874e;
+    color: #1f1309;
+    font-weight: 700;
+  }
+  & button.w-primary:hover {
+    background: #ffad7e;
+    color: #1f1309;
+  }
+  & .w-list {
+    margin-top: 16px;
+  }
+  & .w-item {
+    width: 100%;
+    padding: 18px 16px;
+    text-align: left;
+    margin-bottom: 12px;
+    gap: 14px;
+  }
+  & .w-item span,
+  & .w-row > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .w-row > div {
+    min-width: 140px;
+  }
+  & strong {
+    font-size: 17px;
+  }
+  & small {
+    display: block;
+    font-size: 14px;
+    color: #b9d0e5;
+    margin-top: 4px;
+  }
+  & .w-tools {
+    display: grid;
+    gap: 10px;
+  }
+  & .w-tools button {
+    min-height: 45px;
+    flex: 1;
+  }
+  & .w-tabs {
+    margin: 26px 0 16px;
+    border-bottom: var(--line);
+    padding-bottom: 12px;
+  }
+  & .w-tabs button {
+    min-width: 80px;
+  }
+  & .w-speeds,
+  & .w-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  & .w-row {
+    padding: 14px 0;
+    border-bottom: var(--line);
+  }
+  & .w-speeds {
+    margin-top: 18px;
+  }
+  & .w-speeds button {
+    padding-inline: 10px;
+  }
+  & .w-warn,
+  & .w-error {
+    color: #ffb394;
+  }
+  & .w-error {
+    padding: 14px;
+    border-radius: 7px;
+    background: #492a24;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 700px) {
+    & .w-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    & .w-bar {
+      height: 60px;
+    }
+    & .w-bar span:first-of-type {
+      display: none;
+    }
+    & .w-bar button:first-of-type {
+      margin-right: auto;
+    }
+    & .w-box {
+      padding: 14px;
+    }
+    & .w-row > div {
+      width: 100%;
+      flex: auto;
+    }
+    & .w-tabs {
+      margin-top: 8px;
+    }
+    & .w-speeds button {
+      padding-inline: 8px;
+    }
+  }
+}
+body header aside .worldsLink svg {
+  color: #77e1de;
+}
+body header aside .worldsLink span {
+  display: none;
+}
+@media (min-width: 1120px) {
+  body:not(.cockpit) header aside button.worldsLink {
+    width: auto !important;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  body:not(.cockpit) header aside .worldsLink span {
+    display: inline;
+    font-size: 13px;
+  }
+}
+.w-shell .w-row > .w-formation {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: #abdcfa;
+  font-size: 14px;
+  & form {
+    max-width: 280px;
+  }
+}

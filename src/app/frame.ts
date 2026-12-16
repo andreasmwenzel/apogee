@@ -43,6 +43,12 @@ export function createFrame({
     const elapsed = Math.max(0, (now - last) / 1000)
     const dt = Math.min(0.25, elapsed)
     last = now
+    if (s.worldPanel) {
+      runtime.sound?.mix(null)
+      requestAnimationFrame(frame)
+      return
+    }
+    if (s.worlds && s.f?.eva) eva.tick(s.f)
     if (expedition.active) {
       const changed = tickFleet(!!runtime.sortie?.f && !runtime.sortie.pause)
       if (changed) roomStatus()
@@ -51,7 +57,7 @@ export function createFrame({
       return
     }
     const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
-    if (running) {
+    if (running && !s.worlds) {
       if (s.f?.eva && s.f.walk) s.f.walk.bearing = view ? s.camera.azimuth : 0
       if (s.f?.eva) eva.tick(s.f)
       runtime.credit += dt * 60
@@ -77,14 +83,14 @@ export function createFrame({
       if (s.breakup >= 2.25) finish()
     }
     runtime.sound?.mix(running ? s.f : null)
-    if (tickFleet(!!running)) {
+    if (!s.worlds && tickFleet(!!running)) {
       roomStatus()
       const formation = fleetMilestone(s.fleet, s.f)
       if (s.career && formation === 4) science({ type: 'sync' })
       else reward(formation)
     }
     if (s.view === 'map') {
-      if (!s.f && !modal.open && !document.hidden && s.previewRate) {
+      if (!s.worlds && !s.f && !modal.open && !document.hidden && s.previewRate) {
         s.previewTime += elapsed * s.previewRate
         runtime.dirty = true
       }

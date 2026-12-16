@@ -94,6 +94,8 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'co
   objectId?: string | null
   following: MapKey | null
   minimap?: boolean
+  worlds?: boolean
+  worldPanel?: boolean
   worldData?: boolean
   fleet: FleetState
   traffic: Traffic[]

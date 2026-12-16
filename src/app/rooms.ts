@@ -1,6 +1,17 @@
 import type { Host } from './controllers.ts'
 import { required } from '../required.ts'
-import { Users, Satellite, ClipboardList, Rocket, Orbit, Boxes, Settings } from 'lucide'
+import {
+  Volume2,
+  VolumeX,
+  Globe,
+  Users,
+  Satellite,
+  ClipboardList,
+  Rocket,
+  Orbit,
+  Boxes,
+  Settings,
+} from 'lucide'
 import { $, modal, button, icon, escapeText, ui, dialog } from './markup.ts'
 
 export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
@@ -23,7 +34,17 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
       )
       .join('')
     const lobby = s.view === 'pad' && !s.f && !s.count
+    const worlds =
+      location.protocol === 'file:' || s.count
+        ? ''
+        : button('worlds', 'Worlds', icon(Globe, 18) + '<span>Worlds</span>', 'worldsLink')
+    if (s.worlds) {
+      $('aside').innerHTML =
+        worlds + ui('sound', s.sound ? Volume2 : VolumeX, 'Toggle sound') + ui('help', ClipboardList, 'Help')
+      return
+    }
     $('aside').innerHTML =
+      worlds +
       (!s.count
         ? button(
             'tracking',
@@ -75,6 +96,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
       'Multiplayer',
       `
     <p id="roomStatus"></p>
+    ${offline ? '' : button('worlds', 'Open shared worlds', 'Shared clock and flight atlas · Worlds', 'wide soft')}
     <p>Open the System Map to follow other pilots in green. Your ship appears in a stable orbit with the engines off. Each pilot controls their own clock.</p>
     <p>Earn 15 science together. Match orbital periods within 1% around the same world. Try the same target altitude in Flight plan.</p>
     ${

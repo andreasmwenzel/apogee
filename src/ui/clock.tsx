@@ -14,12 +14,12 @@ export function Clock({ s }: { s: AppState }) {
         <B a="pause" i={s.pause ? Play : Pause} label={s.pause ? 'Resume' : 'Pause'} />
         <span id="clock">T+ {time(s.f.t)}</span>
         {!s.f.eva && (
-          <B a="warp" label="Cycle time warp" disabled={frozen(s.f)}>
+          <B a="warp" label="Cycle time warp" disabled={!s.worlds && frozen(s.f)}>
             {s.warp}× <Icon i={FastForward} size={16} />
           </B>
         )}
         <SunStatus s={s} />
-        {!s.f.fieldTrip && <B a="revert" i={RotateCcw} label="Revert flight" />}
+        {!s.f.fieldTrip && <B a="revert" i={RotateCcw} label={s.worlds ? 'World fleet' : 'Revert flight'} />}
       </div>
       <OrbitPanel s={s} />
     </>

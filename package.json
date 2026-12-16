@@ -30,7 +30,8 @@
     "test:fleet": "npm run test:world && node tests/multiplayer.ts",
     "test:map": "node tests/traffic.ts && node tests/daylight.ts && node tests/map-rotation.ts && node tests/map-rotation.ts --software && node tests/camera.ts",
     "test:flight": "node tests/sortie.ts && node tests/revision.ts && node tests/low-flight.ts && node tests/ascent.ts && node tests/offline.ts && node tests/transfer.ts && node tests/rcs.ts",
-    "check:style": "node scripts/check-structure.ts && oxfmt --check && oxlint --type-aware --deny-warnings"
+    "check:style": "node scripts/check-structure.ts && oxfmt --check && oxlint --type-aware --deny-warnings",
+    "test:worlds": "node tests/worlds.ts && node tests/worlds.ts --gl"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",

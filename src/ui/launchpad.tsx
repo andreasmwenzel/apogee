@@ -73,7 +73,7 @@ export function Pad({ s, moveStage }: { s: AppState; moveStage: MoveStage }) {
       {!s.count && !s.details && (
         <div class={'padCareer' + (s.career ? '' : ' free')}>
           {s.career && <Progress s={s} />}
-          {s.site === 2 && (
+          {!s.worlds && s.site === 2 && (
             <B a="fieldTrip" i={canExit ? Footprints : Mountain} class="fieldLink">
               {canExit ? 'EVA on Terra' : 'Explore Terra'}
             </B>
