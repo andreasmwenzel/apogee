@@ -1,0 +1,31 @@
+:root {
+  --ap-space: #060d1a;
+  --ap-panel: #0e1c30;
+  --ap-raised: #192d46;
+  --ap-line: #395069;
+  --ap-text: #f6f9ff;
+  --ap-muted: #adc2da;
+  --ap-accent: #8ddfff;
+  --ap-selected: #143954;
+  --ap-action: #ff763c;
+  --ap-ready: #80efca;
+  --ap-font: 'Inter Tight Variable', system-ui, sans-serif;
+  --ap-mono: 'Space Mono', ui-monospace, monospace;
+  --ap-radius: 0.62em;
+  --ap-gap: 0.65em;
+  --ap-scale: 1;
+  --ap-target: 44px;
+}
+
+/* One boundary per panel tree. Descendants use em and intrinsic sizing. */
+.ap-surface {
+  font: calc(1rem * var(--ap-scale)) / 1.35 var(--ap-font);
+  color: var(--ap-text);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+}
+.ap-surface :is(button, input, select, a):focus-visible {
+  outline: 3px solid var(--ap-accent);
+  outline-offset: 3px;
+}

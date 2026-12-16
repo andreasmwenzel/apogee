@@ -1,0 +1,57 @@
+# Apogee controls
+
+Use Svelte 5, semantic HTML, component CSS and [shared tokens](../src/ui/kit/tokens.css) in both frontends. Run `npm run dev` and open `/design.html` for the [interactive examples](../src/ui/preview/Gallery.svelte). They use fixture data and never write saves, send game commands or connect to Convex.
+
+The two 1600 × 900 mockups below show the intended density and visual hierarchy over real Apogee scenes. They illustrate one possible layout. The vehicle, favorites and active assistance are examples of player choices. New pilots still start with an empty vehicle.
+
+## Flight HUD
+
+[![Ascent with a compact stage sequence on the left, instruments around the navball and an open horizon](design/flight.png)](design/flight.png)
+
+Use the flight mockup as the baseline for how little UI stays visible. The spacecraft and its surroundings should draw the eye first. Use the gallery to test individual controls and the [full game view](../src/ui/flight/Flight.svelte) to judge layout.
+
+- Overlay Svelte instruments on the full flight surface. Keep the center and horizon clear. Leave gaps between controls open to camera input, including inside transparent wrappers.
+- **Leave the upper-right corner below the menu icons clear for friend notifications.** A request such as “Kit wants to pilot the lander” can appear there briefly. Keep that space empty and available for camera input when idle. Incoming requests should never move instruments, cover warnings or take keyboard focus from the pilot.
+- Ask what the pilot needs to see or do **right now**. Keep frequent readings and immediate actions small, legible and in predictable places near the edges. Group related readings around an instrument before adding another panel.
+- Show a warning or maneuver cue when it becomes relevant. Clear it when the condition passes. Put setup, editing and detailed breakdowns one tap away. Keep essential actions available by touch and keyboard.
+- Use small icons and restrained color for routine actions. Keep the touch area at least 44 × 44 CSS pixels even when the visible control is smaller. At larger UI scales, collapse secondary detail first. Scaling the HUD should never resize the scene or change camera zoom.
+
+**Staging example.** A narrow strip of numbered icons could show what fires next and the active stage's fuel. Use a small orange accent for the next action. Let pilots inspect the sequence without firing it. Keep Space and a compact touch action available for staging. Surface locks and warnings when relevant. Leave the full fuel list, stage names and reordering tools in the expanded view.
+
+Review the same flight with the HUD hidden and visible on a phone and desktop, at default and enlarged scale. Can you still see the craft and trajectory, drag the camera through open space and tell what the next stage will do without opening an editor?
+
+## Vehicle Assembly Building
+
+[![Assembly with a compact parts picker, highlighted twin boosters and visible radial attachment points](design/vab.png)](design/vab.png)
+
+- Give the vehicle the clearest space. Keep the parts picker to one side and put infrequent details behind selection. On a narrow screen, let the picker retract during placement.
+- While placing a part, highlight the attachment point and preview every symmetry copy on the craft. The player should be able to tell what will attach before releasing the part.
+- Reuse the stage numbers and symbols from flight. Keep essential build figures together and leave the full breakdown available on demand.
+- Make the trip to the pad and back to editing short. **To launchpad** leaves the vehicle on the pad. Space fires the next stage. Preserve the design for the next attempt.
+
+## Choose a control
+
+- Use [ActionButton](../src/ui/components/ActionButton.svelte) with `variant="primary"` for the main action in a panel and `secondary` for other actions. Reserve the filled `stage` variant for an explicit staging action in expanded controls. Supply a visible label or an accessible name for icon buttons. Leave navigation as a link.
+- Use [Choice](../src/ui/kit/Choice.svelte) for a short, exclusive choice such as Career or Sandbox. Give the group a label. Use a native select when choices are numerous. Use a pressed button for an independent toggle.
+- Use [Range](../src/ui/kit/Range.svelte) for a bounded value. Provide its label, limits, step and unit. Preserve the control and its focus when telemetry changes.
+- Keep the native [dialog](../src/app/markup.ts) and its focus and Escape behavior. Test shortcuts with a text field focused.
+- Keep gameplay commands and press-and-hold behavior in the existing [controllers](../src/app/controls.ts). Keep part placement and stage dragging in their existing controllers. Provide an alternative such as [Move](../src/ui/staging/MoveAction.svelte) for anyone who cannot drag.
+- For a searchable picker or another complex focus pattern, evaluate [Bits UI](https://bits-ui.com/docs/introduction) behind a small Svelte component. Check keyboard, touch, focus restoration, bundle impact and offline operation. The current kit needs no third-party control library.
+
+## Scale a panel
+
+Apply `.ap-surface` at the panel boundary. Set `--ap-scale` once as a multiplier. Leave the scale control and its reset outside that boundary. The gallery slider is a prototype. Existing cockpit panels keep their current layout until migrated.
+
+```svelte
+<section class="ap-surface" style:--ap-scale={percent / 100}>
+  <Range label="Throttle" bind:value={throttle} />
+</section>
+```
+
+Size type, gaps, icons and padding in `em`. Use `var(--ap-gap)` and `var(--ap-radius)`. Let controls wrap. Use container queries in `em` so larger text triggers the same layout as a narrower panel. Keep touch targets at least `var(--ap-target)` on both axes. Keep canvas dimensions, camera zoom and pointer coordinates independent of UI scale.
+
+Use Inter Tight for controls and Space Mono for changing numbers. Keep units beside their values. Cyan marks selection, orange identifies staging, and mint marks nominal status. Pair color with text or an icon. Keep the scene visible behind the controls and leave gaps available for camera input.
+
+## Verify changes
+
+Run `npm run test:svelte`. The [gallery tests](../tests/design.svelte.spec.ts) cover 288, 358 and 728 pixel panels at 80%, 100%, 130% and 160%. Check long names, disabled and locked controls, keyboard focus and touch reach. For game changes also build and run the relevant browser suites. The gallery is an isolated example, so it cannot catch a collision between two real cockpit panels.

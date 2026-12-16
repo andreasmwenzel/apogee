@@ -6,10 +6,10 @@
   background: #081123;
   --edge: clamp(22px, 2.7vw, 56px);
   --head: 74px;
-  --orange: #ff763c;
+  --orange: var(--ap-action);
   --line: 1px solid #d8ecff2e;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --mono: 'Space Mono', monospace;
+  --mono: var(--ap-mono);
 }
 * {
   box-sizing: border-box;
