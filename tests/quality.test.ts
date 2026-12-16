@@ -8,6 +8,17 @@ import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('../scripts/quality.ts', import.meta.url))
 
+await test('fix handles a documentation-only change and reports mistyped paths', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'apogee-quality-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const fix = (path: string) => spawnSync(process.execPath, [script, 'fix', path], { cwd, encoding: 'utf8' })
+  const doc = join(cwd, 'README.md')
+  writeFileSync(doc, '# Heading   ')
+  assert.equal(fix('README.md').status, 0)
+  assert.equal(readFileSync(doc, 'utf8'), '# Heading\n')
+  assert.equal(fix('missing.ts').status, 2)
+})
+
 await test('formatting covers the branch and worktree without changing the index', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'apogee-quality-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))

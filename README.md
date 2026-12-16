@@ -191,15 +191,12 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 ## Development
 
-See the [contributor map](AGENTS.md) for feature locations, control flow and focused test suites.
-
 Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
 
 Work in short-lived branches from `main` and open small pull requests back to it. See the [contributor guide](AGENTS.md) for a map of the code and focused tests.
 
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
 - `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
-
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.

@@ -32,7 +32,6 @@ Use Node 24 and `npm ci` in a fresh checkout. `npm run dev` serves Vite and the 
 - `npm run fmt` writes changed files. `npm run lint` checks changed code with type information. These commands use changes since the common ancestor with `origin/main`, including local commits, staged edits and untracked files. Offline fallbacks are local `main` and then `HEAD`.
 - Scope any of the three commands with explicit paths (`npm run fmt -- src/flight/sim.ts`), `-- --staged` or `-- --all`. Staged mode refuses partially staged files. Use `npm run fmt -- --check` to inspect formatting or `npm run lint -- --fix` to apply safe lint fixes. `npm run fix` runs both tools in one pass.
 - `npm run typecheck` checks the whole project. Run `npm run check` before handoff for the same formatting, lint, types, Node tests and builds as CI. PR jobs have a one-minute timeout each. Run relevant Chrome suites locally.
-
 - Run one Node test with `node --test tests/profile.test.ts` or all of them with `npm test`.
 - Browser suites use Playwright's Chrome channel. Run `npm run build` after source edits, then a focused command such as `npm run test:map`. The tests read `dist` directly. `npm run test:browser` builds and runs all groups.
 - For rendering changes check WebGL and the Canvas fallback. [Style order](src/styles/index.ts) is explicit so TypeScript imports can move without changing the cascade.

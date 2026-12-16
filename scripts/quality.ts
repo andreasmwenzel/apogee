@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { lstatSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const [mode, ...args] = process.argv.slice(2)
@@ -65,6 +65,8 @@ function run(tool: 'oxfmt' | 'oxlint', options: string[], pattern: RegExp) {
     console.log(tool + ' found no matching changes.')
     return
   }
+  // A documentation-only change has nothing for Oxlint. Keep errors for mistyped paths.
+  if (!selected || paths.every((file) => existsSync(file))) options.push('--no-error-on-unmatched-pattern')
   const bin = fileURLToPath(new URL('bin/' + tool, import.meta.resolve(tool + '/package.json')))
   const result = spawnSync(process.execPath, [bin, ...options, '--', ...files], { stdio: 'inherit' })
   if (result.error) throw result.error
@@ -78,7 +80,5 @@ if (mode !== 'fmt') {
 }
 if (mode !== 'lint') {
   const options = [flags.includes('--check') ? '--check' : '--write']
-  // Changed paths can all be ignored by Oxfmt (for example a lockfile update).
-  if (!selected) options.push('--no-error-on-unmatched-pattern')
   run('oxfmt', options, /\.(?:[cm]?[jt]sx?|css|html|md|jsonc?|ya?ml)$/i)
 }
