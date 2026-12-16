@@ -1,5 +1,6 @@
 import type { Flight } from '../flight/sim.ts'
-import { isCheckpoint, type Session } from '../flight/session.ts'
+import { isCheckpoint } from '../flight/checkpoint.ts'
+import { type Session } from '../flight/session.ts'
 import { record } from '../validation.ts'
 import type { Design } from '../vehicle/parts.ts'
 interface PeerOrbit {

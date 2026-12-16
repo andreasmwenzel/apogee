@@ -62,7 +62,7 @@ import { B, Icon, Row, num, Zoom, dist } from './components.tsx'
 import { globe } from '../render/worlds.ts'
 import { parts, groups, paintNames, paints, available, complete, crewed } from '../vehicle/parts.ts'
 import { tier } from '../progress/program.ts'
-import { performanceAt } from '../flight/session.ts'
+import { performanceAt } from '../flight/propulsion.ts'
 import { StageList } from './flight.tsx'
 
 const symbols = {

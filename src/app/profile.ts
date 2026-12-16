@@ -10,7 +10,7 @@ import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
 
 import type { Design, Part, Slot } from '../vehicle/parts.ts'
 import type { Scale } from '../world/system.ts'
-import type { SessionState } from '../flight/session.ts'
+import type { SessionState } from '../flight/session-state.ts'
 import type { Walk } from '../flight/eva.ts'
 import type { Bay } from '../render/loose-parts.ts'
 import type { DragSource, Loose } from '../vehicle/loose.ts'

@@ -1,6 +1,7 @@
 import type { Host, Navigation } from './controllers.ts'
 import { required } from '../required.ts'
-import type { Checkpoint, FlightEvent } from '../flight/session.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
+import type { FlightEvent } from '../flight/session.ts'
 import { canExchange } from '../fleet/rendezvous.ts'
 import { beginTest, surveyed, credit as creditScience } from '../progress/career.ts'
 import { trackAscent } from '../flight/coach.ts'

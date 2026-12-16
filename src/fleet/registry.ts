@@ -1,4 +1,4 @@
-import type { Checkpoint, FlightEvent, Session } from '../flight/session.ts'
+import type { FlightEvent, Session } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Body, Scale } from '../world/system.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
@@ -8,7 +8,9 @@ import { coast, orbitGeometry, period } from '../flight/maneuvers.ts'
 import { measure, stableOrbit, step, tau } from '../flight/sim.ts'
 import { rotateLanded } from '../flight/rotation.ts'
 import { dockedTick } from '../flight/docking.ts'
-import { createSession, isCheckpoint, restoreFlight } from '../flight/session.ts'
+import { createSession } from '../flight/session.ts'
+import { isCheckpoint } from '../flight/checkpoint.ts'
+import { restoreFlight, type Checkpoint } from '../flight/session-state.ts'
 
 export type Registry = ReturnType<typeof registry>
 const archiveModes = ['lost', 'recovered', 'retired'] as const

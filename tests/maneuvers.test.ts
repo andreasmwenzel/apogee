@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCheckpoint, createSession, type FlightEvent } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { createSession, type FlightEvent } from '../src/flight/session.ts'
 import { measure, stats, start } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { predict, period, cost } from '../src/flight/maneuvers.ts'

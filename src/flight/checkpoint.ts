@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import type { Checkpoint } from './session.ts'
+import type { Checkpoint } from './session-state.ts'
 import type { Maneuver } from './sim.ts'
 import { planets } from '../world/system.ts'
 import { parts } from '../vehicle/catalog.ts'

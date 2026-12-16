@@ -1,6 +1,6 @@
 import type { Host, Navigation, Events } from './controllers.ts'
 import { required } from '../required.ts'
-import type { Checkpoint } from '../flight/session.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
 import type { ArchiveMode, Vessel } from '../fleet/registry.ts'
 import { tankLevels, canExchange, rendezvousPlans, separation } from '../fleet/rendezvous.ts'
 import { isArchived, replaySnapshot } from '../fleet/registry.ts'

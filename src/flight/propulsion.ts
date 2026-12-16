@@ -1,3 +1,5 @@
+import type { Body } from '../world/system.ts'
+import { build, type Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
@@ -11,6 +13,13 @@ export const efficiency = (engine: { seaIsp?: number; isp: number }, rho: number
   Math.max(0, 1 - ((1 - (engine.seaIsp ?? engine.isp * 0.885) / engine.isp) * rho) / 1.225)
 export const availableThrust = (active: Stage[], rho: number) =>
   active.reduce((total, s) => total + s.force * efficiency(s, rho), 0)
+
+export function performanceAt(config: Design, body: Body) {
+  const stack = build(config),
+    performance = stats(stack)
+  const ratio = availableThrust(engines(stack), body.rho) / (performance.mass * body.gravity)
+  return { ...performance, ratio, stack }
+}
 
 export function stats(stages: Stage[]) {
   let mass = 0,

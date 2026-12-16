@@ -1,5 +1,5 @@
 import type { AscentView } from '../ascent/flight.ts'
-import type { Checkpoint } from '../flight/session.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
 import type { Design } from '../vehicle/parts.ts'
 import type { contract } from './contracts.ts'
 import type { records } from './record.ts'

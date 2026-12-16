@@ -34,7 +34,7 @@ import {
   stageSequence,
 } from '../vehicle/staging.ts'
 import { tier } from '../progress/program.ts'
-import { performanceAt } from '../flight/session.ts'
+import { performanceAt } from '../flight/propulsion.ts'
 import { deploymentSafety } from '../flight/parachute.ts'
 
 export const canopyIcon: IconNode = [

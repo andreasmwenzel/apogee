@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createSession, isCheckpoint } from '../src/flight/session.ts'
+import { createSession } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { packCapacity } from '../src/flight/eva.ts'
 import { defaults } from '../src/vehicle/parts.ts'
 

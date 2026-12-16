@@ -1,7 +1,8 @@
 import { required } from '../src/required.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession, isCheckpoint } from '../src/flight/session.ts'
+import { createSession } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { defaults, G0 } from '../src/flight/sim.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import {

@@ -1,7 +1,7 @@
 import type { Body } from '../world/system.ts'
 import type { Design } from './parts.ts'
 import { start, stage, step, stats, measure, orbitTarget } from '../flight/sim.ts'
-import { performanceAt } from '../flight/session.ts'
+import { performanceAt } from '../flight/propulsion.ts'
 
 // Simulate a separate flight with the production pilot at its normal tick.
 // No UI clock, campaign events or player checkpoint are mutated.
