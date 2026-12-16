@@ -46,7 +46,6 @@ export interface EvaMenu {
 export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'count' | 'warp' | 'pause'> {
   name: string
   site: number
-  system?: Pick<SolarSystem, 'id' | 'name'>
   view: 'pad' | 'build' | 'map'
   scale: Scale
   rotation: boolean
@@ -82,6 +81,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'co
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
+  system?: Pick<SolarSystem, 'id' | 'name'>
   showStages?: boolean
   clean?: boolean
   details?: boolean
@@ -186,7 +186,6 @@ export function loadProfile(
     }
   }
   const s: AppState = {
-    system,
     view: complete(initial.config) ? 'pad' : 'build',
     scale:
       system?.scale ??
@@ -218,6 +217,7 @@ export function loadProfile(
     science: finite(saved.science) ? saved.science : 0,
     lab,
     career,
+    system,
     f: null,
     bodies: [],
     count: 0,
