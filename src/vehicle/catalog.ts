@@ -25,23 +25,24 @@ export const paints = ['#ff6224', '#198dff', '#e93147', '#29354b', '#0fb894', '#
 const entries: Catalogue = {
   pod: (
     [
-      ['Scout', 2900, 1, 24, 240],
-      ['Relay', 1200, 1, 10, 140],
-      ['Orion', 4700, 1.16, 30, 320],
-      ['Pico', 760, 0.72, 6, 90],
-      ['Pioneer', 3450, 1.24, 28, 300],
-      ['Odyssey', 5450, 1.42, 36, 400],
-      ['Quasar', 1820, 0.92, 16, 200],
-      ['Nomad', 6150, 1.55, 42, 480],
+      ['Scout', 'Crew', 2900, 1, 24, 240],
+      ['Relay', 'Probe', 1200, 1, 10, 140],
+      ['Orion', 'Crew', 4700, 1.16, 30, 320],
+      ['Pico', 'Probe', 760, 0.72, 6, 90],
+      ['Pioneer', 'Crew', 3450, 1.24, 28, 300],
+      ['Odyssey', 'Crew', 5450, 1.42, 36, 400],
+      ['Quasar', 'Probe', 1820, 0.92, 16, 200],
+      ['Nomad', 'Crew', 6150, 1.55, 42, 480],
     ] as const
-  ).map(([name, dry, length, torque, battery]) => ({
+  ).map(([name, role, dry, length, torque, battery]) => ({
+    probe: role === 'Probe',
     torque: torque * 1000,
     rollTorque: torque * 187.5,
     battery,
     name,
     dry,
     length,
-    info: dry / 1000 + ' t · ' + ([760, 1200, 1820].includes(dry) ? 'Probe' : 'Crew'),
+    info: dry / 1000 + ' t · ' + role,
   })),
   tank: (
     [
@@ -297,7 +298,7 @@ type Equipment = Utility &
     | { shape: 'lens' | 'dish' | 'solar' | 'box' | 'bay' | 'lamp' | 'grid' | 'rod' }
   )
 type Specs = {
-  pod: { torque: number; rollTorque: number; battery: number; length: number }
+  pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
   tank: { fuel: number; length: number }
   upper: Motor & { fuel: number; length: number }
   engine: Motor & { r: number; bells: number }
@@ -335,7 +336,7 @@ function category<K extends Slot>(slot: K, list: (Specs[K] & Entry)[]) {
     index,
     id: slot + '-' + p.name.toLowerCase().replaceAll(' ', '-'),
     tier: levels[slot][index],
-    impact: slot === 'pod' && [1, 3, 6].includes(index) ? 12 : impactSpeed[slot],
+    impact: 'probe' in p && p.probe ? 12 : impactSpeed[slot],
   }))
 }
 export const parts = {

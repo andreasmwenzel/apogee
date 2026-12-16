@@ -8,7 +8,7 @@ import { canExchange } from '../fleet/rendezvous.ts'
 import { measure, stats, system } from '../flight/sim.ts'
 import { B, Icon, dist, num, periapsis, time } from './components.tsx'
 import { vesselStatus } from './vessel-status.ts'
-import { planetImage } from './hangar.tsx'
+import { planetImage } from '../render/worlds.ts'
 
 const serial = (entry: Ship) => String(entry.number).padStart(2, '0')
 

@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide'
 import { B, Icon, num } from './components.tsx'
-import { parts, complete } from '../vehicle/parts.ts'
+import { parts } from '../vehicle/parts.ts'
 import { mounts, parachutes, partOf, problem, separatorOf, spine } from '../vehicle/assembly.ts'
 import {
   actionId,
@@ -34,7 +34,7 @@ import {
   stageSequence,
 } from '../vehicle/staging.ts'
 import { tier } from '../progress/program.ts'
-import { performanceAt } from '../flight/propulsion.ts'
+import { draftPerformance } from '../flight/propulsion.ts'
 import { deploymentSafety } from '../flight/parachute.ts'
 
 export const canopyIcon: IconNode = [
@@ -373,7 +373,7 @@ export function StageToggle({
   moveStage,
 }: {
   s: AppState
-  stats?: ReturnType<typeof performanceAt> | null
+  stats?: ReturnType<typeof draftPerformance>
   sequence?: StageAction[][]
   moveStage: MoveStage
 }) {
@@ -398,7 +398,7 @@ export function StageToggle({
 
 export function Staging({ s, moveStage }: { s: AppState; moveStage: MoveStage }) {
   const preflight = !s.f
-  const stats = preflight && complete(s.config) ? performanceAt(s.config, s.bodies[s.site]) : null
+  const stats = preflight ? draftPerformance(s.config, s.bodies[s.site]) : null
   const plan = s.f || (stats && { stages: stats.stack, ...stageHardware(s.config) })
   const sequence = plan ? stageSequence(plan, preflight) : []
   return (

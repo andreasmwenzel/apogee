@@ -508,7 +508,7 @@ export function geometry(c: Partial<Design>, count = Infinity) {
       if (n.slot === 'upper' || n.slot === 'engine') stage++
       const size =
         p.slot === 'pod'
-          ? [1, 3, 6].includes(n.index)
+          ? p.probe
             ? 1.45 * p.length + 1.05
             : 2 + 1.67 * p.length
           : p.slot === 'upper'

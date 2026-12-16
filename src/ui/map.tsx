@@ -19,7 +19,7 @@ import { Clock } from './clock.tsx'
 import { transferStatus } from './flight.tsx'
 import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.tsx'
 import { periodGap } from '../progress/program.ts'
-import { planetImage } from './hangar.tsx'
+import { planetImage } from '../render/worlds.ts'
 function Fleet({ fleet, selected }: { fleet: FleetState; selected?: string | null }) {
   if (fleet.status !== 'online')
     return (

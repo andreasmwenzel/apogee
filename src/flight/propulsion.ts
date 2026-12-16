@@ -1,6 +1,6 @@
 import type { StageAction } from '../vehicle/staging.ts'
 import type { Body } from '../world/system.ts'
-import { build, type Design } from '../vehicle/parts.ts'
+import { build, complete, type Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
@@ -20,6 +20,10 @@ export function performanceAt(config: Design, body: Body) {
     performance = stats(stack)
   const ratio = availableThrust(engines(stack), body.rho) / (performance.mass * body.gravity)
   return { ...performance, ratio, stack }
+}
+
+export function draftPerformance(config: Design, body: Body) {
+  return complete(config) ? performanceAt(config, body) : null
 }
 
 export function stats(stages: Stage[]) {
