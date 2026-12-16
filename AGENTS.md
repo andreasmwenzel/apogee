@@ -21,6 +21,8 @@ Use Node 24 and `npm ci` in a fresh checkout. `npm run dev` serves Vite and the 
 | Moon missions and transfers     | [guidance](src/flight/expedition.ts), [routes](src/flight/routes.ts), [flight actions](src/app/flight-actions.ts)                              | `expedition.test.ts`, `test:mission`                     |
 | Scored expeditions              | [campaign](src/campaign/index.ts) coordinates [ascent](src/ascent), [approach](src/approach) and [descent](src/descent)                        | `campaign.test.ts`, `contracts.test.ts`, `test:campaign` |
 
+Before modeling a spacecraft or launch site, check the [art guide](art/README.md) for the Surveyor spacecraft and Meridian tower generators.
+
 ## Work from main
 
 - Start a short-lived branch from current `origin/main`. In an assigned worktree keep its branch. Fetch before starting and rebase your own branch on `origin/main` before opening a PR. Keep unrelated edits intact.

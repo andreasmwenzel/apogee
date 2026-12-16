@@ -14,4 +14,6 @@ Apogee uses the following components under their own licenses. The [lockfile](pa
 
 Run `npm ci` and `npm run build` to collect the browser dependencies’ copyright and license texts from the installed packages. Keep `dist/LICENSES.txt` with the web build. The offline HTML embeds the same notices. When sharing a build, make the corresponding source available under the [project license](LICENSE).
 
+The [Surveyor and Meridian concept generators](art/README.md) are original Apogee work under [GPL-3.0-only](LICENSE).
+
 The [Classic archive](https://github.com/andreasmwenzel/apogee/releases/tag/classic) has its own accompanying notices.
