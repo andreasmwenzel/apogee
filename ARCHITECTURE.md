@@ -14,6 +14,35 @@ On **Play**, [Convex](convex/systems.ts) checks ownership and selection and gran
 
 [Local save keys](src/app/storage.ts) include the confirmed system ID during hosted play. The standalone game and **Open local saves** retain their original keys. Authoritative flight physics and cross-device ship storage are [planned separately](docs/solar-systems.md).
 
+## Where a new feature belongs
+
+The simulation owns what happens, including calculations that determine the next tick. Svelte decides when a view needs a fresh answer. A flight must produce the same events and checkpoint with the map closed or with no UI at all.
+
+| What does the code do?                               | Where does it go?                                                                                                                  | How do we check it?                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Define a part or compile a design into stages        | [Vehicle parts](src/vehicle/parts.ts) and [assembly](src/vehicle/assembly.ts)                                                      | [Vehicle tests](tests/framework.test.ts)                                             |
+| Decide whether an action is legal or change a flight | [Commands](src/flight/commands.ts) and [session ticks](src/flight/session.ts)                                                      | [Headless flight](tests/headless.test.ts) and [replay](tests/maneuvers.test.ts)      |
+| Compute a value for several callers                  | A plain function in the domain that owns the inputs, such as [maneuvers](src/flight/maneuvers.ts) or [traffic](src/map/sandbox.ts) | [Orbit and selection tests](tests/sandbox.test.ts)                                   |
+| Award science, store a ship or write a save          | [Flight observers](src/app/flight-events.ts), [registry](src/fleet/registry.ts) or [profile](src/app/profile.ts)                   | [Career](tests/career.ts) and [fleet](tests/world.ts)                                |
+| Publish a sample or keep a field in focus            | [Frame loop](src/app/frame.ts), [display adapter](src/ui/surface.svelte.ts) and the mounted control                                | [HUD tests](tests/hud.svelte.spec.ts) and [control tests](tests/game.svelte.spec.ts) |
+| Project an orbit or manage graphics resources        | [Map camera](src/map/camera.ts) and [renderer](src/render/scene.ts)                                                                | [Map rotation](tests/map-rotation.ts) on WebGL and Canvas                            |
+
+For example, a future flexible joint would store its stiffness in the design. The vehicle compiler would resolve its endpoints. The solver would advance displacement and decide when the joint breaks. A structural inspector could rank the sampled loads only while open. Closing the inspector must have no effect on breakage.
+
+### Choosing inputs for a view
+
+Start with a local `$derived`. In the [workshop](src/ui/assembly/Assembly.svelte), edits replace the design. Switching categories keeps the same design and launch body, so the component can reuse its performance result. Changing the site recalculates performance while preserving the part tree.
+
+The [map menu](src/ui/map/Chart.svelte) reads catalogue names and IDs. [Navigation](src/app/navigation.ts) needs the parent body. Only the inspector asks for the selected position at map time in seconds. A remote pilot can move while local time stands still. Resample the selection on publication and let the camera read all positions at its own cadence. A new session replaces the catalogue even if the time and selected ID match.
+
+Before sharing a result, [measure the callers](docs/hud-benchmark.md). Check that they need the same inputs at the same instant. Document who publishes the sample, its units and which edits replace it. Keep any cache with its owner and discard it when that owner goes away. Leave caches, proxies and graphics handles out of checkpoints.
+
+### Editing a burn while paused
+
+1. [The input](src/ui/maneuver/ComponentInput.svelte) keeps unfinished text and focus. It passes valid changes to [editNode](src/app/navigation.ts), which dispatches the command against the current session.
+2. [The maneuver code](src/flight/maneuvers.ts) edits the last leg. Each call to `sequence` predicts each leg using its predecessor's result. An earlier leg can change the rest of the plan at the same tick. The [replay test](tests/maneuvers.test.ts) changes that leg directly in a fixture.
+3. [The editor](src/ui/maneuver/Maneuver.svelte) and [map drawing](src/map/draw.ts) read predictions on their own schedules. The execute command checks the live plan and fuel again. The session advances to the burn time, spends fuel and emits the event. Svelte effects never commit a burn or a reward.
+
 ## One flight session
 
 Try `rg -n stageLock src tests` to trace a button from [app routing](src/app.ts) to [command dispatch](src/flight/commands.ts). Keep rewards in [flight observers](src/app/flight-events.ts) so [rehearsals](src/vehicle/rehearsal.ts) can run the same physics without advancing a career.
