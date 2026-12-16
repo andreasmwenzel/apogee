@@ -196,6 +196,10 @@ dialog[data-kind='staging'] {
     right: auto;
     bottom: 160px;
   }
+  .cockpit .rocketRcs {
+    /* Leave the flight controls accessible below the translation pad. */
+    bottom: 201px;
+  }
   .buildTools {
     width: max-content;
     left: calc(50% - 16px);
