@@ -17,6 +17,8 @@ Apogee uses the following components under their own licenses. The [lockfile](pa
 
 Run `npm ci` and `npm run build` to collect the browser dependencies’ copyright and license texts from the installed packages. Keep `dist/LICENSES.txt` with the web build. The offline HTML embeds the notices for the libraries it ships. When sharing a build, make the corresponding source available under the [project license](LICENSE).
 
+The local subscription experiment uses [SvelteKit and adapter-static](https://github.com/sveltejs/kit) under MIT and [convex-svelte](https://github.com/get-convex/convex-svelte) under Apache-2.0.
+
 Development tools include [Vitest, its V8 coverage provider and Playwright adapter](https://github.com/vitest-dev/vitest), [Svelte Check](https://github.com/sveltejs/language-tools) and the [Svelte Vite plugin](https://github.com/sveltejs/vite-plugin-svelte) under MIT, plus [convex-test](https://github.com/get-convex/convex-test) and [TypeScript](https://github.com/microsoft/TypeScript) under Apache-2.0.
 
 The [Surveyor and Meridian concept generators](art/README.md) are original Apogee work under [GPL-3.0-only](LICENSE).

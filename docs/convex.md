@@ -24,6 +24,22 @@ The [Svelte screen](../src/systems/Picker.svelte) reads a same-origin event stre
 
 After building, `npm run test:systems` runs the isolated Convex checks and a two-profile Chrome test with signed synthetic identities. `npm run test:accounts` also checks switching pilots and rejecting a stale form with a test double. Run the local Convex commands one at a time.
 
+## Try the direct SvelteKit subscription
+
+Run `npm run demo:direct` and open the printed loopback URL in two windows on this machine. Choose **Pilot** in both. Create a solar system in each window and switch the selection. Each window should show the same list and a single check mark. Sign out of one and choose **Visitor** to verify that the list disappears. Ctrl+C discards the database.
+
+The [static SPA](../experiments/direct/src/routes/+page.svelte) uses `convex-svelte` to subscribe to `systems:list`. The browser sends mutations directly to Convex. The list and selection come entirely from the subscription. The [local fixture](../tests/direct-fixture.ts) serves the build, a deployment URL and synthetic tokens. Never deploy the fixture. The hosted WorkOS flow and offline game are unchanged.
+
+`npm run test:direct` builds the SPA and runs the [Chrome test](../tests/direct.ts) against a disposable Convex deployment. It checks both directions of sync, a separate client's writes, token renewal, reconnecting after missed updates and switching accounts. The hosted CI job runs this test too.
+
+### Keep Svelte updates small
+
+- Read `useQuery` directly. Avoid copying the result into `$state` or synchronizing a second list with an effect.
+- Key the list by the Convex document ID. Each [row](../experiments/direct/src/routes/SystemRow.svelte) derives the primitive fields it displays with `$derived`. A new result can replace every object while most field values stay the same.
+- Keep draft input and submission state in the [form](../experiments/direct/src/routes/CreateSystem.svelte). Selecting a system should leave the form and unrelated rows alone.
+
+The test observes DOM mutations in Chrome. Typing should update only the form, renewing a token should leave the picker alone and a pilot rename should touch only the heading. Changing selection locally or remotely should touch only the old and new rows. The draft and focus should survive both updates. This measures DOM changes. Convex still returns a catalog and Svelte can still check its rows. Keep high-frequency flight data out of this query.
+
 ## Share one development deployment
 
 The CLI and T3 read `CONVEX_DEPLOY_KEY` from the main checkout's Git-ignored `.env.local`. Use a [development deploy key](https://docs.convex.dev/cli/deploy-key-types) starting with `dev:`. Keep the file owner-only (`chmod 600 .env.local`). Never paste keys into chat, copy them between worktrees or put them in browser variables. After rotation restart the MCP session and any CLI watcher.

@@ -1,14 +1,9 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
-import { makeFunctionReference } from 'convex/server'
+import { list, create, select, type Catalog, type Create, type Select } from '../src/systems/api.ts'
 import type { ServerResponse } from 'node:http'
 import type { Identity } from './identity.ts'
 
-export type Catalog = {
-  pilot: string
-  systems: { id: string; name: string; mode: 'career' | 'sandbox'; systemTime: number; selected: boolean }[]
-}
-export type Create = { name: string; mode: 'career' | 'sandbox' }
-export type Select = { id: string }
+export type { Catalog, Create, Select } from '../src/systems/api.ts'
 export interface Systems {
   watch: (
     token: (force: boolean) => Promise<string | null>,
@@ -19,9 +14,6 @@ export interface Systems {
 }
 
 export function convexSystems(url: string): Systems {
-  const list = makeFunctionReference<'query', Record<string, never>, Catalog | null>('systems:list')
-  const create = makeFunctionReference<'mutation', Create, boolean>('systems:create')
-  const select = makeFunctionReference<'mutation', Select, boolean>('systems:select')
   return {
     watch(token, update, error) {
       const client = new ConvexClient(url, { expectAuth: true, initialAuthTokenReuse: true })

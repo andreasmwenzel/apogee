@@ -46,5 +46,11 @@
       }
     ]
   },
-  "ignorePatterns": ["dist/**", "releases/**", "coverage/**"]
+  "ignorePatterns": [
+    "experiments/direct/.svelte-kit/**",
+    "experiments/direct/build/**",
+    "dist/**",
+    "releases/**",
+    "coverage/**"
+  ]
 }

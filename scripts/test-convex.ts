@@ -51,7 +51,8 @@ try {
   const initial = migrate()
   assert.ok(initial.length > 2)
   const demo = process.argv.includes('--demo')
-  if (!demo) {
+  const direct = process.argv.includes('--direct')
+  if (!demo && !direct) {
     assert.equal(convex('run', 'players:current').trim(), '')
     assert.equal(
       convex(
@@ -88,7 +89,7 @@ try {
     console.log('Private solar system reads, creation and selection checks passed.')
   }
 
-  if (demo || process.argv.includes('--systems')) {
+  if (demo || direct || process.argv.includes('--systems')) {
     // Only the disposable project trusts this run's synthetic WorkOS tokens.
     const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
     const keys = [{ ...publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'test' }]
@@ -100,8 +101,9 @@ try {
     )
     writeFileSync(join(cwd, 'test.pem'), privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
     symlinkSync(resolve('tests'), join(cwd, 'tests'), 'junction')
-    const script = demo ? 'node tests/system-fixture.ts' : 'node tests/systems.ts'
-    console.log(convex('dev', '--once', '--start', script))
+    const fixture = direct ? 'direct-fixture' : 'system-fixture'
+    const test = direct ? 'direct' : 'systems'
+    console.log(convex('dev', '--once', '--start', `node tests/${demo ? fixture : test}.ts`))
   }
 } finally {
   rmSync(cwd, { recursive: true, force: true })
