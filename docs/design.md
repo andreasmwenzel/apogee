@@ -2,9 +2,35 @@
 
 Use Svelte 5, semantic HTML, component CSS and [shared tokens](../src/ui/kit/tokens.css) in both frontends. Run `npm run dev` and open `/design.html` for the [interactive examples](../src/ui/preview/Gallery.svelte). They use fixture data and never write saves, send game commands or connect to Convex.
 
+The two 1600 × 900 mockups below show the intended density and visual hierarchy over real Apogee scenes. They illustrate one possible layout. The vehicle, favorites and active assistance are examples of player choices. New pilots still start with an empty vehicle.
+
+## Flight HUD
+
+[![Ascent with a compact stage sequence on the left, instruments around the navball and an open horizon](design/flight.png)](design/flight.png)
+
+The spacecraft and its surroundings should draw the eye first. Use the gallery to test individual controls and the [full game view](../src/ui/flight/Flight.svelte) to judge layout.
+
+- Overlay Svelte instruments on the full flight surface. Keep the center and horizon clear. Leave gaps between controls open to camera input, including inside transparent wrappers.
+- Ask what the pilot needs to see or do **right now**. Keep frequent readings and immediate actions small, legible and in predictable places near the edges. Group related readings around an instrument before adding another panel.
+- Show a warning or maneuver cue when it becomes relevant. Clear it when the condition passes. Put setup, editing and detailed breakdowns one tap away. Keep essential actions available by touch and keyboard.
+- Use small icons and restrained color for routine actions. Keep the touch area at least 44 × 44 CSS pixels even when the visible control is smaller. At larger UI scales, collapse secondary detail first. Scaling the HUD should never resize the scene or change camera zoom.
+
+**Staging example.** A narrow strip of numbered icons could show what fires next and the active stage's fuel. Use a small orange accent for the next action. Let pilots inspect the sequence without firing it. Keep Space and a compact touch action available for staging. Surface locks and warnings when relevant. Leave the full fuel list, stage names and reordering tools in the expanded view.
+
+Review the same flight with the HUD hidden and visible on a phone and desktop, at default and enlarged scale. Can you still see the craft and trajectory, drag the camera through open space and tell what the next stage will do without opening an editor?
+
+## Vehicle Assembly Building
+
+[![Assembly with a compact parts picker, highlighted twin boosters and visible radial attachment points](design/vab.png)](design/vab.png)
+
+- Give the vehicle the clearest space. Keep the parts picker to one side and put infrequent details behind selection. On a narrow screen, let the picker retract during placement.
+- While placing a part, highlight the attachment point and preview every symmetry copy on the craft. The player should be able to tell what will attach before releasing the part.
+- Reuse the stage numbers and symbols from flight. Keep essential build figures together and leave the full breakdown available on demand.
+- Make the trip to the pad and back to editing short. **To launchpad** leaves the vehicle on the pad. Space fires the next stage. Preserve the design for the next attempt.
+
 ## Choose a control
 
-- Use [ActionButton](../src/ui/components/ActionButton.svelte) with `variant="primary"` for the main action, `secondary` for other actions and `stage` for firing a stage. Supply a visible label or an accessible name for icon buttons. Leave navigation as a link.
+- Use [ActionButton](../src/ui/components/ActionButton.svelte) with `variant="primary"` for the main action in a panel and `secondary` for other actions. Reserve the filled `stage` variant for an explicit staging action in expanded controls. Supply a visible label or an accessible name for icon buttons. Leave navigation as a link.
 - Use [Choice](../src/ui/kit/Choice.svelte) for a short, exclusive choice such as Career or Sandbox. Give the group a label. Use a native select when choices are numerous. Use a pressed button for an independent toggle.
 - Use [Range](../src/ui/kit/Range.svelte) for a bounded value. Provide its label, limits, step and unit. Preserve the control and its focus when telemetry changes.
 - Keep the native [dialog](../src/app/markup.ts) and its focus and Escape behavior. Test shortcuts with a text field focused.
