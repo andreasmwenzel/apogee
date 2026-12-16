@@ -1,10 +1,9 @@
 import { launchChrome } from './browser-helpers.ts'
-import { openFlightView } from './vehicle.ts'
+import { assistedLaunch, openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 try {
-  const { page, errors, play } = await openFlightView(browser, 'no-preference', process.argv[2])
-  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  const { page, errors, play, shot } = await openFlightView(browser, 'no-preference', process.argv[2])
   await play(0, 'build', 100)
   await shot('build')
   await play('flightPlan', 'storeDesign', 'ignite-1', 'rehearse', 100)
@@ -37,17 +36,7 @@ try {
   assert.deepEqual(errors, [])
   await play('revise', 100)
   assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
-  await play(
-    'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'launch',
-    ...Array<number>(12).fill(250),
-    'warp',
-    'warp',
-    'warp',
-    ...Array<number>(46).fill(250),
-  )
+  await play(...assistedLaunch, ...Array<number>(46).fill(250))
   await shot('revised')
   assert.match(await page.locator('#phase').innerText(), /In orbit/)
   assert.match(await page.locator('#alt').innerText(), /100/)

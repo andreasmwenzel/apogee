@@ -1,6 +1,5 @@
-import { launchChrome, collectErrors } from './browser-helpers.ts'
-import { assemble } from './vehicle.ts'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { prepareCameraView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const software = process.argv.includes('--software')
 const browser = await launchChrome(software ? 'canvas' : 'webgl')
@@ -10,14 +9,7 @@ try {
     reducedMotion: 'reduce',
     offline: true,
   })
-  const errors = collectErrors(p, 'page-and-console')
-  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(p)
-  const click = (a: string) =>
-    p
-      .locator('[data-do="' + a + '"]:visible')
-      .first()
-      .click()
+  const { errors, click } = await prepareCameraView(p)
   const shot = async (name: string) => {
     await p.waitForTimeout(180)
     await p.screenshot({ path: '/tmp/map-' + name + '.jpg', quality: 90 })

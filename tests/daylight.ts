@@ -1,10 +1,9 @@
 import { launchChrome } from './browser-helpers.ts'
-import { openFlightView } from './vehicle.ts'
+import { assistedLaunch, openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 try {
-  const { page, errors, play } = await openFlightView(browser, 'reduce', process.argv[2])
-  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  const { page, errors, play, shot } = await openFlightView(browser, 'reduce', process.argv[2])
   async function hullBrightness() {
     const frame = await page.screenshot({ clip: { x: 570, y: 366, width: 115, height: 15 } })
     return page.evaluate(async (frame) => {
@@ -73,18 +72,7 @@ try {
   await shot('noon')
   await play('epoch-dawn', 100)
   await shot('morning')
-  await play(
-    'conditions',
-    'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'launch',
-    ...Array<number>(12).fill(250),
-    'warp',
-    'warp',
-    'warp',
-    ...Array<number>(34).fill(250),
-  )
+  await play('conditions', ...assistedLaunch, ...Array<number>(34).fill(250))
   await shot('orbit')
   const sunlit = await hullBrightness()
   await play('lighting', 100)

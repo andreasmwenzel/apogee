@@ -1,19 +1,11 @@
-import { launchChrome, collectErrors } from './browser-helpers.ts'
-import { assemble } from './vehicle.ts'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { prepareCameraView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 
 const browser = await launchChrome('webgl')
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, offline: true })
-  const errors = collectErrors(p, 'page-and-console')
-  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(p)
-  const click = (a: string) =>
-    p
-      .locator('[data-do="' + a + '"]:visible')
-      .first()
-      .click()
+  const { errors, click } = await prepareCameraView(p)
   const detail = async () => {
     await p.waitForTimeout(400)
     return p.screenshot({ clip: { x: 838, y: 180, width: 315, height: 372 } })

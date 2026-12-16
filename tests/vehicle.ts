@@ -81,6 +81,18 @@ export async function waitForChuteWindow(page: Page) {
   })
 }
 
+// Use with openFlightView's millisecond clock. Wait out the countdown before warping.
+export const assistedLaunch = [
+  'flightPlan',
+  'pilot-assist',
+  'acceptPlan',
+  'launch',
+  ...Array<number>(12).fill(250),
+  'warp',
+  'warp',
+  'warp',
+]
+
 export async function openFlightView(
   browser: Browser,
   reducedMotion: 'reduce' | 'no-preference',
@@ -95,7 +107,20 @@ export async function openFlightView(
   const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
   await page.goto(pathToFileURL(file).href + '?mode=sandbox')
   await assemble(page)
-  return { page, errors, play }
+  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  return { page, errors, play, shot }
+}
+
+export async function prepareCameraView(p: Page) {
+  const errors = collectErrors(p, 'page-and-console')
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
+  const click = (a: string) =>
+    p
+      .locator('[data-do="' + a + '"]:visible')
+      .first()
+      .click()
+  return { errors, click }
 }
 
 export async function openLiveFlight(browser: Browser) {
