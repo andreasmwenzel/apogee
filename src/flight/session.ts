@@ -10,7 +10,7 @@ import { rotateLanded } from './rotation.ts'
 import { guidanceStep } from './expedition.ts'
 import { transferStep } from './moon-transfer.ts'
 import { routeDt, routeStep } from './routes.ts'
-import { burn, canPlan, cost, period } from './maneuvers.ts'
+import { burn, burnWarp, canPlan, cost, period } from './maneuvers.ts'
 
 export type Session = ReturnType<typeof createSession>
 export interface FlightEvent extends Partial<Touchdown> {
@@ -137,7 +137,7 @@ export function createSession(options: SessionOptions = {}) {
             clearNode()
             if (ok && next && f.orbit) {
               f.node = { ...next, at: f.t + next.at, armed: true }
-              state.warp = clamp(Math.ceil(next.at / 5), 1, 5000)
+              state.warp = burnWarp(next.at)
             }
             emit(ok ? 'burn' : 'nodeRemoved', {
               dv,

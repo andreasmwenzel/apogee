@@ -1,4 +1,6 @@
 import type { Flight, OrbitalState, Maneuver } from './sim.ts'
+import { finite } from '../validation.ts'
+import { clamp } from './orbital-math.ts'
 import { required } from '../required.ts'
 import { measure, tau, wrap, spendDeltaV, stableOrbit } from './sim.ts'
 
@@ -131,4 +133,55 @@ export function sequence(f: Flight) {
     cursor = { ...prediction.after, t: 0, node: cursor.node.next }
   }
   return legs
+}
+
+export const maxBurns = 6
+export const minBurn = 0.001
+export const maxComponent = 100000
+export const minEta = 0.1
+
+export function appendNode(f: Flight) {
+  if (!canPlan(f) || !f.node || f.node.armed) return false
+  const legs = sequence(f)
+  const { cursor, prediction, dv } = required(legs.at(-1))
+  if (legs.length >= maxBurns || dv < minBurn || !stableOrbit(f.b, prediction.result)) return false
+  required(cursor.node).next = {
+    at: period(prediction.after) / 2,
+    prograde: 0,
+    radial: 0,
+    normal: 0,
+    armed: false,
+  }
+  return true
+}
+
+export function editNode(f: Flight, value: unknown) {
+  if (!canPlan(f) || f.node?.armed) return false
+  const cursor = f.node ? required(sequence(f).at(-1)).cursor : f
+  const node = cursor.node ?? {
+    prograde: 0,
+    normal: 0,
+    radial: 0,
+    at: f.t + period(f) / 4,
+    armed: false,
+  }
+  if (value) {
+    if (typeof value !== 'object' || !('axis' in value) || !('amount' in value)) return false
+    const { axis, amount } = value
+    if (!finite(amount)) return false
+    if (axis === 'angle') node.at = cursor.t + timeToAngle(cursor, amount)
+    else if (axis === 'eta') node.at = cursor.t + clamp(amount, minEta, period(cursor))
+    else if (
+      (axis === 'prograde' || axis === 'normal' || axis === 'radial') &&
+      Math.abs(amount) <= maxComponent
+    )
+      node[axis] = amount
+    else return false
+  }
+  cursor.node = node
+  return true
+}
+
+export function burnWarp(eta: number) {
+  return clamp(Math.ceil(eta / 5), 1, 5000)
 }

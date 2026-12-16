@@ -1,3 +1,4 @@
+import type { StageAction } from '../vehicle/staging.ts'
 import type { Body } from '../world/system.ts'
 import { build, type Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
@@ -110,4 +111,51 @@ export function matchVelocity(f: Flight, vx: number, vy: number, vz: number) {
   if (dv > 1e-6 && !spendDeltaV(f, dv)) return false
   Object.assign(f, { vx, vy, vz })
   return true
+}
+
+export function fireStageGroup(f: Flight, group: StageAction[]) {
+  const messages = []
+  const stack = f.stages
+  const before = stack.length
+  const coreRunning = stack[0].airStart === false
+  // Firing an upper joint releases everything below it, including
+  // lower stages whose commands were moved later in the sequence.
+  const target = Math.min(before, ...group.flatMap((a) => (a.kind === 'drop' ? [a.rank] : [])))
+  while (!f.capsule && stack.length > target) {
+    stage(f)
+    messages.push(f.event)
+    f.thrust = 0
+  }
+  const dropped = target < before
+  if (dropped && !f.capsule) {
+    const active = stack[0]
+    if (!active.armed && !(coreRunning && target === before - 1)) active.waiting = true
+    delete active.armed
+  }
+  for (const a of group) {
+    if (a.kind === 'deploy') {
+      required(f.chutes.find((p) => p.index === a.pack)).deployed = true
+      f.chuteDeployed = true
+      messages.push(a.part + ' deployed')
+    }
+    if (a.kind !== 'ignite' || a.rank > target) continue
+    const index = target - a.rank
+    if (index === 0) delete stack[0].waiting
+    else if (index === 1 && stack[0].airStart !== undefined) {
+      stack[0].airStart = false
+      stack[0].early = false
+    } else {
+      // A covered nozzle cannot fire through the attached stage.
+      stack[index].armed = true
+      messages.push(a.part + ' armed until separation')
+      continue
+    }
+    messages.push(a.part + ' activated')
+  }
+  if (dropped && stack[0].waiting) {
+    f.auto = false
+    messages.push('Coasting')
+  }
+  f.event = ''
+  return { dropped, message: messages.join(' · ') }
 }

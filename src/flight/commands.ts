@@ -1,20 +1,20 @@
 import { required } from '../required.ts'
 import { clamp } from './orbital-math.ts'
-import { finite } from '../validation.ts'
+import { finite, integer } from '../validation.ts'
 import { liftX } from '../world/spaceport.ts'
 import { closestSite } from '../world/terra.ts'
 import { unlocked } from '../progress/program.ts'
 import { design, crewed, launchDesign } from '../vehicle/parts.ts'
 import { stageSequence, moveAction } from '../vehicle/staging.ts'
 import { rcsSupply } from './rcs.ts'
-import { performanceAt, stats, stage } from './propulsion.ts'
+import { performanceAt, stats, fireStageGroup } from './propulsion.ts'
 import { planTransfer } from './moon-transfer.ts'
 import { planRoute, routeCost } from './routes.ts'
 import { station, canDock, rendezvous } from './docking.ts'
 import { jumpOff, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
 import { canDeployGear, startGuide } from './expedition.ts'
-import { sequence, canPlan, circularize, period, timeToAngle } from './maneuvers.ts'
-import { stableOrbit, start, measure } from './sim.ts'
+import { sequence, canPlan, circularize, editNode, appendNode, minBurn, burnWarp } from './maneuvers.ts'
+import { start, measure } from './sim.ts'
 import type { FlightEvent } from './session.ts'
 import type { SessionState } from './session-state.ts'
 
@@ -69,9 +69,8 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         !value ||
         typeof value !== 'object' ||
         !('site' in value) ||
-        typeof value.site !== 'number' ||
         !('config' in value) ||
-        !Number.isInteger(value.site) ||
+        !integer(value.site) ||
         !bodies[value.site] ||
         [0, 4].includes(value.site)
       )
@@ -194,9 +193,10 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         resetAxes()
         state.warp = type === 'land' ? 25 : 500
         break
-      case 'relaunch':
-        if (!f.landed || f.eva || f.capsule || stats(f.stages).thrust <= stats(f.stages).mass * f.b.gravity)
-          return false
+      case 'relaunch': {
+        if (!f.landed || f.eva || f.capsule) return false
+        const { thrust, mass } = stats(f.stages)
+        if (thrust <= mass * f.b.gravity) return false
         // Canopies collapse on the surface. Fired packs are spent.
         for (const pack of f.chutes) if (pack.deployed) pack.open = 0
         f.chutes = f.chutes.filter((p) => !p.deployed)
@@ -215,6 +215,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         state.warp = f.auto ? 10 : 1
         emit('liftoff')
         break
+      }
       case 'eva': {
         if (!f.landed || f.fieldTrip || !crewed(f.config)) return false
         f.eva = !f.eva
@@ -257,64 +258,28 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         else state.warp = rates[(rates.indexOf(state.warp) + 1) % rates.length]
         break
       }
-      case 'appendNode': {
-        if (!canPlan(f) || !f.node || f.node.armed) return false
-        const legs = sequence(f)
-        const { cursor, prediction, dv } = legs[legs.length - 1]
-        if (legs.length >= 6 || dv < 0.001 || !stableOrbit(f.b, prediction.result)) return false
-        required(cursor.node).next = {
-          at: period(prediction.after) / 2,
-          prograde: 0,
-          radial: 0,
-          normal: 0,
-          armed: false,
-        }
-        break
-      }
-      case 'node': {
-        if (!canPlan(f) || f.node?.armed || state.trim) return false
-        const cursor = f.node ? required(sequence(f).at(-1)).cursor : f
-        const node = cursor.node ?? {
-          prograde: 0,
-          normal: 0,
-          radial: 0,
-          at: f.t + period(f) / 4,
-          armed: false,
-        }
-        if (value) {
-          if (typeof value !== 'object' || !('axis' in value) || !('amount' in value)) return false
-          const { axis, amount } = value
-          if (!finite(amount)) return false
-          if (axis === 'angle') node.at = cursor.t + timeToAngle(cursor, amount)
-          else if (axis === 'eta') node.at = cursor.t + clamp(amount, 0.1, period(cursor))
-          else if (
-            (axis === 'prograde' || axis === 'normal' || axis === 'radial') &&
-            Math.abs(amount) <= 100000
-          )
-            node[axis] = amount
-          else return false
-        }
-        cursor.node = node
+      case 'appendNode':
+        return appendNode(f)
+      case 'node':
+        if (state.trim || !editNode(f, value)) return false
         state.warp = 1
         break
-      }
-      case 'circularize':
+      case 'circularize': {
         if (!f.node || f.node.armed || !canPlan(f)) return false
-        {
-          const cursor = required(sequence(f).at(-1)).cursor
-          Object.assign(required(cursor.node), circularize(cursor))
-        }
+        const cursor = required(sequence(f).at(-1)).cursor
+        Object.assign(required(cursor.node), circularize(cursor))
         break
+      }
       case 'execute': {
         if (!f.node || f.node.armed || !canPlan(f)) return false
         const legs = sequence(f)
-        if (legs.some((leg) => leg.dv < 0.001) || legs[legs.length - 1].cursor.node?.next) return false
+        if (legs.some((leg) => leg.dv < minBurn) || legs[legs.length - 1].cursor.node?.next) return false
         const dv = legs[legs.length - 1].total
-        if (!(dv >= 0.001 && dv <= stats(f.stages).dv)) return false
+        if (!(dv >= minBurn && dv <= stats(f.stages).dv)) return false
         resetAxes()
         f.node.armed = true
         state.pause = false
-        state.warp = clamp(Math.ceil((f.node.at - f.t) / 5), 1, 5000)
+        state.warp = burnWarp(f.node.at - f.t)
         emit('nodeArmed', { at: f.node.at, dv })
         break
       }
@@ -323,12 +288,13 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         f.node.armed = false
         state.warp = 1
         break
-      case 'removeNode':
+      case 'removeNode': {
         if (!f.node) return false
-        if (f.node.next && !f.node.armed && sequence(f).length > 1)
-          delete required(required(sequence(f).at(-2)).cursor.node).next
+        const previous = f.node.next && !f.node.armed ? sequence(f).at(-2) : undefined
+        if (previous) delete required(previous.cursor.node).next
         else clearNode()
         break
+      }
       case 'pilot':
         if (f.guidance) manual()
         if (value) clearNode('Maneuver cancelled · orbit assist engaged')
@@ -381,80 +347,31 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         if (!group) return false
         if (f.transfer || f.guidance) manual()
         if (f.node?.armed) clearNode('Maneuver cancelled · staging')
-        const messages = []
-        const stack = f.stages
-        const before = stack.length
-        const coreRunning = stack[0].airStart === false
-        // Firing an upper joint releases everything below it, including
-        // lower stages whose commands were moved later in the sequence.
-        const target = Math.min(before, ...group.flatMap((a) => (a.kind === 'drop' ? [a.rank] : [])))
-        while (!f.capsule && stack.length > target) {
-          stage(f)
-          messages.push(f.event)
-          f.thrust = 0
-        }
-        const dropped = target < before
-        if (dropped && !f.capsule) {
-          const active = stack[0]
-          if (!active.armed && !(coreRunning && target === before - 1)) active.waiting = true
-          delete active.armed
-        }
-        for (const a of group) {
-          if (a.kind === 'deploy') {
-            required(f.chutes.find((p) => p.index === a.pack)).deployed = true
-            f.chuteDeployed = true
-            messages.push(a.part + ' deployed')
-          }
-          if (a.kind !== 'ignite' || a.rank > target) continue
-          const index = target - a.rank
-          if (index === 0) delete stack[0].waiting
-          else if (index === 1 && stack[0].airStart !== undefined) {
-            stack[0].airStart = false
-            stack[0].early = false
-          } else {
-            // A covered nozzle cannot fire through the attached stage.
-            stack[index].armed = true
-            messages.push(a.part + ' armed until separation')
-            continue
-          }
-          messages.push(a.part + ' activated')
-        }
-        if (dropped && stack[0].waiting) {
-          f.auto = false
-          messages.push('Coasting')
-        }
-        f.event = ''
-        emit(dropped ? 'staged' : 'stagingChanged', {
-          remaining: stack.length,
-          message: messages.join(' · '),
-        })
+        const { dropped, message } = fireStageGroup(f, group)
+        emit(dropped ? 'staged' : 'stagingChanged', { remaining: f.stages.length, message })
         break
       }
-      case 'route': {
-        if (!finite(value)) return false
-        const target = bodies[value]
-        const plan = target && planRoute(f, target)
-        if (!plan || routeCost(plan) > stats(f.stages).dv) return false
-        f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
-        f.hold = null
-        state.pause = false
-        resetAxes()
-        state.warp = Math.max(1, Math.ceil((plan.depart - f.t) / 6))
-        emit('transfer', { target: value, leg: 'Window' })
-        break
-      }
+      case 'route':
       case 'transfer': {
         if (!finite(value)) return false
-        const target = bodies[value],
-          plan = target && planTransfer(f, target)
-        if (!plan || stats(f.stages).dv < plan.dv) return false
-        f.transfer = { leg: 'Wait', target }
+        const target = bodies[value]
+        if (!target) return false
+        if (type === 'route') {
+          const plan = planRoute(f, target)
+          if (!plan || routeCost(plan) > stats(f.stages).dv) return false
+          f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
+          state.warp = Math.max(1, Math.ceil((plan.depart - f.t) / 6))
+        } else {
+          const plan = planTransfer(f, target)
+          if (!plan || stats(f.stages).dv < plan.dv) return false
+          f.transfer = { leg: 'Wait', target }
+          f.throttle = 0
+          state.warp = 250
+        }
         f.hold = null
         state.pause = false
         resetAxes()
-        f.throttle = 0
-        state.warp = 250
-        emit('transfer', { target: value, leg: 'Wait' })
+        emit('transfer', { target: value, leg: f.transfer.leg })
         break
       }
       case 'abort':
