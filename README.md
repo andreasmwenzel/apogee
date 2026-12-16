@@ -1,0 +1,233 @@
+# Apogee
+
+Build a rocket from an empty assembly bay, fly it into orbit and bring the crew home. Apogee is a browser spaceflight game with a persistent fleet, a fictional solar system and a multiplayer relay for flying alongside friends.
+
+[![An Apogee rocket lifting off from Meridian](docs/screenshots/13-ignition.jpg)](docs/screenshots/README.md)
+
+[Flight guide](#start-a-space-program) · [Controls](#controls) · [Screenshot gallery](docs/screenshots/README.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
+## Quick start
+
+Install Node.js 24, then run the following in a terminal.
+
+```sh
+git clone https://github.com/andreasmwenzel/apogee.git
+cd apogee
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. Start in **Career** to unlock parts, append `?mode=sandbox` for all parts or use `?mode=campaign` for training expeditions. You can also [build an offline copy](#fly-offline) or [host a multiplayer game](#fly-together).
+
+New contributors can start with the [setup and PR guide](CONTRIBUTING.md) and the [feature and test map](AGENTS.md). Please [report vulnerabilities privately](SECURITY.md).
+
+## Start a space program
+
+New pilots start in **Career** with an empty assembly bay and nine catalog entries. Drag a part from the catalog to the center marker to start a vehicle. Snap parts onto the ends or between sections, or drop onto a matching part to replace it. Drag a section or click once to pick it up and again to place it. Everything below the selected joint travels with it. Move the top part to reposition the whole vehicle. Line up the orange and green connectors to attach a section, or hold Shift to keep it loose. Loose sections stay in the bay when you launch. Drag a section back to the catalog to remove it, or press Esc to cancel. Drag empty space to rotate the view.
+
+Build one central stack with a command module at the nose. Consecutive tanks share fuel with the engine below them. Each new tank and engine section adds a stage, fired from the bottom up. A self-contained upper stage is optional. Mount fins and equipment on individual tanks. The lowest stage can carry one set of boosters or side tanks with their own engines. Press **X** to cycle between Auto (paired side propulsion and fins, single equipment), two-way and four-way symmetry.
+
+Start with a single powered stage. A Scout, T-9, Kite and flight recorder can earn the first research unlock on Terra. At tier 2, **Separation** offers an inline separator for the joint between each pair of powered stages. For a Terra return, fit a **Recovery** parachute to the pod and another inline separator below it. At tier 3, fit radial separators to the boosters or side tanks as a set. Tier 4 adds a lighter inline separator.
+
+Click the **layers icon** in Assembly, on the launchpad or in flight to see all pending stages. The next group is highlighted at the bottom. Drag one action anywhere onto another stage to fire them together. Drop a stage number onto another number to reorder the stack, or onto an action to combine whole stages. Tap **+** beside a gap to insert an empty stage, or drop an action directly on **+** to split it out. Use **−** to remove an empty stage. Space skips empty stages. You can do this with the mouse or by touch while flying. Tap a stage for details and use **Move** beside any action to choose a destination without dragging. The Launch slot stays at the bottom. You can move either ignition out of it. For a core-only liftoff, put the booster ignition in a new stage above Launch. Liftoff still needs a thrust-to-weight ratio above 1. Firing an upper separator first releases everything below it and cancels actions on the discarded hardware. A covered engine staged early arms until its nozzle is clear. The full **Staging** editor pauses flight. Each press of **Space** fires one numbered group, counting down to 00. Use the arrows to move ignition into its own group for a coast, or combine it with separation. With boosters, the core can also ignite at launch or on a separate press before separation. The padlock blocks manual staging. Orbit assist stages engines automatically. In-flight edits affect only the current vessel.
+
+The pod can carry one **Parachute** (tier 2), one **Drogue** (tier 3) and a pair or quartet of **Radial parachutes** (tier 4). Set symmetry to 4 before fitting a quartet. The drogue slows a fast descent. By default it fires after pod separation, with the main and radials together one stage later. Move any of these actions earlier or later in Staging. Without a pod separator the canopies carry the attached stages too.
+
+Check each pack before pressing Space. **Safe** means the current pressure and heat are within limits. **Risky** indicates little margin or no airflow. **Unsafe** means deployment will tear or burn the canopy under current conditions. The main, drogue and radial pressure limits are 16, 50 and 20 kPa respectively. A pack staged in vacuum waits for airflow. Give canopies time to inflate, even when the indicator is green.
+
+**Clear vehicle** empties the stack and can be undone. **Blueprints** opens saved designs. Unfinished drafts persist across reloads. **Assembly** compares thrust-to-weight ratio and delta-v before fitting a part. Early designs also show a vertical test and the change in projected apogee since the previous edit. Open **Flight plan** for the full burn trace. The test uses the flight simulator without launching or granting science.
+
+**Mission control** tracks 24 one-time projects across seven hardware tiers and Terra fieldwork. Each upgrade requires a flight milestone and a science budget. Research opens parts in Assembly and keeps your existing design. The first upgrade can be funded entirely in flight. Standard scale is the career baseline. Larger planets may make early research unreachable.
+
+Choose **EVA on Terra** at Meridian to ride the crew lift from your rocket to the pad. With a probe or unfinished vehicle, **Explore Terra** starts you on foot at the pad. After a capsule touchdown, **Explore Terra** starts at the landing site. Within five metres of a crewed rocket, **Board rocket** returns you to launch controls. Walk with WASD, the arrows or the touch controls. Press **Space** or tap **Jump** during EVA. Start moving before jumping to carry that speed and direction into the air. Lower gravity gives you more time aloft. Land before sampling or boarding. Walk beyond the trails into the hills or follow the northern shoreline. The local map centres on you in white, with an amber ring for your starting point and five survey sites in green. Click or tap a site, flag or lander to open its action menu. **Inspect** works at a distance. Within four metres, choose the survey action, press **E** or tap the nearby prompt. Discoveries persist across career trips. Return within five metres and choose **Board** on the capsule or press **B**. A direct field visit can end anywhere via **Spaceport**.
+
+**EVA propulsion** · Press **R** or tap the RCS meter. Hold **Shift** for up, **Ctrl** or **C** for down, and use WASD or the arrows for horizontal thrust in the air. Phones have separate thrust arrows. The pack can lift you on Selene. On Terra, jump first and burn to extend the jump or slow your fall. Release to coast under gravity. Fire opposite your motion to brake. A full pack carries 22 kg of propellant for about 600 m/s of delta-v, or 166 seconds of continuous thrust on one axis. Simultaneous vertical and horizontal burns use fuel twice as fast. Choose **Refill RCS** within five metres of the pad or board your ship before starting another EVA.
+
+**Reaction wheels** · Every command module has electric wheels. Use A/D for pitch, Q/E for yaw and J/L for roll. They turn the ship and brake rotation on release without burning propellant. Open **Flight controls → Wheels** to check electric charge (EC) or switch the wheels off. With engines and RCS off, a spinning craft will keep turning in space when its wheels are off or out of charge.
+
+Add an **Axis reaction wheel** (12 kN·m) or **Gyro reaction wheel** (36 kN·m) from **Assembly → Surface** for more torque. Fit them to the stage you want to keep. Battery banks add 800 EC each. Solar wings recharge in sunlight and running engines drive an alternator. With empty batteries, you can still steer with RCS or a firing engine.
+
+**Rocket RCS** · Open **Assembly → Surface** and fit a Puff (500 N, 265 s vacuum Isp, 24 kg of propellant) or Surge (1,500 N, 230 s, 60 kg). Click to fit the highest compatible stage or drag to a tank or orbital stage. Use **X** for symmetry. Fit opposite pairs to cover all directions, since a single block cannot fire through the tank. An off-center burn creates torque, so place opposing blocks around the center of mass for balanced translation. Each block has its own tank and separates with its host stage. The main delta-v readout includes their mass and reserves their fuel for RCS.
+
+**EVA crew** · Use the arrows beside the crew name during a field visit or spacewalk to switch between [five explorers](docs/screenshots/README.md#eva-crew). Your pilot remembers the choice across flights. Helmets are part of each species’ design. All five can explore, collect samples and board under the same conditions. Press **H** to hide the instruments for a photo.
+
+For unrestricted building, select **Sandbox** in Mission control. Each mode retains its own vehicle. Existing designs from before the career update are in Sandbox.
+
+## Fly a fleet
+
+Press **Space** to launch from the pad. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
+
+**Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
+
+1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship is still in the world.
+2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
+3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
+4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
+
+While you fly, ships in stable orbits coast, landed ships stay on the surface and docked ships follow Meridian. Guided transfers keep flying, including fuel use for departure and capture. Free trajectories can cross into another world’s gravity. Unarmed nodes stay editable and roll forward each orbit. Switching ships cancels an armed maneuver, leaving the ship to coast. The game suspends powered manual flight and low approaches. Suspended ships stay on the map and in Fleet. The map shows ships at the current system scale.
+
+Your fleet and mission logs are saved in this browser on this site. The offline file and the server have separate storage. Each mission keeps up to ten playable events, including its starting point.
+
+## Training expeditions
+
+On the launchpad, open **Fleet → Training** and start with **First light** on Selene. Each route has three playable chapters. Pick a chapter to practise it or follow **Next mission** through all three. Open the vehicle name to edit your rocket.
+
+- **Ascent** — Press Space for ignition. Steer with A and D or drag the pitch scale. Separate empty stages with Space. During coast, watch the ignition window. Hold Space for insertion and release inside the speed band. **Continue in orbit** carries this flight into the simulator.
+- **Docking** — Translate with WASD or the arrow keys. Space accelerates and X brakes. Lateral jets arrest drift on release. Closing speed persists. On Ember and Frost, compare the remaining range with the braking distance and track the rotating port. **Board Meridian** lets you refuel and undock.
+- **Landing** — Steer with A and D. The arc predicts where you will coast after releasing steering. Hold Space to brake. On Ember, the engine pulls right under thrust. On Frost, a plume at 12 m can push you off target. Start braking before the burn limit and allow time to trim sideways drift.
+- **Surface survey** — Choose **Deploy surface crew**. Walk the white dot into the green ring, take a sample and walk back. Board, relaunch and select **Return to Terra** in orbit. Stage the pod separator and parachute during your return. Recover the landed capsule for 25 science per new sample type.
+
+Open **Cargo** for Express and Research objectives. Extra mass cuts your fuel margin. Each first delivery earns 10 science. Pod mass also affects docking and descent fuel. A better ascent earns more thruster fuel, and a better capture earns more landing fuel. A clear changes the next approach. A failed attempt preserves the conditions for practice.
+
+Open the trophy for personal bests and the room standings. The room keeps scores for the current connection. Personal bests, science and samples stay in this browser. **Free flight** opens the full sandbox described below.
+
+## Fly together
+
+With Node.js 24 installed, run `npm ci`, `npm run build`, then `npm start`. Open [Apogee](http://localhost:3000) for local play. For friends on the same network, open the game using the host computer's network address on port 3000 before copying an invite. A localhost link works only on the host. Set `HOST` and `PORT` to change the listening address.
+
+1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. The link carries the room and planet scale. You can also join by code at the same scale. Anyone with the code can enter. Each room holds up to 32 connections per scale.
+2. For an automated ascent, select **Flight plan → Orbit assist**, press **Space**, then press **T** three times after liftoff. Watch the second burn raise periapsis. Once the engines cut in a stable orbit, other pilots see your path in green.
+3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
+4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
+
+The default room is public on that server. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
+
+## Fly offline
+
+Run `npm run build` after installing dependencies, then open `dist/Apogee.html` directly in a modern browser. The file includes code, artwork and fonts and can run offline. Enable WebGL 2 for 3D flight and surface picking. Without it, the game uses a simplified flight view, click-to-fit controls and a software-rendered rotating map.
+
+## Build, rehearse and fly
+
+Choose **Assembly** on the launchpad. Fit parts, then choose **Flight plan**. Compare core fuel load, core ignition timing and target altitude. **Save a copy** preserves the current design and flight settings locally. **Rehearse ascent** flies a separate vehicle using Orbit assist and plots the predicted climb, staging times, peak dynamic pressure and fuel budget. Use the rehearsal as a reference if you plan to fly manually.
+
+In Sandbox, try a late core ignition on the example vehicle below. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
+
+The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
+
+## Watch a sunrise from orbit
+
+On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.
+
+Before launch, open **System Map → Locate launch site**. Select **300×** to watch Meridian move through daylight or **1800×** to see a whole Standard rotation in 24 seconds. The preview has its own clock. Reopening the map starts it at launch time. Switch **Planet rotation** to **Rotating** in Settings if a previous session used Static.
+
+In a stable coasting orbit, open **System Map → Show ground track**. Cyan shows the orbit. The dotted gold line follows the point directly below the ship over the next revolution, allowing for the planet’s spin. Use the grid button to hide surface annotations. You can drag the camera without changing the orbit. Flight and map now use the same mission clock.
+
+Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location, irradiance and the next light change. The gold strip forecasts direct sunlight over one coast. A burn or encounter can move those times. From Flight, choose **Look toward Sol** to point the camera toward the star. Press **0** to return.
+
+## Return a sample from Selene
+
+Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
+
+1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. Open **Staging**. Add a parachute, fit an inline separator below Scout and Meridian, and fit the radial separators to Twin 18. All tiers are available in the sandbox.
+2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.
+3. Check your liftoff thrust-to-weight ratio. It must exceed 1 on the chosen world. Return to the pad and press **Space**. Orbit assist controls steering, throttle, staging and cutoff. Press **T** three times for 25× time warp.
+4. After reaching a low eastward orbit, select **Explore moons**. Choose Selene and start a guided transfer. Ember and Frost are alternative destinations. Guidance waits for alignment, then spends fuel on departure, capture and circularization. The map follows the changing trajectory.
+5. After capture, choose **Flight** and **Land on Selene**. The flight director cancels sideways motion, deploys the legs and brakes using the remaining propellant. Watch radar altitude and surface speed during the final approach.
+6. With a crew pod, choose **Start EVA**. Walk with **WASD** or the arrow keys, take a sample and board. Select **Relaunch** to climb back into orbit.
+7. Choose **Return to Terra**. Guidance waits for the departure angle, escapes Selene and corrects course for atmospheric entry. When guidance hands back control, press **Space** once per group to drop any remaining stages and separate the capsule. Use Retrograde to point the heat shield into the airflow. Stage the parachute on descent. For Scout on Terra, aim for about 2 km altitude and less than 140 m/s. At touchdown choose **Recover flight**.
+8. To start over, use the curved arrow beside the flight clock. On the pad, open the map to select a new launch location. All worlds except the star and the gas giant have launch sites.
+
+The design, settings, site and records are saved locally when browser storage is available. Open **Mission control → Save flight** to create one local checkpoint. Loading it restores the craft, remaining propellant, time, samples and guidance in a paused state. Resume with **P**. Reloading without saving loses changes since the checkpoint. File storage depends on the browser and the path used to open the game.
+
+## Other flights
+
+- **Docking** works in a low, nearly circular, eastward Terra orbit. Choose **Dock at Meridian** and watch the approach range. Transfer fuel from the station’s finite depot, then undock.
+- **Interplanetary flight** starts in a low orbit around a planet. Open the map and use the world selector. The transfer dialog estimates a departure window, coast duration and fuel budget. The planner assumes nearly coplanar orbits. A satellite along the way can still change the flight.
+- **Manual landing** on Terra or a moon works best with the gear down, low sideways drift and an upright vehicle. Deploying gear switches to radar altitude. The suspension can absorb about 17.7 m/s vertically on a light lander. Heavy landers bottom out sooner. Check the surface log for compression, energy absorbed and parts lost.
+- **Impact damage** starts at the point of contact. Engines tolerate 7 m/s, tanks 6 m/s, separators 9 m/s, probes 12 m/s and crew pods 14 m/s. A broken part absorbs some energy before the next part hits. A surviving upper stage can relaunch with enough fuel and thrust. A surviving pod can be recovered.
+- **Full size** in Settings uses an Earth-sized Terra and longer distances. The example rocket can reach low Terra orbit and recover in this mode. Use Standard for the lunar expedition.
+
+## Reading Orbit Assist
+
+On Terra at standard scale with the default flight plan, assist aims for a high point of 67.2 km. It first climbs and turns east. When the projected high point (apoapsis) reaches the target, the engines shut down and a countdown estimates the next burn. The ship is still climbing. Near the top, a second burn adds horizontal speed and raises the low point (periapsis). The display reads **Suborbital** when the predicted path crosses the surface. At liftoff, almost all your speed is vertical. As you turn, horizontal speed builds and the periapsis eventually rises above the surface. Both points must clear Terra’s 48 km atmosphere for a stable orbit. Assist switches off after insertion and the ship faces along its velocity.
+
+Steer or change throttle to take control immediately. Switching assist off by hand leaves the current throttle setting in place. **X** cuts thrust.
+
+## Plan a maneuver
+
+1. Coast in a stable orbit with assist off. Press **M** and click the cyan orbit, or choose **Add maneuver**. Press **P** to pause while you plan.
+2. Drag the gold diamond, move the time slider, or snap to the next **Ap** (highest point) or **Pe** (lowest point). To raise your orbit, try **Pe** and enter **100** for prograde.
+3. The dashed gold path and gold figures predict your new orbit. Use the fit icon beside **Maneuver** to see the entire path. **Normal** tilts the orbit and **Radial out** pushes outward in the orbital plane, perpendicular to velocity. Negative values reverse the direction. Type a precise value or use the buttons for 10 m/s steps.
+4. Select **Add next burn**, set the new marker at **Ap** and choose **Circularize**. The second marker uses time since the preceding burn. Each successive path starts from the previous prediction. Queue up to six burns, or remove the last one to change an earlier leg.
+5. Choose **Fly 2 burns** to execute the sequence. For one node use **Warp & burn**. The simulation coasts to each marker and charges the vehicle for the instantaneous velocity change. **Cancel burn** disarms the queue.
+
+The editor shows the total cost and final predicted orbit. Closing its editor keeps it on the map. An unarmed node waits for the next orbit if you pass it. Delete the plan before starting a guided moon transfer. Thrust, orbit assist or a change of gravity source cancels the plan. The preview assumes gravity from the current world alone. Atmospheric drag and encounters with other worlds can change the outcome.
+
+## Camera and map
+
+Drag sideways to circle the vehicle and drag down for a view from above. The camera stops above the launch deck. If the tower comes between you and the rocket, it fades out. In orbit, zoom out past 0.6× to pull away from the horizon. At 0.12× the wider view shows the entire globe from the default angle. Orange brackets mark the vehicle. Press **0** or click the zoom readout to reset.
+
+On the system map, click a world, vehicle, or label to lock the camera to it. Double-click or double-tap to frame it closely. You can also choose a target from the selector. Rotation, zoom and time warp keep the target in the center of the map viewport. Pan or press **Following** to release the lock. **Planet view** fits the selected planet and its moons. The compass restores a top-down view.
+
+To explore the orbital sandbox, pick **Osprey** from **Orbital traffic** and set the preview clock to **300×**. Follow the ship across Terra, then select **Cairn** to visit Selene. **Traffic** hides the other objects. The orange arrow marks your flight. Looking at another ship leaves your own controls and guidance intact. **Track vehicle** or **Backspace** returns to your craft. The sample traffic is observational. Meridian also supports docking. See [adding orbiting objects](ARCHITECTURE.md#orbital-sandbox) to extend the catalog.
+
+Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange arrow points along your ship’s nose. When you look along its axis, a dot means the nose points toward you and a cross means it points away. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
+
+## Controls
+
+| Input                                                              | Action                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Drag the vehicle view                                              | Orbit the camera in assembly, on the pad or in flight                               |
+| Wheel, pinch or + / −                                              | Zoom, from 0.12× to 4× in flight                                                    |
+| 0                                                                  | Reset the vehicle view, or return to the system overview or active orbit on the map |
+| F                                                                  | Open Fleet and mission logs                                                         |
+| [ / ]                                                              | Switch to the previous or next ship                                                 |
+| F3                                                                 | Toggle live diagnostics in any view                                                 |
+| V                                                                  | Toggle flight telemetry                                                             |
+| H                                                                  | Hide or restore flight instruments. Use Shift + H while rocket RCS is armed         |
+| M                                                                  | Switch between vehicle and system map                                               |
+| Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan                                                                                 |
+| Map click / double-click                                           | Follow / frame a world or vehicle                                                   |
+| Map drag, right-drag, arrow keys or one-finger drag                | Orbit the map camera                                                                |
+| Map wheel or pinch                                                 | Zoom around the locked object or the pointer when unlocked                          |
+| Map Backspace or backquote                                         | Return to your active vehicle or launch world                                       |
+| Space                                                              | Launch, activate the next staging group or jump during EVA                          |
+| A / D                                                              | Pitch from local vertical                                                           |
+| Q / E                                                              | Turn heading left / right                                                           |
+| R                                                                  | Toggle the rocket thrusters or EVA pack                                             |
+| J / L                                                              | Roll with rocket RCS off                                                            |
+| U / O                                                              | Roll with rocket RCS on                                                             |
+| H / N, I / K, J / L                                                | With rocket RCS on, translate forward / back, up / down, left / right               |
+| Left Shift / Left Ctrl                                             | Hold to raise / lower throttle in flight view. Release to keep the setting          |
+| W / S                                                              | Raise / lower throttle in flight or map view                                        |
+| X / Z                                                              | Cut thrust / full thrust                                                            |
+| , / . (comma / period)                                             | Slow down / speed up time warp                                                      |
+| / (slash)                                                          | Return to 1× time                                                                   |
+| T                                                                  | Cycle time warp                                                                     |
+| P                                                                  | Pause or resume                                                                     |
+| Ctrl or Cmd + Z / Shift + Z                                        | Undo / redo in assembly                                                             |
+
+The navigation ball's gold reticle marks the nose. Blue faces space and brown faces the ground. The green marker shows the direction of travel and the pink marker its opposite. Prograde, retrograde and radial holds steer automatically. Choose Free to release the hold. Attitude inputs override guidance. In manual flight, pitch gradually toward 90 degrees, raise apoapsis above the atmosphere, coast toward it and accelerate horizontally until periapsis also clears the atmosphere.
+
+## What the simulation models
+
+- Three-dimensional motion uses SI units, inverse-square gravity, analytical coasting in isolated elliptical orbits, numerical integration for powered flight and encounters, variable mass and staged propulsion. Planets and moons orbit on circular, coplanar paths. Gravity switches at spheres of influence. This patched-conic model leaves out simultaneous perturbations by multiple bodies. The ship can fly inclined orbits.
+- Rotation and axial tilt affect the launch velocity, atmosphere, landmarks and terminator. A Standard Terra turn takes 12 hours. Full size takes 23 hours, 56 minutes and 4 seconds. The speed readout and navball use motion relative to the surface while flying in the atmosphere or with gear down. Elsewhere they use velocity relative to the center of the current world.
+- Drag varies with airspeed, density, Mach number, exposed area and attitude. Fins supply lift and restoring torque. The angular model approximates the vehicle as a slender stack with damped controls. Solar absorption, planetary infrared, atmospheric heating, finite ablator, parachute inflation and accumulated overstress can affect survival. These are gameplay approximations.
+- Three compact scales change radius and surface gravity together. Full size uses separate radii, gravity and distance settings in the same fictional system. The five planets have eight moons between them. All solid worlds have launch sites. The gas giant and star have no landing surface.
+- The WebGL renderer combines a curved surface, procedural terrain, atmospheric shading, a spherical cloud layer between 850 and 1,950 m on Terra, sky artwork and local meshes. Terrain height drives collision and radar readings on rocky worlds. Terra uses a sea-level collision surface. Some distant scenery is illustrative. EVA is limited to the landing area.
+- Surface equipment adds mass and drag until the core stage drops. Radiators increase cooling. Other equipment has no independent power or science simulation. Docking is guided, with one depot. The game runs locally for one player.
+
+## Development
+
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
+
+Work in short-lived branches from `main` and open small pull requests back to it. See the [feature and test map](AGENTS.md) for a map of the code and focused tests.
+
+- `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
+- `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
+- `npm run dev` starts Vite with the multiplayer relay.
+- `npm test` runs the headless simulation, map camera and framework tests.
+- `npm run build` creates the static application in `dist` and its standalone HTML edition.
+- `npm run test:world` flies two ships through switching, replanning, fuel transfer, reloading and revisiting a launch against the current build.
+- `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
+- `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
+- `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.
+
+The [Classic release](https://github.com/andreasmwenzel/apogee/releases/tag/classic) preserves the original offline build with its SHA-256 checksum. Use a separate browser profile for Classic to protect current saves. See [the extension guide](ARCHITECTURE.md) for the session interface, mission events, parts, snapshots and networking considerations.
+
+## License and credits
+
+Copyright © 2026 Andreas Wenzel and Apogee contributors. Apogee is licensed under the [GNU General Public License version 3 only](LICENSE) (`GPL-3.0-only`). [Third-party libraries, icons and fonts](THIRD_PARTY.md) retain their own licenses.
+
+Thanks to **Kerbal Space Program** for inspiring the joy of building, flying and trying again. Apogee is an independent project.

@@ -1,0 +1,60 @@
+{
+  "name": "apogee",
+  "version": "1.0.0",
+  "description": "An orbital sandbox with vehicle assembly and multi-world flight",
+  "keywords": [],
+  "license": "GPL-3.0-only",
+  "author": "",
+  "directories": {
+    "test": "tests"
+  },
+  "type": "module",
+  "scripts": {
+    "fmt": "node scripts/quality.ts fmt",
+    "format": "node scripts/quality.ts fmt",
+    "lint": "node scripts/quality.ts lint",
+    "fix": "node scripts/quality.ts fix",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run check:style && npm run typecheck && npm test && npm run build",
+    "test": "node --test tests/*.test.ts",
+    "dev": "vite",
+    "build": "vite build && node scripts/standalone.ts",
+    "preview": "vite preview",
+    "test:browser": "npm run build && npm run test:assembly && npm run test:progress && npm run test:fleet && npm run test:map && npm run test:flight && npm run test:mission",
+    "test:mission": "node tests/expedition.ts && node tests/expedition.ts --navigation && node tests/expedition.ts --mobile",
+    "start": "node server/start.ts",
+    "test:campaign": "node tests/pilot.ts && node tests/crew.ts",
+    "test:world": "node tests/world.ts",
+    "test:assembly": "node tests/freeform.ts && node tests/freeform.ts --gl && node tests/freeform.ts --mobile && node tests/assembly.ts && node tests/staging.ts",
+    "test:progress": "node tests/startup.ts && node tests/career.ts && npm run test:campaign",
+    "test:fleet": "npm run test:world && node tests/multiplayer.ts",
+    "test:map": "node tests/traffic.ts && node tests/daylight.ts && node tests/map-rotation.ts && node tests/map-rotation.ts --software && node tests/camera.ts",
+    "test:flight": "node tests/sortie.ts && node tests/revision.ts && node tests/low-flight.ts && node tests/ascent.ts && node tests/offline.ts && node tests/transfer.ts && node tests/rcs.ts",
+    "check:style": "oxfmt --check && oxlint --type-aware --deny-warnings"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource-variable/orbitron": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
+    "lucide": "^1.90.0",
+    "preact": "^11.3.0",
+    "sirv": "^3.0.2",
+    "three": "^0.187.0",
+    "valibot": "^1.6.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

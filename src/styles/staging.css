@@ -1,0 +1,674 @@
+dialog[data-kind='staging'] {
+  width: min(464px, 95vw);
+  padding: clamp(15px, 4vw, 24px);
+}
+#stageEditor p {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.stageMeta,
+.stageTools,
+.stageItem,
+.jointList > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stageMeta {
+  justify-content: space-between;
+  color: #9edbcf;
+  font: 12px var(--mono);
+  margin-top: 6px;
+}
+.stageMeta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stageMeta strong {
+  flex: none;
+}
+.stageGroup {
+  display: grid;
+  grid-template-columns: 55px 1fr;
+  align-items: stretch;
+  background: #8ab3e50c;
+  border: 1px solid #a8ccfd27;
+  border-radius: 8px;
+  margin: 6px 0;
+}
+.stageGroup > .stageNumber {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background: #b0cfff0b;
+  border-right: var(--line);
+  color: #b3c5de;
+  font: 15px var(--mono);
+}
+.stageGroup[data-next] {
+  border-color: #6bdbb996;
+  background: #459f9020;
+}
+.stageGroup[data-next] > .stageNumber {
+  color: #96f8da;
+}
+.stageGroup small,
+.jointList small {
+  display: block;
+  font:
+    11px 'Inter Tight Variable',
+    sans-serif;
+  margin-top: 2px;
+  color: #acc0da;
+}
+.stageItem,
+.jointList > div {
+  min-height: 44px;
+  padding: 5px 8px 5px 12px;
+  font-size: 14px;
+  font-weight: 540;
+  gap: 6px;
+}
+.stageItem > svg,
+.jointList svg {
+  flex: none;
+  color: #95c7ff;
+  margin-right: 4px;
+}
+.ignite > svg {
+  color: #ffa36a;
+}
+.deploy > svg {
+  color: #7ae3bf;
+}
+.stageItem span,
+.jointList span {
+  flex: 1;
+}
+.stageItem + .stageItem,
+.jointList > div + div {
+  border-top: var(--line);
+}
+.stageMove {
+  width: 59px;
+  flex: none;
+  margin: 0;
+  padding: 0 3px;
+  height: 34px;
+  color: #9bf8d9;
+  background: #163d42;
+  border: 1px solid #6ce0bf4a;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.stageItem button {
+  min-height: 34px;
+  width: 34px;
+  background: #93bdec20;
+  border-radius: 5px;
+}
+.stageItem button:disabled {
+  opacity: 0.23;
+}
+.stageItem button:enabled:hover {
+  background: #4784ac80;
+}
+.jointList {
+  margin: 10px 0 14px;
+  border-block: var(--line);
+}
+.jointList > div {
+  padding-inline: 0;
+}
+.jointList button {
+  min-height: 33px;
+  font-size: 13px;
+  gap: 3px;
+  margin-left: auto;
+}
+.jointButton {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.needed,
+#stageEditor .needed,
+.planGrid .needed {
+  color: #ffbc80;
+}
+.stageTools {
+  justify-content: space-between;
+  gap: 0;
+}
+.stageTools > button,
+.stageToggle > button {
+  padding: 0 6px;
+  gap: 5px;
+  color: #b2d7ff;
+}
+
+.stageTools button[aria-pressed='true'] {
+  color: #ffb574;
+  background: #eb894323;
+}
+.stageNext {
+  margin: 7px 0 0;
+  font-size: 12px;
+  color: #ffbb86;
+  line-height: 1.3;
+}
+.cockpit .stages .stack {
+  max-height: 24vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.unpowered .throttle {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 759px) {
+  .categories button {
+    min-width: 0;
+    font-size: 8px;
+  }
+  .stageNext {
+    font-size: 10px;
+  }
+  .stageTools > button,
+  .stageToggle > button {
+    padding: 0 4px;
+  }
+
+  .stages .primary kbd {
+    display: none;
+  }
+  .stageGroup {
+    grid-template-columns: 42px 1fr;
+  }
+  .stageItem {
+    padding: 5px;
+    font-size: 13px;
+  }
+  .cockpit .hudTools,
+  .cockpit:has(.attitude.open) .hudTools {
+    left: var(--edge);
+    right: auto;
+    bottom: 160px;
+  }
+  .cockpit .rocketRcs {
+    /* Leave the flight controls accessible below the translation pad. */
+    bottom: 201px;
+  }
+  .buildTools {
+    width: max-content;
+    left: calc(50% - 16px);
+    top: 8px;
+    gap: 2px;
+  }
+  .buildTools small {
+    position: absolute;
+    padding: 0 3px;
+    top: calc(100% + 4px);
+    width: max-content;
+    left: 50%;
+    translate: -50%;
+    border: none;
+    text-shadow: 0 2px 4px #000;
+  }
+  .buildTools button {
+    gap: 4px;
+  }
+}
+@media (max-width: 400px) {
+  .buildTools button span {
+    display: none;
+  }
+}
+@media (max-width: 362px) {
+  .categories button {
+    min-width: 41px;
+  }
+}
+
+/* The next group sits closest to the staging control. Long sequences scroll up. */
+#hud > .stageToggle {
+  position: absolute;
+  right: var(--rail, var(--edge));
+  bottom: calc(4.7% + 86px);
+  z-index: 3;
+}
+[data-view='build'] #hud > .stageToggle {
+  right: calc(var(--edge) + clamp(252px, 19.8vw, 302px) + 14px);
+  bottom: calc(var(--edge) + 62px);
+}
+.stageToggle > button {
+  font: 13px var(--mono);
+  padding: 0 11px;
+  gap: 7px;
+  border-radius: 7px;
+  background: #101e32ed;
+  border: var(--line);
+  box-shadow: 0 3px 12px #03091430;
+}
+.stageToggle > button:hover,
+.stageToggle > button[aria-expanded='true'] {
+  color: #94fbd8;
+  background: #16453f;
+  border-color: #70edc891;
+}
+.cockpit .flightDeck .stages {
+  position: relative;
+}
+.stages .stageToggle > button {
+  padding: 0 6px;
+  gap: 5px;
+}
+.stageRail {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 4px;
+  width: max-content;
+  max-height: max(96px, calc(100dvh - 275px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  z-index: 4;
+}
+.stageStep {
+  flex: none;
+  background: linear-gradient(120deg, #152740f5, #091526f5);
+  border: 1px solid #bcd9ff4a;
+  border-radius: 7px;
+}
+.stageStep[data-next] {
+  border-color: #86f7d3;
+  background: linear-gradient(120deg, #164840f5, #0b252af5);
+}
+.stageStep:has(:focus-visible),
+.stageStep:has(.stageStrip:hover) {
+  border-color: white;
+}
+.stageSequence {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.stageSequence .stageGroup {
+  margin: 4px 0;
+}
+.stageRail,
+.stageSequence {
+  padding: 14px 0 14px 34px;
+}
+.stageRail:not(:has([data-insert='0'])) {
+  padding-bottom: 0;
+}
+[data-stage] .stageGap,
+.stageBlank button {
+  width: 25px;
+  height: 25px;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 50%;
+  color: #badbfe;
+  border: 1px solid #6686a9;
+  background: #102136;
+}
+.stageGap {
+  position: absolute;
+  left: -34px;
+  top: -3px;
+  translate: 0 -50%;
+}
+.stageGap[data-insert='0'] {
+  top: calc(100% + 3px);
+}
+.stageGap::after {
+  content: '';
+  position: absolute;
+  height: 1px;
+  left: 100%;
+  width: 9px;
+  background: #91b3d3a6;
+}
+.stageGap:hover,
+.stageBlank button:hover,
+.stageGap[data-cue] {
+  background: #82f4d0;
+  border-color: #a6ffe2;
+  color: #092739;
+}
+.stageGap[data-cue]::after {
+  width: 85px;
+  background: #82f4d0;
+  box-shadow: 0 0 5px #82f4d0;
+}
+[data-stage][data-empty] {
+  scroll-margin-block: 16px;
+  border: 1px dashed #86dbc8;
+  background: #0c2634ed;
+}
+.stageBlank {
+  display: flex;
+  flex: 1;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  color: #91ecd7;
+  font-size: 12px;
+}
+.stageStrip {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  width: 100%;
+  min-width: 166px;
+  padding: 0;
+  gap: 0;
+  justify-content: flex-end;
+  border-radius: 6px;
+}
+.stageStrip .stageActions {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.stageAction {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 6px 9px;
+  min-height: 32px;
+  font:
+    550 12px 'Inter Tight Variable',
+    sans-serif;
+  color: #dfebfb;
+}
+.stageAction > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stageAction > svg {
+  flex: none;
+}
+.stageAction.skipped > span {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.stageAction + .stageAction {
+  border-top: var(--line);
+}
+.stageStrip .drop svg {
+  color: #99c9ff;
+}
+.stageNumber,
+.stageGroup > .stageNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: bold 14px var(--mono);
+  color: #c1d3ec;
+  background: #bbd6ff14;
+}
+.stageNumber svg {
+  opacity: 0.6;
+}
+.stageNumber em {
+  display: block;
+  font:
+    650 9px 'Inter Tight Variable',
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stageStrip .stageNumber {
+  align-self: stretch;
+  width: 50px;
+  border-left: var(--line);
+}
+.stageStep[data-next] .stageNumber {
+  color: #8affd2;
+  background: #65f1c213;
+}
+[data-stage] {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-stage] [data-move] {
+  touch-action: none;
+  cursor: grab;
+}
+[data-stage] [data-move]:hover {
+  background-color: #85b5f524;
+}
+[data-stage][data-dragging],
+[data-stage] [data-dragging] {
+  opacity: 0.35;
+  cursor: grabbing;
+}
+[data-stage][data-accept] {
+  border: 1px dashed #86f5d1;
+  background-color: #113a40;
+}
+[data-stage][data-cue='join'] {
+  border: 1px solid #86f5d1;
+  background: #145048;
+  box-shadow: inset 0 0 0 2px #7affd0;
+}
+[data-stage][data-cue='join'] .stageNumber {
+  position: relative;
+}
+[data-stage][data-cue='join'] .stageNumber::after {
+  content: 'Join';
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  background: #86f5d1;
+  color: #052936;
+  font: bold 12px var(--mono);
+}
+[data-stage][data-cue='above']::after,
+[data-stage][data-cue='below']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #81ffde;
+  box-shadow: 0 0 8px #5effc8;
+  pointer-events: none;
+}
+[data-stage][data-cue='above']::after {
+  top: 0;
+}
+[data-stage][data-cue='below']::after {
+  bottom: 0;
+}
+.stageGhost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  margin: 0;
+  z-index: 100;
+  pointer-events: none;
+  border-radius: 7px;
+  background: #1a344e;
+  color: #f0f9ff;
+  box-shadow:
+    0 0 0 1px #acdbff,
+    0 6px 20px #010918a8;
+  opacity: 0.81;
+}
+dialog > .stageGhost {
+  position: absolute;
+}
+.stageGhost.stageAction.drop > svg {
+  color: #99c9ff;
+}
+.stageDetail {
+  border-top: var(--line);
+  width: min(284px, calc(100vw - 72px));
+}
+.stageDetail .stageItem,
+.stageGroup .stageItem {
+  flex-wrap: wrap;
+}
+.stageItem > span {
+  min-width: 76px;
+}
+.stageDetail .stageItem {
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.stageDetail small {
+  display: block;
+  font-size: 11px;
+  color: #b7c9db;
+}
+.cockpit .stageRail {
+  max-height: max(100px, calc(100dvh - 452px));
+}
+.cockpit .stages:has(.stageRail) .stageRow:not(.current),
+.cockpit .stages .stageRow > span {
+  display: none;
+}
+.chuteState,
+.chuteWarning {
+  margin-top: 5px;
+  color: #90ffcf;
+  font-size: 12px;
+}
+.chuteWarning {
+  color: #ff967b;
+}
+@media (max-width: 999px) {
+  [data-view='build'] #hud > .stageToggle {
+    right: var(--edge);
+  }
+}
+@media (max-width: 519px) {
+  .stageStrip {
+    min-width: 102px;
+    min-height: 34px;
+  }
+  .stageStrip .stageNumber {
+    width: 43px;
+    font-size: 12px;
+  }
+  .stageNumber em {
+    font-size: 8px;
+  }
+  .stageAction {
+    padding: 5px;
+    min-height: 30px;
+    gap: 3px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .stageAction > span {
+    display: none;
+  }
+  .stageAction.ignite:not(:only-child) > span {
+    display: block;
+    max-width: 62px;
+    font-size: 11px;
+  }
+  .stageRail {
+    gap: 3px;
+  }
+}
+@media (max-width: 759px) {
+  #hud > .stageToggle {
+    bottom: 130px;
+  }
+  [data-view='build'] #hud > .stageToggle {
+    bottom: calc(53% + 7px);
+  }
+  [data-view='build'] .stageRail {
+    max-height: calc(47dvh - 123px);
+  }
+  .stageRail {
+    max-height: max(84px, calc(100dvh - 336px));
+  }
+  .cockpit .stageRail {
+    bottom: calc(100% + 8px);
+    max-height: max(84px, calc(100dvh - 418px));
+  }
+  .cockpit .stageTools > button {
+    min-width: 25px;
+    padding: 0 3px;
+  }
+  .cockpit .stageToggle > button {
+    padding: 0 4px;
+    gap: 3px;
+  }
+  .cockpit .stageDetail .stageItem button {
+    min-height: 34px;
+  }
+}
+@media (max-width: 360px) {
+  .stageTools .stageToggle > button {
+    font-size: 0 !important;
+    gap: 0;
+  }
+}
+
+@media (max-width: 759px) and (max-height: 740px) {
+  [data-view='build'] .stageRail {
+    max-height: calc(47dvh - 107px);
+    gap: 2px;
+  }
+  [data-view='build'] .stageStrip {
+    min-height: 29px;
+  }
+  [data-view='build'] .stageAction {
+    padding: 3px 5px;
+  }
+}
+
+.deployment.Safe {
+  color: #90ffcf;
+}
+.deployment.Risky {
+  color: #ffd078;
+}
+.deployment.Unsafe,
+.impactLog {
+  color: #ff967b;
+}
+.chuteState .deployment {
+  font-size: inherit;
+}
+.impactLog {
+  font-size: 13px;
+  line-height: 1.4;
+  max-height: 5em;
+  overflow: auto;
+}
+
+.cockpit .flightDeck small.deployment {
+  display: inline;
+}
+.stageStrip .deployment {
+  font-size: 10px;
+  font-weight: 650;
+}
+@media (max-width: 759px) {
+  .chuteState,
+  .chuteWarning {
+    font-size: 11px;
+    margin-top: 3px;
+  }
+  .stageStrip .deploy:has(.deployment) {
+    min-width: 43px;
+  }
+}

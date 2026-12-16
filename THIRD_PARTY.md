@@ -1,0 +1,17 @@
+# Third-party notices
+
+Apogee uses the following components under their own licenses. The [lockfile](package-lock.json) records the installed versions and transitive dependencies.
+
+| Component                                                                                                                                                            | Use                          | License                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- |
+| [Three.js](https://github.com/mrdoob/three.js)                                                                                                                       | 3D scenes and geometry       | MIT                                                  |
+| [Preact](https://github.com/preactjs/preact)                                                                                                                         | User interface               | MIT                                                  |
+| [Lucide](https://lucide.dev/)                                                                                                                                        | Interface icons              | ISC, with MIT notices for icons derived from Feather |
+| [Inter Tight](https://fontsource.org/fonts/inter-tight), [Orbitron](https://fontsource.org/fonts/orbitron) and [Space Mono](https://fontsource.org/fonts/space-mono) | Fonts packaged by Fontsource | SIL Open Font License 1.1                            |
+| [Valibot](https://valibot.dev/)                                                                                                                                      | Checkpoint validation        | MIT                                                  |
+| [sirv](https://github.com/lukeed/sirv)                                                                                                                               | Static file server           | MIT                                                  |
+| [ws](https://github.com/websockets/ws)                                                                                                                               | Multiplayer relay            | MIT                                                  |
+
+Run `npm ci` and `npm run build` to collect the browser dependencies’ copyright and license texts from the installed packages. Keep `dist/LICENSES.txt` with the web build. The offline HTML embeds the same notices. When sharing a build, make the corresponding source available under the [project license](LICENSE).
+
+The [Classic archive](https://github.com/andreasmwenzel/apogee/releases/tag/classic) has its own accompanying notices.

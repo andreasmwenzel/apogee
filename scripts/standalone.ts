@@ -1,0 +1,47 @@
+// Produce a separate double-clickable game alongside the standard web build.
+import { readFileSync, writeFileSync } from 'node:fs'
+const read = (p: string) => readFileSync('dist/' + p, 'utf8')
+const data = (p: string, type: string) =>
+  'data:' + type + ';base64,' + readFileSync('dist/' + p).toString('base64')
+const css = (path: string) =>
+  read(path).replace(
+    /url\(\/?(assets\/[^)]+\.(woff2?))\)/g,
+    (_, font: string, type: string) => 'url(' + data(font, 'font/' + type) + ')',
+  )
+const script = (path: string) =>
+  read(path)
+    .replace(/\/(pad|sky|orbit|terrain|terra)\.png/g, (_, file: string) => data(file + '.png', 'image/png'))
+    .replace(/<\/script/gi, '<\\/script')
+// Keep the notices with both the web distribution and the single-file game.
+const licenses = [
+  'Apogee — Copyright © 2026 Andreas Wenzel and Apogee contributors',
+  'GPL-3.0-only · Source: https://github.com/andreasmwenzel/apogee',
+  readFileSync('LICENSE', 'utf8'),
+  ...[
+    'three',
+    'preact',
+    'lucide',
+    '@fontsource-variable/inter-tight',
+    '@fontsource-variable/orbitron',
+    '@fontsource/space-mono',
+  ].map((name) => name + '\n' + readFileSync(`node_modules/${name}/LICENSE`, 'utf8')),
+  'valibot\n' + readFileSync('node_modules/valibot/LICENSE.md', 'utf8'),
+].join('\n\n')
+writeFileSync('dist/LICENSES.txt', licenses)
+
+const html = read('index.html')
+  .replace(
+    '</body>',
+    () => '<pre hidden>' + licenses.replaceAll('&', '&amp;').replaceAll('<', '&lt;') + '</pre></body>',
+  )
+  .replace(/<link rel="preload".*?>/, '')
+  .replaceAll('/mark.svg', data('mark.svg', 'image/svg+xml'))
+  .replace(
+    /<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/,
+    (_, file: string) => '<style>' + css(file) + '</style>',
+  )
+  .replace(
+    /<script type="module"[^>]*src="\/([^"]+)"[^>]*><\/script>/,
+    (_, file: string) => '<script type="module">' + script(file) + '</script>',
+  )
+writeFileSync('dist/Apogee.html', html)

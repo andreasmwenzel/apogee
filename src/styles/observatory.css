@@ -1,0 +1,521 @@
+:root {
+  --glass: rgba(9, 20, 34, 0.9);
+  --ice: #94c9ec;
+  --gold: #ffc478;
+  --dim: #adc1d7;
+  --rule: 1px solid #c8e3ff24;
+}
+header {
+  background: #08111f;
+  border-bottom: 1px solid #badfff2b;
+}
+nav .selected {
+  background: linear-gradient(0deg, #c7dfff11, transparent);
+}
+.panel,
+.group,
+dialog,
+#notice {
+  background: linear-gradient(125deg, #17293ded, var(--glass) 72%);
+  box-shadow:
+    0 8px 28px #0003,
+    inset 0 1px #fff1;
+  border: 1px solid #badeff38;
+  border-radius: 13px;
+  backdrop-filter: blur(22px) saturate(1.18);
+}
+.group {
+  background: #081525e6;
+  border-radius: 11px;
+}
+.primary {
+  background: linear-gradient(180deg, #ff9056, #ed6224);
+  box-shadow:
+    0 4px 20px #761e0029,
+    inset 0 1px #ffdaa87a;
+}
+.launch.primary {
+  font-weight: 670;
+  color: #230e02;
+}
+.launch.primary kbd {
+  background: #853b1e18;
+  color: #55260f;
+  border-color: #81311560;
+}
+button[aria-pressed='true'] {
+  background: #26415c;
+  color: #b6eaff;
+}
+.conditions {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 3;
+}
+.conditions > button:first-child {
+  color: var(--gold);
+  min-height: 40px;
+  font-size: 14px;
+  padding: 0 14px;
+}
+.conditions.open {
+  width: 260px;
+  padding: 12px 15px 17px;
+}
+.conditions.open > button:first-child {
+  justify-content: space-between;
+  font-size: 17px;
+  width: 100%;
+  padding: 0;
+}
+.sunPath svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+}
+.sunPath div,
+.lightReadout,
+.worldClock div,
+.stripLabels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #d6e3f0;
+}
+.sunPath strong,
+.lightReadout b,
+.worldClock b {
+  margin-left: auto;
+  font: 13px var(--mono);
+  color: white;
+}
+.lightOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 15px 0;
+}
+.lightOptions button {
+  justify-content: flex-start;
+  font-size: 13px;
+  background-color: #abc5ed0f;
+  padding: 0 9px;
+}
+.lightOptions button[aria-pressed='true'] {
+  background: #60442d;
+  color: #ffda9e;
+}
+.lightOptions button svg {
+  width: 16px;
+}
+.conditions small,
+.orbitPanel small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.48;
+}
+.previewClock {
+  position: absolute;
+  bottom: 4%;
+  left: calc(50% + 122px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+}
+.previewClock span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 13px;
+  white-space: nowrap;
+  padding-right: 10px;
+}
+.previewClock span b {
+  color: #fff;
+  font: 14px var(--mono);
+}
+.previewClock button {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.worldClock {
+  margin: -6px 0 15px;
+  padding: 8px 0;
+  border-top: var(--rule);
+  border-bottom: var(--rule);
+}
+.worldClock div {
+  font-size: 13px;
+  min-height: 28px;
+  color: #c3d7eb;
+}
+.worldClock div:last-child svg {
+  color: var(--gold);
+}
+.worldClock b {
+  font-size: 12px;
+}
+.mapInfo:not(.planner) {
+  max-height: calc(100% - 2 * var(--edge));
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.mapInfo:not(.planner) section {
+  margin: 14px 0;
+}
+.mapInfo:not(.planner) .row {
+  height: 29px;
+}
+.mapInfo:not(.planner) .wide {
+  margin-top: 9px;
+}
+.mapInfo:not(.planner) select {
+  margin: 13px 0;
+}
+.mapTools,
+.previewClock,
+.flightBar {
+  border-radius: 14px;
+}
+.flightBar .sunStatus {
+  gap: 6px;
+  font-size: 13px;
+  color: #bfdbfc;
+  padding: 0 7px;
+}
+.flightBar .lit {
+  color: var(--gold);
+}
+.sunStatus svg:first-child {
+  width: 16px;
+}
+.orbitPanel {
+  position: absolute;
+  z-index: 8;
+  width: 260px;
+  top: 78px;
+  left: 50%;
+  translate: -50%;
+  padding: 16px 18px;
+  background: #0c1a2bf7;
+}
+.orbitPanel h2 {
+  font-size: 20px;
+}
+.orbitPanel .subpoint {
+  margin: 0 0 16px;
+  color: #bad4ec;
+  font: 13px var(--mono);
+}
+.orbitPanel .lightReadout {
+  padding: 12px 0;
+  border-top: var(--rule);
+}
+.lightReadout svg {
+  color: var(--gold);
+}
+.orbitPanel .wide {
+  margin-top: 14px;
+  font-size: 14px;
+}
+.orbitSegments {
+  display: flex;
+  overflow: hidden;
+  height: 9px;
+  background: #526989;
+  border-radius: 3px;
+}
+.orbitSegments .day {
+  background: linear-gradient(90deg, #f99e4c, #ffdd98);
+}
+.stripLabels {
+  font: 11px var(--mono);
+  margin: 5px 0 14px;
+  justify-content: space-between;
+  color: #acc1dc;
+}
+[data-view='map'] .orbitPanel {
+  left: calc(50% + 145px);
+  top: auto;
+  bottom: calc(3% + 97px);
+}
+@media (min-width: 760px) {
+  .vehicle {
+    padding: 20px 21px;
+  }
+  .vehicle section {
+    margin: 15px 0;
+  }
+  .vehicle .row b {
+    font: 14px var(--mono);
+  }
+  .vehicle .row svg,
+  .instruments .row svg {
+    color: #97b7d8;
+  }
+  .vehicle .title h1 {
+    font-size: 25px;
+  }
+  .vehicle .wide {
+    color: #e3efff;
+    background: #ffffff0c;
+    border: var(--rule);
+  }
+  .instruments .row {
+    height: 29px;
+  }
+  .instruments section {
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+  .instruments .row b {
+    font: 13px var(--mono);
+  }
+  .instruments .row svg {
+    width: 15px;
+  }
+  .instruments .readings strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .guidance .wide {
+    min-height: 35px;
+    font-size: 14px;
+  }
+  .guidance .sas {
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+}
+@media (max-width: 1140px) {
+  .flightBar .sunStatus span,
+  .flightBar .sunStatus svg:last-child {
+    display: none;
+  }
+  .flightBar .sunStatus {
+    padding: 0 5px;
+  }
+  .mapTools {
+    left: calc(50% + 58px);
+  }
+}
+@media (min-width: 760px) and (max-width: 999px) {
+  .mapTools {
+    left: calc(50% + 88px);
+  }
+  .mapTools button {
+    font-size: 12px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .mapZoom {
+    top: auto;
+    bottom: 15%;
+  }
+  .previewClock {
+    left: calc(50% + 138px);
+  }
+  .previewClock button {
+    padding: 0 8px;
+  }
+  .flightBar button {
+    padding: 0 5px;
+  }
+  .flightBar {
+    gap: 2px;
+    padding: 4px;
+  }
+  #clock {
+    font-size: 13px;
+  }
+}
+@media (max-width: 759px) {
+  .conditions:not(.open) > button:first-child {
+    font-size: 12px;
+    gap: 6px;
+    padding: 0 9px;
+  }
+  .mapInfo:not(.planner) {
+    max-height: 40%;
+  }
+  .mapInfo:not(.planner) section {
+    margin: 7px 0;
+  }
+  .mapInfo:not(.planner) .row {
+    height: auto;
+  }
+  .mapInfo:not(.planner) select {
+    margin: 6px 0;
+  }
+  .mapInfo:not(.planner) .wide {
+    margin-top: 6px;
+  }
+  .worldClock {
+    display: none;
+  }
+  .previewClock {
+    left: 50%;
+    bottom: auto;
+    top: 51px;
+    padding: 3px;
+    gap: 1px;
+  }
+  .previewClock span {
+    font-size: 11px;
+    gap: 5px;
+    padding: 0 4px;
+  }
+  .previewClock span b {
+    font-size: 11px;
+  }
+  .previewClock button {
+    font-size: 11px;
+    padding: 0 7px;
+    min-height: 31px;
+  }
+  .previewClock button svg {
+    width: 14px;
+  }
+  .mapTools {
+    left: 50%;
+    gap: 0;
+  }
+  .mapTools button {
+    padding: 0 6px;
+    gap: 5px;
+  }
+  [data-view='map'] .orbitPanel,
+  .orbitPanel {
+    top: 55px;
+    left: 50%;
+    bottom: auto;
+  }
+  [data-view='map'] .orbitPanel {
+    top: 100px;
+  }
+  .flightBar button {
+    padding: 0 6px;
+  }
+  .flightBar {
+    gap: 3px;
+  }
+}
+@media (max-width: 369px) {
+  .mapTools button svg {
+    width: 15px;
+  }
+  .mapTools button {
+    padding: 0 4px;
+  }
+  .previewClock span {
+    font-size: 0;
+  }
+}
+.groundView {
+  width: 100%;
+  min-height: 31px;
+  font-size: 13px;
+  color: #ffdfa2;
+  background: #f9d58e0c;
+  margin: -6px 0 8px;
+}
+.groundView svg {
+  width: 15px;
+}
+@media (min-width: 760px) {
+  .orbitPanel {
+    top: var(--edge);
+    left: auto;
+    right: var(--edge);
+    translate: 0 0;
+    max-height: calc(100% - 2 * var(--edge));
+    overflow: auto;
+  }
+  .orbitPanel ~ .guidance {
+    visibility: hidden;
+  }
+  [data-view='map'] .orbitPanel {
+    left: auto;
+    right: var(--edge);
+    top: calc(65px + var(--edge));
+    bottom: auto;
+  }
+}
+@media (max-width: 759px) {
+  .groundView {
+    margin: 0 0 6px;
+  }
+}
+@media (max-width: 759px) {
+  .conditions.open,
+  .orbitPanel {
+    width: calc(100% - 2 * var(--edge));
+    max-width: 410px;
+    padding: 8px 14px 13px;
+    max-height: calc(100% - 105px);
+    overflow: auto;
+  }
+  .conditions.open ~ .vehicle,
+  .orbitPanel ~ .instruments,
+  .orbitPanel ~ .guidance {
+    visibility: hidden;
+  }
+  .conditions.open > button:first-child {
+    font-size: 15px;
+    min-height: 30px;
+  }
+  .sunPath svg {
+    display: none;
+  }
+  .sunPath div {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  .lightOptions {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin: 11px 0 0;
+  }
+  .lightOptions button {
+    flex-direction: column;
+    justify-content: center;
+    padding: 5px 0;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .conditions small,
+  .orbitPanel small {
+    display: none;
+  }
+  .orbitPanel .title {
+    min-height: 32px;
+  }
+  .orbitPanel .subpoint {
+    position: absolute;
+    top: 18px;
+    right: 55px;
+    font-size: 11px;
+  }
+  .orbitPanel h2 {
+    font-size: 16px;
+  }
+  .orbitPanel .lightReadout {
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .orbitPanel .lightReadout b {
+    font-size: 12px;
+  }
+  .orbitPanel .wide {
+    margin-top: 3px;
+    min-height: 33px;
+  }
+  .stripLabels {
+    margin: 2px 0;
+  }
+}

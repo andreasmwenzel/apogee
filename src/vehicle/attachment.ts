@@ -1,0 +1,215 @@
+import type { Slot, Part, Design } from './parts.ts'
+import type { Point } from './assembly.ts'
+import type { DragSource } from './loose.ts'
+import { parts } from './catalog.ts'
+
+export interface PickResult {
+  node: number
+  slot: Slot
+  sideIndex?: number
+  branchEngine?: boolean
+  angle?: number
+  at?: number
+}
+type XY = { x: number; y: number }
+export interface Socket extends XY {
+  point: Point
+  label: string
+  joint?: boolean
+  dot?: HTMLElement
+}
+interface Bounds extends XY {
+  width: number
+  height: number
+}
+interface Workshop {
+  config: Design
+  camera: { azimuth: number }
+  bay?: (XY & { unit: number; sides?: (PickResult & Bounds)[] }) | null
+  dragSource?: DragSource | null
+}
+interface Projector {
+  project(x: number, y: number, z: number): XY | null | undefined
+}
+interface Picker {
+  pick(x: number, y: number): PickResult | undefined | null
+}
+import { lift, looseNode } from './loose.ts'
+import { mounts, compose, geometry, place, partOf, radial, surfaceHost, mountHeight } from './assembly.ts'
+
+// The remaining sockets keep their original world positions while the
+// selected branch is lifted. Never offer a joint on the branch itself.
+export function sockets(
+  s: Workshop,
+  part: Part,
+  view?: Projector | null,
+  source?: DragSource | null,
+): Socket[] {
+  if (!s.bay) return []
+  const { x, y, unit } = s.bay
+  const layout = geometry(s.config)
+  const height = layout.height
+  const rows = source?.i != null && source.j == null ? layout.rows.slice(0, source.i) : layout.rows
+  if (source?.i === 0 && source.j == null) return []
+  const project = (a: number, b: number, d = 0) =>
+    view?.project(a, b, d) ?? {
+      x: x + unit * (a * Math.cos(s.camera.azimuth) - d * Math.sin(s.camera.azimuth)),
+      y: y + (height / 2 - b) * unit,
+    }
+  const targets: Socket[] = []
+  const add = (position: XY, point: Point, label: string) =>
+    targets.push({ ...position, point, label, joint: rows.length > 0 && point.insert != null })
+  const { slot } = part
+  if (slot === 'separator') {
+    for (const { host, branch, target } of mounts(
+      rows.map((r) => r.n),
+      part.radial,
+      true,
+    )) {
+      const row = rows[host]
+      const point = { host, branch }
+      if (branch == null) add(project(0, row.base), point, 'Inline joint')
+      else if (row.p.slot === 'tank')
+        for (let k = 0; k < target.copies; k++) {
+          const a = target.angle + (2 * Math.PI * k) / target.copies
+          add(
+            project(1.2 * Math.sin(a), row.base + 1.23 + row.p.length * target.at, 1.2 * Math.cos(a)),
+            point,
+            'Radial joint',
+          )
+        }
+    }
+    return targets
+  }
+  if (slot === 'chute' && rows[0]?.n.slot === 'pod') {
+    if (part.radial) {
+      for (const x of [-1, 1]) add(project(x, rows[0].base + 1), { host: 0 }, 'Radial mount')
+    } else add(project(0, rows[0].top - (part.drogue ? 0.9 : 0.4)), { host: 0 }, 'Pod mount')
+  }
+  const axial = ['pod', 'upper', 'tank', 'engine'].includes(slot)
+  if (!rows.length && axial) add({ x, y }, { insert: 0 }, 'Start stack')
+  const bottom = rows.at(-1)
+  if (axial && bottom) {
+    for (const { n, top, i } of rows) {
+      if ((slot === 'pod' && i !== 0) || n.slot === 'pod') continue
+      if (slot === 'engine' && (rows[i - 1]?.n.slot !== 'tank' || n.slot === 'engine')) continue
+      if (slot === 'upper' && rows[i - 1]?.n.slot === 'tank') continue
+      add(project(0, top), { insert: i }, i ? 'Insert' : 'Attach above')
+    }
+    if (
+      slot !== 'pod' &&
+      (slot !== 'engine' || bottom.n.slot === 'tank') &&
+      (slot !== 'upper' || bottom.n.slot !== 'tank')
+    )
+      add(project(0, bottom.base), { insert: rows.length }, 'Attach below')
+    if (!source)
+      for (const { n, top, base, i } of rows) {
+        if (n.slot === slot) add(project(0, (top + base) / 2), { replace: i }, 'Replace ' + partOf(n).name)
+      }
+  }
+  const hasSides = rows.some((r) => r.n.sides.some(radial))
+  for (const { n, i, p, base } of rows) {
+    if (!surfaceHost(n.slot, part) || !('length' in p)) continue
+    const mid = base + 1.23 + p.length / 2
+    const lowest = !rows.slice(i + 1, -1).some((r) => ['engine', 'upper'].includes(r.n.slot))
+    const angle = s.camera.azimuth + Math.PI / 2
+    if (
+      slot === 'tank' &&
+      !source?.tail?.length &&
+      lowest &&
+      (!hasSides || source?.j != null) &&
+      !source?.part?.sides?.length
+    ) {
+      for (const dir of [-1, 1])
+        add(
+          project(dir * 1.86 * Math.sin(angle), mid, dir * 1.86 * Math.cos(angle)),
+          { host: i, at: 0.5, angle },
+          'Side tanks',
+        )
+    }
+    if (slot === 'engine')
+      for (const [j, m] of n.sides.entries()) {
+        if (m.slot !== 'tank') continue
+        for (let k = 0; k < m.copies; k++) {
+          const a = m.angle + (2 * Math.PI * k) / m.copies
+          add(
+            project(
+              1.86 * Math.sin(a),
+              Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length) + 0.35,
+              1.86 * Math.cos(a),
+            ),
+            { host: i, branch: j },
+            'Side engines',
+          )
+        }
+      }
+    if (['boost', 'fins', 'utility'].includes(slot) && (slot !== 'boost' || lowest)) {
+      const at = slot === 'fins' ? 0.06 : 0.5
+      for (const dir of [-1, 1])
+        add(
+          project(dir * 1.23 * Math.sin(angle), base + mountHeight(p, at), dir * 1.23 * Math.cos(angle)),
+          { host: i, at, angle: s.camera.azimuth + (dir * Math.PI) / 2 },
+          slot === 'utility' ? 'Surface' : 'Radial mount',
+        )
+    }
+  }
+  return targets
+}
+export function assembleAt(
+  c: Design,
+  p: Part,
+  point: Point | undefined,
+  mode: number,
+  source?: DragSource | null,
+) {
+  if (!point) return
+  let moving
+  if (source) {
+    moving = looseNode(p, source)
+    c = lift(c, source)
+    if (source.tail?.length) {
+      if (point.insert == null) return
+      const next = place(c, p, point, mode, moving)
+      if (!next || next.nodes.length + source.tail.length > 32) return
+      const nodes = next.nodes.slice()
+      nodes.splice(point.insert + 1, 0, ...source.tail)
+      return compose(c, nodes)
+    }
+    if (moving?.slot === 'tank' && point.insert != null && !moving.sides) {
+      // Promote a mirrored side tank to the centreline, preserving its engine.
+      const next = place(c, p, point, mode)
+      if (next && moving.engine != null)
+        return place(next, parts.engine[moving.engine], { insert: point.insert + 1 })
+      return next
+    }
+  }
+  return place(c, p, point, moving?.copies ?? mode, moving)
+}
+export function pickFigure<T extends Bounds>(figures: T[] | undefined, p: XY) {
+  return figures?.findLast((f) => Math.abs(f.x - p.x) <= f.width / 2 && Math.abs(f.y - p.y) <= f.height / 2)
+}
+export function pickPart(s: Workshop, p: XY, view?: Picker | null): PickResult | undefined | null {
+  if (view) return view.pick(p.x, p.y)
+  if (!s.bay) return
+  const side = pickFigure(s.bay.sides, p)
+  if (side) return side
+  const { x, y, unit } = s.bay
+  const { height, rows } = geometry(s.config)
+  const local = height / 2 - (p.y - y) / unit
+  const row = rows.find((r) => local <= r.top && local >= r.base)
+  if (
+    !row ||
+    Math.abs(p.x - x) > unit * 1.15 ||
+    (s.dragSource?.j == null && s.dragSource?.i != null && row.i >= s.dragSource.i)
+  )
+    return
+  return {
+    node: row.i,
+    slot: row.n.slot,
+    angle: s.camera.azimuth + Math.asin(Math.max(-1, Math.min(1, (p.x - x) / unit))),
+    at:
+      'length' in row.p
+        ? Math.min(0.93, Math.max(0.07, (local - row.base - mountHeight(row.p, 0)) / row.p.length))
+        : undefined,
+  }
+}
