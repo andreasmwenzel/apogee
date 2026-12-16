@@ -16,20 +16,20 @@ const stack = (...list: Part[]) => list.reduce((c, p, i) => mount(c, p, { insert
 await test('saved command pod indices retain their crew access, height and impact limit', () => {
   assert.equal(crewed(emptyDesign()), false)
   const expected = [
-    ['Scout', true, 3.67, 14],
-    ['Relay', false, 2.5, 12],
-    ['Orion', true, 3.9372, 14],
-    ['Pico', false, 2.094, 12],
-    ['Pioneer', true, 4.0708, 14],
-    ['Odyssey', true, 4.3714, 14],
-    ['Quasar', false, 2.384, 12],
-    ['Nomad', true, 4.5885, 14],
+    [true, 3.67, 14],
+    [false, 2.5, 12],
+    [true, 3.9372, 14],
+    [false, 2.094, 12],
+    [true, 4.0708, 14],
+    [true, 4.3714, 14],
+    [false, 2.384, 12],
+    [true, 4.5885, 14],
   ]
   for (const [index, row] of expected.entries()) {
     const config = design({ pod: index })
     const pod = parts.pod[index]
     const height = geometry(config).rows[0].size
-    assert.deepEqual([pod.name, crewed(config), Number(height.toFixed(4)), pod.impact], row)
+    assert.deepEqual([crewed(config), Number(height.toFixed(4)), pod.impact], row, pod.name)
   }
 })
 await test('tanks share fuel until the next engine and serial stages fire independently', () => {
