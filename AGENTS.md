@@ -4,6 +4,7 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 
 - Use Node 24 and `npm ci`. Playtest in an isolated browser profile so test flights cannot overwrite saves.
 - For the game, run `npm run dev` and edit [Svelte controls](src/ui/Hud.svelte). For accounts and solar systems, run `npm run demo` and edit [SvelteKit routes](web/src/routes). The demo uses a disposable database. `npm start` requires private hosted configuration.
+- For UI changes, follow the [control guide](docs/design.md). Open `/design.html` with `npm run dev` to try the scalable Svelte controls.
 - Keep flight deterministic and runnable in Node. See [architecture](ARCHITECTURE.md) for clocks, coordinates and save compatibility.
 - For hosted solar systems, restores and the flight atlas, read the [glossary](GLOSSARY.md) and [Phase 1 plan](docs/solar-systems.md).
 - For Convex changes, read the [development guide](docs/convex.md) and run `npm run test:convex`. Use the project MCP server for hosted dev inspection. Coordinate pushes to shared dev.

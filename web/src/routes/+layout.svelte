@@ -2,6 +2,7 @@
   import '@fontsource-variable/inter-tight'
   import '@fontsource-variable/orbitron'
   import '@fontsource/space-mono/400.css'
+  import '../../../src/ui/kit/tokens.css'
   import '../lib/style.css'
   import Session from '../lib/Session.svelte'
   import type { LayoutProps } from './$types'

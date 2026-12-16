@@ -8,7 +8,7 @@
   background: #060d1a radial-gradient(ellipse at 70% 35%, #102644, transparent 62%) fixed;
   --line: #2b415b;
   --muted: #a5bbd5;
-  --accent: #8ddfff;
+  --accent: var(--ap-accent);
 }
 * {
   box-sizing: border-box;
