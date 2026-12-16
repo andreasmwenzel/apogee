@@ -1,14 +1,12 @@
 import { profile } from './saved-profile.ts'
-import { bounds } from './browser-helpers.ts'
+import { bounds, launchChrome, collectErrors } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
   const p = await browser.newPage({ viewport: { width: 1366, height: 800 }, offline: true })
-  const errors: string[] = []
-  p.on('pageerror', (e) => errors.push(e.message))
+  const errors = collectErrors(p, 'page')
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
   const btn = (a: string) => p.locator('[data-do="' + a + '"]:visible').first()

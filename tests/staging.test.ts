@@ -1,3 +1,4 @@
+import { fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { StageAction, StageMove, Reorder } from '../src/vehicle/staging.ts'
 import type { Design } from '../src/vehicle/parts.ts'
@@ -7,15 +8,13 @@ import assert from 'node:assert/strict'
 import { createSession, type Session } from '../src/flight/session.ts'
 import { stats } from '../src/flight/propulsion.ts'
 import { unlocked } from '../src/progress/program.ts'
-import { build, complete, defaults, design, emptyDesign, install, parts } from '../src/vehicle/parts.ts'
-import { drop, place, problem, removeSeparator } from '../src/vehicle/assembly.ts'
+import { build, complete, defaults, design, install, parts } from '../src/vehicle/parts.ts'
+import { drop, problem, removeSeparator } from '../src/vehicle/assembly.ts'
 import { editStaging, stageSequence, stageHardware, sequenceKey } from '../src/vehicle/staging.ts'
 
-const fit = (...args: Parameters<typeof install>) => required(install(...args), 'Part installation failed')
-const mount = (...args: Parameters<typeof place>) => required(place(...args), 'Part placement failed')
 const [ring, radial, light] = parts.separator
 const [pack] = parts.chute
-const core = [parts.pod[0], parts.tank[8], parts.engine[9]].reduce((c, p) => fit(c, p), emptyDesign())
+const core = testCore()
 const recovery = fit(fit(core, pack), ring)
 const serial = fit(fit(core, parts.upper[7]), ring)
 const later = (index: number) => ({ index, direction: 1 })

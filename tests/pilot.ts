@@ -1,14 +1,13 @@
 import { installFlightDriver, flightClock } from './flight-driver.ts'
-import { localServerURL } from './browser-helpers.ts'
+import { localServerURL, launchChrome, collectErrors } from './browser-helpers.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import sirv from 'sirv'
 import { serveFleet } from '../server/fleet.ts'
-import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 const server = createServer(sirv('dist'))
 serveFleet(server)
 server.listen(0, '127.0.0.1')
@@ -22,8 +21,7 @@ try {
     .getByText(/1 online/)
     .waitFor()
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  const errors = collectErrors(page, 'page')
   const run = await installFlightDriver(page, { frameMs: 125 })
   await page.addInitScript(
     (c) => localStorage.setItem('apogee-v1', JSON.stringify({ config: c, name: 'Academy' })),

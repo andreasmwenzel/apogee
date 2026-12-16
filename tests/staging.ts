@@ -1,11 +1,10 @@
-import { bounds, singleTouch } from './browser-helpers.ts'
-import { chromium } from 'playwright'
+import { bounds, singleTouch, launchChrome, collectErrors } from './browser-helpers.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { installFlightDriver } from './flight-driver.ts'
 import { assemble, waitForChuteWindow } from './vehicle.ts'
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 try {
   for (const width of [1366, 390]) {
     const page = await browser.newPage({
@@ -14,11 +13,7 @@ try {
       hasTouch: width === 390,
     })
     const touch = width === 390 && singleTouch(await page.context().newCDPSession(page))
-    const errors: string[] = []
-    page.on('pageerror', (e) => {
-      errors.push(e.message)
-      console.log(e.message)
-    })
+    const errors = collectErrors(page, 'page')
     const run = await installFlightDriver(page)
     const order = () =>
       page

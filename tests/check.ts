@@ -1,7 +1,7 @@
+import { launchChrome } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
-const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const b = await launchChrome('webgl')
 try {
   const p = await b.newPage({ viewport: { width: 1366, height: 800 } })
   p.on('pageerror', (e) => {

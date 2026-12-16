@@ -1,23 +1,10 @@
-import { installFlightDriver, flightClock } from './flight-driver.ts'
-import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { flightClock } from './flight-driver.ts'
+import { openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
-    offline: true,
-    reducedMotion: 'reduce',
-  })
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(page)
+  const { page, errors, play } = await openFlightView(browser, 'reduce', process.argv[2])
   const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   await play(0, 'settings', 'debug', 100)
   assert.equal(await page.locator('.debugPanel:visible').count(), 1)

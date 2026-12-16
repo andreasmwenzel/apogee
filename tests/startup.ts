@@ -1,10 +1,10 @@
+import { launchChrome } from './browser-helpers.ts'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
 import { design, starter } from '../src/vehicle/parts.ts'
 
 // Serve the production files through Playwright so the entry and images can
 // be held independently, without a server or a real network connection.
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
   const url = 'https://apogee.test/index.html?mode=sandbox&room='

@@ -1,25 +1,20 @@
 import { savedStack } from './saved-profile.ts'
-import { bounds } from './browser-helpers.ts'
+import { bounds, launchChrome, collectErrors } from './browser-helpers.ts'
 import { required } from '../src/required.ts'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { chromium } from 'playwright'
 import { defaults } from '../src/flight/sim.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import { referenceStack } from './vehicle.ts'
 import { installFlightDriver } from './flight-driver.ts'
 
 for (const mobile of [true, false]) {
-  const browser = await chromium.launch({
-    channel: 'chrome',
-    args: [mobile ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
-  })
+  const browser = await launchChrome(mobile ? 'canvas' : 'webgl')
   try {
     const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 }
     const page = await browser.newPage({ viewport, hasTouch: mobile })
     page.setDefaultTimeout(15000)
-    const errors: string[] = []
-    page.on('pageerror', (e) => errors.push(e.message))
+    const errors = collectErrors(page, 'page')
     const run = await installFlightDriver(page)
     const url = pathToFileURL('dist/Apogee.html').href + '?mode=sandbox'
     const tap = (x: number, y: number) => (mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))

@@ -1,14 +1,13 @@
+import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { required } from '../src/required.ts'
 import { returnFlight } from './vehicle.ts'
 import { design, install, parts } from '../src/vehicle/parts.ts'
 import { pathToFileURL } from 'node:url'
-import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  const errors = collectErrors(page, 'page')
   await page.addInitScript(() => {
     let now = 0,
       id = 0

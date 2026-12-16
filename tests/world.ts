@@ -1,18 +1,14 @@
+import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { parseVessel, type Vessel } from '../src/fleet/registry.ts'
 import { required } from '../src/required.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { assemble, referenceStack } from './vehicle.ts'
-import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 800 } })
-  const errors: string[] = []
-  page.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.log(e.message)
-  })
+  const errors = collectErrors(page, 'page')
   const run = await installFlightDriver(page)
   await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(page)

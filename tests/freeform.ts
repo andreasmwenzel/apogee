@@ -1,12 +1,8 @@
 import { profile, savedStack } from './saved-profile.ts'
-import { bounds, singleTouch } from './browser-helpers.ts'
-import { chromium } from 'playwright'
+import { bounds, singleTouch, launchChrome, collectErrors } from './browser-helpers.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: [process.argv.includes('--gl') ? '--enable-unsafe-swiftshader' : '--disable-webgl'],
-})
+const browser = await launchChrome(process.argv.includes('--gl') ? 'webgl' : 'canvas')
 try {
   const mobile = process.argv.includes('--mobile')
   const p = await browser.newPage({
@@ -15,11 +11,7 @@ try {
   })
   const session = await p.context().newCDPSession(p)
   const touch = singleTouch(session)
-  const errors: string[] = []
-  p.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.log(e.message)
-  })
+  const errors = collectErrors(p, 'page')
   p.setDefaultTimeout(6000)
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   const config = () => savedStack(p)

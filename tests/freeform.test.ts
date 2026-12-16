@@ -1,21 +1,18 @@
-import { required } from '../src/required.ts'
+import { fit, mount } from './assembly-helpers.ts'
 import type { Part } from '../src/vehicle/parts.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { install, parts, emptyDesign, design, complete, build, crewed } from '../src/vehicle/parts.ts'
-import { drop, geometry, place, quickPoint, spine, compose } from '../src/vehicle/assembly.ts'
+import { parts, emptyDesign, design, complete, build, crewed } from '../src/vehicle/parts.ts'
+import { drop, geometry, quickPoint, spine, compose } from '../src/vehicle/assembly.ts'
 import { assembleAt } from '../src/vehicle/attachment.ts'
 import { lift, looseNode, restoreLoose, stackSource } from '../src/vehicle/loose.ts'
 import { unlocked } from '../src/progress/program.ts'
 import { start, system, stage, stats, spendDeltaV } from '../src/flight/sim.ts'
-const fit = (...args: Parameters<typeof install>) => required(install(...args), 'Part installation failed')
-const mount = (...args: Parameters<typeof place>) => required(place(...args), 'Part placement failed')
 const [pod] = parts.pod,
   small = parts.tank[8],
   large = parts.tank[9],
   engine = parts.engine[9]
-const stack = (...list: Part[]) =>
-  list.reduce((c, p, i) => required(place(c, p, { insert: i })), emptyDesign())
+const stack = (...list: Part[]) => list.reduce((c, p, i) => mount(c, p, { insert: i }), emptyDesign())
 await test('saved command pod indices retain their crew access, height and impact limit', () => {
   assert.equal(crewed(emptyDesign()), false)
   const expected = [

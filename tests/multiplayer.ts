@@ -1,7 +1,7 @@
-import { localServerURL } from './browser-helpers.ts'
+import { localServerURL, launchChrome } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
 import assert from 'node:assert/strict'
-import { chromium, type Page } from 'playwright'
+import type { Page } from 'playwright'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import sirv from 'sirv'
@@ -11,7 +11,7 @@ const server = createServer(sirv('dist'))
 serveFleet(server)
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
-const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-webgl'] })
+const browser = await launchChrome('canvas')
 try {
   const pilot = await browser.newPage()
   const observer = await browser.newPage()
