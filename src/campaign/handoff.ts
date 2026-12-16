@@ -1,6 +1,6 @@
 import { required } from '../required.ts'
 import type { Design } from '../vehicle/parts.ts'
-import type { Checkpoint } from '../flight/session.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
 import type { Landing } from './types.ts'
 import { createSession } from '../flight/session.ts'
 import { station } from '../flight/docking.ts'

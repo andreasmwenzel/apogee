@@ -1,24 +1,10 @@
-import { installFlightDriver, flightClock } from './flight-driver.ts'
-import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { flightClock } from './flight-driver.ts'
+import { assistedLaunch, openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
-    offline: true,
-    reducedMotion: 'reduce',
-  })
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(page)
-  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  const { page, errors, play, shot } = await openFlightView(browser, 'reduce', process.argv[2])
   await play(0, 'settings', 'debug', 100)
   assert.equal(await page.locator('.debugPanel:visible').count(), 1)
   await page.keyboard.press('Escape')
@@ -89,19 +75,7 @@ try {
       if (block[i] > 220 && block[i + 1] > 155 && block[i + 2] < 230) area++
     return area
   })
-  await play(
-    'pad',
-    100,
-    'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'launch',
-    ...Array<number>(12).fill(250),
-    'warp',
-    'warp',
-    'warp',
-    ...Array<number>(4).fill(250),
-  )
+  await play('pad', 100, ...assistedLaunch, ...Array<number>(4).fill(250))
   await shot('climb')
   // In the original climb the orange cloud tower occupied this clear sky patch.
   const frame = await page.screenshot({ clip: { x: 470, y: 160, width: 80, height: 100 } })

@@ -17,7 +17,6 @@ type Jet = {
   direction: T.Vector3
   id: string
 }
-export { paints } from '../vehicle/parts.ts'
 const black = '#172238',
   steel = '#576780',
   white = '#f3f4ef',
@@ -534,7 +533,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
       }
       if (config.sideOnly) continue
       const pod = p
-      if ([1, 3, 6].includes(pod.index)) {
+      if (pod.probe) {
         tube(0, y, 1.05, 1.45 * pod.length, white)
         tube(0, y + pod.length, 1.06, 0.32, paint)
         part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45 * pod.length)

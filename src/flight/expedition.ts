@@ -1,9 +1,11 @@
 import { required } from '../required.ts'
 import type { Flight } from './sim.ts'
+import { transferSpeed } from './orbital-math.ts'
+import { canPlan } from './maneuvers.ts'
 import { terrainAt } from '../world/surface.ts'
 // The same patched-conic propagator is used during guidance and manual flight.
 // All velocities are in the current primary's inertial frame.
-import { clamp, measure, stats, spendDeltaV, position, step, wrap, tau, stage } from './sim.ts'
+import { clamp, measure, stats, spendDeltaV, position, step, trialFlight, wrap, tau, stage } from './sim.ts'
 
 function manualFlight(f: Flight) {
   return (
@@ -14,13 +16,18 @@ export function canDeployGear(f: Flight) {
   return manualFlight(f) && !f.gearBroken && ![0, 4].includes(f.b.id)
 }
 export function canGuide(f: Flight) {
-  if (!f || f.end || f.auto || f.transfer || f.node || f.throttle || f.guidance) return false
-  return f.orbit && !f.landed && !f.docked
+  return canPlan(f) && !f.node && !f.landed
 }
 export function canLand(f: Flight) {
   if (!canGuide(f) || f.b.H || f.b.id === 0) return false
   const m = measure(f)
-  return m.ap < f.b.R && stats(f.stages).thrust > stats(f.stages).mass * m.g * 1.3
+  const { thrust, mass } = stats(f.stages)
+  return m.ap < f.b.R && thrust > mass * m.g * 1.3
+}
+export function canRelaunch(f: Flight) {
+  if (!f.landed || f.eva || f.capsule) return false
+  const { thrust, mass } = stats(f.stages)
+  return thrust > mass * f.b.gravity
 }
 export function canReturn(f: Flight) {
   if (!canGuide(f) || !stats(f.stages).dv || (f.b.parent !== 2 && f.b.id !== 2)) return false
@@ -52,13 +59,10 @@ function departure(f: Flight) {
     home = f.bodies[2],
     m = measure(f)
   const target = home.R + home.H * 0.47
-  const exit = moon.rate * moon.D - Math.sqrt((2 * home.mu * target) / (moon.D * (target + moon.D)))
+  const exit = moon.rate * moon.D - transferSpeed(home.mu, moon.D, target)
   const v = Math.sqrt(exit ** 2 + 2 * moon.mu * (1 / m.r - 1 / moon.soi))
   const probe = {
-    ...f,
-    testFlight: undefined,
-    chutes: structuredClone(f.chutes),
-    stages: structuredClone(f.stages),
+    ...trialFlight(f),
     guidance: null,
   }
   if (!setTangent(probe, v)) return null
@@ -77,7 +81,7 @@ export function startGuide(f: Flight, action: string) {
     if (f.b.id === 2) {
       const m = measure(f),
         target = f.b.R + f.b.H * 0.47
-      const v = Math.sqrt((2 * f.b.mu * target) / (m.r * (target + m.r)))
+      const v = transferSpeed(f.b.mu, m.r, target)
       if (!setTangent(f, v)) return false
       f.guidance = 'Homebound'
     } else {

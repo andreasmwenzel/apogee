@@ -19,7 +19,7 @@ npm run dev
 
 Open the local URL printed by Vite. Start in **Career** to unlock parts, append `?mode=sandbox` for all parts or use `?mode=campaign` for training expeditions. You can also [build an offline copy](#fly-offline) or [host a multiplayer game](#fly-together).
 
-New contributors can start with the [setup and PR guide](CONTRIBUTING.md) and the [feature and test map](AGENTS.md). Please [report vulnerabilities privately](SECURITY.md).
+New contributors can start with the [setup and PR guide](CONTRIBUTING.md) and the [architecture notes](ARCHITECTURE.md). Please [report vulnerabilities privately](SECURITY.md).
 
 ## Start a space program
 
@@ -212,7 +212,7 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
 
-Work in short-lived branches from `main` and open small pull requests back to it. See the [feature and test map](AGENTS.md) for a map of the code and focused tests.
+Work in short-lived branches from `main` and open small pull requests back to it. See [contributing](CONTRIBUTING.md) for the review process.
 
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
 - `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
@@ -224,7 +224,7 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
 - `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.
 
-The [Classic release](https://github.com/andreasmwenzel/apogee/releases/tag/classic) preserves the original offline build with its SHA-256 checksum. Use a separate browser profile for Classic to protect current saves. See [the extension guide](ARCHITECTURE.md) for the session interface, mission events, parts, snapshots and networking considerations.
+The [Classic release](https://github.com/andreasmwenzel/apogee/releases/tag/classic) preserves the original offline build with its SHA-256 checksum. Use a separate browser profile for Classic to protect current saves.
 
 ## License and credits
 

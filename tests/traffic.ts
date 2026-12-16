@@ -1,27 +1,10 @@
-import { installFlightDriver } from './flight-driver.ts'
-import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
-  const page = await browser.newPage({
-    offline: true,
-    viewport: { width: 1280, height: 800 },
-    reducedMotion: 'reduce',
-  })
-  const errors: string[] = []
-  page.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.error(e.message)
-  })
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  const run = await installFlightDriver(page, { timing: 'milliseconds', first: true })
-  await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(page)
+  const { page, errors, play: run } = await openFlightView(browser, 'reduce')
   const shot = (name: string) => page.screenshot({ path: '/tmp/traffic-' + name + '.jpg', quality: 91 })
   const select = async (value: string) => {
     await page.selectOption('#world', value)

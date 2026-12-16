@@ -1,24 +1,9 @@
-import { installFlightDriver } from './flight-driver.ts'
-import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { assistedLaunch, openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
-    offline: true,
-    reducedMotion: 'reduce',
-  })
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(page)
-  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  const { page, errors, play, shot } = await openFlightView(browser, 'reduce', process.argv[2])
   async function hullBrightness() {
     const frame = await page.screenshot({ clip: { x: 570, y: 366, width: 115, height: 15 } })
     return page.evaluate(async (frame) => {
@@ -87,18 +72,7 @@ try {
   await shot('noon')
   await play('epoch-dawn', 100)
   await shot('morning')
-  await play(
-    'conditions',
-    'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'launch',
-    ...Array<number>(12).fill(250),
-    'warp',
-    'warp',
-    'warp',
-    ...Array<number>(34).fill(250),
-  )
+  await play('conditions', ...assistedLaunch, ...Array<number>(34).fill(250))
   await shot('orbit')
   const sunlit = await hullBrightness()
   await play('lighting', 100)

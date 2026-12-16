@@ -1,28 +1,18 @@
+import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { profile } from './saved-profile.ts'
 import { assemble, returnFlight } from './vehicle.ts'
-import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
 const mobile = process.argv.includes('--mobile')
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: [mobile ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
-})
+const browser = await launchChrome(mobile ? 'canvas' : 'webgl')
 try {
   const p = await browser.newPage({
     offline: true,
     viewport: mobile ? { width: 390, height: 844 } : { width: 1120, height: 770 },
   })
-  const errors: string[] = []
-  p.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.error(e.message)
-  })
-  p.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
+  const errors = collectErrors(p, 'page-and-console')
   const run = await installFlightDriver(p, { first: true })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)

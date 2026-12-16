@@ -1,26 +1,8 @@
-import { assemble } from './vehicle.ts'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { openLiveFlight } from './vehicle.ts'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-const errors: string[] = []
-p.on('pageerror', (e) => errors.push(e.message))
-p.on('console', (e) => {
-  if (e.type() === 'error') console.error(e.text())
-})
-await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
-await p.locator('#startup').waitFor({ state: 'detached' })
-await assemble(p)
-const shot = async (name: string) => {
-  await p.waitForTimeout(350)
-  await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
-}
-const click = (a: string) =>
-  p
-    .locator('[data-do="' + a + '"]')
-    .first()
-    .click({ timeout: 12000 })
+const browser = await launchChrome('webgl')
+const { p, errors, shot, click } = await openLiveFlight(browser)
 await shot('pad')
 await click('build')
 await shot('build')

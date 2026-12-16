@@ -2,7 +2,9 @@ import type { AscentView } from '../ascent/flight.ts'
 import type { campaign } from '../campaign/index.ts'
 import type { FleetClient } from '../fleet/client.ts'
 import type { Registry } from '../fleet/registry.ts'
-import type { Checkpoint, Session } from '../flight/session.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
+import type { Session } from '../flight/session.ts'
+import type { HoldMode } from '../flight/wheels.ts'
 import type { Design } from '../vehicle/parts.ts'
 import type { StageMove } from '../vehicle/staging.ts'
 import type { createFleetActions } from './fleet-actions.ts'
@@ -58,7 +60,7 @@ export type Send = (
     | [command: 'warp', speed: number | 'up' | 'down']
     | [command: 'node', change: { axis: NodeAxis; amount: number }]
     | [command: ControlAxis | 'throttle' | 'route' | 'transfer', value: number]
-    | [command: 'hold', mode: 'prograde' | 'retrograde' | 'up' | 'down' | 'free']
+    | [command: 'hold', mode: HoldMode]
     | [command: 'fieldTrip', value: { config: Design }]
     | [command: 'launch', value: { site: number; config: Design; auto: boolean; tier: number }]
     | [command: 'staging', value: StageMove]

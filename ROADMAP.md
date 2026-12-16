@@ -33,4 +33,4 @@ Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, l
 4. Expand the four-objective campaign with contracts and multiple save slots.
 5. Introduce a server-owned timeline, validated player commands, shared warp rules and snapshot reconciliation for future docking between players.
 
-See the [flight guide](README.md) for controls and the [extension guide](ARCHITECTURE.md) for module boundaries, scientific references and model assumptions.
+See the [flight guide](README.md) for controls and the [architecture notes](ARCHITECTURE.md) for module boundaries, scientific references and model assumptions.

@@ -4,7 +4,7 @@ import type { Flight } from '../flight/sim.ts'
 import { useState } from 'preact/hooks'
 import { Check, Lock, FlaskConical, ChevronRight, Mountain } from 'lucide'
 import { B, Icon, dist } from './components.tsx'
-import { available } from '../vehicle/parts.ts'
+import { partsAtTier } from '../vehicle/catalog.ts'
 import { ranks, projects, research, projectById } from '../progress/career.ts'
 
 export function Progress({ s }: { s: AppState }) {
@@ -37,7 +37,7 @@ export function Research({ s }: { s: AppState }) {
   const [field, setField] = useState(false)
   const terra = projects.filter((p) => ['relaySite', 'grove', 'basalt', 'quartz', 'uplink'].includes(p.id))
   const goals = field ? terra : projects.filter((p) => p.level === level && !terra.includes(p))
-  const parts = available(level).filter((p) => p.tier === level)
+  const parts = partsAtTier(level)
   return (
     <div class="researchLab">
       <div class="labHead">

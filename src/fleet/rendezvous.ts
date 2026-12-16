@@ -2,7 +2,8 @@ import type { OrbitalState, Flight } from '../flight/sim.ts'
 import type { Traffic } from '../map/sandbox.ts'
 import { required } from '../required.ts'
 import { Vector3 } from 'three'
-import { canPlan, coast, cost, orbitGeometry, period, timeToAngle } from '../flight/maneuvers.ts'
+import { canPlan, coast, cost, minBurn, orbitGeometry, period, timeToAngle } from '../flight/maneuvers.ts'
+import { transferEllipse, transferSpeed } from '../flight/orbital-math.ts'
 import { measure, stableOrbit, tau } from '../flight/sim.ts'
 
 const velocity = (f: OrbitalState) => new Vector3(f.vx, f.vy, f.vz)
@@ -51,10 +52,8 @@ export function rendezvousPlans(f: Flight, target: OrbitalState) {
     const r = measure(from).r,
       d = measure(goal).r,
       mu = f.b.mu
-    const half = Math.PI * Math.sqrt(((r + d) / 2) ** 3 / mu)
-    const departure = new Vector3(...required(orbitGeometry(from)).T).multiplyScalar(
-      Math.sqrt((2 * mu * d) / (r * (r + d))),
-    )
+    const half = transferEllipse(mu, r, d).time
+    const departure = new Vector3(...required(orbitGeometry(from)).T).multiplyScalar(transferSpeed(mu, r, d))
     const transfer = { ...from, vx: departure.x, vy: departure.y, vz: departure.z }
     if (!safe(transfer)) continue
     const start = node(from, departure, f.t + wait)
@@ -76,7 +75,7 @@ export function rendezvousPlans(f: Flight, target: OrbitalState) {
         if (!safe(drift)) continue
         const second = node(far, v, half),
           last = node(drift, velocity(goal), dt)
-        if ([start, second, last].some((n) => cost(n) < 0.001)) continue
+        if ([start, second, last].some((n) => cost(n) < minBurn)) continue
         const dv = cost(start) + cost(second) + cost(last)
         options.push({
           dv,

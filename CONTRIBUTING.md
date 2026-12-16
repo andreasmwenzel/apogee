@@ -20,7 +20,7 @@ Open the URL Vite prints in a separate browser profile so test flights cannot ov
 
 ## Make a focused change
 
-Use the [feature and test map](AGENTS.md) to find the relevant code and the [extension guide](ARCHITECTURE.md) for units, save formats and the flight model. For example, a fix to fuel transfer should include a test that checks the total fuel across both ships.
+See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibility. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
 
 - Keep simulation rules deterministic and independent of the browser clock, storage and rendering.
 - Preserve existing fleets and designs. Keep catalog indices and body IDs stable. Test a previous save when changing persistence.
@@ -29,7 +29,7 @@ Use the [feature and test map](AGENTS.md) to find the relevant code and the [ext
 
 ## Check your work
 
-Use `npm run fmt` to format changes and `npm run lint` to check them. Run `npm run check` before submitting code. It runs the same formatting, lint, strict TypeScript, Node test and build checks as CI. The [feature map](AGENTS.md) lists focused checks for each subsystem.
+Use `npm run fmt` to format changes and `npm run lint` to check them. Run `npm run check` before submitting code. It runs the same formatting, lint, strict TypeScript, Node test and build checks as CI. Find focused browser suites in [package.json](package.json) and run one Node test file with a command such as `node --test tests/checkpoint.test.ts`.
 
 For browser changes, install Google Chrome and run the relevant suite after building, for example `npm run test:map`. Playwright uses the Chrome channel. Check both WebGL and the Canvas fallback for rendering changes. The full `npm run test:browser` command rebuilds first. For documentation alone, check the links and examples you changed.
 

@@ -1,5 +1,5 @@
 import type { Server } from 'node:http'
-import type { CDPSession, Locator } from 'playwright'
+import { chromium, type CDPSession, type Locator, type Page } from 'playwright'
 import { required } from '../src/required.ts'
 
 export function localServerURL(server: Server) {
@@ -20,4 +20,25 @@ export function singleTouch(session: CDPSession) {
       touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
     })
   }
+}
+
+export function launchChrome(renderer: 'webgl' | 'canvas') {
+  return chromium.launch({
+    channel: 'chrome',
+    args: [renderer === 'canvas' ? '--disable-webgl' : '--enable-unsafe-swiftshader'],
+  })
+}
+
+export function collectErrors(page: Page, include: 'page' | 'page-and-console') {
+  const errors: string[] = []
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.message)
+  })
+  if (include === 'page-and-console') {
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+  }
+  return errors
 }

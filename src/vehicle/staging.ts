@@ -1,6 +1,6 @@
 import type { Stage } from './assembly.ts'
 import type { Design } from './parts.ts'
-import { record, integer } from './validation.ts'
+import { record, integer } from '../validation.ts'
 import { required } from '../required.ts'
 import { compile, compose, parallel, parachutes, partOf, spine } from './assembly.ts'
 

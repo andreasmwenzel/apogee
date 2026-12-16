@@ -43,6 +43,12 @@ function fbm(x: number, y: number, z = 0) {
 const rgb = (s: string) => required(s.slice(1).match(/../g)).map((x) => parseInt(x, 16))
 const mix = (a: number[], b: number[], f: number) => a.map((v, i: number) => v + (b[i] - v) * f)
 export const surface = (b: Body) => globe(b, 512, true)
+const images = new Map<number, string>()
+export function planetImage(b: Body) {
+  if (!images.has(b.id)) images.set(b.id, globe(b, 128).toDataURL())
+  return images.get(b.id)
+}
+
 export function globe(b: Body, size = 256, flat = false) {
   const key = b.id + '-' + size + '-' + flat
   const cached = textures.get(key)

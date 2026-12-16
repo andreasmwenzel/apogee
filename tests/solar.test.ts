@@ -12,7 +12,8 @@ import {
   spinPeriod,
 } from '../src/world/ephemeris.ts'
 import { wind } from '../src/flight/rotation.ts'
-import { createSession, isCheckpoint } from '../src/flight/session.ts'
+import { createSession } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 const close = (a: number, b: number, tolerance = 1e-8) =>
   assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
 await test('axial tilt and the direction of spin agree with pad velocity and fixed longitude', () => {

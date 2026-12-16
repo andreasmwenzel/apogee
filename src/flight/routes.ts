@@ -3,29 +3,27 @@ import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
 // Patched-conic interplanetary guidance. Find an ejection that reaches the
 // edge of the departure planet's sphere at the correct synodic phase.
-import { clamp, measure, spendDeltaV, step, tau, wrap } from './sim.ts'
+import { measure, step, trialFlight } from './sim.ts'
+import { clamp, tau, transferEllipse, wrap } from './orbital-math.ts'
+import { matchVelocity } from './propulsion.ts'
 import { coast, period } from './maneuvers.ts'
 import { canGuide } from './expedition.ts'
 
-function ellipse(mu: number, r: number, to: number) {
-  const a = (r + to) * 0.5
-  return { speed: Math.sqrt(mu * (2 / r - 1 / a)), time: Math.PI * Math.sqrt(a ** 3 / mu) }
-}
 export function routeEstimate(f: Flight, target: Body) {
   if (!canGuide(f) || f.b.parent !== 0 || target.parent !== 0 || target === f.b) return
   const m = measure(f)
   if (m.e > 0.12 || m.inclination > 0.002 || m.ap > f.b.R * 0.6) return
   const b = f.b,
     sun = f.bodies[0]
-  const leg = ellipse(sun.mu, b.D, target.D)
+  const leg = transferEllipse(sun.mu, b.D, target.D)
   const excess = leg.speed - b.rate * b.D
   const required = Math.sqrt(excess ** 2 + 2 * b.mu * (1 / m.r - 1 / b.soi))
   const dv = Math.hypot(required - m.vt, m.vr)
-  const arrival = ellipse(sun.mu, target.D, b.D)
+  const arrival = transferEllipse(sun.mu, target.D, b.D)
   const r = target.R * 1.35
   const capture =
     Math.abs(arrival.speed - target.rate * target.D) +
-    ellipse(target.mu, r, target.soi).speed -
+    transferEllipse(target.mu, r, target.soi).speed -
     Math.sqrt(target.mu / r)
   return { dv, capture, duration: leg.time, excess }
 }
@@ -33,22 +31,17 @@ function tangent(f: Flight, v: number, charge = true) {
   const m = measure(f),
     x = m.ex * v,
     y = m.ey * v
-  const dv = Math.hypot(f.vx - x, f.vy - y, f.vz)
-  if (charge && dv > 1e-6 && !spendDeltaV(f, dv)) return false
-  f.vx = x
-  f.vy = y
-  f.vz = 0
+  if (charge) {
+    if (!matchVelocity(f, x, y, 0)) return false
+  } else Object.assign(f, { vx: x, vy: y, vz: 0 })
   f.align = true
   return true
 }
 function ejection(f: Flight, dt: number, excess: number) {
   const p = {
-    ...f,
+    ...trialFlight(f),
     ...coast(f, dt),
     t: f.t + dt,
-    testFlight: undefined,
-    chutes: structuredClone(f.chutes),
-    stages: structuredClone(f.stages),
   }
   const speed = Math.sqrt(excess ** 2 + 2 * f.b.mu * (1 / measure(p).r - 1 / f.b.soi))
   tangent(p, speed, false)
@@ -89,7 +82,7 @@ export function planRoute(f: Flight, target: Body) {
       continue
     }
     const m = measure(p),
-      leg = ellipse(p.b.mu, m.r, target.D)
+      leg = transferEllipse(p.b.mu, m.r, target.D)
     const miss = wrap(m.angle + Math.PI - target.phase - target.rate * (p.t + leg.time))
     if (Math.abs(miss) < (target.soi / target.D) * 0.7) {
       const correction = Math.hypot(leg.speed - m.vt, m.vr, m.vn)
@@ -97,6 +90,10 @@ export function planRoute(f: Flight, target: Body) {
     }
     dt -= miss / relativeRate
   }
+}
+
+export function routeCost(plan: NonNullable<ReturnType<typeof planRoute>>) {
+  return plan.dv + plan.capture + plan.correction
 }
 
 export function routeDt(f: Flight, remaining: number) {
@@ -128,14 +125,14 @@ export function routeStep(f: Flight, dt: number) {
   if (dt > 0) step(f, dt)
   if (x.leg === 'Escape' && f.b.id !== x.origin) {
     if (f.b.id !== 0) return stop('Unexpected encounter')
-    const leg = ellipse(f.b.mu, measure(f).r, target.D)
+    const leg = transferEllipse(f.b.mu, measure(f).r, target.D)
     if (!tangent(f, leg.speed)) return stop('Insufficient fuel for injection')
     x.leg = 'Solar'
     x.eta = f.t + leg.time
     f.event = 'Interplanetary coast'
   } else if (x.leg === 'Solar') {
     if (f.b === target) {
-      const leg = ellipse(target.mu, measure(f).r, target.R * 1.35)
+      const leg = transferEllipse(target.mu, measure(f).r, target.R * 1.35)
       if (!tangent(f, leg.speed)) return stop('Insufficient fuel for capture')
       x.leg = 'Insertion'
       x.eta = f.t + leg.time

@@ -1,0 +1,384 @@
+/* Keep the viewport open around the model and the trajectory. */
+
+body {
+  --head: 0px;
+  --gutter: clamp(8px, 1.5vw, 18px);
+}
+body:not(.cockpit) header {
+  position: absolute;
+  inset: var(--gutter) var(--gutter) auto;
+  height: auto;
+  padding: 0;
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+body:not(.cockpit) header :is(nav, aside) {
+  position: static;
+  transform: none;
+  width: auto;
+  height: auto;
+  gap: 1px;
+  padding: 2px;
+  pointer-events: auto;
+  border: var(--rule);
+  border-radius: 6px;
+  background: #0a1524df;
+}
+body:not(.cockpit) header button {
+  color: #d3e4f2;
+  min-height: 31px;
+  height: 31px;
+  width: 34px;
+  padding: 0;
+  flex: none;
+  border-radius: 4px;
+}
+body:not(.cockpit) header svg {
+  width: 17px;
+}
+body:not(.cockpit) nav :is(.selected, button:disabled) {
+  display: none;
+}
+body:not(.cockpit) header button:hover,
+.cockpit header button:hover {
+  color: #ffc28e;
+  background: #ffffff23;
+}
+[data-view='map'] .mapTools {
+  top: var(--gutter);
+  left: 50%;
+  border-radius: 6px;
+  gap: 1px;
+  padding: 2px;
+}
+[data-view='map'] .mapTools button {
+  font-size: 13px;
+  min-height: 31px;
+  border-radius: 4px;
+}
+[data-view='map'] .mapInfo.planner {
+  top: 65px;
+  max-height: calc(100% - 80px);
+}
+[data-view='map'] .mapInfo:not(.planner) {
+  padding: 14px;
+  width: 255px;
+  top: 21px;
+  left: 20px;
+  border-radius: 8px;
+}
+[data-view='map'] .mapInfo:not(.planner) .title {
+  display: none;
+}
+[data-view='map'] .mapInfo:not(.planner) select {
+  margin: 0 0 12px;
+}
+[data-view='map'] .mapInfo:not(.planner) .planetInfo img {
+  width: 43px;
+}
+[data-view='map'] .mapInfo:not(.planner) .planetInfo h1 {
+  font-size: 21px;
+}
+[data-view='map'] .mapInfo:not(.planner) .worldData {
+  font-size: 13px;
+  color: #a5bfd8;
+  margin: 8px 0;
+  width: 100%;
+  min-height: 29px;
+  background: #90bfec0e;
+}
+[data-view='map'] .mapInfo:not(.planner, .showData) :is(section, .worldClock) {
+  display: none;
+}
+[data-view='map'] .groundView {
+  margin: 1px 0 8px;
+}
+[data-view='map'] .mapInfo:not(.planner) button {
+  font-size: 13px;
+  min-height: 32px;
+  border-radius: 5px;
+}
+[data-view='map'] .mapZoom {
+  right: 20px;
+  top: 20px;
+}
+[data-view='map'] .mapInfo:not(.planner) .moons button {
+  padding: 0 7px;
+}
+[data-view='build'] .panel {
+  border-radius: 7px;
+  background: linear-gradient(125deg, #112030f5, #081120ed);
+}
+[data-view='build'] .buildHint {
+  text-shadow: 0 2px 6px black;
+  color: white;
+}
+@media (min-width: 1000px) {
+  [data-view='pad']:not(.flying) .vehicle {
+    padding: 14px 16px;
+    width: 214px;
+    border-radius: 7px;
+  }
+  [data-view='pad']:not(.flying) .vehicle .title h1 {
+    font-size: 22px;
+  }
+  [data-view='pad']:not(.flying) .vehicle section {
+    display: none;
+  }
+  [data-view='pad']:not(.flying) .vehicle.expanded section {
+    display: block;
+  }
+  [data-view='pad']:not(.flying) .vehicle .toggle {
+    display: flex;
+    position: absolute;
+    top: 41px;
+    right: 16px;
+    min-height: 25px;
+  }
+  [data-view='pad']:not(.flying) .vehicle .wide {
+    margin-top: 9px;
+    min-height: 33px;
+  }
+}
+
+@media (min-width: 760px) {
+  [data-view='build'] :is(.library, .summary) {
+    top: 66px;
+    max-height: calc(100% - 84px);
+  }
+  [data-view='map'] .mapInfo:not(.planner) {
+    top: 66px;
+    max-height: calc(100% - 82px);
+  }
+  [data-view='map'] .mapZoom {
+    top: 66px;
+  }
+}
+body[data-view='pad']:not(.flying) :is(.vehicle, .conditions) {
+  top: calc(var(--gutter) + 48px);
+}
+body[data-view='pad']:not(.flying) .openPlan {
+  top: calc(var(--gutter) + 98px);
+}
+.conditions.open ~ .openPlan {
+  display: none;
+}
+@media (max-width: 759px) {
+  body:not(.cockpit) header button {
+    width: 29px;
+  }
+  [data-view='map'] .mapTools button {
+    padding: 0;
+    width: clamp(24px, 8vw, 34px);
+    font-size: 0;
+    gap: 0;
+  }
+  [data-view='map'] .mapTools svg {
+    width: 16px;
+  }
+  [data-view='map'] .mapInfo:not(.planner) {
+    width: auto;
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: 10px;
+    padding: 10px;
+  }
+  [data-view='map'] .mapInfo:not(.planner) select {
+    margin: 0;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .worldData {
+    margin: 5px 0;
+    font-size: 12px;
+  }
+  [data-view='map'] .mapInfo.showData .worldClock {
+    display: block;
+    margin: 2px 0;
+  }
+  [data-view='map'] .mapZoom {
+    top: 52%;
+    right: var(--edge);
+  }
+  [data-view='map'] :is(.flightBar, .previewClock) {
+    top: 52px;
+  }
+  [data-view='map'] .mapInfo.planner {
+    top: auto;
+    max-height: 46%;
+  }
+  [data-view='build'] .buildHint {
+    display: none;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .moons button {
+    min-height: 27px;
+  }
+  .cockpit header nav {
+    background: transparent;
+    width: auto;
+  }
+}
+.flightBar:has([aria-label='Resume']) {
+  outline: 1px solid #ffc273;
+}
+.flightBar [aria-label='Resume'] {
+  color: #ffb66b;
+}
+.flightBar [aria-label='Resume'] + #clock {
+  color: #ffcb8f;
+}
+.debugPanel.panel {
+  position: absolute;
+  z-index: 16;
+  left: var(--gutter);
+  top: 67px;
+  width: min(287px, 94vw);
+  max-height: calc(100% - 85px);
+  overflow: auto;
+  border-radius: 6px;
+  background: #071322f5;
+  padding: 8px 15px;
+  font-size: 14px;
+}
+.debugPanel #data {
+  display: block;
+  padding: 0;
+  margin: 6px 0;
+}
+.debugPanel .row {
+  display: flex;
+  font-size: 13px;
+  height: 30px;
+}
+.debugPanel .row b {
+  font: 12px var(--mono);
+}
+.debugPanel .title {
+  color: #95dffa;
+  margin: 0 0 4px;
+}
+.cinema #diagnostics,
+.breaking #diagnostics {
+  display: none;
+}
+dialog .preferences button {
+  font-size: 13px;
+  padding: 0 7px;
+  gap: 5px;
+}
+#notice {
+  background: #071221d6;
+  border-radius: 5px;
+  box-shadow: none;
+  padding: 7px 14px;
+  font-size: 13px;
+  top: 17%;
+}
+[data-view='map'] #notice {
+  top: 10%;
+}
+.buildBottom .planBuild {
+  background: #0b1729f5;
+}
+[data-view='map'] .mapInfo .inspector {
+  position: absolute;
+  right: 13px;
+  top: 16px;
+  width: 31px;
+  padding: 0;
+  color: #c7dbea;
+}
+[data-view='map'] .mapInfo:not(.planner) select {
+  width: calc(100% - 38px);
+}
+[data-view='map'] .mapInfo.folded {
+  width: auto;
+  right: auto;
+  padding: 2px;
+}
+[data-view='map'] .mapInfo.folded > :not(.inspector) {
+  display: none;
+}
+[data-view='map'] .mapInfo.folded .inspector {
+  position: static;
+  width: auto;
+  padding: 0 10px;
+}
+@media (max-width: 759px) {
+  [data-view='map'] .mapInfo:not(.planner) select {
+    width: 42%;
+    margin-right: 37px;
+  }
+  [data-view='map'] .mapInfo .inspector {
+    right: 10px;
+    top: 10px;
+  }
+  [data-view='map'] #notice {
+    top: auto;
+    bottom: 35%;
+  }
+  .cockpit #notice {
+    top: 24%;
+  }
+}
+.mapInfo .craftInfo > svg {
+  color: #7fefd7;
+  margin: 0 7px;
+}
+.craftInfo small {
+  text-transform: capitalize;
+}
+.objectData {
+  margin: 12px 0;
+}
+.objectData .row {
+  height: 25px;
+  font-size: 13px;
+}
+.trackingBar {
+  display: flex;
+  gap: 4px;
+  margin: 9px 0 0;
+}
+.trackingBar button {
+  flex: 1;
+  padding: 0 3px;
+  gap: 5px;
+  background: #accffd0b;
+  color: #c5d7eb;
+}
+.trackingBar button[aria-pressed='true'] {
+  color: #8bead7;
+  background: #194345;
+}
+.trackingBar svg {
+  width: 14px;
+}
+@media (max-width: 759px) {
+  .mapInfo .objectData {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+  }
+  .mapInfo .objectData .row {
+    font-size: 11px;
+    height: 20px;
+    gap: 3px;
+  }
+  .objectData .row svg {
+    display: none;
+  }
+  .mapInfo .craftInfo {
+    width: 46%;
+  }
+  .mapInfo .craftInfo h1 {
+    overflow-wrap: anywhere;
+  }
+  .mapInfo .craftInfo > svg {
+    display: none;
+  }
+  [data-view='map'] .mapInfo:not(.planner) .trackingBar button {
+    min-height: 26px;
+    font-size: 12px;
+  }
+}

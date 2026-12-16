@@ -1,5 +1,7 @@
-import { flightClock } from './flight-driver.ts'
-import type { Page } from 'playwright'
+import { pathToFileURL } from 'node:url'
+import { collectErrors } from './browser-helpers.ts'
+import { installFlightDriver, flightClock } from './flight-driver.ts'
+import type { Browser, Page } from 'playwright'
 // Assemble the reference vehicle through the real controls for flight tests.
 export const referenceStack = [
   'category-pod',
@@ -77,4 +79,67 @@ export async function waitForChuteWindow(page: Page) {
     }
     throw Error('Descent timeout ' + document.body.innerText)
   })
+}
+
+// Use with openFlightView's millisecond clock. Wait out the countdown before warping.
+export const assistedLaunch = [
+  'flightPlan',
+  'pilot-assist',
+  'acceptPlan',
+  'launch',
+  ...Array<number>(12).fill(250),
+  'warp',
+  'warp',
+  'warp',
+]
+
+export async function openFlightView(
+  browser: Browser,
+  reducedMotion: 'reduce' | 'no-preference',
+  file = 'dist/Apogee.html',
+) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    offline: true,
+    reducedMotion,
+  })
+  const errors = collectErrors(page, 'page-and-console')
+  const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
+  await page.goto(pathToFileURL(file).href + '?mode=sandbox')
+  await assemble(page)
+  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  return { page, errors, play, shot }
+}
+
+export async function prepareCameraView(p: Page) {
+  const errors = collectErrors(p, 'page-and-console')
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await assemble(p)
+  const click = (a: string) =>
+    p
+      .locator('[data-do="' + a + '"]:visible')
+      .first()
+      .click()
+  return { errors, click }
+}
+
+export async function openLiveFlight(browser: Browser) {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const errors = collectErrors(p, 'page')
+  p.on('console', (e) => {
+    if (e.type() === 'error') console.error(e.text())
+  })
+  await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
+  await p.locator('#startup').waitFor({ state: 'detached' })
+  await assemble(p)
+  const shot = async (name: string) => {
+    await p.waitForTimeout(350)
+    await p.screenshot({ path: '/tmp/' + name + '.jpg', quality: 91 })
+  }
+  const click = (a: string) =>
+    p
+      .locator('[data-do="' + a + '"]')
+      .first()
+      .click({ timeout: 12000 })
+  return { p, errors, shot, click }
 }

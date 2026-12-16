@@ -13,12 +13,13 @@ import { routeEstimate } from '../flight/routes.ts'
 import { canExchange, separation } from '../fleet/rendezvous.ts'
 import { canPlan } from '../flight/maneuvers.ts'
 import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, Focus } from 'lucide'
-import { planTransfer, measure, rad } from '../flight/sim.ts'
+import { planTransfer } from '../flight/moon-transfer.ts'
+import { measure, rad } from '../flight/sim.ts'
 import { Clock } from './clock.tsx'
 import { transferStatus } from './flight.tsx'
 import { periapsis, B, Row, Zoom, dist, num, time, Icon } from './components.tsx'
 import { periodGap } from '../progress/program.ts'
-import { planetImage } from './hangar.tsx'
+import { planetImage } from '../render/worlds.ts'
 function Fleet({ fleet, selected }: { fleet: FleetState; selected?: string | null }) {
   if (fleet.status !== 'online')
     return (

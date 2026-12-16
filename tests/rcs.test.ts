@@ -5,7 +5,9 @@ import assert from 'node:assert/strict'
 import { defaults, parts, design, install } from '../src/vehicle/parts.ts'
 import { place, quickPoint } from '../src/vehicle/assembly.ts'
 import { G0, stats, start, step, stage, system, measure } from '../src/flight/sim.ts'
-import { createSession, performanceAt, isCheckpoint } from '../src/flight/session.ts'
+import { createSession } from '../src/flight/session.ts'
+import { performanceAt } from '../src/flight/propulsion.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { fireRcs, massProperties, rcsSupply, inertialForce, rotateBody } from '../src/flight/rcs.ts'
 
 const [puff, surge] = parts.utility.filter((p) => p.shape === 'rcs')

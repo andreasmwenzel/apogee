@@ -1,7 +1,7 @@
 import { required } from '../required.ts'
 import type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 import type { Assembly, Surface } from './parts.ts'
-import { record, list, integer, finite } from './validation.ts'
+import { record, list, integer, finite } from '../validation.ts'
 import type { Design, Side, StackNode } from './parts.ts'
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
 import { parts } from './catalog.ts'
@@ -508,7 +508,7 @@ export function geometry(c: Partial<Design>, count = Infinity) {
       if (n.slot === 'upper' || n.slot === 'engine') stage++
       const size =
         p.slot === 'pod'
-          ? [1, 3, 6].includes(n.index)
+          ? p.probe
             ? 1.45 * p.length + 1.05
             : 2 + 1.67 * p.length
           : p.slot === 'upper'

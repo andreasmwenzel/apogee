@@ -1,0 +1,46 @@
+dialog {
+  width: min(430px, 94vw);
+  max-height: 90dvh;
+  color: white;
+  padding: 26px;
+  scrollbar-width: thin;
+}
+dialog::backdrop {
+  background: #02091799;
+  backdrop-filter: blur(5px);
+}
+dialog h3 {
+  font-size: 17px;
+  margin-top: 22px;
+  font-weight: 580;
+}
+dialog p {
+  font-size: 15px;
+  color: #c3d0e3;
+  line-height: 1.52;
+  margin: 9px 0 16px;
+}
+dialog > .primary {
+  margin-top: 18px;
+}
+.choices {
+  gap: 8px;
+}
+.choices button {
+  flex: 1;
+  flex-direction: column;
+  padding: 11px;
+}
+.choices .on {
+  border-color: #ff8e61;
+}
+.keys div {
+  gap: 14px;
+  padding: 4px 0;
+  color: #d2e0fa;
+  font-size: 14px;
+}
+.keys kbd {
+  min-width: 64px;
+  text-align: center;
+}

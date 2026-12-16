@@ -1,10 +1,12 @@
 import type { Host, Navigation } from './controllers.ts'
 
 import { TestReport } from '../ui/research.tsx'
-import { planRoute } from '../flight/routes.ts'
+import { isHoldMode } from '../flight/wheels.ts'
+import { planRoute, routeCost } from '../flight/routes.ts'
 import { render as mount, h as element } from 'preact'
 import { Orbit, Flame, Gauge, Timer } from 'lucide'
-import { stats, planTransfer } from '../flight/sim.ts'
+import { stats } from '../flight/propulsion.ts'
+import { planTransfer } from '../flight/moon-transfer.ts'
 import { num, time } from '../ui/components.tsx'
 import { $, modal, button, row, escapeText, dialog } from './markup.ts'
 
@@ -96,7 +98,7 @@ export function flightAction(
     if (!plan) return notify('No clear window found. Try another parking orbit.')
     const remaining = stats(f.stages).dv
     if ('depart' in plan && plan.depart) {
-      const required = plan.dv + plan.capture + plan.correction
+      const required = routeCost(plan)
       const days = (t: number) => num(t / 86400, 1) + ' days'
       dialog(
         'Fly to ' + b.name + '?',
@@ -134,7 +136,7 @@ export function flightAction(
   if (a === 'auto') send('pilot', !f.auto)
   if (a.startsWith('hold-')) {
     const mode = a.slice(5)
-    if (matches(mode, ['prograde', 'retrograde', 'up', 'down', 'free'])) send('hold', mode)
+    if (isHoldMode(mode)) send('hold', mode)
   }
   render()
 }

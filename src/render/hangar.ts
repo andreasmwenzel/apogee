@@ -1,3 +1,4 @@
+import { setVertexColor } from './resources.ts'
 import { required } from '../required.ts'
 import { sign } from './sign.ts'
 import * as T from 'three'
@@ -21,10 +22,7 @@ export function hangar() {
     lit = false,
   ) {
     const g = new T.BoxGeometry(w, h, d).rotateZ(roll).translate(x, y, z)
-    const colors = new Float32Array(g.attributes.position.count * 3),
-      color = new T.Color(c)
-    for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i)
-    g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    setVertexColor(g, c)
     pieces[+lit].push(g)
   }
   const beam = 0x22313e,

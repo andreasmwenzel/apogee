@@ -1,7 +1,9 @@
 import type { Body } from '../world/system.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
-import { measure, wrap, spendDeltaV, stats, step, clamp } from './sim.ts'
+import { measure, step } from './sim.ts'
+import { clamp, transferEllipse, transferSpeed, wrap } from './orbital-math.ts'
+import { matchVelocity, stats } from './propulsion.ts'
 import { coast, period } from './maneuvers.ts'
 import { canGuide } from './expedition.ts'
 
@@ -25,7 +27,7 @@ export function rendezvous(f: Flight) {
   const trial = (dt: number) => {
     const a = coast(f, dt),
       m = measure(a)
-    const duration = Math.PI * Math.sqrt(((m.r + radius) / 2) ** 3 / f.b.mu)
+    const duration = transferEllipse(f.b.mu, m.r, radius).time
     const target = station(f, f.t + dt + duration)
     return { dt, duration, error: wrap(m.angle + Math.PI - target.a + 70 / radius) }
   }
@@ -45,12 +47,6 @@ export function rendezvous(f: Flight) {
   }
 }
 
-function match(f: Flight, vx: number, vy: number, vz: number) {
-  const dv = Math.hypot(vx - f.vx, vy - f.vy, vz - f.vz)
-  if (dv > 0.000001 && !spendDeltaV(f, dv)) return false
-  Object.assign(f, { vx, vy, vz })
-  return true
-}
 export function range(f: Flight) {
   const p = station(f)
   return Math.hypot(f.x - p.x, f.y - p.y, f.z)
@@ -66,8 +62,8 @@ export function dockStep(f: Flight, dt: number) {
   if (f.guidance === 'Phasing' && f.t >= depart - 1e-7) {
     const m = measure(f),
       d = station(f).radius
-    const v = Math.sqrt((2 * f.b.mu * d) / (m.r * (m.r + d)))
-    if (!match(f, m.ex * v, m.ey * v, 0)) return abort(f)
+    const v = transferSpeed(f.b.mu, m.r, d)
+    if (!matchVelocity(f, m.ex * v, m.ey * v, 0)) return abort(f)
     f.guidance = 'Intercept'
   }
   if (f.guidance === 'Intercept' && f.t >= arrival - 1e-7) {
@@ -82,7 +78,7 @@ export function dockStep(f: Flight, dt: number) {
     const closing = clamp((d - 14) * 0.23, 0.13, 12)
     const vx = p.rate * f.y + (x * closing) / d
     const vy = -p.rate * f.x + (y * closing) / d
-    if (!match(f, vx, vy, (-f.z * closing) / d)) return abort(f)
+    if (!matchVelocity(f, vx, vy, (-f.z * closing) / d)) return abort(f)
     const m = measure(f)
     const east = x * m.ex + y * m.ey,
       north = x * m.nx + y * m.ny - f.z * m.nz

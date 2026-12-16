@@ -1,21 +1,20 @@
+import { fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { Flight } from '../src/flight/sim.ts'
 import type { Design } from '../src/vehicle/parts.ts'
-import { isCheckpoint, type Session } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { impact, suspension } from '../src/flight/impact.ts'
 import { start, system, stats, step, stage } from '../src/flight/sim.ts'
-import { createSession } from '../src/flight/session.ts'
+import { createSession, type Session } from '../src/flight/session.ts'
 import { canopyArea, deploymentSafety } from '../src/flight/parachute.ts'
-import { emptyDesign, install, parts, design, build } from '../src/vehicle/parts.ts'
-import { place, capsuleMass } from '../src/vehicle/assembly.ts'
+import { install, parts, design, build } from '../src/vehicle/parts.ts'
+import { capsuleMass } from '../src/vehicle/assembly.ts'
 import { editStaging, stageSequence, stageHardware } from '../src/vehicle/staging.ts'
 import { unlocked } from '../src/progress/program.ts'
 
-const fit = (...args: Parameters<typeof install>) => required(install(...args), 'Part installation failed')
-const mount = (...args: Parameters<typeof place>) => required(place(...args), 'Part placement failed')
-const core = [parts.pod[0], parts.tank[8], parts.engine[9]].reduce((c, p) => fit(c, p), emptyDesign())
+const core = testCore()
 const serial = fit(fit(core, parts.upper[7]), parts.separator[0])
 const [main, drogue, radial] = parts.chute
 const pod = fit(core, parts.separator[0])

@@ -1,6 +1,6 @@
 import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
 import type { Point } from './assembly.ts'
-import { record, list, integer, finite } from './validation.ts'
+import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
 import { legacyJoints, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.ts'
@@ -12,7 +12,7 @@ const legacySlots = ['pod', 'upper', 'tank', 'engine'] as const
 export function emptyDesign(): Design {
   return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint: 0, mounts: [] }
 }
-export const crewed = (config: Pick<Design, 'pod'>) => config.pod != null && ![1, 3, 6].includes(config.pod)
+export const crewed = (config: Pick<Design, 'pod'>) => config.pod != null && !parts.pod[config.pod]?.probe
 export const complete = (c: Design | undefined | null): boolean =>
   !!c && spine(c).every((n) => Number.isInteger(n.index) && parts[n.slot]?.[n.index]) && !problem(c)
 export interface Mount {

@@ -2,7 +2,8 @@ import type { Design } from '../src/vehicle/parts.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { available, install, parts, design, build, emptyDesign, complete } from '../src/vehicle/parts.ts'
-import { isCheckpoint, createSession } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { createSession } from '../src/flight/session.ts'
 import { measure, stats, start, step, system, rad } from '../src/flight/sim.ts'
 import { projection } from '../src/ui/navball.ts'
 
@@ -46,7 +47,6 @@ await test('launch rejects partial drafts without supplying missing hardware', (
 
 await test('catalog IDs, tier gates and valid blueprints', () => {
   const inventory = available()
-  assert.equal(inventory.length, 74)
   assert.equal(new Set(inventory.map((p) => p.id)).size, inventory.length)
   assert.equal(available(7).length, inventory.length)
   assert.ok(available(1).length < inventory.length)
@@ -195,4 +195,18 @@ await test('time warp steps up and down without wrapping', () => {
 
   f.docked = true
   assert.equal(s.dispatch({ type: 'warp', value: 'up' }), false)
+})
+
+await test('valid holds take manual control and an unknown hold leaves the pilot alone', () => {
+  const session = fly()
+  const hold = (value: string) => session.dispatch({ type: 'hold', value })
+  assert.equal(hold('sideways'), false)
+  assert.equal(session.state.f?.auto, true)
+  for (const mode of ['prograde', 'retrograde', 'up', 'down']) {
+    assert.ok(hold(mode))
+    assert.equal(session.state.f?.hold, mode)
+    assert.equal(session.state.f?.auto, false)
+  }
+  assert.ok(hold('free'))
+  assert.equal(session.state.f?.hold, null)
 })

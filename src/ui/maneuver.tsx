@@ -2,8 +2,9 @@ import type { Flight } from '../flight/sim.ts'
 import type { EditNode } from '../app/controllers.ts'
 import { useState } from 'preact/hooks'
 import { Scan, Diamond, Minus, Plus, Trash2, X, FastForward, CircleStop } from 'lucide'
-import { sequence, period } from '../flight/maneuvers.ts'
-import { stableOrbit, stats, rad } from '../flight/sim.ts'
+import { sequence, period, maxBurns, minBurn, maxComponent, minEta } from '../flight/maneuvers.ts'
+import { clamp, rad } from '../flight/orbital-math.ts'
+import { stableOrbit, stats } from '../flight/sim.ts'
 import { periapsis, B, Icon, dist, num, time } from './components.tsx'
 
 function ComponentInput({
@@ -33,8 +34,8 @@ function ComponentInput({
       <input
         type="number"
         step="any"
-        min="-100000"
-        max="100000"
+        min={-maxComponent}
+        max={maxComponent}
         id={'dv-' + axis}
         value={draft ?? +node[axis].toFixed(3)}
         disabled={node.armed}
@@ -43,7 +44,7 @@ function ComponentInput({
           const input = e.currentTarget
           setDraft(input.value)
           if (!input.validity.badInput) {
-            const value = Math.max(-100000, Math.min(100000, Number(input.value)))
+            const value = clamp(Number(input.value), -maxComponent, maxComponent)
             if (!input.validity.valid) setDraft(String(value))
             edit(axis, value)
           }
@@ -77,6 +78,7 @@ export function Maneuver({ f, edit, coached }: { f: Flight; edit: EditNode; coac
     node = armed ? f.node : cursor.node
   if (!node) return null
   const remaining = stats(f.stages).dv
+  const invalidBurn = last.dv < minBurn || dv > remaining
   const eta = node.at - (armed ? f.t : cursor.t)
   const outbound = m.vr >= 0 && (!Number.isFinite(m.ap) || m.ap + f.b.R > f.b.soi)
   const warning =
@@ -114,9 +116,9 @@ export function Maneuver({ f, edit, coached }: { f: Flight; edit: EditNode; coac
       <input
         class="burnSlider"
         type="range"
-        min="0.1"
+        min={minEta}
         max={period(armed ? f : cursor)}
-        step="0.1"
+        step={minEta}
         value={eta}
         aria-label="Time to maneuver in seconds"
         disabled={armed}
@@ -149,13 +151,8 @@ export function Maneuver({ f, edit, coached }: { f: Flight; edit: EditNode; coac
         <b>Δv {num(dv, 1)}</b> / {num(remaining)} m/s
       </div>
       {warning && <div class="burnWarning">{warning}</div>}
-      {!armed && legs.length < 6 && (
-        <B
-          a="appendNode"
-          class="soft nextBurn"
-          disabled={last.dv < 0.001 || dv > remaining || !stableOrbit(f.b, m)}
-          i={Plus}
-        >
+      {!armed && legs.length < maxBurns && (
+        <B a="appendNode" class="soft nextBurn" disabled={invalidBurn || !stableOrbit(f.b, m)} i={Plus}>
           Add next burn
         </B>
       )}
@@ -166,7 +163,7 @@ export function Maneuver({ f, edit, coached }: { f: Flight; edit: EditNode; coac
             Cancel burn
           </B>
         ) : (
-          <B a="execute" class="primary" i={FastForward} disabled={last.dv < 0.001 || dv > remaining}>
+          <B a="execute" class="primary" i={FastForward} disabled={invalidBurn}>
             {legs.length > 1 ? 'Fly ' + legs.length + ' burns' : 'Warp & burn'}
           </B>
         )}

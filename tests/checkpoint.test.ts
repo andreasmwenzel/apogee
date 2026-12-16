@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createSession, isCheckpoint } from '../src/flight/session.ts'
+import { createSession } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { packCapacity } from '../src/flight/eva.ts'
-import { defaults } from '../src/vehicle/parts.ts'
+import { partOf } from '../src/vehicle/assembly.ts'
+import { defaults, type Slot } from '../src/vehicle/catalog.ts'
 
 await test('extra save fields cannot replace runtime bodies or inject a live flight', () => {
   const checkpoint: unknown = { ...createSession().snapshot(), bodies: [], f: { phase: 'Ascent' } }
@@ -45,4 +47,78 @@ await test('corrupt body references, stage data and maneuver chains cannot enter
   ]) {
     assert.equal(isCheckpoint({ ...snapshot, flight: { ...snapshot.flight, ...change } }), false)
   }
+})
+
+await test('version 1 body IDs still resolve to the same worlds', () => {
+  const { bodies } = createSession().state
+  const worlds = [
+    'Sol',
+    'Vesper',
+    'Terra',
+    'Ares',
+    'Zephyr',
+    'Nix',
+    'Selene',
+    'Ember',
+    'Frost',
+    'Pico',
+    'Saffron',
+    'Cirrus',
+    'Iolet',
+    'Echo',
+  ]
+  for (const [id, name] of worlds.entries()) {
+    assert.equal(bodies[id]?.id, id)
+    assert.equal(bodies[id]?.name, name, `Saved body ${id} must resolve to ${name}. Append new worlds.`)
+  }
+})
+
+await test('version 1 part indices still resolve to the same hardware', () => {
+  function check(slot: Slot, names: string[]) {
+    for (const [index, name] of names.entries()) {
+      assert.equal(
+        partOf({ slot, index })?.name,
+        name,
+        `Saved ${slot} ${index} must resolve to ${name}. Append new parts.`,
+      )
+    }
+  }
+  check('pod', ['Scout', 'Relay', 'Orion', 'Pico', 'Pioneer', 'Odyssey', 'Quasar', 'Nomad'])
+  check('tank', ['T-36', 'T-64', 'T-96', 'T-12', 'T-24', 'T-48', 'T-80', 'T-120', 'T-6', 'T-9'])
+  check('engine', [
+    'Swift',
+    'Vector',
+    'Titan',
+    'Midge',
+    'Peregrine',
+    'Aurora',
+    'Trident',
+    'Atlas',
+    'Tempest',
+    'Kite',
+    'Kestrel',
+  ])
+  check('boost', ['Bare core', 'Twin 18', 'Heavy 32', 'Spark 8', 'Twin 24', 'Heavy 40', 'Colossus'])
+  check('fins', ['Clean', 'Swept', 'Delta', 'Canard', 'Vector wing', 'Strake', 'Glider'])
+  check('upper', ['Meridian', 'Firefly', 'Argon', 'Artemis', 'Pulsar', 'Eclipse', 'Halo', 'Wisp', 'Vela'])
+  check('separator', ['Inline separator', 'Radial separator', 'Light separator'])
+  check('chute', ['Parachute', 'Drogue', 'Radial parachute'])
+  check('utility', [
+    'Survey camera',
+    'Relay dish',
+    'Solar wing',
+    'Flight recorder',
+    'Science bay',
+    'Rangefinder',
+    'Beacon',
+    'Radiator',
+    'Antenna',
+    'Ore scanner',
+    'Battery bank',
+    'Cargo case',
+    'Puff RCS',
+    'Surge RCS',
+    'Axis reaction wheel',
+    'Gyro reaction wheel',
+  ])
 })

@@ -1,5 +1,5 @@
 import type { AppState } from '../app/profile.ts'
-import type { Vessel as Ship } from '../fleet/registry.ts'
+import { isArchived, type Vessel as Ship } from '../fleet/registry.ts'
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { Boxes, ChevronRight, Compass, MapPin, Orbit, Plus, Radar, Rocket, RotateCcw, X } from 'lucide'
@@ -7,21 +7,9 @@ import { canPlan } from '../flight/maneuvers.ts'
 import { canExchange } from '../fleet/rendezvous.ts'
 import { measure, stats, system } from '../flight/sim.ts'
 import { B, Icon, dist, num, periapsis, time } from './components.tsx'
-import { planetImage } from './hangar.tsx'
+import { vesselStatus } from './vessel-status.ts'
+import { planetImage } from '../render/worlds.ts'
 
-const status = {
-  coast: 'In orbit',
-  transit: 'In transit',
-  ballistic: 'Coasting',
-  surface: 'Landed',
-  docked: 'Docked',
-  suspended: 'Suspended',
-  impact: 'Impact course',
-  lost: 'Lost',
-  recovered: 'Recovered',
-  retired: 'Retired',
-}
-const archived = (entry: Ship) => ['lost', 'recovered', 'retired'].includes(entry.mode)
 const serial = (entry: Ship) => String(entry.number).padStart(2, '0')
 
 function Readout({ label, children }: { label: string; children: ComponentChildren }) {
@@ -84,7 +72,7 @@ function Vessel({ s, entry, active, now }: { s: AppState; entry: Ship; active: b
     !s.f.node &&
     f.b === s.f.b &&
     s.owned.find((ship) => ship.id === id)
-  const ended = archived(entry)
+  const ended = isArchived(entry.mode)
   const elapsed =
     !active && !ended && mode !== 'suspended' && mode !== 'impact'
       ? Math.max(0, now - (entry.savedAt ?? now))
@@ -96,7 +84,7 @@ function Vessel({ s, entry, active, now }: { s: AppState; entry: Ship; active: b
       <div class="tsHero">
         <img src={planetImage(f.b)} alt="" />
         <small>
-          Flight {serial(entry)} &nbsp; / &nbsp; {active ? 'Active' : status[mode]}
+          Flight {serial(entry)} &nbsp; / &nbsp; {active ? 'Active' : vesselStatus[mode]}
         </small>
         <h2>{name}</h2>
         <div>
@@ -168,11 +156,13 @@ function Vessel({ s, entry, active, now }: { s: AppState; entry: Ship; active: b
 
 export function Tracking({ s, entries, activeId }: { s: AppState; entries: Ship[]; activeId?: string }) {
   const [selection, choose] = useState(activeId)
-  const [archive, showArchive] = useState(entries.length > 0 && entries.every(archived))
-  const group = entries.filter((entry) => archived(entry) === archive)
+  const [archive, showArchive] = useState(
+    entries.length > 0 && entries.every((entry) => isArchived(entry.mode)),
+  )
+  const group = entries.filter((entry) => isArchived(entry.mode) === archive)
   const selected = group.find((entry) => entry.id === selection) ?? group[0]
   const now = entries.reduce((latest, entry) => Math.max(latest, entry.savedAt ?? 0), 0)
-  const fleetCount = entries.filter((entry) => !archived(entry)).length
+  const fleetCount = entries.filter((entry) => !isArchived(entry.mode)).length
   return (
     <div class="tracking">
       <div class="tsHead">
@@ -206,7 +196,7 @@ export function Tracking({ s, entries, activeId }: { s: AppState; entries: Ship[
                   <div>
                     <strong>{entry.name}</strong>
                     <small>
-                      {serial(entry)} · {world.name} · {active ? 'Active' : status[entry.mode]}
+                      {serial(entry)} · {world.name} · {active ? 'Active' : vesselStatus[entry.mode]}
                     </small>
                   </div>
                   <Icon i={ChevronRight} size={16} />

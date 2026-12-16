@@ -1,99 +1,17 @@
-import type { Part, Design } from '../vehicle/parts.ts'
-import type { DragSource, Loose } from '../vehicle/loose.ts'
-import type { Socket } from '../vehicle/attachment.ts'
-import type { Draft } from './profile.ts'
 import { required } from '../required.ts'
-import type { ControlAxis, Host, Navigation, WorkshopControls } from './controllers.ts'
-
-import { assembleAt, sockets, pickPart, pickFigure } from '../vehicle/attachment.ts'
-import { canPark, lift, looseNode, stackSource } from '../vehicle/loose.ts'
-import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
-import { parts } from '../vehicle/parts.ts'
+import { clamp } from '../flight/orbital-math.ts'
 import { nearbyActions } from '../flight/eva.ts'
-import { chart, canvas, view, draw, w, h, pickEva } from '../render/scene.ts'
-import { available } from '../vehicle/parts.ts'
-import { clamp } from '../flight/sim.ts'
+import type { Point } from '../map/types.ts'
+import { chart, canvas, w, h, pickEva } from '../render/scene.ts'
+import type { Host, Navigation, WorkshopControls } from './controllers.ts'
+import { aliases, axes, buttons, heldControls, translations } from './held-controls.ts'
+import { createPartDrag } from './part-drag.ts'
 
-interface Position {
-  x: number
-  y: number
-}
-interface Pointer extends Position {
-  start: Position
+interface Pointer extends Point {
+  start: Point
   rotate: boolean
   moved?: boolean
   node: boolean
-}
-interface Drag extends Position {
-  id: number
-  part: Part
-  source?: DragSource
-  dx?: number
-  dy?: number
-  touch?: boolean
-  moving?: boolean
-  carried?: boolean
-  section?: Pick<Loose, 'node' | 'tail'>
-  connector?: HTMLElement
-  half?: number
-  targets?: Socket[]
-  pointer?: Position
-  lifted?: Design
-  remaining?: Loose[]
-  hit?: (Partial<Draft> & { draft: Design }) | null
-}
-
-type InputId = string | number
-const axes: Partial<Record<string, [ControlAxis, number]>> = {
-  forward: ['surge', 1],
-  aft: ['surge', -1],
-  port: ['heave', -1],
-  starboard: ['heave', 1],
-  dorsal: ['slide', -1],
-  ventral: ['slide', 1],
-  jetUp: ['lift', 1],
-  jetDown: ['lift', -1],
-  a: ['steer', -1],
-  d: ['steer', 1],
-  q: ['yaw', 1],
-  e: ['yaw', -1],
-  j: ['bank', -1],
-  l: ['bank', 1],
-  w: ['trim', 1],
-  s: ['trim', -1],
-}
-const aliases: Partial<Record<string, string>> = {
-  arrowleft: 'a',
-  arrowright: 'd',
-  arrowup: 'w',
-  arrowdown: 's',
-}
-const translations: Partial<Record<string, string>> = {
-  h: 'forward',
-  n: 'aft',
-  j: 'port',
-  l: 'starboard',
-  i: 'dorsal',
-  k: 'ventral',
-}
-const buttons: Partial<Record<string, string>> = {
-  ...Object.fromEntries(
-    Object.values(translations)
-      .filter((k) => k != null)
-      .map((k) => [k, k]),
-  ),
-  jetUp: 'jetUp',
-  jetDown: 'jetDown',
-  walkUp: 'w',
-  walkDown: 's',
-  walkLeft: 'a',
-  walkRight: 'd',
-  ccw: 'a',
-  cw: 'd',
-  yawL: 'q',
-  yawR: 'e',
-  rollL: 'j',
-  rollR: 'l',
 }
 export function bindControls({
   s,
@@ -108,74 +26,30 @@ export function bindControls({
 }: Host<'s' | 'action' | 'send' | 'paint' | 'notify' | 'dirty'> &
   Pick<Navigation, 'zoom' | 'editNode'> &
   Pick<WorkshopControls, 'fit'>) {
-  const $ = (q: string) => document.querySelector<HTMLElement>(q),
-    list = available(),
-    pointers = new Map<number, Pointer>(),
-    pressed = new Map<InputId, { type: ControlAxis; value: number }>()
-  let partDrag: Drag | null = null,
-    pendingThrottle: { id: string; timer: ReturnType<typeof setTimeout> } | null = null,
-    skipClick = false,
+  const { hold, release, releaseAll, flightThrottle } = heldControls({ s, send })
+  const drag = createPartDrag({ s, paint, dirty, action, fit, notify })
+  const pointers = new Map<number, Pointer>()
+  let skipClick = false,
     pinch = 0,
-    gesture: (Position & { d: number }) | undefined,
-    lastTap: (Position & { id: string | number; time: number }) | null = null,
+    gesture: (Point & { d: number }) | undefined,
+    lastTap: (Point & { id: string | number; time: number }) | null = null,
     wheelPan = false,
     lastWheel = -Infinity
-  function hold(key: string, id: InputId) {
-    const axis = axes[key]
-    if (!axis) return
-    const [type, value] = axis
-    pressed.set(id, { type, value })
-    send(type, value)
-  }
-  function release(id: InputId) {
-    if (pendingThrottle?.id === id) cancelThrottle()
-    const key = pressed.get(id)
-    if (!key) return
-    pressed.delete(id)
-    send(key.type, [...pressed.values()].reverse().find((v) => v.type === key.type)?.value || 0)
-  }
-  function cancelThrottle() {
-    clearTimeout(pendingThrottle?.timer)
-    pendingThrottle = null
-  }
-  function flightThrottle(e: KeyboardEvent) {
-    const id = e.code
-    const flight = s.f
-    const active = () =>
-      s.view === 'pad' &&
-      s.f === flight &&
-      flight &&
-      !s.pause &&
-      !flight.landed &&
-      !flight.docked &&
-      !flight.capsule &&
-      !flight.eva
-    if (e.repeat || !active()) return
-    // Give Shift+H and browser shortcuts a chance to resolve before a
-    // modifier alone takes manual control and cancels a guided burn.
-    cancelThrottle()
-    const timer = setTimeout(() => {
-      pendingThrottle = null
-      if (active()) hold(id === 'ShiftLeft' ? 'w' : 's', id)
-    }, 85)
-    pendingThrottle = { id, timer }
-  }
   function closeMenu() {
     if (!s.evaMenu) return
     delete s.evaMenu
     paint()
   }
-  function interact(id: string | null | undefined, point: Position) {
+  function interact(id: string | null | undefined, point: Point) {
     if (!id || s.pause || !s.f?.walk) return
     s.evaMenu = { id, x: point.x, y: point.y, walk: s.f.walk }
     paint()
   }
   function clear() {
-    cancelThrottle()
-    for (const id of pressed.keys()) release(id)
+    releaseAll()
     pointers.clear()
     pinch = 0
-    if (partDrag) endDrag()
+    if (drag.active) drag.cancel()
   }
   document.addEventListener('click', (e) => {
     if (!(e.target instanceof Element)) return
@@ -231,7 +105,8 @@ export function bindControls({
     if (!(e.target instanceof Element)) return
     if (e.ctrlKey && e.key !== 'Control') release('ControlLeft')
     if (e.shiftKey && ['h', '+', '=', 'm'].includes(e.key.toLowerCase())) release('ShiftLeft')
-    if ($('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f') return action('afterCrash')
+    if (document.querySelector('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f')
+      return action('afterCrash')
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if (
       document.querySelector('dialog')?.open ||
@@ -240,11 +115,11 @@ export function bindControls({
     )
       return
     const k = e.key.toLowerCase()
-    if (partDrag) {
-      if (k === 'shift' && partDrag.moving) movePart(required(partDrag.pointer), true)
+    if (drag.active) {
+      if (k === 'shift') drag.freePlacement(true)
       if (k === 'escape') {
         skipClick = true
-        endDrag()
+        drag.cancel()
       }
       return
     }
@@ -300,11 +175,11 @@ export function bindControls({
     }
     if (k === 'h' && s.view === 'pad' && s.f && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && s.f && !e.repeat) return action('telemetry')
-    if (s.view === 'build' && k === 'x' && !e.repeat && !partDrag) return action('symmetry')
+    if (s.view === 'build' && k === 'x' && !e.repeat) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
-      if (s.showStages && $('#stageRail')) return action('stageList')
+      if (s.showStages && document.querySelector('#stageRail')) return action('stageList')
       if (s.lightPanel) return action('lighting')
       if (s.conditions) return action('conditions')
 
@@ -355,20 +230,20 @@ export function bindControls({
     if (a) action(a)
   })
   document.addEventListener('keyup', (e) => {
-    if (e.key === 'Shift' && partDrag?.moving) movePart(required(partDrag.pointer), false)
+    if (e.key === 'Shift') drag.freePlacement(false)
     if (e.code === 'ShiftLeft' || e.code === 'ControlLeft') release(e.code)
     release(e.key.toLowerCase())
   })
   window.addEventListener('resize', closeMenu)
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
-  required($('dialog')).addEventListener('beforetoggle', clear)
+  required(document.querySelector('dialog')).addEventListener('beforetoggle', clear)
   const point = (e: MouseEvent) => ({ x: e.clientX, y: e.clientY - canvas.getBoundingClientRect().top })
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault()
-      if (partDrag) return
+      if (drag.active) return
       const { x, y } = point(e)
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1
       const dx = e.deltaX * unit,
@@ -388,7 +263,7 @@ export function bindControls({
     { passive: false },
   )
   document.addEventListener('lostpointercapture', (e) => {
-    if (partDrag?.id === e.pointerId && !partDrag.carried) endDrag()
+    drag.lostCapture(e.pointerId)
     // A browser gesture can steal capture without delivering pointerup.
     // Discard that contact so the next drag isn't treated as a pinch.
     pointers.delete(e.pointerId)
@@ -399,176 +274,10 @@ export function bindControls({
     const [a, b] = pointers.values()
     return Math.hypot(a.x - b.x, a.y - b.y)
   }
-  function movePart(p: Position, free: boolean) {
-    if (!partDrag || !s.bay) return
-    const d = partDrag,
-      { part, source } = d
-    if (!d.moving) {
-      if ((!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) || !s.bay) return
-      d.moving = true
-      d.targets = sockets(s, part, view, source)
-      const node = looseNode(part, source, s.symmetry)
-      d.section = node && { node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
-      if (node?.sides && part.slot !== 'separator') {
-        const nodes = [node, ...(source?.tail ?? [])]
-        d.half = (geometry({ nodes }).height * s.bay.unit) / 2
-        // Catalog parts are held by their connecting end. Parts already in
-        // the bay retain the point at which the player grabbed them.
-        if (!source && spine(s.config).length) d.dy = part.slot === 'pod' ? -d.half : d.half
-      }
-      d.remaining = source?.loose ? s.loose.filter((item) => item !== source.loose) : s.loose
-      d.lifted = lift(s.config, source)
-      s.dragSource = source
-      s.dragPart = part
-      paint()
-      const layer = required($('#attachmentNodes'))
-      if (d.half && d.targets.some((t) => t.joint)) {
-        d.connector = document.createElement('i')
-        d.connector.className = 'connector'
-        layer.append(d.connector)
-      }
-      for (const t of d.targets) {
-        const dot = document.createElement('i')
-        dot.style.left = t.x + 'px'
-        dot.style.top = t.y + 'px'
-        dot.title = t.label
-        dot.dataset.node = t.label
-        layer.append(dot)
-        t.dot = dot
-      }
-    }
-    d.pointer = p
-    const target = $('#mount-target'),
-      ghost = $('#part-ghost')
-    if (!target || !ghost || !d.targets || !d.lifted || !d.remaining) return
-    let best: Socket | undefined,
-      dist = Infinity
-    const box = required($('.library')).getBoundingClientRect()
-    const inside =
-      p.x >= box.left &&
-      p.x <= box.right &&
-      p.y + canvas.getBoundingClientRect().top >= box.top &&
-      p.y + canvas.getBoundingClientRect().top <= box.bottom
-    const { space } = s.bay
-    const overBay =
-      p.x >= space.left &&
-      p.x <= space.left + space.width &&
-      p.y >= space.top &&
-      p.y <= space.top + space.height
-    const x = p.x + (d.dx ?? 0)
-    const y = p.y + (d.dy ?? 0)
-    const root = source?.i === 0 && source.j == null
-    const radius = d.touch ? 26 : 17
-    const tip = y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0)
-    const surface = ['utility', 'boost', 'fins', 'chute'].includes(part.slot)
-    if (overBay && !free) {
-      for (const t of d.targets) {
-        const axial = d.half && t.joint
-        const delta = Math.hypot(t.x - (axial ? x : p.x), t.y - (axial ? tip : p.y))
-        if (delta < dist && delta < (t.point.replace != null ? 32 : radius)) {
-          dist = delta
-          best = t
-        }
-      }
-      if (surface) {
-        const hit = pickPart(s, p, view)
-        if (hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
-          best = {
-            ...p,
-            point: { host: hit.node, angle: hit.angle, at: hit.at },
-            label: part.slot === 'chute' ? 'Pod mount' : part.slot === 'utility' ? 'Surface' : 'Radial mount',
-          }
-        }
-      }
-    }
-    const remove = source && inside
-    const draft = assembleAt(s.config, part, best?.point, s.symmetry, source)
-    const park = overBay && !best && canPark(part)
-    const frame = { dx: 0, dy: 0, ...s.bayFrame, height: s.bay.frameHeight }
-    d.hit = null
-    if (remove || draft) {
-      d.hit = { draft: remove ? d.lifted : required(draft), loose: d.remaining }
-      if (remove && root) d.hit.bayFrame = null
-      else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
-    } else if (park && root) {
-      const dx = (s.bay.dx + p.x - d.x) / space.width
-      const dy = (s.bay.dy + p.y - d.y) / space.height
-      d.hit = { draft: s.config, bayFrame: { ...frame, dx, dy } }
-    } else if (park && d.section) {
-      const item = {
-        ...d.section,
-        x: clamp((x - space.left) / space.width, 0, 1),
-        y: clamp((y - space.top) / space.height, 0, 1),
-      }
-      d.hit = { draft: d.lifted, loose: [...d.remaining, item] }
-      if (source?.i != null && source.j == null) d.hit.bayFrame = frame
-    }
-    // Only the held section follows the pointer. A highlighted socket is a
-    // proposed connection until release, never a live rebuild of the ship.
-    s.floating = canPark(part) && d.section ? { ...d.section, x, y } : null
-    if (d.connector) {
-      d.connector.style.left = x + 'px'
-      d.connector.style.top = tip + 'px'
-      d.connector.hidden = !!draft || free
-    }
-    dirty()
-    for (const t of d.targets) {
-      if (!t.dot) continue
-      t.dot.hidden = free
-      t.dot.classList.toggle('snap', t === best && !!draft)
-    }
-    target.hidden = !best || !draft
-    ghost.hidden = false
-    target.style.left = (best?.x ?? p.x) + 'px'
-    target.style.top = (best?.y ?? p.y) + 'px'
-    target.classList.toggle('valid', !!draft)
-    ghost.style.left = clamp(p.x + 18, 4, w - 164) + 'px'
-    ghost.style.top = clamp(p.y + 18, 4, h - 52) + 'px'
-    ghost.classList.toggle('valid', !!draft)
-    const copies = d.section?.node.copies ?? 1
-    const name = d.section?.tail
-      ? part.name + ' + ' + d.section.tail.length
-      : copies > 1
-        ? copies + '× ' + part.name
-        : part.name
-    required(ghost.querySelector('span')).textContent = remove
-      ? 'Remove ' + name
-      : draft
-        ? required(best).label
-        : park
-          ? root
-            ? 'Move vehicle'
-            : 'Set aside · ' + name
-          : name
-  }
-  function endDrag() {
-    partDrag = null
-    s.dragPart = null
-    s.dragSource = null
-    s.floating = null
-    const target = $('#mount-target')
-    if (target) {
-      target.hidden = true
-      required($('#part-ghost')).hidden = true
-      $('#attachmentNodes')?.replaceChildren()
-      paint()
-      dirty()
-    }
-  }
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target instanceof Element)) return
     if (s.evaMenu && !e.target.closest('.evaMenu')) closeMenu()
-    if (partDrag?.carried) {
-      if (e.button === 0 && (e.target === canvas || e.target.closest('.library'))) {
-        partDrag.carried = false
-        partDrag.id = e.pointerId
-        canvas.setPointerCapture(e.pointerId)
-        return
-      }
-      endDrag()
-      if (e.button !== 0) return
-    }
-    if (partDrag) return
+    if (drag.active && drag.resume(e, e.target)) return
     skipClick = false
     const btn = e.target.closest('button')
     if (btn?.dataset.do === 'jump' && e.button === 0 && !btn.disabled) return action('jump')
@@ -579,53 +288,7 @@ export function bindControls({
       return
     }
     const p = point(e)
-    // A click can follow Undo before the next frame. Refresh the picking
-    // geometry before starting a drag against a different assembly.
-    if (s.view === 'build' && s.bay?.config !== s.config) draw(s, performance.now() / 1000)
-    if (s.view === 'build' && e.button === 0 && (btn?.dataset.source || e.target === canvas)) {
-      const loose = e.target === canvas && pickFigure(s.bay?.figures, p)
-      if (loose) {
-        canvas.setPointerCapture(e.pointerId)
-        partDrag = {
-          ...p,
-          id: e.pointerId,
-          part: partOf(loose.item.node),
-          source: { loose: loose.item, part: loose.item.node, tail: loose.item.tail },
-          dx: loose.x - p.x,
-          dy: loose.y - p.y,
-        }
-        return
-      }
-      const hit = e.target === canvas ? pickPart(s, p, view) : null
-      const source = btn?.dataset.source?.split('-')
-      const i = source ? Number(source[0]) : hit?.node
-      const j = source?.[1] != null ? Number(source[1]) : hit?.sideIndex
-      const n = i != null ? spine(s.config)[i] : undefined
-      if (n && i != null && s.bay) {
-        const node = j == null ? n : n.sides[j]
-        const engine = !!(hit?.branchEngine || source?.[2])
-        const part = engine ? parts.engine[required(node.engine)] : partOf(node)
-        ;(btn ?? canvas).setPointerCapture(e.pointerId)
-        const origin = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
-        partDrag = { ...p, part, source: origin, id: e.pointerId }
-        if ((hit || i === 0) && j == null) {
-          const { rows, height } = geometry(s.config)
-          const mid = rows[i].top / 2
-          const center = view?.project(0, mid, 0) ?? {
-            x: s.bay.x,
-            y: s.bay.y + (height / 2 - mid) * s.bay.unit,
-          }
-          partDrag.dx = center.x - p.x
-          partDrag.dy = center.y - p.y
-        }
-        return
-      }
-    }
-    if (btn?.dataset.part && !btn.disabled) {
-      btn.setPointerCapture(e.pointerId)
-      partDrag = { ...p, part: required(list.find((v) => v.id === btn.dataset.part)), id: e.pointerId }
-      return
-    }
+    if (drag.begin(e, btn, p)) return
     if (e.target !== canvas) {
       lastTap = null
       return
@@ -651,11 +314,7 @@ export function bindControls({
   })
   document.addEventListener('pointermove', (e) => {
     const p = point(e)
-    if (partDrag?.id === e.pointerId) {
-      partDrag.touch = e.pointerType === 'touch'
-      movePart(p, e.shiftKey)
-      return
-    }
+    if (drag.pointerId === e.pointerId) return drag.move(e, p)
     const old = pointers.get(e.pointerId)
     if (!old) {
       if (e.target === canvas && e.pointerType === 'mouse')
@@ -724,27 +383,8 @@ export function bindControls({
       release(e.pointerId)
       const old = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
-      if (partDrag?.id === e.pointerId) {
-        if (
-          name === 'pointerup' &&
-          e.pointerType === 'mouse' &&
-          e.target === canvas &&
-          !partDrag.moving &&
-          partDrag.source
-        ) {
-          partDrag.carried = true
-          movePart(point(e), e.shiftKey)
-          return
-        }
-        if (partDrag.moving && name === 'pointerup') movePart(point(e), e.shiftKey)
-        const { part, moving, hit, source } = partDrag
-        endDrag()
-        if (!moving && source && name === 'pointerup') action('category-' + part.slot)
-        if (moving && name === 'pointerup') {
-          skipClick = true
-          if (hit) fit(part, hit)
-          else if (!source) notify('No compatible attachment point')
-        }
+      if (drag.pointerId === e.pointerId) {
+        if (drag.finish(e, point(e))) skipClick = true
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.clean) return action('cinema')
         if (s.f?.eva && s.view === 'pad' && e.button === 0) return interact(pickEva(old.x, old.y), old)

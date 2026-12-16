@@ -1,24 +1,9 @@
-import { installFlightDriver } from './flight-driver.ts'
-import { assemble } from './vehicle.ts'
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
+import { launchChrome } from './browser-helpers.ts'
+import { assistedLaunch, openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchChrome('webgl')
 try {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
-    offline: true,
-    reducedMotion: 'no-preference',
-  })
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  const play = await installFlightDriver(page, { timing: 'milliseconds', first: true })
-  await page.goto(pathToFileURL(process.argv[2] || 'dist/Apogee.html').href + '?mode=sandbox')
-  await assemble(page)
-  const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
+  const { page, errors, play, shot } = await openFlightView(browser, 'no-preference', process.argv[2])
   await play(0, 'build', 100)
   await shot('build')
   await play('flightPlan', 'storeDesign', 'ignite-1', 'rehearse', 100)
@@ -51,17 +36,7 @@ try {
   assert.deepEqual(errors, [])
   await play('revise', 100)
   assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
-  await play(
-    'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'launch',
-    ...Array<number>(12).fill(250),
-    'warp',
-    'warp',
-    'warp',
-    ...Array<number>(46).fill(250),
-  )
+  await play(...assistedLaunch, ...Array<number>(46).fill(250))
   await shot('revised')
   assert.match(await page.locator('#phase').innerText(), /In orbit/)
   assert.match(await page.locator('#alt').innerText(), /100/)

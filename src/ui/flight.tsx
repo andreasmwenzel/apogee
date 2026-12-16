@@ -25,7 +25,8 @@ import {
   Redo2,
   Navigation2,
 } from 'lucide'
-import { wheelSystem } from '../flight/wheels.ts'
+import { translationPad } from '../app/held-controls.ts'
+import { holdModes, wheelSystem } from '../flight/wheels.ts'
 import { rcsSupply } from '../flight/rcs.ts'
 import { timeToAngle } from '../flight/maneuvers.ts'
 import { StageControls } from './staging.tsx'
@@ -66,13 +67,13 @@ export function StageList({ stack }: { stack: Stage[] }) {
     </div>
   )
 }
-const modes = [
-  ['free', Crosshair, 'Free'],
-  ['prograde', Navigation2, 'Prograde'],
-  ['retrograde', Undo2, 'Retrograde'],
-  ['up', ArrowUp, 'Radial out'],
-  ['down', ArrowDown, 'Radial in'],
-] as const
+const modes = {
+  free: { icon: Crosshair, label: 'Free' },
+  prograde: { icon: Navigation2, label: 'Prograde' },
+  retrograde: { icon: Undo2, label: 'Retrograde' },
+  up: { icon: ArrowUp, label: 'Radial out' },
+  down: { icon: ArrowDown, label: 'Radial in' },
+}
 function assistTip(f: Craft) {
   const target = orbitTarget(f.b, f.config)
   if (f.phase === 'Coast to apoapsis') return 'Coasting · Burn in ~' + Math.ceil(f.ignitionIn ?? 0) + ' s'
@@ -127,14 +128,6 @@ function PilotCue({ f, cue }: { f: Craft; cue: NonNullable<ReturnType<typeof man
     </div>
   )
 }
-const translations = [
-  ['forward', 'H', 'Forward', 'Fwd'],
-  ['dorsal', 'I', 'Up', '↑'],
-  ['aft', 'N', 'Back', 'Aft'],
-  ['port', 'J', 'Left', '←'],
-  ['ventral', 'K', 'Down', '↓'],
-  ['starboard', 'L', 'Right', '→'],
-]
 function RocketRcs({ f, paused }: { f: Craft; paused: boolean }) {
   const { fuel, capacity } = rcsSupply(f.stages)
   if (!capacity || f.docked || f.capsule) return null
@@ -142,7 +135,7 @@ function RocketRcs({ f, paused }: { f: Craft; paused: boolean }) {
     <div class="rocketRcs">
       {f.rcs && (
         <div class="translatePad">
-          {translations.map(([a, key, name, icon]) => (
+          {translationPad.map(([a, key, name, icon]) => (
             <B a={a} label={'Translate ' + name + ' · ' + key} disabled={paused}>
               {icon}
               <kbd>{key}</kbd>
@@ -320,14 +313,14 @@ export function Flight({ s, moveStage }: { s: AppState; moveStage: MoveStage }) 
               <WheelControl f={f} paused={s.pause} />
             )}
             <div class={'sas ' + (s.controls ? 'open' : '')}>
-              {modes.map(([k, i, name]) => (
+              {holdModes.map((k) => (
                 <B
                   a={'hold-' + k}
-                  i={i}
-                  label={name}
+                  i={modes[k].icon}
+                  label={modes[k].label}
                   class={!f.auto && !f.transfer && hold === k ? 'on' : ''}
                 >
-                  {name}
+                  {modes[k].label}
                 </B>
               ))}
             </div>

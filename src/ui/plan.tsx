@@ -8,7 +8,7 @@ import { B, Icon, dist, num, time } from './components.tsx'
 import { parachutes, spine, partOf } from '../vehicle/assembly.ts'
 import { complete } from '../vehicle/parts.ts'
 import { orbitTarget } from '../flight/sim.ts'
-import { performanceAt } from '../flight/session.ts'
+import { performanceAt } from '../flight/propulsion.ts'
 
 function Options({
   name,

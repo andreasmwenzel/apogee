@@ -1,0 +1,454 @@
+/* Flight instruments live on the edges of the viewport. */
+.cockpit {
+  --head: 0px;
+  --edge: 16px;
+  --metal: linear-gradient(180deg, #172330ed, #080f19e6);
+  --trim: 1px solid #bdd6ea40;
+}
+.cockpit main {
+  height: 100dvh;
+}
+.cockpit header {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  background: var(--metal);
+  padding: 3px;
+  height: 39px;
+  border: var(--trim);
+  border-radius: 6px;
+}
+.cockpit nav button:not([data-do='map']) {
+  display: none;
+}
+.cockpit nav {
+  position: static;
+  transform: none;
+  gap: 0;
+}
+.cockpit header :is(nav, aside) button,
+.hudTools button {
+  min-height: 31px;
+  height: 31px;
+  padding: 0 8px;
+  font-size: 0;
+  gap: 0;
+  border-radius: 4px;
+  color: #e6f1fa;
+}
+.cockpit header nav button {
+  color: #ffbe6b;
+  border-right: var(--trim);
+}
+.cockpit header svg,
+.hudTools svg {
+  width: 17px;
+}
+.cockpit aside {
+  gap: 0;
+}
+.cockpit #shade {
+  background: linear-gradient(#040e226e, transparent 20%, transparent 72%, #03091380);
+}
+.cockpit :is(.flightBar, .instruments, .guidance, .stages, .throttle, .hudTools) {
+  border-radius: 6px;
+  background: var(--metal);
+  border: var(--trim);
+  box-shadow:
+    0 3px 7px #0003,
+    inset 0 1px #fff1;
+  backdrop-filter: none;
+}
+.cockpit .flightBar {
+  left: var(--edge);
+  top: var(--edge);
+  translate: 0;
+  gap: 3px;
+  padding: 3px;
+  min-height: 38px;
+}
+.cockpit .flightBar button {
+  min-height: 31px;
+  padding: 0 6px;
+  font-size: 12px;
+  gap: 4px;
+}
+.cockpit .flightBar svg {
+  width: 16px;
+}
+.cockpit #clock {
+  font-size: 13px;
+}
+.cockpit .instruments {
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  width: 258px;
+  padding: 9px 15px 5px;
+  border-top: 0;
+  border-radius: 0 0 15px 15px;
+  z-index: 3;
+}
+.cockpit .instruments .status {
+  font-size: 12px;
+  justify-content: center;
+  margin: 0 0 4px;
+}
+.cockpit .readings {
+  display: flex;
+  justify-content: space-evenly;
+  text-align: center;
+  gap: 0;
+}
+.cockpit .readings div {
+  display: block;
+  margin: 0;
+  flex: 1;
+}
+.cockpit .readings div + div {
+  border-left: var(--trim);
+}
+.cockpit .readings small {
+  font: 600 10px 'Inter Tight Variable';
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #bed1df;
+}
+.cockpit .readings strong {
+  font: 17px var(--mono);
+  padding: 1px 0 3px;
+}
+.cockpit .quickOrbit {
+  display: flex;
+  width: 100%;
+  justify-content: space-around;
+  font-size: 12px;
+  color: #8cd6fc;
+  gap: 6px;
+  padding: 0 4px;
+  min-height: 25px;
+  border-top: var(--trim);
+  border-radius: 0;
+}
+.quickOrbit b {
+  font-weight: 500;
+  color: white;
+}
+.cockpit .flightZoom:not(.open),
+.cockpit .sas:not(.open),
+.cockpit .attitude:not(.open) .axis {
+  display: none;
+}
+
+.cockpit .guidance {
+  width: 192px;
+  top: 64px;
+  right: var(--edge);
+  padding: 6px 9px;
+}
+.cockpit .guidance button {
+  font-size: 13px;
+  min-height: 30px;
+  border-radius: 4px;
+}
+.cockpit .guidance .wide {
+  margin-top: 5px;
+  justify-content: flex-start;
+}
+.cockpit .guidance .wheelControl {
+  gap: 4px;
+  padding: 0 6px;
+  background: #132235;
+  font-variant-numeric: tabular-nums;
+}
+.cockpit .wheelControl[aria-pressed='true'] svg {
+  color: #80ebd3;
+}
+.cockpit .wheelControl b {
+  margin-left: auto;
+  font-size: 11px;
+}
+.cockpit .wheelControl b.low {
+  color: #ffc27b;
+}
+.cockpit .guidance #tip {
+  display: block;
+  margin: 3px 0 1px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f1f6fa;
+}
+.cockpit .guidance .sas {
+  display: flex;
+  gap: 3px;
+}
+.cockpit .guidance .sas button {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  font-size: 0;
+  gap: 0;
+}
+.cockpit .guidance .sas svg {
+  display: block;
+}
+.cockpit .flightZoom.open {
+  display: block;
+  top: 62px;
+  left: var(--edge);
+  translate: 0;
+}
+.cockpit .flightDeck {
+  bottom: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+}
+.cockpit .flightDeck .panel {
+  width: 184px;
+  padding: 9px 11px;
+}
+.cockpit .flightDeck .panel button {
+  border-radius: 4px;
+  font-size: 13px;
+  min-height: 30px;
+}
+.cockpit .stageRow {
+  margin: 4px 0;
+  gap: 6px;
+}
+.cockpit .stageRow label,
+.cockpit .throttle label {
+  font-size: 12px;
+}
+.cockpit .stages .primary {
+  margin-top: 7px;
+  color: #1c0d03;
+  letter-spacing: 0.05em;
+  font-weight: 720;
+}
+.cockpit .stageRow .fuel {
+  height: 3px;
+}
+.cockpit .throttle small {
+  margin: 5px 0 0;
+  padding-top: 5px;
+  font-size: 12px;
+}
+.cockpit .throttle input {
+  margin: 6px 0;
+}
+.cockpit .attitude {
+  bottom: -10px;
+  width: clamp(130px, 20vh, 193px);
+}
+.cockpit .angles {
+  font-size: 11px;
+  padding: 4px 10px;
+}
+.cockpit .hudTools {
+  display: flex;
+  position: absolute;
+  left: calc(50% + clamp(74px, 11vh, 112px));
+  bottom: var(--edge);
+  z-index: 2;
+}
+.cockpit:has(.attitude.open) .hudTools {
+  left: calc(50% + clamp(129px, 17vh, 169px));
+}
+.cockpit .orbitPanel {
+  top: 63px;
+  left: var(--edge);
+  right: auto;
+  translate: 0;
+  z-index: 7;
+}
+.cockpit .orbitPanel ~ .guidance {
+  visibility: visible;
+}
+.cockpit .orbitPanel ~ .flightZoom {
+  display: none;
+}
+.cockpit .surfaceLog {
+  top: 68px;
+}
+.cinema :is(header, #hud, #notice, #shade) {
+  display: none;
+}
+.sunMap {
+  color: #ffd28c;
+}
+.mapTools {
+  gap: 1px;
+  padding: 3px;
+}
+.mapTools button {
+  padding: 0 8px;
+  min-height: 32px;
+}
+@media (max-width: 1000px) {
+  .cockpit .instruments {
+    width: 212px;
+    padding: 6px 9px;
+  }
+  .cockpit .readings strong {
+    font-size: 14px;
+  }
+  .cockpit .flightBar .sunStatus span,
+  .cockpit .flightBar .sunStatus svg:last-child {
+    display: none;
+  }
+  .cockpit .flightBar button {
+    padding: 0 4px;
+  }
+  .cockpit #clock {
+    font-size: 11px;
+  }
+}
+@media (max-width: 759px) {
+  .cockpit {
+    --edge: 9px;
+  }
+  .cockpit header {
+    width: auto;
+    height: 35px;
+    padding: 2px;
+  }
+  .cockpit header :is(aside, nav) button {
+    padding: 0 6px;
+  }
+  .cockpit .flightBar {
+    min-height: 34px;
+    gap: 1px;
+    padding: 1px;
+  }
+  .cockpit .instruments {
+    top: 51px;
+    left: var(--edge);
+    translate: none;
+    width: 46%;
+    max-width: 208px;
+    border: var(--trim);
+    border-radius: 6px;
+    padding: 6px;
+  }
+  .cockpit .readings div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cockpit .readings div + div {
+    border: none;
+  }
+  .cockpit .readings {
+    display: block;
+  }
+  .cockpit .readings small {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  .cockpit .readings strong {
+    font-size: 12px;
+  }
+  .cockpit .quickOrbit {
+    gap: 3px;
+    font-size: 10px;
+    padding: 0;
+  }
+  .cockpit .guidance {
+    width: 46%;
+    max-width: 187px;
+    top: 51px;
+    padding: 5px;
+  }
+  .cockpit .guidance button {
+    min-height: 27px;
+    font-size: 12px;
+  }
+  .cockpit .flightDeck .panel {
+    width: 32%;
+    max-width: 160px;
+  }
+  .cockpit .flightDeck .panel button {
+    min-height: 27px;
+  }
+  .cockpit .flightDeck small {
+    display: none;
+  }
+  .cockpit .attitude {
+    bottom: -5px;
+    width: min(28vw, 17vh);
+  }
+  .cockpit .angles {
+    font-size: 9px;
+    gap: 5px;
+    padding: 4px;
+    translate: calc((100% - 100%) / 2);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .cockpit .hudTools,
+  .cockpit:has(.attitude.open) .hudTools {
+    left: auto;
+    right: var(--edge);
+    bottom: 101px;
+  }
+  .cockpit .flightZoom.open {
+    top: auto;
+    bottom: 110px;
+  }
+  .cockpit .attitude.open {
+    bottom: 140px;
+  }
+  .cockpit .orbitPanel {
+    top: 50px;
+    left: 50%;
+    translate: -50%;
+  }
+  .cockpit .orbitPanel ~ .guidance {
+    visibility: hidden;
+  }
+  .mapTools button {
+    font-size: 0;
+    gap: 0;
+    padding: 0 10px;
+  }
+  .mapTools button:first-child {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (max-width: 510px) {
+  .cockpit .flightDeck .panel {
+    width: 33%;
+  }
+  .cockpit .throttle label,
+  .cockpit .stageRow label {
+    font-size: 10px;
+  }
+  .cockpit .flightDeck .panel button {
+    font-size: 11px;
+  }
+  .cockpit .flightBar button {
+    padding: 0 3px;
+  }
+  .cockpit header :is(nav, aside) button {
+    padding: 0 5px;
+  }
+  .cockpit #clock {
+    font-size: 10px;
+  }
+  .cockpit .attitude.open .axis {
+    height: 77%;
+    bottom: 7%;
+  }
+}
+@media (max-width: 374px) {
+  .cockpit .flightBar button {
+    padding: 0 2px;
+  }
+}
+.cockpit .guidance .sas:not(.open) {
+  display: none;
+}
