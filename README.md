@@ -92,7 +92,7 @@ For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-a
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Try the same ascent target in **Flight plan**. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
 
-The default room is public on that server. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
+Local play joins the public room by default. A private solar system starts solo until you join a room. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
 
 ## Fly offline
 

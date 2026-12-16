@@ -115,9 +115,9 @@
 </div>
 <h3>Sunlight and rotation</h3>
 <p>
-  Choose the launch time above Meridian. In System Map, use Locate launch site and 300× to watch Terra turn.
-  Preview time resets when you leave. In flight the map follows mission time. Select Sunlit or Eclipse by the
-  clock to see the next transition. In orbit, Show ground track draws one coast around the planet as a gold
+  {#if !s.system}Choose the launch time above Meridian.{/if} In System Map, use Locate launch site and 300× to watch
+  Terra turn. Preview time resets when you leave. In flight the map follows mission time. Select Sunlit or Eclipse
+  by the clock to see the next transition. In orbit, Show ground track draws one coast around the planet as a gold
   dotted line. The grid button hides both the grid and the ground track.
 </p>
 <h3>Maneuver nodes</h3>

@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import sirv from 'sirv'
+import { startPlay } from './clock.ts'
 import { serveFleet } from './fleet.ts'
 import type { Accounts, Identity } from './identity.ts'
 
 type Session = {
+  play?: Awaited<ReturnType<typeof startPlay>>
   identity: Identity
   viewId: string
   close: AbortController
@@ -118,12 +120,27 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         res.setHeader('Set-Cookie', [setCookie(sessionKey, '', 0), setCookie(loginKey, '', 0)])
         return redirect(res, session ? accounts.logout(session.identity) : '/')
       }
-      if (pathname !== '/token') return res.writeHead(404).end()
+      if (!['/token', '/system/open', '/system/save'].includes(pathname)) return res.writeHead(404).end()
       const login = find(id)
       if (!login) return res.writeHead(401).end()
       if (req.headers['x-apogee-view'] !== login.viewId) return res.writeHead(403).end()
       const session = await active(id, req.headers['x-apogee-refresh'] === 'true')
       if (!session) return res.writeHead(401).end()
+      if (pathname === '/system/open') {
+        const play = await startPlay(convexUrl, session.identity, searchParams.get('id') ?? '')
+        if (!play) return res.writeHead(409).end()
+        session.play = play
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        return res.end(JSON.stringify({ system: play.system, run: play.run }))
+      }
+      if (pathname === '/system/save') {
+        const play = session.play
+        if (!play || req.headers['x-apogee-run'] !== play.run) return res.writeHead(409).end()
+        const time = await play.save(session.identity, searchParams)
+        if (time === null) return res.writeHead(409).end()
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        return res.end(JSON.stringify(time))
+      }
       res.writeHead(200, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' })
       return res.end(session.identity.token)
     } else if (req.method !== 'GET') return res.writeHead(405).end()

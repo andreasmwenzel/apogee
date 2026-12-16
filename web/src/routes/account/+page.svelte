@@ -1,10 +1,12 @@
 <script lang="ts">
   import { useQuery, useConvexClient } from 'convex-svelte'
-  import { current, rename } from '../../../../src/hosted/api.ts'
+  import { current, list, rename } from '../../../../src/hosted/api.ts'
   import Profile from '../../lib/Profile.svelte'
   import Orbit from '../../lib/Orbit.svelte'
 
   const pilot = useQuery(current, {})
+  const catalog = useQuery(list, {})
+  const selected = $derived(catalog.data?.systems?.find((system) => system.selected))
   const client = useConvexClient()
 </script>
 
@@ -23,9 +25,17 @@
     <section class="detail">
       <Orbit />
       <div class="content">
-        <h2>Flight deck</h2>
-        <p>Build and fly using your local fleet and designs on this device.</p>
-        <a class="primary" href="/play" data-sveltekit-reload>Play Apogee</a>
+        {#if selected}
+          <small>{selected.mode}</small>
+          <h2>{selected.name}</h2>
+          <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>Play Apogee</a>
+        {:else if catalog.isLoading}
+          <p>Preparing flight deck…</p>
+        {:else}
+          <h2>Flight deck</h2>
+          <a class="primary" href="/systems">Choose a solar system</a>
+        {/if}
+        <footer><a href="/index.html" data-sveltekit-reload>Open local saves</a></footer>
       </div>
     </section>
   </div>

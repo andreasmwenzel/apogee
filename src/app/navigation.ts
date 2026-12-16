@@ -174,7 +174,7 @@ export function createNavigation({
       } else s.previewRate = s.lastRate || 1
     }
     if (a.startsWith('preview-')) s.previewRate = Number(a.slice(8))
-    if (a.startsWith('epoch-') && !s.f && !s.count) {
+    if (a.startsWith('epoch-') && !s.system && !s.f && !s.count) {
       const epoch = Object.entries(epochs).find(([key]) => key === a.slice(6))
       if (!epoch) return
       s.offset = epoch[1]

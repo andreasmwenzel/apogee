@@ -128,3 +128,27 @@ await test('EVA crew wraps both ways and persists separately from the active fli
   assert.equal(loadProfile(storage).state.explorer, 'terran')
   assert.deepEqual(s.f, flight)
 })
+
+await test('hosted settings override room links and each system keeps its draft separate', () => {
+  const storage = memory({ pilot: 'assist', scale: 'full' })
+  const system = {
+    id: 'one',
+    name: 'One',
+    mode: 'career',
+    systemTime: 100,
+    scale: 1,
+    rotation: true,
+  } as const
+  const params = new URLSearchParams('mode=sandbox&scale=full')
+  const first = loadProfile(storage, params, system)
+  assert.equal(first.state.career, true)
+  assert.equal(first.state.pilot, 'manual')
+  assert.equal(first.state.scale, 1)
+  assert.deepEqual(first.state.config, emptyDesign())
+  first.state.config = { ...emptyDesign(), pod: 0 }
+  first.save()
+  const next = loadProfile(storage, params, { ...system, id: 'two' })
+  assert.deepEqual(next.state.config, emptyDesign())
+  assert.equal(loadProfile(storage, params, system).state.config.pod, 0)
+  assert.equal(loadProfile(storage).state.pilot, 'assist')
+})

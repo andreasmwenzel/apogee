@@ -1,9 +1,19 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
+export const scale = v.union(v.literal(0.65), v.literal(1), v.literal(1.25), v.literal('full'))
+
 export default defineSchema({
   revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
   players: defineTable({
+    playing: v.optional(
+      v.object({
+        system: v.id('systems'),
+        run: v.string(),
+        session: v.string(),
+        sequence: v.number(),
+      }),
+    ),
     selectedSystem: v.optional(v.id('systems')),
     workosId: v.string(),
     displayName: v.string(),
@@ -12,6 +22,8 @@ export default defineSchema({
   systems: defineTable({
     owner: v.id('players'),
     name: v.string(),
+    scale: v.optional(scale),
+    rotation: v.optional(v.boolean()),
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),

@@ -1,3 +1,4 @@
+import { localKey } from '../app/storage.ts'
 import type { FlightEvent, Session } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Body, Scale } from '../world/system.ts'
@@ -40,7 +41,6 @@ export interface Vessel {
 type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history'> & { mode?: VesselMode }
 type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'leg' | 'target' | 'result'>
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
-const prefix = 'apogee-vessel-v1-'
 const integrated = new Set(['transit', 'ballistic'])
 const moving = new Set(['surface', 'coast', 'docked'])
 function isVesselCheckpoint(value: unknown): value is VesselCheckpoint {
@@ -241,10 +241,15 @@ function eventText(e: LogEvent, flight: Flight) {
   }
 }
 
-export function registry(storage: Store | undefined, onFailure = () => {}) {
+export function registry(
+  storage: Store | undefined,
+  onFailure = () => {},
+  system?: { id: string; systemTime: number },
+) {
+  const prefix = localKey('apogee-vessel-v1-', system)
   const entries = new Map<string, Vessel>()
   let active: ActiveVessel | null = null,
-    clock = 0,
+    clock = system?.systemTime ?? 0,
     base = 0,
     serial = 0
   function read() {
@@ -258,7 +263,7 @@ export function registry(storage: Store | undefined, onFailure = () => {}) {
         if (e && e.id === key.slice(prefix.length)) {
           entries.set(e.id, e)
           serial = Math.max(serial, e.number)
-          clock = Math.max(clock, e.savedAt)
+          if (!system) clock = Math.max(clock, e.savedAt)
         }
       }
     } catch {
@@ -452,6 +457,12 @@ export function registry(storage: Store | undefined, onFailure = () => {}) {
     },
     get active() {
       return active
+    },
+    syncClock(now: number) {
+      if (active || now <= clock) return false
+      clock = now
+      advance(clock)
+      return true
     },
     get clock() {
       return clock

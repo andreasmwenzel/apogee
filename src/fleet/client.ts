@@ -60,10 +60,10 @@ export function emptyFleet(room = ''): FleetState {
   }
 }
 export function connectFleet(
-  s: SessionView & { fleet: FleetState; pause: boolean },
+  s: SessionView & { fleet: FleetState; pause: boolean; system?: { id: string } },
   active: () => SessionView = () => s,
 ) {
-  const room = new URLSearchParams(location.search).get('room') ?? 'public'
+  const room = s.system ? '' : (new URLSearchParams(location.search).get('room') ?? 'public')
   const enabled = ['http:', 'https:'].includes(location.protocol)
   const fleet = emptyFleet(room)
   s.fleet = fleet

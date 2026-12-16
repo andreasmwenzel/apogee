@@ -8,6 +8,12 @@
   const locked = $derived(!!s.f || !!s.count)
 </script>
 
+{#if s.system}
+  <p>
+    <strong>{s.system.name}</strong> · {s.career ? 'Career' : 'Sandbox'} ·
+    <a href="/systems" style="color:inherit">Switch solar system</a>
+  </p>
+{/if}
 <div class="choices preferences">
   <ActionButton a="help" label="Flight guide" i={CircleHelp} size={16}>Guide</ActionButton>
   <ActionButton a="sound" label="Toggle sound" i={s.sound ? Volume2 : VolumeX} size={16}>
@@ -45,7 +51,7 @@
 </ActionButton>
 {#if locked}<p>Return to the launchpad to change scale.</p>{/if}
 <ActionButton a="room" class="soft wide">Multiplayer</ActionButton>
-{#if location.pathname === '/play'}<p>
+{#if location.pathname === '/play' || location.pathname === '/index.html'}<p>
     <a href="/account" style="color:inherit">Pilot account and sign out</a>
   </p>{/if}
 <h3>Planet rotation</h3>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { ConvexHttpClient } from 'convex/browser'
 import type { Page, WebSocketRoute } from 'playwright'
+import { record } from '../src/validation.ts'
 import { list, select, rename } from '../src/hosted/api.ts'
 import { collectErrors, launchChrome } from './browser-helpers.ts'
 import { origin, server, issued, renewed } from './hosted-fixture.ts'
@@ -145,8 +146,54 @@ try {
   await laptop.getByRole('button', { name: 'Save' }).click()
   await laptop.getByText('Display name saved.').waitFor()
   await phone.getByRole('heading', { name: 'Vega' }).waitFor()
+  const initial = (await db.query(list, {}))?.systems
+  assert.ok(initial)
+  const [terra, selene] = initial
+  const showSettings = async (page: Page, title: string) => {
+    await page.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
+    await page.locator('dialog').getByText(title, { exact: true }).waitFor()
+  }
+  await laptop.evaluate(() =>
+    localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist', scale: 'full' })),
+  )
   await laptop.getByRole('link', { name: 'Play Apogee' }).click()
-  await laptop.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
+  await showSettings(laptop, 'Terra')
+  assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
+  assert.ok(await laptop.locator('dialog [data-do=manual].on').count())
+  await laptop.getByRole('button', { name: 'Scale 0.65' }).click()
+  const change = laptop.waitForResponse(
+    (r) => r.url().includes('/system/save?') && r.url().includes('rotation=false'),
+  )
+  await laptop.getByRole('button', { name: 'Static' }).click()
+  assert.ok((await change).ok())
+  await laptop.getByText('Switch solar system').click()
+  await selected(laptop, 'Terra')
+  await laptop.getByRole('button', { name: /Selene/ }).click()
+  await laptop.getByRole('link', { name: 'Play Selene' }).click()
+  await showSettings(laptop, 'Selene')
+  assert.ok(await laptop.locator('dialog [data-do="scale-1"].on').count())
+  assert.ok(await laptop.locator('dialog [data-do=rotateOn].on').count())
+  const changed = (await db.query(list, {}))?.systems
+  assert.ok(changed && changed[0].systemTime > terra.systemTime)
+  assert.equal(changed[1].systemTime, selene.systemTime)
+  await laptop.getByText('Switch solar system').click()
+  await laptop.getByRole('button', { name: /Terra/ }).click()
+  await selected(phone, 'Terra')
+  const opened = phone.waitForResponse((r) => r.url().includes('/system/open?'))
+  await phone.getByRole('link', { name: 'Play Terra' }).click()
+  await showSettings(phone, 'Terra')
+  const data: unknown = await (await opened).json()
+  assert.ok(record(data) && record(data.system))
+  assert.equal(data.system.systemTime, changed[0].systemTime)
+  assert.ok(await phone.locator('dialog [data-do="scale-0.65"].on').count())
+  assert.ok(await phone.locator('dialog [data-do=rotateOff].on').count())
+  assert.equal(
+    await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
+    JSON.stringify({ pilot: 'assist', scale: 'full' }),
+  )
+  console.log('Switching systems kept their clocks, settings and local progress separate across devices.')
+  await laptop.getByRole('link', { name: 'Play Terra' }).click()
+  await showSettings(laptop, 'Terra')
   await laptop.getByText('Pilot account and sign out').click()
   assert.equal(await name.inputValue(), 'Vega')
   assert.deepEqual(errors.flat(), [])

@@ -38,7 +38,7 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **System time** — The simulated date and time shared by everyone in the same solar system. **Time warp** speeds up this clock.
 
-**Common calendar** — The link between system time and planetary positions across solar systems. With the same settings, the same date and time give the same sky and transfer windows.
+**Epoch** — The system time that corresponds to zero on a particular flight’s mission clock.
 
 **Mission time** — The elapsed time on one flight's clock. Two ships on the same mission can have different mission times.
 

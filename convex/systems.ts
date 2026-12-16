@@ -1,5 +1,6 @@
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
+import { scale } from './schema'
 import { admitted, type Reader, type Writer } from './players'
 
 export const list = queryGeneric({
@@ -36,6 +37,8 @@ export const create = mutationGeneric({
       name,
       mode: args.mode,
       systemTime: Date.now() / 1000,
+      scale: 1,
+      rotation: true,
       revision: 0,
     })
     await ctx.db.patch(player._id, { selectedSystem: id })
@@ -51,6 +54,56 @@ export const select = mutationGeneric({
     const id = ctx.db.normalizeId('systems', args.id)
     if (!id || (await ctx.db.get(id))?.owner !== player._id) return false
     await ctx.db.patch(player._id, { selectedSystem: id })
+    return true
+  },
+})
+
+// Selecting a row on another device is harmless. Only starting play hands off the clock.
+export const open = mutationGeneric({
+  args: { id: v.string(), run: v.string() },
+  handler: async (ctx: Writer, { id, run }) => {
+    const player = await admitted(ctx)
+    const session = (await ctx.auth.getUserIdentity())?.sid
+    const key = ctx.db.normalizeId('systems', id)
+    if (!player || !key || typeof session !== 'string' || player.selectedSystem !== key) return null
+    const system = await ctx.db.get(key)
+    if (!system || system.owner !== player._id) return null
+    await ctx.db.patch(player._id, { playing: { system: key, run, session, sequence: 0 } })
+    return {
+      id: key,
+      name: system.name,
+      mode: system.mode,
+      systemTime: system.systemTime,
+      scale: system.scale ?? 1,
+      rotation: system.rotation ?? true,
+    }
+  },
+})
+
+export const checkpoint = mutationGeneric({
+  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), scale, rotation: v.boolean() },
+  handler: async (ctx: Writer, { run, sequence, systemTime, scale, rotation }) => {
+    const player = await admitted(ctx)
+    const play = player?.playing
+    if (
+      !play ||
+      play.run !== run ||
+      play.session !== (await ctx.auth.getUserIdentity())?.sid ||
+      !Number.isSafeInteger(sequence) ||
+      sequence <= play.sequence
+    )
+      return false
+    const system = await ctx.db.get(play.system)
+    if (
+      !system ||
+      system.owner !== player._id ||
+      !Number.isFinite(systemTime) ||
+      systemTime < system.systemTime ||
+      systemTime >= 253402300800
+    )
+      return false
+    await ctx.db.patch(play.system, { systemTime, scale, rotation })
+    await ctx.db.patch(player._id, { playing: { ...play, sequence } })
     return true
   },
 })

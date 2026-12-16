@@ -34,7 +34,7 @@ export function createProgramActions({
   Pick<Navigation, 'resetCamera'> &
   Pick<Vessels, 'boardFlight'>) {
   function switchMode(career: boolean) {
-    if (s.f || s.count) return
+    if (s.system || s.f || s.count) return
     save()
     s.career = career
     Object.assign(s, loadWorkshop(career), { past: [], future: [], search: '', category: 'pod' })
@@ -46,7 +46,7 @@ export function createProgramActions({
     program()
   }
   function restoreFlight() {
-    const data = savedFlight()
+    const data = savedFlight(s.system)
     if (!data) return
     const { checkpoint, name } = data
     if (!unlocked(checkpoint.flight.config, tier(s)))
@@ -58,7 +58,8 @@ export function createProgramActions({
     career: () => switchMode(true),
     sandbox: () => switchMode(false),
     saveFlight() {
-      if (!storeFlight(runtime.session, s.name)) return notify('Unable to store flight in this browser')
+      if (!storeFlight(runtime.session, s.name, s.system))
+        return notify('Unable to store flight in this browser')
       program()
     },
     restoreFlight,

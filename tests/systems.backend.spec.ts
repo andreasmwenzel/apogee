@@ -75,3 +75,68 @@ test('logout invalidates only the caller’s session, including its existing acc
   expect(await laptop.mutation(api.players.rename, { displayName: 'Denied' })).toBeNull()
   expect(await phone.query(api.players.current)).toMatchObject({ displayName: 'Pilot' })
 })
+
+test('a system opens at creation time and restores its own confirmed settings and time', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const created = Date.UTC(2026, 10, 1, 6)
+  vi.setSystemTime(created)
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const jo = db.withIdentity(owner)
+  const phone = db.withIdentity({ ...owner, sid: 'phone' })
+  const other = db.withIdentity({ ...owner, subject: 'user_kit' })
+  await jo.mutation(api.systems.create, { name: 'A', mode: 'career' })
+  const a = (await jo.query(api.systems.list))?.systems[0]
+  if (!a) throw Error('Missing Career system')
+  expect(a.systemTime).toBe(created / 1000)
+  const open = { id: a.id, run: 'first' }
+  expect(await other.mutation(api.systems.open, open)).toBeNull()
+  expect(await jo.mutation(api.systems.open, open)).toMatchObject({
+    mode: 'career',
+    scale: 1,
+    rotation: true,
+    systemTime: created / 1000,
+  })
+  const change = {
+    run: open.run,
+    sequence: 2,
+    scale: 0.65,
+    rotation: false,
+    systemTime: a.systemTime + 42,
+  } as const
+  for (const denied of [other, phone])
+    expect(await denied.mutation(api.systems.checkpoint, change)).toBe(false)
+  expect(await jo.mutation(api.systems.checkpoint, change)).toBe(true)
+  for (const invalid of [
+    { sequence: 1 },
+    { sequence: 2 },
+    { sequence: 3, systemTime: NaN },
+    { sequence: 3, systemTime: a.systemTime },
+  ])
+    expect(await jo.mutation(api.systems.checkpoint, { ...change, ...invalid })).toBe(false)
+  vi.setSystemTime(created + 86400000)
+  await phone.mutation(api.systems.create, { name: 'B', mode: 'sandbox' })
+  const b = (await phone.query(api.systems.list))?.systems[0]
+  if (!b) throw Error('Missing Sandbox system')
+  expect(await jo.mutation(api.systems.open, open)).toBeNull()
+  expect(await phone.mutation(api.systems.open, { id: b.id, run: 'second' })).toMatchObject({
+    mode: 'sandbox',
+    scale: 1,
+    rotation: true,
+    systemTime: created / 1000 + 86400,
+  })
+  expect(await jo.mutation(api.systems.checkpoint, { ...change, sequence: 3 })).toBe(false)
+  await phone.mutation(api.systems.select, { id: a.id })
+  expect(await phone.mutation(api.systems.open, { id: a.id, run: 'third' })).toMatchObject({
+    mode: 'career',
+    scale: 0.65,
+    rotation: false,
+    systemTime: change.systemTime,
+  })
+  expect((await jo.query(api.systems.list))?.systems[0].systemTime).toBe(b.systemTime)
+})

@@ -19,3 +19,6 @@ export const create: Api['systems']['create'] = makeFunctionReference('systems:c
 export const select: Api['systems']['select'] = makeFunctionReference('systems:select')
 export type Catalog = NonNullable<FunctionReturnType<typeof list>>
 export type Create = FunctionArgs<typeof create>
+export const openSystem: Api['systems']['open'] = makeFunctionReference('systems:open')
+export const checkpoint: Api['systems']['checkpoint'] = makeFunctionReference('systems:checkpoint')
+export type SolarSystem = Omit<NonNullable<FunctionReturnType<typeof openSystem>>, 'id'> & { id: string }

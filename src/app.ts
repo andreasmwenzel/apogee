@@ -28,6 +28,7 @@ import { createWorkshop } from './app/workshop.ts'
 import { createFleetActions, isFleetAction } from './app/fleet-actions.ts'
 import { createFlightEvents } from './app/flight-events.ts'
 import { createFrame } from './app/frame.ts'
+import { openPlay, followSystem } from './hosted/play.ts'
 import { flightAction } from './app/flight-actions.ts'
 
 const cockpitView = surface(Hud)
@@ -57,14 +58,21 @@ try {
   storage = window.localStorage
 } catch {}
 const params = new URLSearchParams(location.search)
-const profile = loadProfile(storage, params)
+const hosted = location.pathname === '/play'
+const play = hosted ? await openPlay(params.get('system') ?? '').catch(() => null) : null
+if (hosted && !play) {
+  // Never fall through to the browser's standalone saves after a failed handoff.
+  location.replace('/systems')
+  throw new Error('Solar system unavailable')
+}
+const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
 Object.defineProperty(s, 'following', { get: () => chart.following })
 for (const k of ['f', 'bodies', 'warp', 'count', 'pause'] as const)
   Object.defineProperty(s, k, { get: () => runtime.session.state[k] })
 const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
-const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'))
+const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'), play?.system)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 function audio() {
   if (s.sound && window.AudioContext) runtime.sound ??= createSound()
@@ -142,6 +150,20 @@ const expedition = campaign(s, {
     layout()
   },
 })
+
+const syncSystem =
+  play &&
+  followSystem(
+    play,
+    s,
+    runtime,
+    vessels,
+    () => {
+      newSession()
+      runtime.dirty = true
+    },
+    notify,
+  )
 
 const programActions = createProgramActions({
   ...host,
@@ -249,7 +271,10 @@ function action(a: string): void {
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()
-  if (changeSetting(a, { s, send, newSession, focus, save, settings, render })) return
+  if (changeSetting(a, { s, send, newSession, focus, save, settings, render })) {
+    if (a.startsWith('scale-') || a.startsWith('rotate')) syncSystem?.()
+    return
+  }
   if (a === 'cancel') {
     send('cancel')
     render()
@@ -330,7 +355,7 @@ window.addEventListener('load', layout)
 document.fonts.ready.then(layout).catch(reportError)
 layout()
 render()
-if (params.get('mode') === 'campaign') expedition.open()
+if (!play && params.get('mode') === 'campaign') expedition.open()
 
 async function start() {
   const splash = $('#startup')

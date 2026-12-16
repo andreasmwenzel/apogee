@@ -1,6 +1,6 @@
 # Hosted solar systems
 
-The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) currently syncs system metadata and selection. Flights still use browser storage.
+The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) opens the selected system with its saved clock, mode, planet scale and rotation. Ships and designs still use browser storage.
 
 ## Phase 1
 
@@ -32,6 +32,6 @@ Use [Svelte 5 for the game controls and SvelteKit for the hosted SPA](../ARCHITE
 
 Friends can join the host's solar system and fly different ships. The host controls warp. A pilot keeps grants on individual control units when ships dock. Docking can succeed even if the pilot cannot control the combined ship. Unless the host locks the port, the pilot can undock their own ship and fly it again.
 
-With matching settings and system time, planets line up across solar systems. A future flight atlas could show anonymous trajectories grouped by simulated date so transfer windows emerge across many flights. Public attribution and read-only replays are separate choices.
+A future flight atlas could show anonymous trajectories grouped by simulated date. Public attribution and read-only replays are separate choices.
 
 See the [glossary](../GLOSSARY.md) for the model and the [architecture guide](../ARCHITECTURE.md) for clocks and save compatibility.
