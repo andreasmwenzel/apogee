@@ -1,0 +1,96 @@
+import type { AscentView } from '../ascent/flight.ts'
+import type { campaign } from '../campaign/index.ts'
+import type { FleetClient } from '../fleet/client.ts'
+import type { Registry } from '../fleet/registry.ts'
+import type { Checkpoint, Session } from '../flight/session.ts'
+import type { Design } from '../vehicle/parts.ts'
+import type { StageMove } from '../vehicle/staging.ts'
+import type { createFleetActions } from './fleet-actions.ts'
+import type { createFlightEvents } from './flight-events.ts'
+import type { createNavigation } from './navigation.ts'
+import type { AppState, Workshop, loadProfile } from './profile.ts'
+import type { createSound } from './sound.ts'
+import type { createWorkshop } from './workshop.ts'
+
+export interface Runtime {
+  session: Session
+  workshop: Workshop | null
+  sound: ReturnType<typeof createSound> | null
+  dirty: boolean
+  credit: number
+  autosave: number
+  sortie: AscentView | null
+}
+export type ControlAxis = 'surge' | 'heave' | 'slide' | 'lift' | 'steer' | 'yaw' | 'bank' | 'trim'
+export type NodeAxis = 'angle' | 'eta' | 'prograde' | 'normal' | 'radial'
+type ButtonCommand =
+  | 'removeNode'
+  | 'appendNode'
+  | 'execute'
+  | 'disarm'
+  | 'circularize'
+  | 'gear'
+  | 'dock'
+  | 'refuel'
+  | 'undock'
+  | 'land'
+  | 'return'
+  | 'sample'
+  | 'eva'
+  | 'abort'
+  | 'pause'
+  | 'warp'
+  | 'stage'
+  | 'stageLock'
+  | 'jump'
+  | 'wheels'
+  | 'rcs'
+  | 'refillPack'
+  | 'node'
+  | 'cancel'
+
+// Session dispatch also accepts untrusted recordings. Require the matching payload
+// when controllers originate a command.
+export type Send = (
+  ...args:
+    | [command: ButtonCommand]
+    | [command: 'pause' | 'pilot' | 'relaunch', enabled: boolean]
+    | [command: 'warp', speed: number | 'up' | 'down']
+    | [command: 'node', change: { axis: NodeAxis; amount: number }]
+    | [command: ControlAxis | 'throttle' | 'route' | 'transfer', value: number]
+    | [command: 'hold', mode: 'prograde' | 'retrograde' | 'up' | 'down' | 'free']
+    | [command: 'fieldTrip', value: { config: Design }]
+    | [command: 'launch', value: { site: number; config: Design; auto: boolean; tier: number }]
+    | [command: 'staging', value: StageMove]
+) => boolean
+
+interface Services {
+  s: AppState
+  runtime: Runtime
+  vessels: Registry
+  expedition: ReturnType<typeof campaign>
+  reduce: MediaQueryList
+  save: () => void
+  action: (command: string) => void
+  send: Send
+  render: () => void
+  paint: () => void
+  paintDebug: () => void
+  invalidate: () => void
+  dirty: () => void
+  roomStatus: () => void
+  notify: (text: string) => void
+  finish: () => void
+  program: () => void
+  settings: () => void
+  tickFleet: FleetClient
+  newSession: (checkpoint?: Checkpoint) => void
+  loadWorkshop: ReturnType<typeof loadProfile>['loadWorkshop']
+}
+export type Host<K extends keyof Services> = Pick<Services, K>
+export type Navigation = ReturnType<typeof createNavigation>
+export type Events = ReturnType<typeof createFlightEvents>
+export type Vessels = ReturnType<typeof createFleetActions>
+export type WorkshopControls = ReturnType<typeof createWorkshop>
+export type EditNode = Navigation['editNode']
+export type MoveStage = WorkshopControls['moveStage']

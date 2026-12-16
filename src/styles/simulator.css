@@ -161,7 +161,7 @@
   background: #132235;
   font-variant-numeric: tabular-nums;
 }
-.cockpit .wheelControl[aria-pressed=true] svg {
+.cockpit .wheelControl[aria-pressed='true'] svg {
   color: #80ebd3;
 }
 .cockpit .wheelControl b {

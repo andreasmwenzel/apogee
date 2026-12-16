@@ -1,0 +1,109 @@
+import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
+import type { Point } from './assembly.ts'
+import { record, list, integer, finite } from './validation.ts'
+export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
+export { isSlot } from './catalog.ts'
+import { legacyJoints, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.ts'
+import { parts, catalogue, defaults } from './catalog.ts'
+import { maxStageGroups } from './staging.ts'
+export { parts, catalogue, defaults, starter, available, paints, paintNames, groups } from './catalog.ts'
+
+const legacySlots = ['pod', 'upper', 'tank', 'engine'] as const
+export function emptyDesign(): Design {
+  return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint: 0, mounts: [] }
+}
+export const crewed = (config: Pick<Design, 'pod'>) => config.pod != null && ![1, 3, 6].includes(config.pod)
+export const complete = (c: Design | undefined | null): boolean =>
+  !!c && spine(c).every((n) => Number.isInteger(n.index) && parts[n.slot]?.[n.index]) && !problem(c)
+export interface Mount {
+  index: number
+  angle: number
+  at: number
+}
+interface SideMount {
+  index: number
+  separator?: number
+  copies: number
+  engine?: number | null
+  sides?: never
+}
+export type Surface = SideMount & Mount & { slot: SurfaceSlot }
+export type Canopy = SideMount & { slot: 'chute'; group?: number; offset?: number }
+export type Side = Surface | Canopy
+export interface StackNode {
+  slot: AxialSlot
+  index: number
+  sides: Side[]
+  separator?: number
+  split?: boolean
+  copies?: never
+  engine?: never
+}
+export interface Design {
+  pod: number | null
+  upper: number | null
+  tank: number | null
+  engine: number | null
+  boost: number
+  fins: number
+  paint: number
+  mounts: Mount[]
+  nodes?: StackNode[]
+  fill?: number
+  airStart?: boolean
+  earlyCore?: boolean
+  joints?: boolean
+  stageOrder?: string[][]
+  target?: number
+}
+export type Assembly = Design & { nodes: StackNode[] }
+const validGroup = (row: unknown): row is string[] =>
+  list(row) && row.length <= 70 && row.every((id) => typeof id === 'string' && /^[dic]\d{1,2}$/.test(id))
+function validMount(m: unknown): m is Mount {
+  return (
+    record(m) &&
+    integer(m.index) &&
+    !!parts.utility[m.index] &&
+    finite(m.angle) &&
+    finite(m.at) &&
+    m.at >= 0 &&
+    m.at <= 1
+  )
+}
+export function design(data: unknown = {}): Design {
+  const input = record(data) ? data : {}
+  const c: Design = { ...defaults }
+  if (
+    list(input.stageOrder) &&
+    input.stageOrder.length <= maxStageGroups &&
+    input.stageOrder.every(validGroup)
+  )
+    c.stageOrder = input.stageOrder.map((row) => [...row])
+  if (input.fill === 50 || input.fill === 75) c.fill = input.fill
+  if (input.airStart === true) {
+    c.airStart = true
+    if (input.earlyCore === true) c.earlyCore = true
+  }
+  if (input.target === 1.5 || input.target === 2) c.target = input.target
+  for (const slot of [...legacySlots, 'boost', 'fins', 'paint'] as const) {
+    const index = input[slot]
+    if (integer(index) && catalogue[slot][index]) c[slot] = index
+  }
+  // Old flight checkpoints omit some slots. Explicit nulls belong to unfinished drafts.
+  for (const slot of legacySlots) if (input[slot] === null) c[slot] = null
+  c.mounts = (list(input.mounts) ? input.mounts : [])
+    .filter(validMount)
+    .slice(0, 12)
+    .map(({ index, angle, at }) => ({ index, angle, at }))
+  if (!input.nodes) return c
+  const nodes = restoreNodes(input.nodes)
+  return compose(c, input.joints ? nodes : legacyJoints(nodes))
+}
+export function install(config: Design, part: Part, point?: Point) {
+  if (part.slot === 'utility') {
+    if (!point) return
+    return place(config, part, { ...point, host: spine(config).findLastIndex((n) => n.slot === 'tank') })
+  }
+  return place(config, part, quickPoint(config, part))
+}
+export { build } from './staging.ts'

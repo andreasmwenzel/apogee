@@ -146,37 +146,37 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| Drag the vehicle view | Orbit the camera in assembly, on the pad or in flight |
-| Wheel, pinch or + / − | Zoom, from 0.12× to 4× in flight |
-| 0 | Reset the vehicle view, or return to the system overview or active orbit on the map |
-| F | Open Fleet and mission logs |
-| [ / ] | Switch to the previous or next ship |
-| F3 | Toggle live diagnostics in any view |
-| V | Toggle flight telemetry |
-| H | Hide or restore flight instruments. Use Shift + H while rocket RCS is armed |
-| M | Switch between vehicle and system map |
-| Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan |
-| Map click / double-click | Follow / frame a world or vehicle |
-| Map drag, right-drag, arrow keys or one-finger drag | Orbit the map camera |
-| Map wheel or pinch | Zoom around the locked object or the pointer when unlocked |
-| Map Backspace or backquote | Return to your active vehicle or launch world |
-| Space | Launch, activate the next staging group or jump during EVA |
-| A / D | Pitch from local vertical |
-| Q / E | Turn heading left / right |
-| R | Toggle the rocket thrusters or EVA pack |
-| J / L | Roll with rocket RCS off |
-| U / O | Roll with rocket RCS on |
-| H / N, I / K, J / L | With rocket RCS on, translate forward / back, up / down, left / right |
-| Left Shift / Left Ctrl | Hold to raise / lower throttle in flight view. Release to keep the setting |
-| W / S | Raise / lower throttle in flight or map view |
-| X / Z | Cut thrust / full thrust |
-| , / . (comma / period) | Slow down / speed up time warp |
-| / (slash) | Return to 1× time |
-| T | Cycle time warp |
-| P | Pause or resume |
-| Ctrl or Cmd + Z / Shift + Z | Undo / redo in assembly |
+| Input                                                              | Action                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Drag the vehicle view                                              | Orbit the camera in assembly, on the pad or in flight                               |
+| Wheel, pinch or + / −                                              | Zoom, from 0.12× to 4× in flight                                                    |
+| 0                                                                  | Reset the vehicle view, or return to the system overview or active orbit on the map |
+| F                                                                  | Open Fleet and mission logs                                                         |
+| [ / ]                                                              | Switch to the previous or next ship                                                 |
+| F3                                                                 | Toggle live diagnostics in any view                                                 |
+| V                                                                  | Toggle flight telemetry                                                             |
+| H                                                                  | Hide or restore flight instruments. Use Shift + H while rocket RCS is armed         |
+| M                                                                  | Switch between vehicle and system map                                               |
+| Map Shift-drag, middle-drag, Shift + arrow keys or two-finger drag | Pan                                                                                 |
+| Map click / double-click                                           | Follow / frame a world or vehicle                                                   |
+| Map drag, right-drag, arrow keys or one-finger drag                | Orbit the map camera                                                                |
+| Map wheel or pinch                                                 | Zoom around the locked object or the pointer when unlocked                          |
+| Map Backspace or backquote                                         | Return to your active vehicle or launch world                                       |
+| Space                                                              | Launch, activate the next staging group or jump during EVA                          |
+| A / D                                                              | Pitch from local vertical                                                           |
+| Q / E                                                              | Turn heading left / right                                                           |
+| R                                                                  | Toggle the rocket thrusters or EVA pack                                             |
+| J / L                                                              | Roll with rocket RCS off                                                            |
+| U / O                                                              | Roll with rocket RCS on                                                             |
+| H / N, I / K, J / L                                                | With rocket RCS on, translate forward / back, up / down, left / right               |
+| Left Shift / Left Ctrl                                             | Hold to raise / lower throttle in flight view. Release to keep the setting          |
+| W / S                                                              | Raise / lower throttle in flight or map view                                        |
+| X / Z                                                              | Cut thrust / full thrust                                                            |
+| , / . (comma / period)                                             | Slow down / speed up time warp                                                      |
+| / (slash)                                                          | Return to 1× time                                                                   |
+| T                                                                  | Cycle time warp                                                                     |
+| P                                                                  | Pause or resume                                                                     |
+| Ctrl or Cmd + Z / Shift + Z                                        | Undo / redo in assembly                                                             |
 
 The navigation ball's gold reticle marks the nose. Blue faces space and brown faces the ground. The green marker shows the direction of travel and the pink marker its opposite. Prograde, retrograde and radial holds steer automatically. Choose Free to release the hold. Attitude inputs override guidance. In manual flight, pitch gradually toward 90 degrees, raise apoapsis above the atmosphere, coast toward it and accelerate horizontally until periapsis also clears the atmosphere.
 
@@ -193,7 +193,12 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 See the [contributor map](AGENTS.md) for feature locations, control flow and focused test suites.
 
-Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact UI and Node runs the headless code directly.
+
+Work in short-lived branches from `main` and open small pull requests back to it. See the [contributor guide](AGENTS.md) for a map of the code and focused tests.
+
+- `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
+- `npm run typecheck` checks the whole project. `npm run check` also checks formatting, lint, Node tests and both builds. These run on pull requests to `main` with a one-minute limit per job.
 
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
@@ -201,6 +206,6 @@ Use Node.js 24 and npm. Run `npm ci` in a fresh checkout.
 - `npm run test:world` flies two ships through switching, replanning, fuel transfer, reloading and revisiting a launch against the current build.
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
 - `npm run test:mission` runs the offline sample return, docking, Ares transfer and narrow-screen fallback scenarios against an existing build.
-- `node tests/check.mjs` captures desktop and mobile views under `/tmp` after a build.
+- `node tests/check.ts` captures desktop and mobile views under `/tmp` after a build.
 
 The [original offline build](releases/Apogee-classic.html) remains available. See [the extension guide](ARCHITECTURE.md) for the session interface, mission events, parts, snapshots and networking considerations.

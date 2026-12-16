@@ -1,0 +1,276 @@
+import * as v from 'valibot'
+import type { Checkpoint } from './session.ts'
+import type { Maneuver } from './sim.ts'
+import { planets } from '../world/system.ts'
+import { parts } from '../vehicle/catalog.ts'
+
+// Only numeric IDs cross the storage boundary. Live body references are rebuilt by the session.
+const number = v.pipe(v.number(), v.finite())
+const integer = v.pipe(number, v.integer())
+const flag = v.boolean()
+const text = v.string()
+const maybeNumber = v.optional(number)
+const maybeFlag = v.optional(flag)
+const body = v.pipe(integer, v.minValue(0), v.maxValue(planets.length - 1))
+const vector = { x: number, y: number, z: number }
+const order = v.optional(v.array(v.array(text)))
+const mount = { index: integer, angle: number, at: number }
+const fitting = {
+  index: integer,
+  copies: integer,
+  separator: maybeNumber,
+  engine: v.optional(v.nullable(integer)),
+}
+const side = v.union([
+  v.object({ ...fitting, ...mount, slot: v.picklist(['boost', 'tank', 'fins', 'utility']) }),
+  v.object({ ...fitting, slot: v.literal('chute'), group: maybeNumber, offset: maybeNumber }),
+])
+const node = v.object({
+  slot: v.picklist(['pod', 'upper', 'tank', 'engine']),
+  index: integer,
+  sides: v.array(side),
+  separator: maybeNumber,
+  split: maybeFlag,
+})
+const design = v.object({
+  pod: v.nullable(integer),
+  tank: v.nullable(integer),
+  engine: v.nullable(integer),
+  upper: v.nullable(integer),
+  boost: integer,
+  fins: integer,
+  paint: integer,
+  mounts: v.array(v.object(mount)),
+  nodes: v.optional(v.array(node)),
+  fill: maybeNumber,
+  airStart: maybeFlag,
+  earlyCore: maybeFlag,
+  joints: maybeFlag,
+  stageOrder: order,
+  target: maybeNumber,
+})
+const jet = v.object({
+  ...vector,
+  id: text,
+  index: v.pipe(
+    integer,
+    v.check((i) => parts.utility[i]?.shape === 'rcs'),
+  ),
+  fuel: number,
+})
+const stage = v.object({
+  name: text,
+  dry: number,
+  fuel: number,
+  full: number,
+  force: number,
+  isp: number,
+  seaIsp: maybeNumber,
+  node: maybeNumber,
+  part: v.optional(text),
+  separator: v.optional(v.nullable(text)),
+  airStart: maybeFlag,
+  early: maybeFlag,
+  split: maybeFlag,
+  armed: maybeFlag,
+  waiting: maybeFlag,
+  copies: maybeNumber,
+  lift: maybeNumber,
+  extraArea: maybeNumber,
+  radiators: maybeNumber,
+  length: maybeNumber,
+  rcs: v.optional(v.array(jet)),
+})
+const chute = v.object({
+  index: v.pipe(integer, v.minValue(0), v.maxValue(parts.chute.length - 1)),
+  copies: integer,
+  offset: number,
+  group: number,
+  deployed: flag,
+  open: number,
+  torn: flag,
+})
+const maneuver: v.GenericSchema<unknown, Maneuver> = v.lazy(() =>
+  v.object({
+    at: number,
+    prograde: number,
+    radial: number,
+    normal: number,
+    armed: maybeFlag,
+    next: v.optional(maneuver),
+  }),
+)
+const walk = v.object({
+  x: number,
+  z: number,
+  propellant: maybeNumber,
+  rcs: maybeFlag,
+  fuel: maybeNumber,
+  pace: maybeNumber,
+  moved: maybeFlag,
+  heading: maybeNumber,
+  bearing: maybeNumber,
+  jump: v.optional(
+    v.object({ vx: number, vz: number, velocity: number, height: number, jet: v.optional(v.object(vector)) }),
+  ),
+})
+const transfer = v.object({
+  leg: text,
+  target: body,
+  route: maybeFlag,
+  origin: maybeNumber,
+  eta: maybeNumber,
+  escape: maybeNumber,
+  depart: maybeNumber,
+  arrival: maybeNumber,
+  speed: maybeNumber,
+  correction: maybeNumber,
+  dv: maybeNumber,
+  capture: maybeNumber,
+  duration: maybeNumber,
+})
+const impact = v.object({
+  body: v.optional(body),
+  t: maybeNumber,
+  speed: number,
+  vertical: maybeNumber,
+  damage: v.optional(v.array(v.object({ name: text, copies: number, reason: text, speed: number }))),
+  suspension: v.optional(
+    v.object({ compression: number, absorbed: number, residual: number, bottomed: flag }),
+  ),
+})
+const flight = v.object({
+  ...vector,
+  vx: number,
+  vy: number,
+  vz: number,
+  body,
+  origin: body,
+  config: design,
+  stages: v.array(stage),
+  podMass: number,
+  stageOrder: order,
+  podSeparator: maybeFlag,
+  parachute: maybeFlag,
+  chutes: v.optional(v.array(chute)),
+  chuteDeployed: maybeFlag,
+  temperature: number,
+  peakHeat: number,
+  heatFlux: number,
+  peakG: number,
+  stress: number,
+  load: number,
+  visited: v.array(body),
+  samples: v.array(body),
+  t: number,
+  yaw: number,
+  bank: number,
+  pitch: number,
+  rate: number,
+  throttle: number,
+  auto: flag,
+  q: number,
+  drag: number,
+  gLoad: number,
+  peak: number,
+  topSpeed: number,
+  phase: text,
+  event: text,
+  orbit: flag,
+  meeting: v.optional(text),
+  ascentLog: v.optional(
+    v.object({
+      count: maybeNumber,
+      fraction: maybeNumber,
+      discarded: maybeNumber,
+      cutAt: maybeNumber,
+      cutAp: maybeNumber,
+      inserting: maybeFlag,
+    }),
+  ),
+  departure: v.optional(v.object({ v: number, phase: number, angle: number, t: number })),
+  ignitionIn: maybeNumber,
+  solarSample: maybeNumber,
+  solarBody: maybeNumber,
+  irradiance: maybeNumber,
+  end: v.optional(text),
+  thrust: maybeNumber,
+  wheelCharge: maybeNumber,
+  yawRate: maybeNumber,
+  rollRate: maybeNumber,
+  wheels: maybeFlag,
+  rcs: maybeFlag,
+  jets: v.optional(v.record(text, v.tuple([number, number, number]))),
+  chute: maybeNumber,
+  gear: maybeFlag,
+  landed: maybeFlag,
+  achieved: maybeFlag,
+  touchdown: v.optional(impact),
+  gearBroken: maybeFlag,
+  hull: v.optional(design),
+  stageLocked: maybeFlag,
+  chuteOffset: maybeNumber,
+  chuteTorn: maybeFlag,
+  chuteArmed: maybeFlag,
+  survey: v.optional(v.object({ x: number, z: number, material: text, site: number, score: number })),
+  transfer: v.nullable(transfer),
+  node: v.optional(maneuver),
+  testFlight: v.optional(
+    v.object({
+      terraPeak: maybeNumber,
+      number: maybeNumber,
+      earned: v.array(text),
+      previous: maybeNumber,
+      separations: v.array(v.object({ fuel: number, full: number, t: maybeNumber, name: v.optional(text) })),
+    }),
+  ),
+  walk: v.optional(walk),
+  eva: maybeFlag,
+  guidance: v.optional(v.nullable(text)),
+  docked: maybeFlag,
+  dock: v.optional(
+    v.object({
+      depart: maybeNumber,
+      arrival: maybeNumber,
+      offset: v.optional(v.object({ ...vector, a: number })),
+    }),
+  ),
+  align: maybeFlag,
+  hold: v.optional(v.nullable(text)),
+  shield: maybeNumber,
+  stationFuel: maybeNumber,
+  findings: v.optional(v.array(text)),
+  fieldAngle: maybeNumber,
+  fieldSamples: maybeNumber,
+  capsule: maybeFlag,
+  fieldTrip: maybeFlag,
+})
+
+const checkpoint = v.object({
+  version: v.literal(1),
+  scale: v.union([number, v.literal('full')]),
+  rotation: flag,
+  epoch: number,
+  offset: number,
+  tick: integer,
+  count: integer,
+  pause: flag,
+  warp: number,
+  steer: number,
+  trim: number,
+  lift: maybeNumber,
+  slide: maybeNumber,
+  heave: maybeNumber,
+  surge: maybeNumber,
+  yaw: number,
+  bank: number,
+  pending: v.optional(v.object({ site: body, config: design, auto: flag })),
+  flight: v.nullable(flight),
+}) satisfies v.GenericSchema<unknown, Checkpoint>
+
+export function isCheckpoint(input: unknown): input is Checkpoint {
+  return v.is(checkpoint, input)
+}
+export function parseCheckpoint(input: unknown) {
+  return isCheckpoint(input) ? input : undefined
+}

@@ -16,7 +16,9 @@
         text-align: center;
         background: radial-gradient(ellipse at 56% 105%, #164279, #0d213e 38%, #060f20 70%, #040915);
         color: #eaf4ff;
-        font: 15px/1.5 system-ui, sans-serif;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
       }
       #startup .stars {
         position: absolute;
@@ -30,14 +32,24 @@
         height: 132%;
         top: 74%;
         border-radius: 50%;
-        background: radial-gradient(closest-side, #030813 67%, #051127 84%, #0b2951 95%, #1f68ae 99%, #abe8ff);
-        box-shadow: 0 -1px 1px #fff, 0 -4px 15px #36adff, 0 -10px 60px #206ef2aa;
+        background: radial-gradient(
+          closest-side,
+          #030813 67%,
+          #051127 84%,
+          #0b2951 95%,
+          #1f68ae 99%,
+          #abe8ff
+        );
+        box-shadow:
+          0 -1px 1px #fff,
+          0 -4px 15px #36adff,
+          0 -10px 60px #206ef2aa;
       }
       #startup .sunrise {
         position: absolute;
         inset: 0;
         background:
-          radial-gradient(ellipse 14% .35% at 50% 74%, #fff, transparent),
+          radial-gradient(ellipse 14% 0.35% at 50% 74%, #fff, transparent),
           radial-gradient(ellipse 7% 1.6% at 50% 74%, #fff, #ffe09b80 42%, transparent),
           radial-gradient(ellipse 24% 7% at 50% 74%, #ffac6e, #fc5f2c50 50%, transparent);
         mix-blend-mode: screen;
@@ -49,8 +61,15 @@
         transform: translate(-50%, -50%);
         width: min(90%, 540px);
       }
-      #startup .insignia svg { display: block; margin: auto; width: min(76%, 58vh) }
-      #startup .insignia svg:first-child { width: min(23%, 16vh); margin-bottom: min(3vh, 26px) }
+      #startup .insignia svg {
+        display: block;
+        margin: auto;
+        width: min(76%, 58vh);
+      }
+      #startup .insignia svg:first-child {
+        width: min(23%, 16vh);
+        margin-bottom: min(3vh, 26px);
+      }
       #startup .signal {
         width: 48%;
         height: 3px;
@@ -67,14 +86,40 @@
         background: linear-gradient(90deg, transparent, #ff722d 58%, #ffce95);
         animation: uplink 1.65s ease-in-out infinite;
       }
-      @keyframes uplink { from { transform: translateX(-100%) } to { transform: translateX(250%) } }
-      #startup-step { font-weight: 600; letter-spacing: .02em }
-      #crew-note { margin-top: 6px; color: #adc2db; font-size: clamp(12px, 3.3vw, 14px); min-height: 3em }
-      #startup a { color: #ffac78; text-decoration: underline }
-      #startup[data-failed] #startup-step { margin: 2em 0 .5em }
-      #startup[data-failed] :is(.signal, #crew-note) { display: none }
+      @keyframes uplink {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(250%);
+        }
+      }
+      #startup-step {
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      #crew-note {
+        margin-top: 6px;
+        color: #adc2db;
+        font-size: clamp(12px, 3.3vw, 14px);
+        min-height: 3em;
+      }
+      #startup a {
+        color: #ffac78;
+        text-decoration: underline;
+      }
+      #startup[data-failed] #startup-step {
+        margin: 2em 0 0.5em;
+      }
+      #startup[data-failed] :is(.signal, #crew-note) {
+        display: none;
+      }
       @media (prefers-reduced-motion: reduce) {
-        #startup .signal::after { animation: none; width: 100%; background: #ff8044 }
+        #startup .signal::after {
+          animation: none;
+          width: 100%;
+          background: #ff8044;
+        }
       }
     </style>
   </head>
@@ -84,29 +129,43 @@
       <svg class="stars" width="100%" height="100%" aria-hidden="true">
         <defs>
           <pattern id="sky-dust" width="417" height="311" patternUnits="userSpaceOnUse">
-            <path stroke="#a5cfff" opacity=".5" stroke-width="1.4" stroke-linecap="round"
-              d="M15 92h0m45-34h0m23 80h0m148-104h0m87 27h0m36 157h0m-99-84h0m-154 51h0m39 11h0m-91 39h0m181 56h0m112-11h0m47-97h0M125 78h0m29 21h0m42 66h0m-24 83h0m103-45h0m81-93h0M5 275h0m41-133h0M382 24h0"/>
-            <path stroke="white" stroke-linecap="round" opacity=".85"
-              d="M12 38h0m68-24h0m11 74h0m169-6h0m25 38h0m113 5h0m-34 63h0m-44 52h0m-115-25h0m-99 4h0m-57 57h0m117 14h0M204 51h0m36 66h0m-51 21h0m-174 62h0m258 46h0m129 41h0"/>
-            <circle cx="139" cy="42" r="1" fill="#e6f9ff"/>
-            <circle cx="289" cy="180" r="1.2" fill="#94cfff"/>
-            <circle cx="68" cy="264" r=".9" fill="#ffdab3"/>
+            <path
+              stroke="#a5cfff"
+              opacity=".5"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              d="M15 92h0m45-34h0m23 80h0m148-104h0m87 27h0m36 157h0m-99-84h0m-154 51h0m39 11h0m-91 39h0m181 56h0m112-11h0m47-97h0M125 78h0m29 21h0m42 66h0m-24 83h0m103-45h0m81-93h0M5 275h0m41-133h0M382 24h0"
+            />
+            <path
+              stroke="white"
+              stroke-linecap="round"
+              opacity=".85"
+              d="M12 38h0m68-24h0m11 74h0m169-6h0m25 38h0m113 5h0m-34 63h0m-44 52h0m-115-25h0m-99 4h0m-57 57h0m117 14h0M204 51h0m36 66h0m-51 21h0m-174 62h0m258 46h0m129 41h0"
+            />
+            <circle cx="139" cy="42" r="1" fill="#e6f9ff" />
+            <circle cx="289" cy="180" r="1.2" fill="#94cfff" />
+            <circle cx="68" cy="264" r=".9" fill="#ffdab3" />
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill="url(#sky-dust)"/>
+        <rect width="100%" height="100%" fill="url(#sky-dust)" />
       </svg>
       <div class="limb" aria-hidden="true"></div>
       <div class="sunrise" aria-hidden="true"></div>
       <div class="insignia">
         <svg viewBox="0 0 52 46" aria-hidden="true">
-          <path d="M6 40 26 3l16 34-14-7-3-13-7 15z" fill="#f6faff"/>
-          <path d="M15 21C-4 33 1 43 22 34 37 28 48 18 50 11 45 17 30 25 19 28 7 32 6 28 15 21Z" fill="#ff702c"/>
-          <path d="M29 34l13-7 5 12z" fill="#f6faff"/>
+          <path d="M6 40 26 3l16 34-14-7-3-13-7 15z" fill="#f6faff" />
+          <path
+            d="M15 21C-4 33 1 43 22 34 37 28 48 18 50 11 45 17 30 25 19 28 7 32 6 28 15 21Z"
+            fill="#ff702c"
+          />
+          <path d="M29 34l13-7 5 12z" fill="#f6faff" />
         </svg>
         <svg viewBox="0 0 412 44" fill="none" stroke="#f4f9ff" stroke-width="7" aria-hidden="true">
-          <path d="M4 42 27 4h4l23 38M13 29h32M79 43V5h33q8 0 8 8v5q0 8-8 8H79"/>
-          <rect x="148" y="5" width="44" height="34" rx="9"/>
-          <path d="M264 14q0-9-9-9h-26q-9 0-9 9v16q0 9 9 9h26q9 0 9-9v-7h-21M336 5h-42v34h42m-42-17h38M408 5h-42v34h42m-42-17h38"/>
+          <path d="M4 42 27 4h4l23 38M13 29h32M79 43V5h33q8 0 8 8v5q0 8-8 8H79" />
+          <rect x="148" y="5" width="44" height="34" rx="9" />
+          <path
+            d="M264 14q0-9-9-9h-26q-9 0-9 9v16q0 9 9 9h26q9 0 9-9v-7h-21M336 5h-42v34h42m-42-17h38M408 5h-42v34h42m-42-17h38"
+          />
         </svg>
         <div class="signal" aria-hidden="true"></div>
         <div role="status" id="startup-step">Loading flight systems</div>
@@ -115,39 +174,7 @@
         <noscript>Enable JavaScript to play Apogee.</noscript>
       </div>
     </div>
-    <script>
-      // Keep feedback available even when downloading the application fails.
-      {
-        const screen = document.getElementById('startup')
-        const note = document.getElementById('crew-note')
-        const lines = [
-          'Counting the bolts left over from assembly.',
-          'Selene has no atmosphere. The reviews are mixed.',
-          'Asking Mission Control which way is up.',
-          'Packing enough snacks for the return orbit.',
-          'Checking the staging order one more time.',
-          'Looking for a pen that works in zero gravity.',
-        ]
-        let line = Math.floor(Math.random() * lines.length)
-        const next = () => (note.textContent = lines[line++ % lines.length])
-        next()
-        const timer = setInterval(next, 4200)
-        function stop() {
-          clearInterval(timer)
-          window.removeEventListener('error', failed, true)
-        }
-        function failed(event) {
-          if (event.target !== window && !event.target.matches?.('script[type=module],link[rel=stylesheet]')) return
-          stop()
-          screen.dataset.failed = 'true'
-          screen.querySelector('a').hidden = false
-          document.getElementById('startup-step').textContent = 'Apogee couldn’t start'
-          note.textContent = ''
-        }
-        window.addEventListener('error', failed, true)
-        screen.addEventListener('ready', stop, { once: true })
-      }
-    </script>
+    <!-- startup-script -->
     <header>
       <div class="brand"><img alt="" src="/mark.svg" />APOGEE</div>
       <nav aria-label="Simulation"></nav>
@@ -167,6 +194,6 @@
       <div id="mission" hidden></div>
     </div>
     <dialog></dialog>
-    <script type="module" src="/src/app.js"></script>
+    <script type="module" src="/src/app.ts"></script>
   </body>
 </html>

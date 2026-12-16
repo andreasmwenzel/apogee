@@ -1,0 +1,97 @@
+import type { Stage } from '../vehicle/assembly.ts'
+import type { Flight } from './sim.ts'
+import { required } from '../required.ts'
+import { parallel } from '../vehicle/assembly.ts'
+import { G0 } from './orbital-math.ts'
+
+export const stageMass = (s: Stage) => s.dry + s.fuel + (s.rcs?.reduce((sum, b) => sum + b.fuel, 0) ?? 0)
+// Ambient density approximates pressure relative to Terra sea level.
+// Rated vacuum thrust determines mass flow even as exhaust performance falls.
+export const efficiency = (engine: { seaIsp?: number; isp: number }, rho: number) =>
+  Math.max(0, 1 - ((1 - (engine.seaIsp ?? engine.isp * 0.885) / engine.isp) * rho) / 1.225)
+export const availableThrust = (active: Stage[], rho: number) =>
+  active.reduce((total, s) => total + s.force * efficiency(s, rho), 0)
+
+export function stats(stages: Stage[]) {
+  let mass = 0,
+    dv = 0
+  for (const s of [...stages].reverse()) {
+    mass += stageMass(s)
+    dv += s.isp * G0 * Math.log(mass / (mass - s.fuel))
+  }
+  // The core can burn alongside the side boosters. Split the vacuum
+  // budget wherever an engine runs dry and discard spent booster mass.
+  if (parallel(stages[0]) && !stages[0].airStart) dv = parallelBudget(stages, mass)
+  const active = engines(stages)
+  return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
+}
+export function engines(s: Stage[]) {
+  return s
+    .slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1)
+    .filter((e) => !e.waiting && e.fuel > 0 && e.force > 0)
+}
+function parallelBudget(stages: Stage[], mass: number, requested = Infinity) {
+  const stack = stages.map((s) => ({ ...s }))
+  // Budget assumes pending motors will eventually be ignited.
+  delete stack[0].waiting
+  let total = 0
+  while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
+    const active = engines(stack)
+    const flow = active.map((s) => s.force / (G0 * s.isp))
+    const rate = flow.reduce((a, b) => a + b)
+    const ve = active.reduce((n, s) => n + s.force, 0) / rate
+    const dt = Math.min(
+      ...active.map((s, i) => s.fuel / flow[i]),
+      (mass * (1 - Math.exp((total - requested) / ve))) / rate,
+    )
+    if (dt < 1e-10) break
+    active.forEach((s, i) => (s.fuel = Math.max(0, s.fuel - dt * flow[i])))
+    total += ve * Math.log(mass / (mass - rate * dt))
+    mass -= rate * dt
+  }
+  if (Number.isFinite(requested)) {
+    stages.forEach((s, i) => (s.fuel = stack[i].fuel))
+    return total
+  }
+  return total + stats(stack.slice(1)).dv
+}
+
+export function stage(f: Flight) {
+  if (f.stages.length === 1 && f.podSeparator && !f.capsule) {
+    // The unpowered pod was included in the last stage's dry mass.
+    // Both halves keep the velocity and attitude they had at separation.
+    f.stages.push({ name: 'Command pod', dry: f.podMass, fuel: 0, full: 0, force: 0, isp: 1 })
+    f.capsule = true
+    f.shield = 48
+    f.gear = f.auto = f.align = false
+    f.throttle = 0
+  }
+  if (f.stages.length < 2) return
+  const spent = required(f.stages.shift())
+  if (spent.rcs) {
+    delete f.jets
+    if (!f.stages.some((s) => s.rcs?.some((b) => b.fuel))) f.rcs = false
+  }
+  if (f.testFlight)
+    f.testFlight.separations.push({ t: f.t, name: spent.name, fuel: spent.fuel, full: spent.full })
+  f.event = spent.name + ' separated'
+}
+
+export function spendDeltaV(f: Flight, dv: number) {
+  if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
+  delete f.stages[0].waiting
+  if (parallel(f.stages[0]) && !f.stages[0].airStart) {
+    dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
+    if (dv > 1e-6) stage(f)
+  }
+  while (dv > 1e-6) {
+    const e = f.stages[0],
+      mass = stats(f.stages).mass,
+      ve = G0 * e.isp
+    const used = Math.min(e.fuel, mass * (1 - Math.exp(-dv / ve)))
+    dv -= ve * Math.log(mass / (mass - used))
+    e.fuel -= used
+    if (dv > 1e-6) stage(f)
+  }
+  return true
+}
