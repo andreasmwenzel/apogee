@@ -62,3 +62,16 @@ test('selection keeps both clocks intact and never crosses a player boundary', a
   expect(await other.mutation(api.systems.select, { id: first.id })).toBe(false)
   expect(await other.mutation(api.systems.create, { name: 'Attempt', mode: 'sandbox' })).toBe(false)
 })
+
+test('logout invalidates only the caller’s session, including its existing access token', async () => {
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const laptop = db.withIdentity(owner)
+  const phone = db.withIdentity({ ...owner, sid: 'phone' })
+  await laptop.mutation(api.players.signOut)
+  await laptop.mutation(api.players.signOut)
+  expect(await laptop.query(api.players.current)).toBeNull()
+  expect(await laptop.query(api.systems.list)).toBeNull()
+  expect(await laptop.mutation(api.players.rename, { displayName: 'Denied' })).toBeNull()
+  expect(await phone.query(api.players.current)).toMatchObject({ displayName: 'Pilot' })
+})

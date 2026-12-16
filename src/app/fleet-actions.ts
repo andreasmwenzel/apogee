@@ -4,15 +4,16 @@ import type { Checkpoint } from '../flight/session-state.ts'
 import type { ArchiveMode, Vessel } from '../fleet/registry.ts'
 import { tankLevels, canExchange, rendezvousPlans, separation } from '../fleet/rendezvous.ts'
 import { isArchived, replaySnapshot } from '../fleet/registry.ts'
-import { Tracking } from '../ui/tracking.tsx'
+import Tracking from '../ui/tracking/Tracking.svelte'
 import { canPlan } from '../flight/maneuvers.ts'
-import { render as mount, h as element } from 'preact'
+import { displayState } from '../ui/surface.svelte.ts'
 import { tier, unlocked } from '../progress/program.ts'
 import { design, emptyDesign } from '../vehicle/parts.ts'
-import { Flame, Timer } from 'lucide'
+import Formation from '../ui/dialogs/Formation.svelte'
+import Rendezvous from '../ui/dialogs/Rendezvous.svelte'
 import { stats } from '../flight/sim.ts'
-import { num, time, dist } from '../ui/components.tsx'
-import { modal, button, row, escapeText, dialog } from './markup.ts'
+import { num } from '../ui/components/model.ts'
+import { modal, dialog } from './markup.ts'
 
 const fleetCommands = new Set(['previousShip', 'nextShip', 'tracking', 'newCraft', 'spaceCenter'])
 const vesselCommands = new Set([
@@ -50,12 +51,11 @@ export function createFleetActions({
   function openTracking() {
     if (s.count || s.f?.end) return
     checkpointFlight()
-    modal.dataset.kind = 'tracking'
-    modal.replaceChildren()
-    const root = document.createElement('div')
-    modal.append(root)
-    mount(element(Tracking, { s, entries: vessels.entries, activeId: vessels.active?.id }), root)
-    modal.showModal()
+    dialog(Tracking, 'tracking')('', {
+      s: displayState(s),
+      entries: vessels.entries,
+      activeId: vessels.active?.id,
+    })
   }
   function park(terminal?: ArchiveMode) {
     vessels.park(runtime.session, terminal)
@@ -162,7 +162,7 @@ export function createFleetActions({
     const f = s.f
     if (!other || !f || f.b !== other.b || !canPlan(f) || f.node) return
     const target = other.at(f.t)
-    const name = escapeText(other.name)
+    const name = other.name
     const { range, speed } = separation(f, target)
     if (canExchange(f, other)) {
       if (command === 'give' || command === 'receive') {
@@ -183,43 +183,16 @@ export function createFleetActions({
         Math.min(own.fuel, remote.full - remote.fuel),
         Math.min(remote.fuel, own.full - own.fuel),
       )
-      dialog(
-        'Formation with ' + name,
-        '<p>' +
-          dist(range) +
-          ' separation · ' +
-          num(speed, 2) +
-          ' m/s relative. Transfer fuel between attached tanks within 100 m and below 1 m/s.</p><section>' +
-          row(Flame, escapeText(s.name), num(own.fuel) + ' / ' + num(own.full), 'kg') +
-          row(Flame, name, num(remote.fuel) + ' / ' + num(remote.full), 'kg') +
-          '</section><h3>Fuel to transfer · <output>' +
-          Math.min(1000, Math.floor(capacity)) +
-          '</output> kg</h3><input aria-label="Fuel in kilograms" type="range" min="0" max="' +
-          Math.floor(capacity) +
-          '" value="' +
-          Math.min(1000, Math.floor(capacity)) +
-          '">' +
-          '<div class="choices">' +
-          button(
-            'give-' + id,
-            'Send fuel',
-            'Send fuel',
-            'soft',
-            own.fuel < 1 || remote.full - remote.fuel < 1,
-          ) +
-          button(
-            'receive-' + id,
-            'Receive fuel',
-            'Receive fuel',
-            'primary',
-            remote.fuel < 1 || own.full - own.fuel < 1,
-          ) +
-          '</div>' +
-          button('take-' + id, 'Fly other vessel', 'Fly ' + name, 'wide soft'),
-        'formation',
-      )
-      const input = required(modal.querySelector('input'))
-      input.oninput = () => (required(modal.querySelector('output')).value = input.value)
+      dialog(Formation, 'formation')('Formation with ' + name, {
+        own,
+        remote,
+        name: s.name,
+        other: name,
+        id,
+        range,
+        speed,
+        capacity,
+      })
       return
     }
     const plans = rendezvousPlans(f, target)
@@ -239,38 +212,13 @@ export function createFleetActions({
       return render()
     }
     const dv = stats(f.stages).dv
-    dialog(
-      'Rendezvous with ' + name,
-      (command === 'replan'
-        ? '<p>Flight interrupted. The target may have moved. Choose a new approach before burning.</p>'
-        : '') +
-        '<p>' +
-        dist(range) +
-        ' away · ' +
-        num(dv) +
-        ' m/s available. Three burns will bring you alongside for fuel transfer. Cancel the maneuver to fly manually.</p>' +
-        (plans.length
-          ? plans
-              .map(
-                (plan, i) =>
-                  '<section>' +
-                  row(Timer, i ? 'Fast approach' : 'Lowest fuel', time(plan.eta)) +
-                  row(Flame, 'Cost', num(plan.dv, 1), 'm/s') +
-                  button(
-                    (i ? 'fast-' : 'economy-') + id,
-                    i ? 'Fly fast approach' : 'Fly economical approach',
-                    plan.dv > dv
-                      ? 'Insufficient fuel'
-                      : 'Start rendezvous · ' + plan.turns + (plan.turns === 1 ? ' lap' : ' laps'),
-                    (i ? 'soft' : 'primary') + ' wide',
-                    plan.dv > dv,
-                  ) +
-                  '</section>',
-              )
-              .join('')
-          : '<p>No safe path from this orbit. Move clear of the atmosphere and moon orbits first.</p>'),
-      'formation',
-    )
+    dialog(Rendezvous, 'formation')('Rendezvous with ' + name, {
+      plans,
+      range,
+      replan: command === 'replan',
+      dv,
+      id,
+    })
   }
   function fleetAction(a: string): void {
     if (a === 'tracking') return openTracking()

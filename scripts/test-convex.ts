@@ -101,9 +101,10 @@ try {
     )
     writeFileSync(join(cwd, 'test.pem'), privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
     symlinkSync(resolve('tests'), join(cwd, 'tests'), 'junction')
-    const fixture = direct ? 'direct-fixture' : 'system-fixture'
-    const test = direct ? 'direct' : 'systems'
-    console.log(convex('dev', '--once', '--start', `node tests/${demo ? fixture : test}.ts`))
+    const script = demo
+      ? 'node tests/system-fixture.ts'
+      : 'node tests/systems.ts' + (direct ? ' --direct' : '')
+    console.log(convex('dev', '--once', '--start', script))
   }
 } finally {
   rmSync(cwd, { recursive: true, force: true })

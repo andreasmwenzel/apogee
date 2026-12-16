@@ -216,7 +216,7 @@
   margin: 4px 0;
   gap: 6px;
 }
-.cockpit .stageRow label,
+.cockpit .stageRow .stageLabel,
 .cockpit .throttle label {
   font-size: 12px;
 }
@@ -424,7 +424,7 @@
     width: 33%;
   }
   .cockpit .throttle label,
-  .cockpit .stageRow label {
+  .cockpit .stageRow .stageLabel {
     font-size: 10px;
   }
   .cockpit .flightDeck .panel button {

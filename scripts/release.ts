@@ -19,18 +19,19 @@ const sources = execFileSync('git', ['ls-files', '-z', '--', 'server', 'src', 'c
 const assets = globSync('dist/**/*').filter(
   (file) => !lstatSync(file).isDirectory() && file !== 'dist/Apogee.html',
 )
-for (const file of ['dist/index.html', 'dist/systems/index.html', 'dist/LICENSES.txt']) {
+for (const file of ['dist/index.html', 'dist/web/index.html', 'dist/LICENSES.txt']) {
   if (!assets.includes(file)) throw Error('Missing build output: ' + file)
 }
 for (const file of assets) {
-  if (!/\.(html|txt|js|css|svg|png|woff2?)$/.test(file)) throw Error('Unexpected build output: ' + file)
+  if (file !== 'dist/web/_app/version.json' && !/\.(html|txt|js|css|svg|png|woff2?)$/.test(file))
+    throw Error('Unexpected build output: ' + file)
 }
 const files = [
   ...sources,
   ...assets,
   'package.json',
   'package-lock.json',
-  'src/systems/package.json',
+  'src/ui/package.json',
   'convex.json',
   'convex/tsconfig.json',
   'LICENSE',

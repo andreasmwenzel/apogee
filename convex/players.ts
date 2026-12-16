@@ -23,7 +23,7 @@ async function owner(auth: Auth) {
   if (identity.client_id !== process.env.WORKOS_CLIENT_ID || typeof identity.sid !== 'string') return null
   if (identity.sub_profile !== undefined && identity.sub_profile !== 'user') return null
   if (identity.sub_type !== undefined) return null
-  return id
+  return { id, sessionId: identity.sid }
 }
 
 async function player(ctx: Reader, id: string) {
@@ -33,10 +33,26 @@ async function player(ctx: Reader, id: string) {
     .unique()
 }
 
+// Depend on this session's revocation record so open queries lose access on logout.
 export async function admitted(ctx: Reader) {
-  const id = await owner(ctx.auth)
-  return id ? player(ctx, id) : null
+  const login = await owner(ctx.auth)
+  if (!login) return null
+  const revoked = await ctx.db
+    .query('revokedSessions')
+    .withIndex('by_session', (q) => q.eq('sessionId', login.sessionId))
+    .first()
+  return revoked ? null : player(ctx, login.id)
 }
+
+export const signOut = mutationGeneric({
+  args: {},
+  handler: async (ctx: Writer) => {
+    const login = await owner(ctx.auth)
+    if (login && (await admitted(ctx))) {
+      await ctx.db.insert('revokedSessions', { sessionId: login.sessionId })
+    }
+  },
+})
 
 function profile(row: Model['players']['document']) {
   return { id: row._id, displayName: row.displayName, role: row.role }
@@ -67,8 +83,9 @@ export const migrateOwner = internalMutationGeneric({
 export const signIn = actionGeneric({
   args: {},
   handler: async (ctx) => {
-    const id = await owner(ctx.auth)
-    if (!id) return null
+    const login = await owner(ctx.auth)
+    if (!login) return null
+    const { id } = login
     const apiKey = process.env.WORKOS_API_KEY
     if (!apiKey) throw new Error('WorkOS is not configured')
     const response = await fetch('https://api.workos.com/user_management/users/' + encodeURIComponent(id), {

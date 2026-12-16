@@ -2,14 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import sirv from 'sirv'
 import { serveFleet } from './fleet.ts'
-import { catalogFeed, type Create, type Select, type Systems } from './systems.ts'
-import { accountPage } from './account-page.ts'
-import type { Accounts, Identity, Player } from './identity.ts'
+import type { Accounts, Identity } from './identity.ts'
 
 type Session = {
   identity: Identity
   viewId: string
-  feed?: ReturnType<typeof catalogFeed>
   close: AbortController
   refreshing?: Promise<void>
   deadline: number
@@ -29,11 +26,11 @@ function redirect(res: ServerResponse, location: string) {
   res.writeHead(303, { Location: location }).end()
 }
 
-function page(res: ServerResponse, status: number, player?: Player, message?: string) {
-  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }).end(accountPage(player, message))
+function failure(res: ServerResponse, status: number, message: string) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message)
 }
 
-export function hostedServer(origin: string, accounts: Accounts, systems?: Systems) {
+export function hostedServer(origin: string, accounts: Accounts, convexUrl: string) {
   const url = new URL(origin)
   if (
     origin !== url.origin ||
@@ -44,22 +41,31 @@ export function hostedServer(origin: string, accounts: Accounts, systems?: Syste
   const sessionKey = secure ? '__Host-apogee' : 'apogee'
   const loginKey = sessionKey + '-login'
   const sessions = new Map<string, Session>()
-  let serve: ReturnType<typeof sirv> | undefined
+  // Static app code is public. All private data comes from authenticated Convex queries.
+  let web: ReturnType<typeof sirv> | undefined
+  let game: ReturnType<typeof sirv> | undefined
   const lifetime = 8 * 60 * 60
   function setCookie(key: string, value: string, seconds: number) {
     return (
       key + '=' + value + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=' + seconds + (secure ? '; Secure' : '')
     )
   }
-  function end(id: string) {
+  async function end(id: string, replacement?: Identity) {
     const session = sessions.get(id)
     sessions.delete(id)
     session?.close.abort()
+    if (session && session.identity.sessionId !== replacement?.sessionId) {
+      try {
+        await accounts.revoke(session.identity)
+      } catch {
+        console.warn('Session ended locally. Could not revoke its remaining access token.')
+      }
+    }
   }
   function find(id: string) {
     const session = sessions.get(id)
     if (!session || session.deadline <= Date.now()) {
-      end(id)
+      void end(id)
       return
     }
     return session
@@ -78,15 +84,15 @@ export function hostedServer(origin: string, accounts: Accounts, systems?: Syste
         return end(id)
       session.identity = next
     } catch {
-      end(id)
+      await end(id)
     } finally {
       session.refreshing = undefined
     }
   }
-  async function active(id: string, rejectedToken?: string) {
+  async function active(id: string, force = false) {
     const session = find(id)
     if (!session) return
-    if (session.identity.token === rejectedToken || session.identity.expires <= Date.now() + 30000) {
+    if (force || session.identity.expires <= Date.now() + 30000) {
       session.refreshing ??= renew(id, session)
       await session.refreshing
     }
@@ -108,11 +114,18 @@ export function hostedServer(origin: string, accounts: Accounts, systems?: Syste
       if (req.headers.origin !== origin) return res.writeHead(403).end()
       if (pathname === '/logout') {
         const session = find(id)
-        end(id)
+        await end(id)
         res.setHeader('Set-Cookie', [setCookie(sessionKey, '', 0), setCookie(loginKey, '', 0)])
         return redirect(res, session ? accounts.logout(session.identity) : '/')
       }
-      if (pathname !== '/account' && pathname !== '/systems') return res.writeHead(404).end()
+      if (pathname !== '/token') return res.writeHead(404).end()
+      const login = find(id)
+      if (!login) return res.writeHead(401).end()
+      if (req.headers['x-apogee-view'] !== login.viewId) return res.writeHead(403).end()
+      const session = await active(id, req.headers['x-apogee-refresh'] === 'true')
+      if (!session) return res.writeHead(401).end()
+      res.writeHead(200, { 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' })
+      return res.end(session.identity.token)
     } else if (req.method !== 'GET') return res.writeHead(405).end()
     if (pathname === '/login') {
       const { url: location, state, codeVerifier } = await accounts.begin()
@@ -124,11 +137,11 @@ export function hostedServer(origin: string, accounts: Accounts, systems?: Syste
       const code = searchParams.get('code')
       res.setHeader('Set-Cookie', setCookie(loginKey, '', 0))
       if (!state || state !== searchParams.get('state') || !verifier || !code)
-        return page(res, 400, undefined, 'Sign-in expired. Please try again.')
+        return failure(res, 400, 'Sign-in expired. Please try again.')
       const identity = await accounts.finish(code, verifier)
       if (!identity || !(await accounts.signIn(identity)))
-        return page(res, 403, undefined, 'This account has not been admitted to Apogee.')
-      end(id)
+        return failure(res, 403, 'This account has not been admitted to Apogee.')
+      await end(id, identity)
       const key = randomBytes(32).toString('hex')
       sessions.set(key, {
         identity,
@@ -139,75 +152,26 @@ export function hostedServer(origin: string, accounts: Accounts, systems?: Syste
       res.setHeader('Set-Cookie', [setCookie(loginKey, '', 0), setCookie(sessionKey, key, lifetime)])
       return redirect(res, '/account')
     }
+    if (pathname.startsWith('/_app/')) return (web ??= sirv('dist/web'))(req, res)
     const session = await active(id)
-    if (!session) {
-      if (pathname === '/') return page(res, 200)
-      return res.writeHead(401).end('Sign in to Apogee at /')
+    if (pathname === '/session') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify(session ? { view: session.viewId, url: convexUrl } : null))
     }
-    if (pathname === '/') return redirect(res, '/account')
-    let form: URLSearchParams | undefined
-    if (req.method === 'POST') {
-      let body = ''
-      req.setEncoding('utf8')
-      for await (const chunk of req) {
-        body += String(chunk)
-        if (body.length > 1024) return res.writeHead(413).end()
-      }
-      if (session.close.signal.aborted) return res.writeHead(401).end()
-      form = new URLSearchParams(body)
-    }
-    if (pathname === '/systems' || pathname === '/systems/events') {
-      if (!systems) return res.writeHead(404).end()
-      if (form) {
-        if (form.get('view') !== session.viewId) return res.writeHead(403).end()
-        const name = form.get('name')?.trim()
-        const mode = form.get('mode')
-        const selected = form.get('id')
-        const input: Create | Select | null = selected
-          ? { id: selected }
-          : name && name.length <= 40 && !/\p{Cc}/u.test(name) && (mode === 'career' || mode === 'sandbox')
-            ? { name, mode }
-            : null
-        if (!input) return res.writeHead(400).end()
-        const changed = await systems.change(session.identity, input)
-        return res.writeHead(changed ? 204 : 400).end()
-      }
-      if (pathname === '/systems/events') {
-        const previous = req.headers['last-event-id']
-        if (previous && previous !== session.viewId) return res.writeHead(204).end()
-        if (!session.feed) {
-          let issued: string | undefined
-          session.feed = catalogFeed(systems, session.viewId, session.close.signal, async (force) => {
-            const current = await active(id, force ? issued : undefined)
-            issued = current?.identity.token
-            return issued ?? null
-          })
-        }
-        return session.feed(res)
-      }
-      req.url = '/systems/index.html'
-    }
-    if (pathname === '/account') {
-      let player: Player | null
-      if (form) {
-        const name = form.get('name')?.trim()
-        if (!name || name.length > 32 || /\p{Cc}/u.test(name))
-          return res.writeHead(400).end('Invalid display name')
-        player = await accounts.rename(session.identity, name)
-      } else player = await accounts.current(session.identity)
-      if (!player) {
-        end(id)
-        return page(res, 403, undefined, 'Access is closed for this account.')
-      }
-      return page(res, 200, player, req.method === 'POST' ? 'Display name saved.' : '')
+    if (pathname === '/' && session) return redirect(res, '/account')
+    if (pathname !== '/' && pathname !== '/mark.svg' && !session)
+      return failure(res, 401, 'Sign in to Apogee at /')
+    if (['/', '/account', '/systems'].includes(pathname)) {
+      req.url = '/index.html'
+      return (web ??= sirv('dist/web'))(req, res)
     }
     if (pathname === '/play') req.url = '/index.html'
-    serve ??= sirv('dist')
-    serve(req, res)
+    game ??= sirv('dist')
+    game(req, res)
   }
   const server = createServer((req, res) => {
     void handle(req, res).catch(() => {
-      if (!res.headersSent) page(res, 503, undefined, 'Account service unavailable. Please try again.')
+      if (!res.headersSent) failure(res, 503, 'Account service unavailable. Please try again.')
       else res.destroy()
     })
   })

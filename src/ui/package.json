@@ -1,0 +1,12 @@
+{
+  "name": "@apogee/game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "devDependencies": {
+    "svelte-check": "4.8.1",
+    "typescript": "6.0.3"
+  }
+}

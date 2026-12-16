@@ -9,7 +9,8 @@ export default defineConfig({
         plugins: [svelte({ configFile: false })],
         test: {
           name: 'svelte',
-          include: ['tests/**/*.svelte.spec.ts'],
+          alias: { '$app/state': new URL('./web/tests/page.ts', import.meta.url).pathname },
+          include: ['web/tests/**/*.svelte.spec.ts', 'tests/**/*.svelte.spec.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -29,12 +30,12 @@ export default defineConfig({
     ],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.svelte', 'server/**/*.ts', 'convex/**/*.ts'],
+      include: ['web/src/**/*.svelte', 'server/**/*.ts', 'convex/**/*.ts'],
       exclude: ['convex/_generated/**', 'convex/*.config.ts', 'server/start*.ts'],
       reporter: ['text', 'html', 'lcovonly', 'json-summary'],
       reportOnFailure: true,
       thresholds: {
-        'src/**/*.svelte': { lines: 90, branches: 80 },
+        'web/src/**/*.svelte': { lines: 90, branches: 80 },
         'server/**/*.ts': { lines: 65, branches: 45 },
         'convex/**/*.ts': { lines: 90, branches: 80 },
       },

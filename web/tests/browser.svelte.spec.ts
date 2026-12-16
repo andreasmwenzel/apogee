@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { page } from 'vitest/browser'
+import { mount, unmount, createRawSnippet, tick } from 'svelte'
+import Picker from '../src/routes/systems/+page.svelte'
+import Account from '../src/routes/account/+page.svelte'
+import Landing from '../src/routes/+page.svelte'
+import Layout from '../src/routes/+layout.svelte'
+import { select, create, rename } from '../../src/hosted/api.ts'
+
+const mock = vi.hoisted(() => ({
+  query: vi.fn(),
+  mutation: vi.fn(),
+  disconnect: vi.fn(),
+  connection: vi.fn(),
+  auth: vi.fn(),
+  setup: vi.fn(),
+}))
+vi.mock('convex-svelte', () => ({
+  useQuery: mock.query,
+  useConvexClient: () => ({
+    connectionState: () => ({ isWebSocketConnected: true }),
+    subscribeToConnectionState: mock.connection,
+    mutation: mock.mutation,
+  }),
+  setupConvex: vi.fn(),
+  useAuth: mock.auth,
+  setupAuth: mock.setup,
+}))
+const system = { id: '1', name: 'Ares', mode: 'career', selected: true, systemTime: 1 }
+const pilot = { id: 'jo', displayName: 'Jo', role: 'admin' }
+let instance: ReturnType<typeof mount>
+beforeEach(() => {
+  vi.resetAllMocks()
+  mock.connection.mockReturnValue(mock.disconnect)
+  mock.auth.mockReturnValue({ isLoading: false, isAuthenticated: true })
+  mock.query.mockReturnValue({ data: { pilot: 'Jo', systems: [] } })
+})
+afterEach(async () => {
+  await unmount(instance)
+  vi.unstubAllGlobals()
+})
+
+test('a declined or unconfirmed creation preserves the draft and a successful retry clears it', async () => {
+  mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
+  instance = mount(Picker, { target: document.body })
+  const field = page.getByLabelText('Solar system name')
+  const submit = page.getByRole('button', { name: 'Create solar system' })
+  await expect.element(submit).toBeDisabled()
+  await field.fill(' Ares ')
+  await page.getByLabelText('Sandbox').click()
+  await submit.click()
+  await expect.poll(() => page.getByRole('alert').element().textContent).toContain('declined')
+  await submit.click()
+  await expect.poll(() => page.getByRole('alert').element().textContent).toContain('Could not confirm')
+  await expect.element(field).toHaveValue(' Ares ')
+  await submit.click()
+  expect(mock.mutation).toHaveBeenLastCalledWith(create, { name: 'Ares', mode: 'sandbox' })
+  await expect.element(field).toHaveValue('')
+  await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
+})
+
+test('selection waits for Convex and disconnected controls cannot write', async () => {
+  mock.query.mockReturnValue({
+    data: {
+      pilot: 'Jo',
+      systems: [system, { ...system, id: '2', name: 'Selene', selected: false, mode: 'sandbox' }],
+    },
+  })
+  mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
+  let status: (connected: boolean) => void = () => {}
+  mock.connection.mockImplementation((notify: (state: { isWebSocketConnected: boolean }) => void) => {
+    status = (connected) => notify({ isWebSocketConnected: connected })
+    return mock.disconnect
+  })
+  instance = mount(Picker, { target: document.body })
+  const old = page.getByRole('button', { name: /Ares/ })
+  const next = page.getByRole('button', { name: /Selene/ })
+  await expect.poll(() => old.element().textContent).toContain('1970-01-01 00:00:01 UTC')
+  await old.click()
+  expect(mock.mutation).not.toHaveBeenCalled()
+  await next.click()
+  await expect.poll(() => page.getByRole('alert').element().textContent).toContain('unavailable')
+  await next.click()
+  await expect.poll(() => page.getByRole('alert').element().textContent).toContain('Could not confirm')
+  await next.click()
+  expect(mock.mutation).toHaveBeenLastCalledWith(select, { id: '2' })
+  await expect.element(old).toHaveAttribute('aria-pressed', 'true')
+  status(false)
+  await expect.element(next).toBeDisabled()
+  await expect.poll(() => page.getByRole('status').element().textContent).toContain('Reconnecting')
+  status(true)
+  await expect.element(next).toBeEnabled()
+})
+
+test.each([
+  [{ isLoading: true }, 'Loading…'],
+  [{ error: true }, 'Could not load your solar systems.'],
+  [{ data: null }, 'This account has no access.'],
+])('no private rows before authorization: %j', async (result, text) => {
+  mock.query.mockReturnValue(result)
+  instance = mount(Picker, { target: document.body })
+  await expect.element(page.getByText(text)).toBeVisible()
+  expect(document.querySelector('.workspace')).toBeNull()
+})
+
+test('a profile edit survives a failed save', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  mock.mutation.mockResolvedValueOnce(null).mockResolvedValueOnce(pilot)
+  instance = mount(Account, { target: document.body })
+  const input = page.getByLabelText('Display name')
+  await expect.element(input).toHaveValue('Jo')
+  await input.fill(' Kit ')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.element(input).toHaveValue(' Kit ')
+  await page.getByRole('button', { name: 'Save' }).click()
+  expect(mock.mutation).toHaveBeenLastCalledWith(rename, { displayName: 'Kit' })
+  await expect.poll(() => page.getByRole('status').element().textContent).toContain('saved')
+})
+
+test('signed out landing page starts the WorkOS flow', async () => {
+  instance = mount(Landing, { target: document.body })
+  await expect.element(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+})
+
+const children = createRawSnippet(() => ({ render: () => '<div>Private content</div>' }))
+function openSession() {
+  instance = mount(Layout, {
+    target: document.body,
+    props: {
+      params: {},
+      children,
+      data: { session: { view: 'first', url: 'https://example.convex.cloud' } },
+    },
+  })
+}
+test('token refresh is bound to this page and a stale login removes the private UI', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('token'))
+    .mockResolvedValueOnce(new Response('', { status: 403 }))
+  vi.stubGlobal('fetch', request)
+  let token: (params: { forceRefreshToken: boolean }) => Promise<string | null> = async () => null
+  mock.setup.mockImplementation((provider: () => { fetchAccessToken: typeof token }) => {
+    token = provider().fetchAccessToken
+  })
+  mock.query.mockReturnValue({ data: pilot })
+  openSession()
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  expect(await token({ forceRefreshToken: true })).toBe('token')
+  expect(request).toHaveBeenCalledWith('/token', {
+    method: 'POST',
+    headers: { 'X-Apogee-View': 'first', 'X-Apogee-Refresh': 'true' },
+  })
+  expect(await token({ forceRefreshToken: false })).toBeNull()
+  await tick()
+  expect(document.body.textContent).not.toContain('Private content')
+})
+test.each([
+  [{ isLoading: true }, 'Loading pilot…'],
+  [{ error: true }, 'Cannot reach flight control'],
+  [{ data: null }, 'Session ended'],
+])('private layout waits for admission: %j', async (result, message) => {
+  mock.query.mockReturnValue(result)
+  openSession()
+  await expect.element(page.getByText(message)).toBeVisible()
+})
+test('private layout waits for authentication', async () => {
+  mock.auth.mockReturnValue({ isLoading: true, isAuthenticated: false })
+  openSession()
+  await expect.poll(() => page.getByRole('status').element().textContent).toContain('Connecting')
+})
+
+test('a public page makes no Convex connection', async () => {
+  const welcome = createRawSnippet(() => ({ render: () => '<div>Welcome</div>' }))
+  instance = mount(Layout, {
+    target: document.body,
+    props: { params: {}, children: welcome, data: { session: null } },
+  })
+  await expect.element(page.getByText('Welcome')).toBeVisible()
+  expect(mock.setup).not.toHaveBeenCalled()
+  expect(mock.query).not.toHaveBeenCalled()
+})

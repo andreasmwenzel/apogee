@@ -2,12 +2,12 @@ import type { AppState } from '../app/profile.ts'
 import type { DeckState, Dispatch, Mission, Result } from './types.ts'
 import { required } from '../required.ts'
 import { complete } from '../vehicle/parts.ts'
-import { render, h } from 'preact'
+import { surface, displayState } from '../ui/surface.svelte.ts'
 import { createBackdrop } from '../orbit-art/index.ts'
 import { mount as launch } from '../ascent/index.ts'
 import { mount as dock } from '../approach/index.ts'
 import { mount as land } from '../descent/index.ts'
-import { Deck } from './Deck.tsx'
+import Deck from './Deck.svelte'
 import { records, logResult, reserve } from './record.ts'
 import { handoff } from './handoff.ts'
 import { contract, cargo } from './contracts.ts'
@@ -52,8 +52,9 @@ export function campaign(s: AppState, host: CampaignHost) {
     music: ReturnType<typeof score> | undefined,
     cleanup: (() => void) | null = null,
     last = -Infinity
+  const deck = surface(Deck)
   function paint() {
-    render(h(Deck, { log, state, s, dispatch }), menu)
+    deck.paint(menu, { log: [...log], state: { ...state }, s: displayState(s), dispatch })
   }
   function open() {
     shell.hidden = false

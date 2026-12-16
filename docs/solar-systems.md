@@ -22,7 +22,7 @@ Use the issues below for acceptance checks and current status. Start the local w
 
 ## How the pieces fit
 
-Use Svelte for the hosted interface. Keep the deterministic TypeScript simulation separate from UI updates. The [flight session](../src/flight/session.ts) can run in Node or in an offline browser.
+Use [Svelte 5 for the game controls and SvelteKit for the hosted SPA](../ARCHITECTURE.md#frontend-decision). Keep the deterministic TypeScript simulation separate from UI updates. The [flight session](../src/flight/session.ts) can run in Node or in an offline browser.
 
 - WorkOS verifies the identity. Convex handles admission, player records, system metadata, catalog entries and confirmed save references.
 - One game server advances the clock for an active solar system. Commands and live state travel directly between the pilot and that server.

@@ -21,5 +21,5 @@ releases/
 # Keep private planning notes out of public changes
 .scratch/
 
-experiments/direct/.svelte-kit/
-experiments/direct/build/
+web/.svelte-kit/
+web/build/

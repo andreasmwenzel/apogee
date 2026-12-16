@@ -4,17 +4,18 @@ import { isSlot } from '../vehicle/parts.ts'
 import type { StageMove } from '../vehicle/staging.ts'
 import type { Point } from '../vehicle/assembly.ts'
 import type { Draft } from './profile.ts'
-import { Staging } from '../ui/staging.tsx'
+import Staging from '../ui/staging/Staging.svelte'
 import { editStaging } from '../vehicle/staging.ts'
 import { parts, partById } from '../vehicle/catalog.ts'
 import { removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.ts'
 import { flightModes } from '../flight/coach.ts'
-import { render as mount, h as element } from 'preact'
-import { FlightPlan } from '../ui/plan.tsx'
+import { displayState } from '../ui/surface.svelte.ts'
+import FlightPlan from '../ui/plan/FlightPlan.svelte'
 import { rehearse } from '../vehicle/rehearsal.ts'
 import { tier, unlocked } from '../progress/program.ts'
 import { design, emptyDesign, complete } from '../vehicle/parts.ts'
-import { $, modal, dialog, escapeText } from './markup.ts'
+import Rename from '../ui/dialogs/Rename.svelte'
+import { modal, dialog } from './markup.ts'
 
 export function createWorkshop({
   s,
@@ -74,7 +75,7 @@ export function createWorkshop({
     }
     render()
     if (modal.open && modal.dataset.kind === 'staging')
-      mount(element(Staging, { s, moveStage }), $('#stageEditor'))
+      showStaging('Staging', { s: displayState(s), moveStage })
   }
   function stagingAction(a: string) {
     const [op, key, side] = a.split('-')
@@ -96,13 +97,10 @@ export function createWorkshop({
       else fit(parts.separator[branch == null ? 0 : 1], { host, branch })
     }
     render()
-    if (!modal.open) dialog('Staging', '<div id="stageEditor"></div>', 'staging')
-    mount(element(Staging, { s, moveStage }), $('#stageEditor'))
+    showStaging('Staging', { s: displayState(s), moveStage })
   }
   function showPlan() {
-    if (modal.dataset.kind !== 'plan' || !modal.open)
-      dialog('Flight plan', '<div id="flightPlan"></div>', 'plan')
-    mount(element(FlightPlan, { s }), $('#flightPlan'))
+    showPlanView('Flight plan', { s: displayState(s) })
   }
   function planAction(a: string) {
     if (!complete(s.config) && !['flightPlan', 'toWorkshop'].includes(a) && !a.startsWith('recall-')) return
@@ -199,22 +197,19 @@ export function createWorkshop({
     }
   }
 
+  const showStaging = dialog(Staging, 'staging', 'stageEditor')
+  const showPlanView = dialog(FlightPlan, 'plan', 'flightPlan')
+  const showRename = dialog(Rename)
   function rename() {
-    dialog(
-      'Rename vehicle',
-      '<form><input aria-label="Vehicle name" required maxlength="22" value="' +
-        escapeText(s.name) +
-        '"><button class="primary wide">Save name</button></form>',
-    )
-    $<HTMLInputElement>('form input').select()
-    $('form').onsubmit = (e) => {
-      e.preventDefault()
-      s.name = $<HTMLInputElement>('form input').value.trim() || s.name
-      save()
-      modal.close()
-      render()
-    }
-    return
+    showRename('Rename vehicle', {
+      name: s.name,
+      save(name: string) {
+        s.name = name
+        save()
+        modal.close()
+        render()
+      },
+    })
   }
   return { moveStage, stagingAction, planAction, fit, editAssembly, rename }
 }

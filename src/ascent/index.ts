@@ -1,3 +1,6 @@
+import { mount as mountPanel, unmount, flushSync } from 'svelte'
+import Panel from './Panel.svelte'
+import { instruments } from './instruments.svelte.ts'
 import type { Mission } from '../campaign/types.ts'
 import type { Flight, Measurement } from '../flight/sim.ts'
 import { required } from '../required.ts'
@@ -12,78 +15,32 @@ const km = (m: number) => (m / 1000).toFixed(1) + ' km'
 const speed = (m: number) => Math.round(m) + ' m/s'
 const clock = (t: number) =>
   [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':')
-const steps = ['Climb', 'Coast', 'Burn']
-const markup = `
-<div class="a-strip"><div><b class="a-chapter">01 &nbsp; / &nbsp; ASCENT</b><div class="a-name"></div></div>
-<div class="a-steps">${steps.map((name, i) => '<span><i>0' + (i + 1) + '</i> ' + name + '</span>').join('')}</div>
-<button class="a-pause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3h3v14H5zm7 0h3v14h-3z"/></svg></button></div>
-<div class="a-data">
-<div class="a-clock">T−03</div>
-<small>Altitude</small><strong class="a-alt"></strong>
-<small>Speed</small><strong class="a-speed"></strong>
-<small>High point</small><strong class="a-apo"></strong>
-<small class="a-tank"></small><strong class="a-fuel"></strong>
-<div class="a-meter"><i></i></div>
-</div>
-<div class="a-plan">
-<small class="a-goalLabel"></small>
-<svg viewBox="0 0 204 115">
-<path class="a-sky" d="M0 110 Q102 90 204 110 V115 H0Z"/>
-<path class="a-goal" d="M0 22H204"/>
-<path class="a-history"/><path class="a-trace"/>
-<circle class="a-current" r="4"/>
-</svg>
-<small>Coast if cut now</small>
-</div>
-<div class="a-count"></div>
-<div class="a-bottom">
-<div class="a-guide">
-<small class="a-status"></small><strong class="a-tip"></strong>
-<div class="a-tape">
-<div class="a-axis"><div class="a-band"></div><div class="a-needle"></div></div>
-<div class="a-labels"><span></span><b></b><span></span></div>
-</div>
-</div>
-<div class="a-controls">
-<button class="a-left" aria-label="Pitch left"><span>◀</span><kbd>A</kbd></button>
-<button class="a-right" aria-label="Pitch right"><kbd>D</kbd><span>▶</span></button>
-<button class="a-action"><span></span><kbd>SPACE</kbd></button>
-</div>
-</div>
-<div class="a-cover" hidden>
-<div><small>Mission paused</small><h2>Flight on hold</h2>
-<p>Follow the green band with A and D or drag the pitch scale. Separate boosters with Space. At ignition, hold Space to accelerate, then release in the green band.</p>
-<button class="a-resume">Resume flight</button><button class="a-exit">Leave flight</button></div>
-</div>`
-
 export function mount(root: HTMLElement, options: Mission) {
   const game = ascent(options.config, options.level, options.job)
   const { s, route, controls } = game
   const panel = document.createElement('div')
   panel.className = 'ascentHUD'
-  panel.innerHTML = markup
+  const display = instruments()
+  const controlsView = mountPanel(Panel, {
+    target: panel,
+    props: {
+      display,
+      name: options.name || 'Kestrel I',
+      chapter: options.job?.target,
+      goal: 'Target / ' + km(route.altitude),
+    },
+  })
   root.append(panel)
   const el = (name: string) => required(panel.querySelector<HTMLElement>('.a-' + name), name)
-  const marker = (name: 'current' | 'history' | 'trace') => required(panel.querySelector('.a-' + name), name)
-  const write = (name: string, t: string) => {
-    const node = el(name)
-    if (node.textContent !== t) node.textContent = t
-  }
-  write('name', options.name || 'Kestrel I')
-  if (options.job?.target) write('chapter', options.job.target)
-  write('goalLabel', 'Target / ' + km(route.altitude))
   const trail: { t: number; alt: number }[] = []
   function plot(f: Flight, m: Measurement) {
     const x = (t: number) => 6 + (192 * t) / Math.max(270, f.t + 105)
     const y = (alt: number) => 100 - 78 * clamp(alt / route.altitude, 0, 1.25)
     if (!trail.length || f.t - trail[trail.length - 1].t > 1.5) trail.push({ t: f.t, alt: m.alt })
     const here = x(f.t) + ',' + y(m.alt)
-    marker('current').setAttribute('cx', String(x(f.t)))
-    marker('current').setAttribute('cy', String(y(m.alt)))
-    marker('history').setAttribute(
-      'd',
-      'M' + trail.map((p) => x(p.t) + ',' + y(p.alt)).join(' L') + ' L' + here,
-    )
+    display.x = x(f.t)
+    display.y = y(m.alt)
+    display.history = 'M' + trail.map((p) => x(p.t) + ',' + y(p.alt)).join(' L') + ' L' + here
     // Radial two-body motion after hypothetical cutoff, ignoring atmospheric drag.
     const angular = m.r * m.horizontal
     let r = m.r,
@@ -97,7 +54,7 @@ export function mount(root: HTMLElement, options: Mission) {
       path += ' L' + x(t) + ',' + y(r - f.b.R)
       if (r <= f.b.R) break
     }
-    marker('trace').setAttribute('d', path)
+    display.trace = path
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const handlers = new AbortController()
@@ -123,7 +80,9 @@ export function mount(root: HTMLElement, options: Mission) {
     if (game.result) return
     reset()
     s.pause = value
-    el('cover').hidden = !value
+    flushSync(() => {
+      display.paused = value
+    })
     if (value) {
       audio?.mix(null)
       el('resume').focus()
@@ -219,16 +178,15 @@ export function mount(root: HTMLElement, options: Mission) {
   function gauge(pos: number, center: number, width: number, labels: string[]) {
     const lo = clamp(center - width),
       hi = clamp(center + width)
-    el('band').style.left = lo * 100 + '%'
-    el('band').style.width = (hi - lo) * 100 + '%'
-    el('needle').style.left = clamp(pos) * 100 + '%'
-    Array.from(el('labels').children).forEach((node, i) => (node.textContent = labels[i]))
+    display.left = lo * 100
+    display.width = (hi - lo) * 100
+    display.pitch = clamp(pos) * 100
+    ;[display.low, display.middle, display.high] = labels
   }
   function guide(status: string, tip: string, action: string | null, green = false) {
-    write('status', status)
-    write('tip', tip)
-    el('action span').textContent = action || ''
-    el('action').hidden = !action
+    display.status = status
+    display.tip = tip
+    display.action = action || ''
     panel.classList.toggle('a-good', green)
     if (green && !wasGreen && game.phase !== 'climb') audio?.tone(885, 0.32, 0.06)
     wasGreen = green
@@ -255,12 +213,8 @@ export function mount(root: HTMLElement, options: Mission) {
     panel.dataset.phase = phase
     panel.classList.toggle('a-stage', staging)
     panel.classList.toggle('a-danger', game.deviation > 0.05)
-    write('count', count ? String(Math.ceil(s.count / 60)) : '')
-    Array.from(el('steps').children).forEach((node, i) => {
-      const index = ['climb', 'coast', 'burn'].indexOf(phase)
-      node.classList.toggle('current', i === index)
-      node.classList.toggle('done', i < index)
-    })
+    display.count = count ? String(Math.ceil(s.count / 60)) : ''
+    display.step = ['climb', 'coast', 'burn'].indexOf(phase)
     if (!f) {
       guide(
         'Terra   /   ' + km(route.altitude) + ' orbit',
@@ -270,14 +224,14 @@ export function mount(root: HTMLElement, options: Mission) {
       return
     }
     const { m, target, dv, start } = game.guidance(f)
-    write('clock', 'T+' + clock(f.t) + '   ' + s.warp + '×')
-    write('alt', km(m.alt))
-    write('speed', speed(m.v))
-    write('apo', km(m.ap))
-    write('tank', f.stages[0].name)
+    display.clock = 'T+' + clock(f.t) + '   ' + s.warp + '×'
+    display.alt = km(m.alt)
+    display.speed = speed(m.v)
+    display.apo = km(m.ap)
+    display.tank = f.stages[0].name
     const fuel = f.stages[0].fuel / f.stages[0].full
-    write('fuel', Math.ceil(fuel * 100) + '%')
-    el('meter i').style.transform = 'scaleX(' + fuel + ')'
+    display.fuel = Math.ceil(fuel * 100) + '%'
+    display.fraction = fuel
     if (innerWidth > 940 && innerHeight > 610) plot(f, m)
     if (phase === 'climb' && !staging) {
       const gap = target - controls.angle
@@ -406,6 +360,7 @@ export function mount(root: HTMLElement, options: Mission) {
     cancelAnimationFrame(raf)
     audio?.mix(null)
     audio?.enable(false)
+    void unmount(controlsView)
     panel.remove()
     if (game.result?.success) s.pause = true
     else options.onFlight(null)

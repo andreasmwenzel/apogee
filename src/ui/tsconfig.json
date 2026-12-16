@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "skipLibCheck": true, "allowJs": true, "checkJs": true },
+  "include": ["../**/*.svelte", "../**/*.ts"]
+}

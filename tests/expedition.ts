@@ -33,7 +33,7 @@ try {
   }
   await run('flightPlan', 'pilot-assist', 'acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 34)
   if (mobile) {
-    // The narrow-screen fallback uses a 2D vehicle and the same Preact
+    // The narrow-screen fallback uses a 2D vehicle and the same Svelte
     // instruments as the 3D view. Check for controls covered by panels.
     async function checkControls() {
       const covered = await p.evaluate(() =>

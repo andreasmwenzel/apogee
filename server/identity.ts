@@ -1,8 +1,7 @@
 import { WorkOS } from '@workos-inc/node'
 import { ConvexHttpClient } from 'convex/browser'
-import { makeFunctionReference } from 'convex/server'
+import { current, signIn, signOut } from '../src/hosted/api.ts'
 
-export type Player = { id: string; displayName: string; role: 'admin' | 'player' }
 export type Identity = {
   subject: string
   sessionId: string
@@ -15,15 +14,15 @@ export interface Accounts {
   begin(): Promise<{ url: string; state: string; codeVerifier: string }>
   finish(code: string, verifier: string): Promise<Identity | null>
   refresh(identity: Identity): Promise<Identity | null>
-  signIn(identity: Identity): Promise<Player | null>
-  current(identity: Identity): Promise<Player | null>
-  rename(identity: Identity, displayName: string): Promise<Player | null>
+  signIn(identity: Identity): Promise<boolean>
+  current(identity: Identity): Promise<boolean>
+  revoke(identity: Identity): Promise<void>
   logout(identity: Identity): string
 }
 
 export function accounts(origin: string, clientId: string, convexUrl: string): Accounts {
   // The WorkOS API key stays in Convex. The server uses the authorization code
-  // with a per-login PKCE verifier and keeps both tokens out of the browser.
+  // with a per-login PKCE verifier and keeps refresh tokens out of the browser.
   const { userManagement: auth } = new WorkOS({
     clientId,
     issuer: ['https://api.workos.com/', 'https://api.workos.com/user_management/' + clientId],
@@ -46,16 +45,15 @@ export function accounts(origin: string, clientId: string, convexUrl: string): A
     connection.setAuth(identity.token)
     return connection
   }
-  const signIn = makeFunctionReference<'action', Record<string, never>, Player | null>('players:signIn')
-  const current = makeFunctionReference<'query', Record<string, never>, Player | null>('players:current')
-  const rename = makeFunctionReference<'mutation', { displayName: string }, Player | null>('players:rename')
   return {
     begin: () => auth.getAuthorizationUrlWithPKCE({ provider: 'authkit', redirectUri: origin + '/callback' }),
     finish: async (code, codeVerifier) => verify(await auth.authenticateWithCode({ code, codeVerifier })),
     refresh: async ({ refreshToken }) => verify(await auth.authenticateWithRefreshToken({ refreshToken })),
-    signIn: (identity) => db(identity).action(signIn, {}),
-    current: (identity) => db(identity).query(current, {}),
-    rename: (identity, displayName) => db(identity).mutation(rename, { displayName }),
+    signIn: async (identity) => !!(await db(identity).action(signIn, {})),
+    current: async (identity) => !!(await db(identity).query(current, {})),
+    revoke: async (identity) => {
+      await db(identity).mutation(signOut, {})
+    },
     logout: ({ sessionId }) => auth.getLogoutUrl({ sessionId, returnTo: origin }),
   }
 }

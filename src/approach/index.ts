@@ -1,3 +1,6 @@
+import { mount as mountPanel, unmount } from 'svelte'
+import Panel from './Panel.svelte'
+import { instruments } from './instruments.svelte.ts'
 import type { Mission, CaptureResult } from '../campaign/types.ts'
 import type { Approach, Alignment } from './flight.ts'
 import { required } from '../required.ts'
@@ -17,44 +20,10 @@ const keys: Partial<Record<string, string>> = {
   Space: 'boost',
   KeyX: 'brake',
 }
-const buttons = { left: '←', up: '↑', down: '↓', right: '→' }
 const amber = '#ffb359',
   green = '#7affda',
   red = '#ff795d'
 const digits = (n: number) => n.toFixed(2)
-
-function panel(port: Approach['port'], reserve: number) {
-  return `<canvas class="ap-view"></canvas>
-  <canvas class="ap-sight" aria-hidden="true"></canvas>
-  <div class="ap-top">
-    <div><small>MERIDIAN &nbsp; / &nbsp; DOCKING</small><strong>${port.name}</strong></div>
-    <div class="ap-rcs"><small>RCS <b></b></small><div><i></i></div>${reserve > 0 ? '<span>+' + Math.round(20 * reserve) + '% launch reserve</span>' : ''}</div>
-    <button class="ap-pause" aria-label="Pause docking">Ⅱ</button>
-    <button class="ap-exit" aria-label="Exit docking">×</button>
-  </div>
-  <div class="ap-controls">
-    <div class="ap-steer">${Object.entries(buttons)
-      .map(
-        ([action, symbol]) =>
-          '<button data-jet="' + action + '" aria-label="Move ' + action + '">' + symbol + '</button>',
-      )
-      .join('')}</div>
-    <div class="ap-axis">
-      <button data-jet="boost">Thrust <kbd>Space</kbd></button>
-      <button data-jet="brake">Brake <kbd>X</kbd></button>
-    </div>
-  </div>
-  <div class="ap-instruments">
-    <div><small>Range</small><strong class="ap-distance"></strong><span class="ap-time"></span></div>
-    <div><small>Offset</small><strong class="ap-offset"></strong><span>≤ ${port.radius} m</span></div>
-    <div><small>Closing</small><strong class="ap-speed"></strong><span>≤ ${port.limit} m/s</span></div>
-  </div>
-  <div class="ap-message">
-    <strong></strong>
-    <span></span>
-    <button>Begin approach</button>
-  </div>`
-}
 
 function drawSight(
   g: CanvasRenderingContext2D,
@@ -170,10 +139,13 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
   const f = approach(level, reserve, job)
   const el = document.createElement('div')
   el.className = 'approach-game'
-  el.innerHTML = panel(f.port, reserve)
+  const display = instruments()
+  const controlsView = mountPanel(Panel, {
+    target: el,
+    props: { display, port: f.port, reserve, chapter: job?.target },
+  })
   root.append(el)
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => required(el.querySelector<T>(q), q)
-  if (job?.target) $('.ap-top small').textContent = job.target
   const scene = instrument($<HTMLCanvasElement>('.ap-view'), f.port, level === 2)
   const sight = $<HTMLCanvasElement>('.ap-sight'),
     pen = required(sight.getContext('2d'))
@@ -195,11 +167,7 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   const jets = Array.from(el.querySelectorAll<HTMLElement>('[data-jet]'))
   function controls() {
-    for (const b of jets)
-      b.classList.toggle(
-        'firing',
-        [...held.values()].some((pulse) => pulse.action === b.dataset.jet),
-      )
+    display.firing = [...held.values()].map((pulse) => pulse.action)
     audio?.jet(held.size && f.fuel ? 0.13 : 0)
   }
   function changeMode(next: 'ready' | 'flying' | 'paused' | 'done') {
@@ -207,11 +175,7 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
     mode = next
     controls()
     el.dataset.mode = next
-    start.hidden = next !== 'ready' && next !== 'paused'
-    start.textContent = next === 'paused' ? 'Resume' : 'Begin approach'
-    pause.disabled = next === 'ready' || next === 'done'
-    pause.textContent = next === 'paused' ? '▶' : 'Ⅱ'
-    pause.setAttribute('aria-label', next === 'paused' ? 'Resume docking' : 'Pause docking')
+    display.mode = next
     lastTime = performance.now()
     signal = ''
   }
@@ -291,9 +255,9 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
       }
       if (title === 'On target' || title === 'Final approach') audio?.tone(740, 0.28)
     }
-    $('.ap-message strong').textContent = title
-    $('.ap-message strong').style.color = color
-    $('.ap-message span').textContent = detail
+    display.title = title
+    display.color = color
+    display.detail = detail
   }
   function paint(a: Alignment, impact: number) {
     const point = scene.draw(f, a, impact)
@@ -301,14 +265,13 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
     el.classList.toggle('ap-warning', !level && warning && mode === 'flying')
     drawSight(pen, sight, f, a, point)
     const fuel = Math.round((100 * f.fuel) / f.capacity)
-    $('.ap-rcs b').textContent = fuel + '%'
-    $('.ap-rcs i').style.width = fuel + '%'
-    $('.ap-distance').textContent = f.range.toFixed(1) + ' m'
-    $('.ap-speed').textContent = digits(f.speed) + ' m/s'
-    $('.ap-speed').style.color = a.safe ? green : amber
-    $('.ap-offset').textContent = digits(a.error) + ' m'
-    $('.ap-offset').style.color = a.centered ? green : amber
-    $('.ap-time').textContent = job?.mode === 1 ? f.t.toFixed(1) + ' s' : Math.ceil(100 - f.t) + ' s left'
+    display.fuel = fuel
+    display.distance = f.range.toFixed(1) + ' m'
+    display.speed = digits(f.speed) + ' m/s'
+    display.speedColor = a.safe ? green : amber
+    display.offset = digits(a.error) + ' m'
+    display.offsetColor = a.centered ? green : amber
+    display.time = job?.mode === 1 ? f.t.toFixed(1) + ' s' : Math.ceil(100 - f.t) + ' s left'
     if (mode === 'ready')
       cue(
         'Line up with the ' + (level ? 'moving ' : '') + 'port',
@@ -393,6 +356,7 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
     cancelAnimationFrame(nextFrame)
     audio?.dispose()
     scene.dispose()
+    void unmount(controlsView)
     el.remove()
   }
 }

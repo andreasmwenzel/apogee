@@ -1,0 +1,21 @@
+import {
+  makeFunctionReference,
+  type ApiFromModules,
+  type FunctionArgs,
+  type FunctionReturnType,
+} from 'convex/server'
+import type * as players from '../../convex/players.ts'
+import type * as systems from '../../convex/systems.ts'
+
+// Both clients use the same public references. Type-only imports keep the
+// handlers out of the browser and let clean builds run without a deployment.
+type Api = ApiFromModules<{ players: typeof players; systems: typeof systems }>
+export const current: Api['players']['current'] = makeFunctionReference('players:current')
+export const rename: Api['players']['rename'] = makeFunctionReference('players:rename')
+export const signIn: Api['players']['signIn'] = makeFunctionReference('players:signIn')
+export const signOut: Api['players']['signOut'] = makeFunctionReference('players:signOut')
+export const list: Api['systems']['list'] = makeFunctionReference('systems:list')
+export const create: Api['systems']['create'] = makeFunctionReference('systems:create')
+export const select: Api['systems']['select'] = makeFunctionReference('systems:select')
+export type Catalog = NonNullable<FunctionReturnType<typeof list>>
+export type Create = FunctionArgs<typeof create>

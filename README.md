@@ -210,14 +210,14 @@ The navigation ball's gold reticle marks the nose. Blue faces space and brown fa
 
 ## Development
 
-Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Vite builds the Preact game and Svelte solar system picker separately. Node runs the headless game and the hosted backend.
+Use Node.js 24 and npm. Run `npm ci` in a fresh checkout. The game, relay, build scripts and tests use strict TypeScript. Svelte 5 powers the game controls and the static SvelteKit app for accounts and solar systems. See the [frontend decision](ARCHITECTURE.md#frontend-decision) for how the two builds share the same origin. Node runs the headless game and the hosted backend.
 
 Work in short-lived branches from `main` and open small pull requests back to it. See [contributing](CONTRIBUTING.md) for the review process.
 
 - `npm run fmt` and `npm run lint` run Oxfmt and type-aware Oxlint on branch and working tree changes. Use `npm run fix` to apply safe fixes and format. Pass paths after `--` to target one area, e.g. `npm run lint -- src/flight`.
 - `npm run check` checks formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and the web, offline and hosted builds.
 - `npm run ci` runs the [pull request checks](CONTRIBUTING.md#check-your-work), including coverage and two-profile Chrome tests with a temporary Convex database. It needs no hosted credentials.
-- `npm run demo:systems` starts the [local picker demo](docs/convex.md#try-the-svelte-solar-system-picker) with a temporary pilot.
+- `npm run demo:systems` starts the [local hosted demo](docs/convex.md#try-the-svelte-solar-system-picker) with a temporary pilot.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.

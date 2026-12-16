@@ -17,19 +17,13 @@ try {
   execFileSync('tar', ['-xzf', resolve('releases/apogee-hosted.tar.gz')], { cwd })
   for (const file of [
     'dist/index.html',
-    'dist/systems/index.html',
+    'dist/web/index.html',
     'server/start-hosted.ts',
     'convex/systems.ts',
   ]) {
     assert.ok(existsSync(join(cwd, file)), file)
   }
-  for (const file of [
-    '.env.local',
-    '.convex',
-    'node_modules',
-    'src/systems/node_modules',
-    'convex/_generated',
-  ]) {
+  for (const file of ['.env.local', '.convex', 'node_modules', 'src/ui/node_modules', 'convex/_generated']) {
     assert.ok(!existsSync(join(cwd, file)), file)
   }
   execFileSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund', '--prefer-offline'], {
@@ -61,7 +55,7 @@ try {
     assert.equal(child.exitCode, null, 'Packaged server quit before listening')
     const response = await fetch(origin)
     assert.equal(response.status, 200)
-    assert.match(await response.text(), /Sign in/)
+    assert.match(await response.text(), /_app\/immutable/)
     assert.equal((await fetch(origin + '/systems')).status, 401)
   } finally {
     child.kill()

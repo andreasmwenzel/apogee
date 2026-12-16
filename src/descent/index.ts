@@ -1,3 +1,6 @@
+import { mount as mountPanel, unmount, flushSync } from 'svelte'
+import Panel from './Panel.svelte'
+import { instruments } from './instruments.svelte.ts'
 import type { Mission } from '../campaign/types.ts'
 import type { Descent } from './flight.ts'
 import { required } from '../required.ts'
@@ -161,39 +164,16 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
   const host = document.createElement('div')
   host.className = 'descent'
   root.appendChild(host)
-  const layout = (key: string, label: string, unit: string) =>
-    '<div><span>' + label + '</span><b data-val="' + key + '"></b><small>' + unit + '</small></div>'
-  host.innerHTML = `
-    <canvas aria-label="Lunar landing approach"></canvas><canvas class="d-prediction"></canvas>
-    <div class="d-glass"></div>
-    <div class="d-chapter"><span>Powered descent · 0${level + 1}</span><strong>${f.name} / ${f.zone}</strong></div>
-    <div class="d-actions">
-      <button data-command="pause" aria-label="Pause flight">Ⅱ</button>
-      <button data-command="exit" aria-label="Exit descent">×</button>
-    </div>
-    <div class="d-cue"><span></span><strong></strong><div></div></div>
-    <div class="d-bottom">
-      <div class="d-readings">
-        ${layout('x', 'To pad', 'm')}${layout('vx', 'Drift', 'm/s')}${layout('y', 'Altitude', 'm')}${layout('vy', 'Descent', 'm/s')}${layout('fuel', 'Fuel', '%')}
-      </div>
-      <div class="d-steer"><button data-key="left" aria-label="Steer left">← <kbd>A</kbd></button><button data-key="right" aria-label="Steer right">→ <kbd>D</kbd></button></div>
-      <button data-key="brake">Brake <kbd>SPACE</kbd><i></i></button>
-    </div>
-    <div class="d-hold" hidden><strong>Flight paused</strong><p></p><button data-command="resume">Resume</button><button data-command="exit">Leave flight</button></div>
-  `
+  const display = instruments()
+  const controlsView = mountPanel(Panel, {
+    target: host,
+    props: { display, level, name: f.name, zone: f.zone, chapter: job?.target },
+  })
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
     required(host.querySelector<T>(selector), selector)
-  if (job?.target) $('.d-chapter span').textContent = job.target
+  const { values } = display
   const view = makeView($<HTMLCanvasElement>('canvas'), f)
-  const stopped = $('.d-hold'),
-    pause = $<HTMLButtonElement>('[data-command=pause]')
-  const cue = $('.d-cue'),
-    caption = $('.d-cue span'),
-    headline = $('.d-cue strong'),
-    hint = $('.d-cue div')
-  const values = Object.fromEntries(
-    [...host.querySelectorAll<HTMLElement>('[data-val]')].map((el) => [required(el.dataset.val), el]),
-  )
+  const prediction = $<HTMLCanvasElement>('.d-prediction')
   const buttons = [...host.querySelectorAll<HTMLElement>('[data-key]')]
   const controller = new AbortController()
   const held = new Map<string | number, string>()
@@ -231,12 +211,12 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
     if (f.phase === 'paused') {
       f.phase = previous
       last = performance.now()
-      stopped.hidden = true
+      display.paused = false
     } else {
       previous = f.phase
       f.phase = 'paused'
-      stopped.hidden = false
-      $('p').textContent =
+      display.paused = true
+      display.instructions =
         'Aim within ' +
         f.radius +
         ' m of center. Land below ' +
@@ -245,6 +225,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
         f.drift +
         ' m/s sideways. Release steering to slow drift. Hold the brake at the amber cue.'
       ac?.mix(f, 0)
+      flushSync()
       $('[data-command=resume]').focus()
     }
   }
@@ -312,27 +293,24 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
     const aim = Math.abs(offset) < f.radius * 0.48
     const steer = offset < 0 ? 'right' : 'left'
     const pct = Math.round((100 * f.fuel) / f.site.fuel)
-    values.fuel.textContent = String(pct)
-    values.y.textContent = f.y.toFixed(1)
-    values.vy.textContent = (-f.vy).toFixed(1)
-    values.vx.textContent = (Math.abs(f.vx) < 0.05 ? '' : f.vx > 0 ? '→' : '←') + Math.abs(f.vx).toFixed(1)
-    values.x.textContent = (Math.abs(f.x) < 0.05 ? '' : f.x < 0 ? '→' : '←') + Math.abs(f.x).toFixed(1)
+    values.fuel = String(pct)
+    values.y = f.y.toFixed(1)
+    values.vy = (-f.vy).toFixed(1)
+    values.vx = (Math.abs(f.vx) < 0.05 ? '' : f.vx > 0 ? '→' : '←') + Math.abs(f.vx).toFixed(1)
+    values.x = (Math.abs(f.x) < 0.05 ? '' : f.x < 0 ? '→' : '←') + Math.abs(f.x).toFixed(1)
     for (const [key, ok] of [
       ['x', Math.abs(f.x) < f.radius],
       ['vx', Math.abs(f.vx) < f.drift],
       ['vy', -f.vy < f.sink],
       ['fuel', pct >= 20],
     ] as const) {
-      values[key].dataset.safe = String(ok)
+      display.safe[key] = ok
     }
-    for (const b of buttons) {
-      b.classList.toggle('pressed', down(required(b.dataset.key)))
-      b.classList.toggle(
-        'target',
-        !level && !f.result && (b.dataset.key === 'brake' ? now : !aim && b.dataset.key === steer),
-      )
-    }
-    host.style.setProperty('--tank', pct + '%')
+    display.pressed.left = down('left')
+    display.pressed.right = down('right')
+    display.pressed.brake = active
+    display.steer = !level && !f.result && !aim ? steer : ''
+    display.brake = !level && !f.result && now
     let status = now ? 'Brake now' : 'Brake in ' + time.toFixed(1) + ' s'
     let text = aim ? 'Release steering' : 'Steer ' + steer + ' ' + (steer === 'left' ? '←' : '→')
     let help = 'Set the dotted path between the green beacons'
@@ -383,10 +361,10 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
           ? 'Brake before the limit. Leave time to trim drift.'
           : 'Sink < ' + f.sink + ' m/s · Drift < ' + f.drift + ' m/s'
     }
-    cue.classList.toggle('urgent', now && !active && !f.result)
-    caption.textContent = status
-    headline.textContent = text
-    hint.textContent = help
+    display.urgent = now && !active && !f.result
+    display.status = status
+    display.headline = text
+    display.help = help
   }
   function render(ms: number) {
     const dt = last === undefined ? 0 : Math.min(0.15, Math.max(0, (ms - last) * 0.001))
@@ -401,7 +379,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
         }
         if (f.result) {
           held.clear()
-          pause.disabled = true
+          display.done = true
           if (f.result.success)
             [392, 493.88, 587.33, 783.99].forEach((hz, i) => ac?.tone(hz, i * 0.142, 0.95))
         }
@@ -410,7 +388,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
       ac?.mix(f, elapsed)
       update()
       view?.draw(host.clientWidth, host.clientHeight, clock, elapsed)
-      overlay($<HTMLCanvasElement>('.d-prediction'), f, view?.project)
+      overlay(prediction, f, view?.project)
       if (elapsed > 1.62 && f.result) return finish(f.result)
     }
     frame = requestAnimationFrame(render)
@@ -421,6 +399,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
     cancelAnimationFrame(frame)
     ac?.close().catch((error: unknown) => console.warn('Descent audio could not close', error))
     view?.dispose()
+    void unmount(controlsView)
     host.remove()
   }
 }

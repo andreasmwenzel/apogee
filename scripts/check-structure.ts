@@ -2,7 +2,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs'
 
 const problems: string[] = []
 for (const path of globSync(
-  ['{art,scripts,server,src,tests}/**/*.{ts,tsx,svelte,css,py}', '*.ts', 'index.html'],
+  ['{art,scripts,server,src,tests,web/src,web/tests}/**/*.{ts,svelte,css,py}', '*.ts', 'index.html'],
   { exclude: ['**/node_modules/**'] },
 )) {
   const text = readFileSync(path, 'utf8')

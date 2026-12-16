@@ -20,25 +20,17 @@ Run `npm run demo:systems` to build the game and start a loopback demo with an i
 
 The demo generates a temporary key pair and changes only the disposable project's JWT verification key. The normal hosted server keeps using WorkOS. After a coordinated dev push, use `npm run start:hosted` and choose **Solar systems** from the pilot account. The selection belongs to the pilot. **Play Apogee** still opens the browser's local saves. Nothing in the picker advances a clock or imports a ship.
 
-The [Svelte screen](../src/systems/Picker.svelte) reads a same-origin event stream. [Node](../server/systems.ts) shares one authenticated Convex subscription across tabs in a session. Each event carries a random view ID so a stale tab cannot submit changes under a different login. The [Convex functions](../convex/systems.ts) determine the owner from the authenticated identity and check every selection. WorkOS tokens remain on the server.
+The [static SvelteKit app](../web/src/routes) uses one authenticated Convex client per tab. The [Node server](../server/hosted.ts) owns the HttpOnly session cookie and keeps the WorkOS refresh token in process memory. `GET /session` returns the public Convex URL and a random ID for this login. The [client](../web/src/lib/Session.svelte) includes that ID when requesting a short-lived access token from `POST /token`. A tab from a previous login cannot fetch a token for the next pilot.
 
-After building, `npm run test:systems` runs the isolated Convex checks and a two-profile Chrome test with signed synthetic identities. `npm run test:accounts` also checks switching pilots and rejecting a stale form with a test double. Run the local Convex commands one at a time.
-
-## Try the direct SvelteKit subscription
-
-Run `npm run demo:direct` and open the printed loopback URL in two windows on this machine. Choose **Pilot** in both. Create a solar system in each window and switch the selection. Each window should show the same list and a single check mark. Sign out of one and choose **Visitor** to verify that the list disappears. Ctrl+C discards the database.
-
-The [static SPA](../experiments/direct/src/routes/+page.svelte) uses `convex-svelte` to subscribe to `systems:list`. The browser sends mutations directly to Convex. The list and selection come entirely from the subscription. The [local fixture](../tests/direct-fixture.ts) serves the build, a deployment URL and synthetic tokens. Never deploy the fixture. The hosted WorkOS flow and offline game are unchanged.
-
-`npm run test:direct` builds the SPA and runs the [Chrome test](../tests/direct.ts) against a disposable Convex deployment. It checks both directions of sync, a separate client's writes, token renewal, reconnecting after missed updates and switching accounts. The hosted CI job runs this test too.
+Profile and system reads and writes go straight to Convex. [Player admission](../convex/players.ts) checks the verified identity and session ID. [System functions](../convex/systems.ts) check ownership. On logout, Node closes the local session and asks Convex to revoke the session ID. This invalidates sibling tabs while preserving independent logins. If Convex is unavailable during sign-out, an issued access token may remain usable until expiry. Deploy the matching schema and functions before switching the hosted app.
 
 ### Keep Svelte updates small
 
-- Read `useQuery` directly. Avoid copying the result into `$state` or synchronizing a second list with an effect.
-- Key the list by the Convex document ID. Each [row](../experiments/direct/src/routes/SystemRow.svelte) derives the primitive fields it displays with `$derived`. A new result can replace every object while most field values stay the same.
-- Keep draft input and submission state in the [form](../experiments/direct/src/routes/CreateSystem.svelte). Selecting a system should leave the form and unrelated rows alone.
+- Read the subscription in the [page](../web/src/routes/systems/+page.svelte). Derive individual values with `$derived`. Avoid copying query data to a second store.
+- Key the list by document ID. Each [row](../web/src/lib/SystemRow.svelte) derives its name, mode, UTC time and selection separately. A fresh result can contain new objects for unchanged rows.
+- Keep the draft and submission state in the [form](../web/src/lib/CreateSystem.svelte). Remote changes should preserve focus and unsaved edits.
 
-The test observes DOM mutations in Chrome. Typing should update only the form, renewing a token should leave the picker alone and a pilot rename should touch only the heading. Changing selection locally or remotely should touch only the old and new rows. The draft and focus should survive both updates. This measures DOM changes. Convex still returns a catalog and Svelte can still check its rows. Keep high-frequency flight data out of this query.
+After building, run `npm run test:hosted` to check the [full flow](../tests/systems.ts) against a disposable Convex deployment. Chrome observes DOM mutations during typing, token renewal, a pilot rename and remote selection. The test also reconnects a disconnected client, signs out with a second tab open and enters and leaves the game. Use `npm run test:direct` to build and exercise just the SPA and its subscriptions.
 
 ## Share one development deployment
 

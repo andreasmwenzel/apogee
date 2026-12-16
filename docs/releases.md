@@ -25,7 +25,7 @@ Open **Releases**, edit the draft and check the commit and three attachments. Su
 | File                   | Purpose                                                                            |
 | ---------------------- | ---------------------------------------------------------------------------------- |
 | `Apogee.html`          | Double-click to play offline. Progress stays in the browser.                       |
-| `apogee-hosted.tar.gz` | Built game and Svelte picker, Node server, Convex functions, lockfile and notices. |
+| `apogee-hosted.tar.gz` | Built game and SvelteKit app, Node server, Convex functions, lockfile and notices. |
 | `SHA256SUMS`           | SHA-256 digests of both downloads.                                                 |
 
 For a transient failure, rerun the failed jobs on the same tag. If a draft already exists, inspect it and its attachments before retrying. For a code fix, merge the correction and use a new tag. Keep published tags and the Classic archive intact.

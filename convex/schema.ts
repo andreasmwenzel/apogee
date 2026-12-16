@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
 export default defineSchema({
+  revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
   players: defineTable({
     selectedSystem: v.optional(v.id('systems')),
     workosId: v.string(),
