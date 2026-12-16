@@ -4,6 +4,14 @@ import { createSession, isCheckpoint } from '../src/flight/session.ts'
 import { packCapacity } from '../src/flight/eva.ts'
 import { defaults } from '../src/vehicle/parts.ts'
 
+await test('extra save fields cannot replace runtime bodies or inject a live flight', () => {
+  const checkpoint: unknown = { ...createSession().snapshot(), bodies: [], f: { phase: 'Ascent' } }
+  assert.ok(isCheckpoint(checkpoint))
+  const { state } = createSession({ checkpoint })
+  assert.equal(state.f, null)
+  assert.equal(state.bodies[2].name, 'Terra')
+})
+
 await test('a field trip from before translation controls and powered EVA restores safely', () => {
   const s = createSession()
   assert.ok(s.dispatch({ type: 'fieldTrip', value: { config: defaults } }))

@@ -99,6 +99,21 @@ export function design(data: unknown = {}): Design {
   const nodes = restoreNodes(input.nodes)
   return compose(c, input.joints ? nodes : legacyJoints(nodes))
 }
+
+// A launch command must not get stock replacements for missing or invalid hardware.
+export function launchDesign(input: unknown) {
+  if (!record(input)) return
+  const config = design({ ...emptyDesign(), ...input })
+  if (input.nodes != null) {
+    if (!list(input.nodes) || config.nodes?.length !== input.nodes.length) return
+  } else {
+    for (const slot of legacySlots) {
+      if (config[slot] !== (input[slot] ?? null)) return
+    }
+  }
+  return complete(config) ? config : undefined
+}
+
 export function install(config: Design, part: Part, point?: Point) {
   if (part.slot === 'utility') {
     if (!point) return

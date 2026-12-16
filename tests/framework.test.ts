@@ -19,6 +19,19 @@ await test('launch rejects partial drafts without supplying missing hardware', (
     session.dispatch({ type: 'launch', value: { site: 2, config } })
   assert.equal(launch(), false)
   assert.equal(launch({}), false)
+  assert.equal(launch({ ...design(), engine: -1 }), false)
+  assert.equal(launch({ ...design(), pod: 999 }), false)
+  assert.equal(launch({ ...design(), tank: undefined }), false)
+  assert.equal(
+    launch({
+      nodes: [
+        { slot: 'pod', index: 0, sides: [] },
+        { slot: 'tank', index: -1, sides: [] },
+        { slot: 'upper', index: 0, sides: [] },
+      ],
+    }),
+    false,
+  )
   const draft = emptyDesign()
   for (const slot of ['pod', 'tank', 'upper', 'engine'] as const) {
     assert.equal(complete(draft), false)

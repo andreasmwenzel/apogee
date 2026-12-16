@@ -17,7 +17,7 @@ import { unlocked } from '../progress/program.ts'
 import { stageHardware, stageSequence, moveAction } from '../vehicle/staging.ts'
 import { canDeployGear, startGuide, guidanceStep } from './expedition.ts'
 import { burn, sequence, canPlan, circularize, cost, period, timeToAngle } from './maneuvers.ts'
-import { design, complete, crewed, emptyDesign } from '../vehicle/parts.ts'
+import { design, crewed, launchDesign } from '../vehicle/parts.ts'
 import {
   stableOrbit,
   system,
@@ -152,9 +152,11 @@ export function createSession({
   epoch = 0,
   checkpoint,
 }: SessionOptions = {}) {
-  offset = checkpoint ? (checkpoint.offset ?? 0) : offset
-  const bodies = system(checkpoint?.scale ?? scale, checkpoint?.rotation ?? rotation, offset)
-  epoch = checkpoint?.epoch ?? epoch
+  if (checkpoint && checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
+  const saved = checkpoint && structuredClone(checkpoint)
+  offset = saved?.offset ?? offset
+  const bodies = system(saved?.scale ?? scale, saved?.rotation ?? rotation, offset)
+  epoch = saved?.epoch ?? epoch
   for (const b of bodies.slice(1)) {
     b.epoch = epoch
     b.phase += b.rate * epoch
@@ -163,21 +165,23 @@ export function createSession({
     bodies,
     epoch,
     offset,
-    rotation: checkpoint?.rotation ?? rotation,
-    scale: checkpoint?.scale ?? scale,
-    tick: 0,
-    f: null,
-    count: 0,
-    pause: false,
-    warp: 1,
-    steer: 0,
-    trim: 0,
-    lift: 0,
-    slide: 0,
-    heave: 0,
-    surge: 0,
-    yaw: 0,
-    bank: 0,
+    rotation: saved?.rotation ?? rotation,
+    scale: saved?.scale ?? scale,
+    // Only restore persisted fields. Live bodies and flight references belong to this session.
+    tick: saved?.tick ?? 0,
+    f: saved?.flight ? restoreFlight(saved.flight, bodies) : null,
+    ...(saved?.pending && { pending: saved.pending }),
+    count: saved?.count ?? 0,
+    pause: saved?.pause ?? false,
+    warp: saved?.warp ?? 1,
+    steer: saved?.steer ?? 0,
+    trim: saved?.trim ?? 0,
+    lift: saved?.lift ?? 0,
+    slide: saved?.slide ?? 0,
+    heave: saved?.heave ?? 0,
+    surge: saved?.surge ?? 0,
+    yaw: saved?.yaw ?? 0,
+    bank: saved?.bank ?? 0,
   }
   const listeners = new Set<Listener>()
   function emit(type: string, extra: Partial<FlightEvent> = {}) {
@@ -202,12 +206,6 @@ export function createSession({
       }
     }
     return structuredClone({ ...rest, version: 1, flight })
-  }
-  if (checkpoint) {
-    if (checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
-    const { flight, version: _version, ...fields } = structuredClone(checkpoint)
-    Object.assign(state, fields)
-    if (flight) state.f = restoreFlight(flight, bodies)
   }
   function clearNode(message?: string) {
     if (!state.f?.node) return
@@ -259,17 +257,14 @@ export function createSession({
         !('site' in value) ||
         typeof value.site !== 'number' ||
         !('config' in value) ||
-        !value.config ||
-        typeof value.config !== 'object' ||
         !Number.isInteger(value.site) ||
         !bodies[value.site] ||
         [0, 4].includes(value.site)
       )
         return false
-      if (!('nodes' in value.config || 'pod' in value.config)) return false
-      const config = design({ ...emptyDesign(), ...value.config })
+      const config = launchDesign(value.config)
       if (
-        !complete(config) ||
+        !config ||
         !unlocked(config, 'tier' in value && typeof value.tier === 'number' ? value.tier : Infinity)
       )
         return false
