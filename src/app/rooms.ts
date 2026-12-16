@@ -11,6 +11,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
     const params = new URLSearchParams(location.search)
     if (
       location.protocol !== 'file:' &&
+      !s.system &&
       room &&
       params.has('scale') &&
       params.get('scale') !== String(s.scale)
@@ -23,7 +24,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
     if (modal.open && modal.dataset.kind === 'room') flightRoom()
   }
   function inviteURL(room: string) {
-    const url = new URL(location.pathname, location.href)
+    const url = new URL(s.system ? '/index.html' : location.pathname, location.href)
     url.search = new URLSearchParams({
       room,
       scale: String(s.scale),
@@ -48,7 +49,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
   }
   function joinRoom(room: string) {
     if (!tickFleet.join(room)) return
-    history.replaceState(null, '', inviteURL(room))
+    if (!s.system) history.replaceState(null, '', inviteURL(room))
     flightRoom()
   }
   return { roomStatus, flightRoom, joinRoom }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AppState } from '../../app/profile.ts'
-  import { ChevronDown, ChevronUp } from 'lucide'
+  import { ChevronDown, ChevronUp, Sun, Moon } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { num } from '../components/model.ts'
@@ -16,8 +16,13 @@
   {@const light = sunlight(s.bodies, b, 0, launchSite(b, 0))}
   {@const h = Math.asin(light.y) / rad}
   <div class={'conditions ' + (s.conditions ? 'open panel' : 'group')}>
-    <ActionButton a="conditions" i={selected[2]} aria-expanded={!!s.conditions} label="Launch conditions">
-      {selected[1]}
+    <ActionButton
+      a="conditions"
+      i={s.system ? (h > 0 ? Sun : Moon) : selected[2]}
+      aria-expanded={!!s.conditions}
+      label="Launch conditions"
+    >
+      {s.system ? 'Sunlight' : selected[1]}
       <Icon i={s.conditions ? ChevronUp : ChevronDown} size={15} />
     </ActionButton>
     {#if s.conditions}
@@ -48,14 +53,18 @@
           <strong>{num(h, 1)}°</strong>
         </div>
       </div>
-      <div class="lightOptions">
-        {#each times as [key, name, i]}
-          <ActionButton a={'epoch-' + key} {i} aria-pressed={s.offset === epochs[key]}>
-            {name}
-          </ActionButton>
-        {/each}
-      </div>
-      <small> Sets the planets’ starting positions around Sol. Your launch site stays fixed on Terra. </small>
+      {#if !s.system}
+        <div class="lightOptions">
+          {#each times as [key, name, i]}
+            <ActionButton a={'epoch-' + key} {i} aria-pressed={s.offset === epochs[key]}>
+              {name}
+            </ActionButton>
+          {/each}
+        </div>
+        <small>
+          Sets the planets’ starting positions around Sol. Your launch site stays fixed on Terra.
+        </small>
+      {/if}
     {/if}
   </div>
 {/if}

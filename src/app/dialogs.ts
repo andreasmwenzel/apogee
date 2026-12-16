@@ -20,7 +20,7 @@ export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
     showProgram('Mission control', {
       s: displayState(s),
       count: vessels.entries.length,
-      checkpoint: savedFlight(),
+      checkpoint: savedFlight(s.system),
     })
     modal.scrollTop = 0
   }

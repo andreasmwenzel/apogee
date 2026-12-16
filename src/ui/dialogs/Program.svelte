@@ -10,10 +10,16 @@
   const flight = $derived(checkpoint?.checkpoint.flight)
 </script>
 
-<div class="choices">
-  <ActionButton a="career" class={s.career ? 'on' : ''} disabled={!!s.f || !!s.count}>Career</ActionButton>
-  <ActionButton a="sandbox" class={s.career ? '' : 'on'} disabled={!!s.f || !!s.count}>Sandbox</ActionButton>
-</div>
+{#if s.system}
+  <p>{s.system.name} · {s.career ? 'Career' : 'Sandbox'}</p>
+{:else}
+  <div class="choices">
+    <ActionButton a="career" class={s.career ? 'on' : ''} disabled={!!s.f || !!s.count}>Career</ActionButton>
+    <ActionButton a="sandbox" class={s.career ? '' : 'on'} disabled={!!s.f || !!s.count}>
+      Sandbox
+    </ActionButton>
+  </div>
+{/if}
 {#if s.career}
   <div id="research"><Research {s} /></div>
 {:else}

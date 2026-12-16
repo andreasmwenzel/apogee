@@ -1,3 +1,4 @@
+import { localKey } from '../app/storage.ts'
 import type { Flight } from '../flight/sim.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
 import { type Session } from '../flight/session.ts'
@@ -45,18 +46,18 @@ export function unlocked(config: Design, level: number) {
 }
 
 const key = 'apogee-flight-v1'
-export function storeFlight(session: Session, name: string) {
+export function storeFlight(session: Session, name: string, system?: { id: string }) {
   if (!session.state.f || session.state.f.end) return false
   try {
-    localStorage.setItem(key, JSON.stringify({ name, checkpoint: session.snapshot() }))
+    localStorage.setItem(localKey(key, system), JSON.stringify({ name, checkpoint: session.snapshot() }))
     return true
   } catch {
     return false
   }
 }
-export function savedFlight() {
+export function savedFlight(system?: { id: string }) {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const data: unknown = JSON.parse(localStorage.getItem(localKey(key, system)) ?? 'null')
     if (
       !record(data) ||
       typeof data.name !== 'string' ||

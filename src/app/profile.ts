@@ -1,3 +1,5 @@
+import type { SolarSystem } from '../hosted/api.ts'
+import { localKey } from '../app/storage.ts'
 import { record, list, finite, integer } from '../validation.ts'
 import { planets } from '../world/system.ts'
 import { restoreLoose } from '../vehicle/loose.ts'
@@ -44,6 +46,7 @@ export interface EvaMenu {
 export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'count' | 'warp' | 'pause'> {
   name: string
   site: number
+  system?: Pick<SolarSystem, 'id' | 'name'>
   view: 'pad' | 'build' | 'map'
   scale: Scale
   rotation: boolean
@@ -118,9 +121,9 @@ function numbers(value: unknown): number[] {
 function pilot(value: unknown) {
   return typeof value === 'string' && Object.hasOwn(flightModes, value) ? value : 'manual'
 }
-function readProfile(storage: StorageAccess | undefined): Record<string, unknown> {
+function readProfile(storage: StorageAccess | undefined, key: string): Record<string, unknown> {
   try {
-    const value: unknown = JSON.parse(storage?.getItem('apogee-v1') ?? 'null')
+    const value: unknown = JSON.parse(storage?.getItem(key) ?? 'null')
     if (record(value)) return value
   } catch {}
   return {}
@@ -128,11 +131,16 @@ function readProfile(storage: StorageAccess | undefined): Record<string, unknown
 
 // Keep the other mode's saved draft intact. Validate drafts on selection so
 // loading one vehicle cannot strip hardware from another.
-export function loadProfile(storage: StorageAccess | undefined, params = new URLSearchParams()) {
-  const saved = readProfile(storage)
+export function loadProfile(
+  storage: StorageAccess | undefined,
+  params = new URLSearchParams(),
+  system?: SolarSystem,
+) {
+  const key = localKey('apogee-v1', system)
+  const saved = readProfile(storage, key)
   const scales: Scale[] = [0.65, 1, 1.25, 'full']
   const inviteScale = scales.find((scale) => String(scale) === params.get('scale'))
-  const mode = params.get('mode')
+  const mode = system?.mode ?? params.get('mode')
   const career =
     mode === 'career' || (mode !== 'sandbox' && mode !== 'campaign' && (!saved.lab || saved.career === true))
   const lab = laboratory(saved.lab)
@@ -178,11 +186,15 @@ export function loadProfile(storage: StorageAccess | undefined, params = new URL
     }
   }
   const s: AppState = {
+    system,
     view: complete(initial.config) ? 'pad' : 'build',
     scale:
-      inviteScale ?? (career && !workshops.career ? 1 : scales.find((scale) => scale === saved.scale)) ?? 1,
-    rotation: saved.rotation !== false,
-    offset: finite(saved.offset) ? saved.offset : epochs.dawn,
+      system?.scale ??
+      inviteScale ??
+      (career && !workshops.career ? 1 : scales.find((scale) => scale === saved.scale)) ??
+      1,
+    rotation: system?.rotation ?? saved.rotation !== false,
+    offset: system ? 0 : finite(saved.offset) ? saved.offset : epochs.dawn,
     previewTime: 0,
     previewRate: 1,
     grid: false,
@@ -231,7 +243,7 @@ export function loadProfile(storage: StorageAccess | undefined, params = new URL
     }
     try {
       storage?.setItem?.(
-        'apogee-v1',
+        key,
         JSON.stringify({
           config,
           name,

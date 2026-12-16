@@ -7,6 +7,7 @@
 
   const client = useConvexClient()
   const catalog = useQuery(list, {})
+  const selected = $derived(catalog.data?.systems.find((system) => system.selected))
   const pilot = $derived(catalog.data?.pilot)
   let connected = $state(client.connectionState().isWebSocketConnected)
   const live = $derived(connected && !!catalog.data)
@@ -44,9 +45,10 @@
       {:else}
         <p>Create your first solar system to get started.</p>
       {/each}
-      <footer>
-        Selection and system clocks sync across devices. Flights still use this browser’s local saves.
-      </footer>
+      {#if selected && connected}
+        <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>Play {selected.name}</a>
+        <footer>Ships and designs stay on this device.</footer>
+      {/if}
       {#if error}<p role="alert">{error}</p>{/if}
     </section>
     <CreateSystem {connected} />

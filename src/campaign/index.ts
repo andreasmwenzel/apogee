@@ -1,3 +1,4 @@
+import { localKey } from '../app/storage.ts'
 import type { AppState } from '../app/profile.ts'
 import type { DeckState, Dispatch, Mission, Result } from './types.ts'
 import { required } from '../required.ts'
@@ -13,7 +14,6 @@ import { handoff } from './handoff.ts'
 import { contract, cargo } from './contracts.ts'
 import { score } from './score.ts'
 
-const key = 'apogee-expeditions-v1'
 const legs = [launch, dock, land]
 
 export interface CampaignHost {
@@ -32,6 +32,7 @@ export function campaign(s: AppState, host: CampaignHost) {
   const menu = required(shell.querySelector<HTMLElement>('#deck'))
   const mission = required(shell.querySelector<HTMLElement>('#mission'))
   const main = required(document.querySelector('main'))
+  const key = localKey('apogee-expeditions-v1', s.system)
   let stored: unknown
   try {
     const source = localStorage.getItem(key)

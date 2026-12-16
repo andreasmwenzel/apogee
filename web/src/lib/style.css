@@ -266,6 +266,7 @@ legend {
   margin: 0.3rem 0 0.75rem;
 }
 a.primary {
+  overflow-wrap: anywhere;
   display: inline-block;
   text-decoration: none;
   font-weight: 650;

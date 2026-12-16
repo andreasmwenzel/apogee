@@ -271,3 +271,23 @@ await test('an unguided lunar intercept crosses spheres in the background, and a
   assert.equal(replay.state.f.transfer, null)
   assert.ok(replay.state.f.orbit)
 })
+
+await test('a hosted fleet starts at the confirmed epoch and stays in its own system', () => {
+  const db = storage()
+  const system = { id: 'a', systemTime: Date.UTC(2026, 0, 1) / 1000 }
+  const fleet = registry(db, undefined, system)
+  assert.equal(fleet.clock, system.systemTime)
+  assert.ok(fleet.syncClock(system.systemTime + 10))
+  const flight = createSession({ epoch: fleet.clock })
+  flight.state.f = start(flight.state.bodies, 2, design(), false)
+  fleet.begin('Test', flight)
+  assert.ok(!fleet.syncClock(system.systemTime + 200))
+  flight.state.f.t = 27
+  fleet.park(flight)
+  assert.equal(fleet.clock, system.systemTime + 37)
+  assert.equal(registry(db).entries.length, 0)
+  assert.equal(registry(db, undefined, { ...system, id: 'b' }).entries.length, 0)
+  const restored = registry(db, undefined, { ...system, systemTime: fleet.clock })
+  assert.equal(restored.entries.length, 1)
+  assert.equal(restored.clock, fleet.clock)
+})
