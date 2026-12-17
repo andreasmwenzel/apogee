@@ -103,3 +103,30 @@ for (const size of [10, 100, 500, 1000]) {
     }),
   )
 }
+
+// Keep the compiled geometry and aggregate drag in both runs. In the
+// comparison run only, omit local integration as on a pre-binding flight.
+const stock = design()
+for (const mode of ['ascent', 'coast', 'warp'] as const) {
+  for (const local of [false, true]) {
+    const times: number[] = []
+    for (let n = 0; n < 25; n++) {
+      const session = createSession()
+      const f = rig('coast', stock).f
+      session.state.f = f
+      if (!local) delete f.finState
+      const air = mode === 'ascent'
+      f.y = f.b.R + (air ? 10000 : 100000)
+      f.vy = air ? 250 : 0
+      f.vx = air ? 0 : Math.sqrt(f.b.mu / f.y)
+      f.throttle = air ? 1 : 0
+      f.pitch = air ? 0 : Math.PI / 2
+      session.state.warp = mode === 'warp' ? 100 : 1
+      const t = performance.now()
+      for (let k = 0; k < 600; k++) session.tick()
+      if (n >= 5) times.push(performance.now() - t)
+      assert.ok(!f.end && !f.finLosses && Number.isFinite(f.y))
+    }
+    console.log(JSON.stringify({ mode, local, msPer600Ticks: summary(times) }))
+  }
+}

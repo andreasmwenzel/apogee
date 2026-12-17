@@ -213,3 +213,26 @@ await test('training and old damaged hulls save only the surviving mounts', () =
   ids[1] = ids[0]
   assert.ok(!isCheckpoint(restored))
 })
+
+await test('automatic staging precedes a root failure within a warped tick', () => {
+  const s = createSession()
+  const f = rig('load', design()).f
+  s.state.f = f
+  s.state.warp = 5
+  f.auto = true
+  f.stages[0].fuel = 0
+  const [id, other] = Object.keys(required(f.finState))
+  Object.assign(required(f.finState)[id], { temperature: 800, damage: 0.999 })
+  const events: FlightEvent[] = []
+  s.subscribe((e) => events.push(e))
+  s.tick()
+  assert.deepEqual(
+    events.filter((e) => ['staged', 'finLost'].includes(e.type)).map((e) => e.type),
+    ['staged', 'finLost'],
+  )
+  assert.deepEqual(Object.keys(required(f.finState)), [other])
+  assert.equal(f.finLosses?.length, 1)
+  near(required(f.finLosses)[0].time, dt)
+  near(f.t, 5 * dt)
+  assert.ok(isCheckpoint(s.snapshot()))
+})
