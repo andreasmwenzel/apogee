@@ -44,8 +44,8 @@
 {:else if creating}
   <CreateSystem {connected} back={() => (creating = false)} />
 {:else}
-  <div class="workspace">
-    <section aria-label="Your solar systems">
+  <div class="workspace picker">
+    <section class="catalog" aria-label="Your solar systems">
       <div class="title">
         <h1>Solar systems</h1>
         <span role="status" class:live>{live ? 'Live' : 'Reconnecting…'}</span>
@@ -72,7 +72,7 @@
       <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
         <small>{selected.mode} / Private</small>
-        <h2>{selected.name}</h2>
+        <h2 title={selected.name}>{selected.name}</h2>
         {#if connected}
           <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
             <span>Play {selected.name}</span><Icon i={ArrowRight} />
@@ -87,10 +87,22 @@
 {/if}
 
 <style>
+  .picker {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .catalog,
+  .selection {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .catalog {
+    padding-top: min(4dvh, 3rem);
+  }
   .systems {
     display: grid;
     gap: 0.55rem;
-    max-height: 45dvh;
     overflow: auto;
     scrollbar-width: thin;
     padding: 4px;
@@ -107,11 +119,15 @@
     border: 1px solid var(--line);
   }
   .selection {
-    align-self: center;
     text-shadow: 0 2px 8px #000;
   }
   h2 {
     font-size: clamp(2rem, 4vw, 3.1rem);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   footer {
     font-size: 0.85rem;
@@ -122,15 +138,38 @@
     text-shadow: none;
   }
   .selection a span {
-    overflow-wrap: anywhere;
-    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  @media (max-width: 700px) {
-    .systems {
-      max-height: 32dvh;
+  @media (max-width: 1100px) and (orientation: portrait) {
+    .picker {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 1rem;
     }
-    .selection {
-      margin-top: 1rem;
+    .systems {
+      max-height: clamp(5rem, 100dvh - 28rem, 25dvh);
+    }
+  }
+  @media (max-width: 900px), (max-height: 600px) {
+    .catalog {
+      padding-top: 0;
+    }
+    .title {
+      margin-bottom: 0.8rem;
+      gap: 0.4rem;
+    }
+    h1,
+    h2 {
+      font-size: clamp(1.5rem, 4dvh, 2rem);
+    }
+    h2 {
+      margin-bottom: 0;
+    }
+    .selection a,
+    .new {
+      margin-top: 0.65rem;
     }
   }
 </style>

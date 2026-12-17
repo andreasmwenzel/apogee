@@ -66,8 +66,9 @@
   svg {
     display: block;
     width: 100%;
+    flex: 1;
+    min-height: 0;
     margin: 0 auto 0.75rem;
-    max-width: 31rem;
   }
   ellipse {
     stroke: #a2cfff75;

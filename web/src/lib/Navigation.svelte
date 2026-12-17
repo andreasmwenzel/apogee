@@ -82,7 +82,7 @@
     position: relative;
     isolation: isolate;
     --accent: var(--ap-accent);
-    --margin: max(5vw, (100vw - 1140px)/2);
+    --margin: clamp(1rem, 4vw, 5rem);
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -95,12 +95,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem var(--margin);
+    padding: clamp(0.5rem, 2.5dvh, 1.5rem) var(--margin);
   }
   main {
     width: auto;
-    margin: auto var(--margin);
+    margin: auto max(5vw, (100vw - 1140px)/2);
     padding: 1.5rem 0 4rem;
+  }
+  .hosted:has(:global(.picker)) {
+    height: 100dvh;
+  }
+  main:has(:global(.picker)) {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    margin: 0 var(--margin);
+    padding-block: clamp(0.5rem, 5dvh - 1.5rem, 2rem) clamp(1rem, 8dvh - 2rem, 4rem);
   }
   .pilot,
   nav {

@@ -86,6 +86,16 @@ try {
   await selected(phone, 'Ares')
   await create(phone, 'Selene', true)
   await selected(laptop, 'Selene')
+  for (const page of pages) {
+    assert.ok(
+      await page.evaluate(() => {
+        const root = document.documentElement
+        return root.scrollHeight === innerHeight && root.scrollWidth === innerWidth
+      }),
+      'The system picker should fit the viewport',
+    )
+  }
+  assert.ok(await phone.locator('.systems').evaluate((el) => el.scrollHeight > el.clientHeight))
   const changes = await observePicker(laptop)
   await laptop.getByRole('button', { name: /Ares/ }).click()
   await selected(laptop, 'Ares')

@@ -78,4 +78,9 @@
     letter-spacing: 0;
     margin-top: 0.15rem;
   }
+  @media (max-height: 700px) {
+    .system {
+      padding-block: 0.45rem;
+    }
+  }
 </style>
