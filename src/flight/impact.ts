@@ -57,7 +57,9 @@ function rebuild(f: Flight, nodes: StackNode[]) {
   const before = f.stages
   f.stages = compile(hull)
   for (const stage of f.stages) {
-    const old = before.find((s) =>
+    // Stages run from the bottom up. If an engine was crushed, match the
+    // closest engine below the surviving tanks, even when several were lost.
+    const old = before.findLast((s) =>
       parallel(stage)
         ? parallel(s)
         : !parallel(s) &&

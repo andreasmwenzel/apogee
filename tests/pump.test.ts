@@ -564,3 +564,26 @@ await test('A pump survives loss of its receiver, but leaves with its source', (
     close(massProperties(restored).mass, staged - motor.dry)
   }
 })
+
+await test('A broken upper stage keeps its own remaining fuel after losing the lower stack', () => {
+  for (const mode of [undefined, 'inward', 'outward'] as const) {
+    const c = craft(mode)
+    c.nodes.splice(
+      1,
+      0,
+      { slot: 'tank', index: 0, sides: [] },
+      { slot: 'engine', index: motor.index, separator: 0, sides: [] },
+    )
+    const f = start(system(), 2, { ...c, fill: 50 }, false)
+    const upper = f.stages[2]
+    upper.fuel = 27123
+    balance(upper)
+    f.pitch = 0
+    f.gear = false
+    assert.ok(impact(f, 10.5, 10.5))
+    assert.equal(f.stages.length, 1)
+    assert.equal(f.stages[0].force, 0)
+    close(f.stages[0].fuel, 27123)
+    if (mode) assert.equal(f.stages[0].tanks?.[0].fuel, 27123)
+  }
+})
