@@ -134,6 +134,7 @@
     height: 0.85rem;
     border-radius: 50%;
     background: var(--paint);
+    box-shadow: 0 0 0 1px #ffffff59;
   }
   .swatches input {
     position: absolute;
@@ -144,9 +145,9 @@
     cursor: inherit;
   }
   input:checked + span {
-    border-color: var(--paint);
-    box-shadow: inset 0 0 0 1px var(--paint);
-    color: var(--paint);
+    border-color: white;
+    box-shadow: inset 0 0 0 1px white;
+    background: color-mix(in srgb, var(--paint) 16%, #091527);
   }
   input:focus-visible + span {
     outline: 2px solid white;

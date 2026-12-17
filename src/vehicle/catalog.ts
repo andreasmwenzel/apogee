@@ -19,17 +19,8 @@ import { separator } from './catalog/separators.ts'
 import { chute } from './catalog/parachutes.ts'
 import { utility } from './catalog/utilities.ts'
 export const defaults = { pod: 0, tank: 1, engine: 1, boost: 1, fins: 1, upper: 0, paint: 0, mounts: [] }
-export const paintNames = [
-  'Solar orange',
-  'Ocean blue',
-  'Crimson',
-  'Graphite',
-  'Mint',
-  'Violet',
-  'Gold',
-  'Polar',
-]
-export const paints = ['#ff6224', '#198dff', '#e93147', '#29354b', '#0fb894', '#8c67ef', '#ffa916', '#e1eaf6']
+export const paintNames = ['Solar orange', 'Blue', 'Red', 'Graphite', 'Green', 'Violet', 'Gold', 'Polar']
+export const paints = ['#ff6224', '#0000ff', '#ff0000', '#29354b', '#00ff00', '#8c67ef', '#ffa916', '#e1eaf6']
 // Paint indexes are part of a design. Unlock order can vary without reindexing saves.
 export const systemPaint = { blue: 1, red: 2, green: 4 }
 type Primary = keyof typeof systemPaint

@@ -105,7 +105,7 @@
         aria-pressed={s.config.paint === i}
         label={paintNames[i] + (locked ? ' · Research tier ' + level : '')}
       >
-        <i style:background={p} style:color={i === 7 ? '#152238' : 'white'}>
+        <i style:background={p} style:color={i === 4 || i === 7 ? '#152238' : 'white'}>
           {#if i === s.config.paint}<Icon i={Check} size={14} />{:else if locked}<Icon
               i={Lock}
               size={13}

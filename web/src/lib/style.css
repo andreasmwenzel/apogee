@@ -220,13 +220,13 @@ form [role='status'] {
   --paint: #c1c9d9;
 }
 [data-color='red'] {
-  --paint: #ff958a;
+  --paint: #ff0000;
 }
 [data-color='blue'] {
-  --paint: #74ceff;
+  --paint: #0000ff;
 }
 [data-color='green'] {
-  --paint: #67e6ab;
+  --paint: #00ff00;
 }
 .workspace > * {
   min-width: 0;
