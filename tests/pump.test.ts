@@ -1,8 +1,8 @@
 import { registry, vesselSnapshot } from '../src/fleet/registry.ts'
 import { routeStep } from '../src/flight/routes.ts'
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
-import { coastPumps, secondsToSideEmpty } from '../src/flight/pump.ts'
-import type { PumpDirection } from '../src/vehicle/assembly.ts'
+import { coastPumps } from '../src/flight/pump.ts'
+import { impact } from '../src/flight/impact.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
@@ -13,16 +13,20 @@ import { massProperties } from '../src/flight/rcs.ts'
 import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import { anchors, exceedsReach, pumpSpan, withinReach } from '../src/vehicle/assembly.ts'
-import { advancePipes, pipeFlow, pipeSeconds } from '../src/flight/pipe-flow.ts'
+import { balance, advancePipes, pipeFlow, pipeSeconds } from '../src/flight/pipe-flow.ts'
 import { fit, mount } from './assembly-helpers.ts'
 
 const motor = parts.engine[1]
 const flow = motor.force / (G0 * motor.isp)
-function craft(mode?: PumpDirection) {
+function craft(mode?: 'inward' | 'outward') {
   const core = fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[0]), motor)
   const tanks = mount(core, parts.tank[3], { host: 1, at: 0.5, angle: 0 }, 2)
   const made = fit(mount(tanks, motor, { host: 1, branch: 0 }), parts.separator[1])
-  if (mode) made.nodes[1].sides[0].pump = mode
+  if (mode) {
+    const linked = connect(made, made.nodes, mode === 'inward' ? 1 : 0, mode === 'inward' ? 0 : 1, true)
+    assert.ok(linked)
+    return linked
+  }
   return made
 }
 function close(actual: number, expected: number) {
@@ -56,6 +60,7 @@ await test('Coasting fills only available space, never reverses, and stops at an
   f.throttle = 0
   f.y += 150000
   core.fuel -= 1
+  balance(core)
   step(f, 1 / 60)
   close(core.fuel, core.full)
   close(side.fuel, side.full - 1)
@@ -63,6 +68,8 @@ await test('Coasting fills only available space, never reverses, and stops at an
   close(side.fuel, side.full - 1)
   side.fuel = 1
   core.fuel -= 500
+  balance(core)
+  balance(side)
   step(f, 1 / 60)
   close(side.fuel, 0)
   close(core.fuel, core.full - 499)
@@ -75,10 +82,12 @@ await test('A dry receiver burns only delivered fuel and a dry source cuts the p
   f.y += 150000
   const [side, core] = f.stages
   core.fuel = 0
+  balance(core)
   step(f, 1 / 60)
   close(f.thrust ?? 0, motor.force * (2 + 400 / flow))
   close(core.fuel, 0)
   side.fuel = (2 * flow + 400) / 120
+  balance(side)
   step(f, 1 / 60)
   close(f.thrust ?? 0, (motor.force * (2 + 400 / flow)) / 2)
   close(side.fuel + core.fuel, 0)
@@ -90,7 +99,8 @@ await test('Pump mass, separation and delayed ignition agree with the vacuum bud
   for (const pump of ['outward', 'inward'] as const) {
     for (const airStart of [true, false]) {
       const f = start(system(), 2, { ...craft(pump), airStart, fill: 50 }, false)
-      close(f.stages[0].dry - bare.stages[0].dry, 50)
+      const owner = pump === 'inward' ? 0 : 1
+      close(f.stages[owner].dry - bare.stages[owner].dry, 50)
       const before = structuredClone(f.stages)
       const { dv } = stats(f.stages)
       assert.deepEqual(f.stages, before)
@@ -111,14 +121,14 @@ await test('Pump direction and balances survive a mid-burn checkpoint', () => {
     restored.tick()
   }
   assert.deepEqual(restored.snapshot(), s.snapshot())
-  assert.equal(restored.state.f?.stages[0].pump, 'inward')
+  assert.equal(restored.state.f?.stages[0].tanks?.[0].outlets.length, 1)
 })
 
 await test('Throttling to 75 percent lets the two pumps keep the core full through separation', () => {
   const f = start(system(), 2, craft('inward'), false)
   f.throttle = 0.75
   const [side, core] = f.stages
-  const seconds = secondsToSideEmpty(f.stages, f.throttle)
+  const seconds = pipeSeconds(f.stages, f.throttle)
   close(seconds, side.full / (3 * flow * f.throttle))
   for (let i = 0; i < Math.floor(seconds * 60); i++) step(f, 1 / 60)
   step(f, seconds - Math.floor(seconds * 60) / 60)
@@ -332,42 +342,38 @@ await test('Mirrored routes persist through a checkpoint and consume the predict
 })
 
 await test('Parked orbits and departure waits transfer exactly as much as a piloted coast', () => {
-  const base = craft()
-  const routed = connect(base, base.nodes, 1, 0, true)
-  assert.ok(routed)
-  for (const config of [craft('inward'), routed]) {
-    const session = createSession()
-    const f = start(session.state.bodies, 2, { ...config, fill: 50 }, false)
-    session.state.f = f
-    f.throttle = 0
-    f.y += 95000
-    f.vx = measure(f).circular
-    const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
-    world.begin('Pump trial', session)
-    world.park(session)
-    const entry = world.entries[0]
-    assert.equal(entry.mode, 'coast')
-    const seed = structuredClone(entry.checkpoint)
-    const marker = world.objects(session.state.bodies, 1)[0]
-    const late = marker.at(10)
-    const early = marker.at(2)
-    close(early.stages[1].fuel, 18800)
-    close(late.stages[1].fuel, 22000)
-    const snapshot = vesselSnapshot(entry, entry.savedAt + 10)
-    const window = createSession({ checkpoint: entry.checkpoint }).state.f
-    assert.ok(window)
-    window.transfer = { leg: 'Window', target: window.bodies[4], route: true, depart: window.t + 20, eta: 20 }
-    routeStep(window, 10)
-    for (let i = 0; i < 600; i++) step(f, 1 / 60)
-    for (const [i, stage] of f.stages.entries()) {
-      close(snapshot.flight.stages[i].fuel, stage.fuel)
-      close(window.stages[i].fuel, stage.fuel)
-    }
-    const later = vesselSnapshot(entry, entry.savedAt + 1e7)
-    close(later.flight.stages[1].fuel, 36000)
-    close(later.flight.stages[0].fuel, 6000)
-    assert.deepEqual(entry.checkpoint, seed)
+  const config = craft('inward')
+  const session = createSession()
+  const f = start(session.state.bodies, 2, { ...config, fill: 50 }, false)
+  session.state.f = f
+  f.throttle = 0
+  f.y += 95000
+  f.vx = measure(f).circular
+  const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
+  world.begin('Pump trial', session)
+  world.park(session)
+  const entry = world.entries[0]
+  assert.equal(entry.mode, 'coast')
+  const seed = structuredClone(entry.checkpoint)
+  const marker = world.objects(session.state.bodies, 1)[0]
+  const late = marker.at(10)
+  const early = marker.at(2)
+  close(early.stages[1].fuel, 18800)
+  close(late.stages[1].fuel, 22000)
+  const snapshot = vesselSnapshot(entry, entry.savedAt + 10)
+  const window = createSession({ checkpoint: entry.checkpoint }).state.f
+  assert.ok(window)
+  window.transfer = { leg: 'Window', target: window.bodies[4], route: true, depart: window.t + 20, eta: 20 }
+  routeStep(window, 10)
+  for (let i = 0; i < 600; i++) step(f, 1 / 60)
+  for (const [i, stage] of f.stages.entries()) {
+    close(snapshot.flight.stages[i].fuel, stage.fuel)
+    close(window.stages[i].fuel, stage.fuel)
   }
+  const later = vesselSnapshot(entry, entry.savedAt + 1e7)
+  close(later.flight.stages[1].fuel, 36000)
+  close(later.flight.stages[0].fuel, 6000)
+  assert.deepEqual(entry.checkpoint, seed)
 })
 
 await test('A coast through a full intermediate tank is independent of the orbital time step', () => {
@@ -526,4 +532,58 @@ await test('Pump reach uses 3D centers and protects the entire mirrored edit and
   assert.equal(exceedsReach(c, far), true)
   assert.equal(exceedsReach(near, mount(near, parts.tank[2], { insert: 2 })), true)
   assert.equal(exceedsReach(far, design(far)), false)
+})
+
+await test('A pump survives loss of its receiver, but leaves with its source', () => {
+  for (const mode of ['inward', 'outward'] as const) {
+    const session = createSession()
+    const f = start(session.state.bodies, 2, craft(mode), false)
+    session.state.f = f
+    const blueprint = structuredClone(f.config)
+    const before = stats(f.stages).mass
+    const side = f.stages[0]
+    stage(f)
+    const staged = stats(f.stages).mass
+    close(staged, before - side.fuel - side.dry)
+    const outlets = mode === 'outward' ? 2 : 0
+    assert.equal(f.stages[0].tanks?.[0].outlets.length, outlets)
+    f.gear = false
+    f.pitch = 0
+    assert.ok(impact(f, 7.1, 7.1))
+    close(stats(f.stages).mass, staged - motor.dry)
+    close(massProperties(f).mass, staged - motor.dry)
+    assert.equal(f.stages[0].tanks?.[0].outlets.length, outlets)
+    assert.deepEqual(f.config, blueprint)
+    const checkpoint = parseCheckpoint(session.snapshot())
+    assert.ok(checkpoint)
+    const restored = createSession({ checkpoint }).state.f
+    assert.ok(restored)
+    const fuel = restored.stages[0].fuel
+    coastPumps(restored.stages, 1000)
+    close(restored.stages[0].fuel, fuel)
+    close(massProperties(restored).mass, staged - motor.dry)
+  }
+})
+
+await test('A broken upper stage keeps its own remaining fuel after losing the lower stack', () => {
+  for (const mode of [undefined, 'inward', 'outward'] as const) {
+    const c = craft(mode)
+    c.nodes.splice(
+      1,
+      0,
+      { slot: 'tank', index: 0, sides: [] },
+      { slot: 'engine', index: motor.index, separator: 0, sides: [] },
+    )
+    const f = start(system(), 2, { ...c, fill: 50 }, false)
+    const upper = f.stages[2]
+    upper.fuel = 27123
+    balance(upper)
+    f.pitch = 0
+    f.gear = false
+    assert.ok(impact(f, 10.5, 10.5))
+    assert.equal(f.stages.length, 1)
+    assert.equal(f.stages[0].force, 0)
+    close(f.stages[0].fuel, 27123)
+    if (mode) assert.equal(f.stages[0].tanks?.[0].fuel, 27123)
+  }
 })

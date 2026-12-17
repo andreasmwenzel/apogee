@@ -409,14 +409,6 @@ export function rocket(config: ModelDesign, count = Infinity) {
         ],
         x,
       )
-      if (m.pump) {
-        const height = base + 1.56 + bh * 0.5
-        for (const z of [-0.62, 0.62]) {
-          box(1.24, height, z, 1.05, 0.13, 0.13, steel)
-          box(1.24, height, z, 0.48, 0.36, 0.29, black)
-          box(m.pump === 'inward' ? 1.08 : 1.4, height, z, 0.14, 0.38, 0.31, '#66e9cb')
-        }
-      }
       for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
       if (m.separator != null && m.separator >= 0) {
         box(1.1, y, 0, 0.4, 1.1, 0.58, black)

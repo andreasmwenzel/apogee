@@ -209,8 +209,7 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
       const elapsed = Math.max(0, worldStart + time - entry.savedAt)
       const f = { ...seed }
       // Map samples share a seed and can be requested out of time order.
-      if (entry.mode === 'coast' && (plumbed(seed.stages) || seed.stages[0]?.pump))
-        f.stages = cloneSupply(seed.stages)
+      if (entry.mode === 'coast' && plumbed(seed.stages)) f.stages = cloneSupply(seed.stages)
       if (entry.mode === 'docked') {
         // Meridian uses the current flight's epoch on the map.
         f.t = time - elapsed
@@ -418,7 +417,7 @@ export function registry(
     const now = base + f.t
     const stack = other.checkpoint.flight.stages
     const advanced =
-      other.mode === 'coast' && now > other.savedAt && (stack[0]?.pump || stack.some((s) => s.tanks))
+      other.mode === 'coast' && now > other.savedAt && stack.some((s) => s.tanks)
         ? vesselSnapshot(other, now)
         : undefined
     const parked = advanced?.flight ?? other.checkpoint.flight
