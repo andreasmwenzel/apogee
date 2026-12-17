@@ -3,9 +3,8 @@ import type { LaunchResult, Job } from '../campaign/types.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { required } from '../required.ts'
 import { createSession } from '../flight/session.ts'
-import { performanceAt } from '../flight/propulsion.ts'
+import { availableThrust, performanceAt } from '../flight/propulsion.ts'
 import { clamp, measure, rad, stats } from '../flight/sim.ts'
-import { engines } from '../flight/propulsion.ts'
 import { epochs } from '../world/ephemeris.ts'
 import { design } from '../vehicle/parts.ts'
 
@@ -32,9 +31,7 @@ export interface AscentView {
 function authority(f: Flight) {
   const stages = f.stages
   const mass = stages.reduce((sum, s) => sum + s.dry + s.fuel, 0)
-  let thrust = 0
-  for (const stage of engines(stages)) thrust += stage.force
-  return thrust / mass
+  return availableThrust(stages, 0) / mass
 }
 
 export function ascent(input: Partial<Design>, level: number, job: Partial<Job> = {}) {

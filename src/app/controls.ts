@@ -287,7 +287,8 @@ export function bindControls({
       return
     }
     const p = point(e)
-    if (drag.begin(e, btn, p)) return
+    const routing = s.view === 'build' && e.target === canvas && document.getElementById('pipeTool')
+    if (!routing && drag.begin(e, btn, p)) return
     if (e.target !== canvas) {
       lastTap = null
       return
@@ -385,6 +386,11 @@ export function bindControls({
       if (drag.pointerId === e.pointerId) {
         if (drag.finish(e, point(e))) skipClick = true
       } else if (name === 'pointerup' && old && !old.moved) {
+        if (s.view === 'build' && e.button === 0 && document.getElementById('pipeTool')) {
+          const i = s.bay?.pickPort?.(old.x, old.y)
+          document.querySelector<HTMLButtonElement>('.pipeOverlay [data-port="' + i + '"]')?.click()
+          return
+        }
         if (s.clean) return action('cinema')
         if (s.f?.eva && s.view === 'pad' && e.button === 0) return interact(pickEva(old.x, old.y), old)
         if (s.view === 'map') {

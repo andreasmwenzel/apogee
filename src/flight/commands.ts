@@ -1,3 +1,4 @@
+import { balance } from './pipe-flow.ts'
 import { required } from '../required.ts'
 import { clamp } from './orbital-math.ts'
 import { finite, integer } from '../validation.ts'
@@ -171,6 +172,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         const kg = Math.min(tank.full - tank.fuel, f.stationFuel)
         if (kg < 1) return false
         tank.fuel += kg
+        balance(tank)
         f.stationFuel -= kg
         emit('refueled', { kg, message: Math.round(kg) + ' kg transferred' })
         break

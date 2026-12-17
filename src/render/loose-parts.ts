@@ -16,6 +16,8 @@ interface Figure {
 }
 export type LooseFigure = Figure & { item: Loose; x: number; y: number; scale: number }
 export interface Bay {
+  pickPort?: (x: number, y: number) => number
+  ports?: { x: number; y: number }[]
   config: Design
   x: number
   y: number

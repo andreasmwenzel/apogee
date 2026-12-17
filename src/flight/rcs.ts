@@ -1,7 +1,7 @@
 import type { Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight, Measurement, Translation } from './sim.ts'
-import { geometry, mountHeight, partOf, radial, separatorOf } from '../vehicle/assembly.ts'
+import { fuelPump, geometry, mountHeight, partOf, radial, separatorOf } from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { G0, clamp, wrap } from './orbital-math.ts'
 import { efficiency } from './propulsion.ts'
@@ -47,9 +47,14 @@ export function massProperties(f: Flight) {
     yaw += m * (transverse + b * b + c * c)
     roll += m * ((r * r) / 2 + a * a + c * c)
   }
-  for (const { n, p, rank, size, base } of layout.rows) {
+  for (const { n, p, rank, size, base, i: nodeIndex } of layout.rows) {
     const stage = f.stages[count - rank]
-    const fuel = 'fuel' in p && p.fuel && stage?.full ? (p.fuel * stage.fuel) / stage.full : 0
+    const reservoir = stage?.tanks?.find((t) => t.id === (n.tankId ?? -(2 * nodeIndex + 1)) * 4)
+    const fuel = reservoir
+      ? reservoir.fuel + reservoir.outlets.length * fuelPump.dry
+      : 'fuel' in p && p.fuel && stage?.full
+        ? (p.fuel * stage.fuel) / stage.full
+        : 0
     const bottom = base - layout.height
     add(p.dry + fuel, 0, bottom + size / 2, 0, size, 1.04)
     const joint = separatorOf(n)
@@ -63,6 +68,8 @@ export function massProperties(f: Flight) {
       const branch = radial(side)
       if (branch && count < layout.sideRank) continue
       const k = side.copies
+      const sideTanks = branch ? f.stages[0].tanks : undefined
+      const pumps = sideTanks?.reduce((n, t) => n + t.outlets.length * fuelPump.dry, 0) ?? 0
       const m = branch ? (f.stages[0].dry + f.stages[0].fuel) / k : side.slot === 'fins' ? a.dry / 2 : a.dry
       const r = branch ? ('r' in a ? a.r : 0.74) : 0
       const h = branch
@@ -78,7 +85,9 @@ export function massProperties(f: Flight) {
       for (let i = 0; i < k; i++) {
         const angle = side.angle + (2 * Math.PI * i) / k
         const radius = branch ? 1.12 + r : 1.35
-        add(m, radius * Math.sin(angle), at, radius * Math.cos(angle), h, r)
+        const tank = sideTanks?.[i]
+        const mass = tank ? (f.stages[0].dry - pumps) / k + tank.fuel + tank.outlets.length * fuelPump.dry : m
+        add(mass, radius * Math.sin(angle), at, radius * Math.cos(angle), h, r)
       }
     }
   }

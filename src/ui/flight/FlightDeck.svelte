@@ -117,6 +117,6 @@
       {/each}{/if}
   </div>
   <StageControls {s} {moveStage} {draft}>
-    <StageList stack={f?.stages ?? draft?.stack ?? []} />
+    <StageList throttle={f?.throttle} stack={f?.stages ?? draft?.stack ?? []} />
   </StageControls>
 </div>

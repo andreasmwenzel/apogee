@@ -4,6 +4,8 @@ import type { MapState, OwnedTraffic } from '../map/sandbox.ts'
 import type { Loose, DragSource } from '../vehicle/loose.ts'
 import { required } from '../required.ts'
 import type { Pose } from './eva-motion.ts'
+import { pickPart } from '../vehicle/attachment.ts'
+import { anchors } from './pipe-path.ts'
 import { geometry } from '../vehicle/assembly.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { canExchange } from '../fleet/rendezvous.ts'
@@ -170,6 +172,37 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
           length * scale,
         )
       }
+    }
+    if (document.getElementById('pipeTool')) {
+      const bay = s.bay
+      const pins = anchors(s.config)
+      bay.pickPort = (x, y) => {
+        const hit = pickPart(s, { x, y }, view)
+        if (!hit || hit.branchEngine) return -1
+        let best = -1,
+          distance = Infinity
+        for (const [i, pin] of pins.entries()) {
+          if (pin.i !== hit.node || pin.j !== (hit.sideIndex ?? -1)) continue
+          const point = bay.ports?.[i]
+          if (!point) continue
+          const d =
+            hit.angle != null && pin.j >= 0
+              ? -Math.cos(hit.angle - Math.atan2(pin.x, pin.z))
+              : Math.hypot(x - point.x, y - point.y)
+          if (d < distance) {
+            best = i
+            distance = d
+          }
+        }
+        return best
+      }
+      bay.ports = pins.map(
+        (p) =>
+          view?.project(p.x, p.y, p.z) ?? {
+            x: bay.x + unit * (p.x * Math.cos(s.camera.azimuth) - p.z * Math.sin(s.camera.azimuth)),
+            y: bay.y + unit * (ship.height / 2 - p.y),
+          },
+      )
     }
     return
   }

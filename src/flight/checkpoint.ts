@@ -1,3 +1,4 @@
+import { pumpDirections } from '../vehicle/assembly.ts'
 import * as v from 'valibot'
 import { compileStructure } from './structure.ts'
 import type { Checkpoint } from './session-state.ts'
@@ -18,7 +19,10 @@ const order = v.optional(v.array(v.array(text)))
 const mount = { index: integer, angle: number, at: number }
 const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
+const pump = v.optional(v.picklist(pumpDirections))
 const fitting = {
+  tankId: maybeNumber,
+  pump,
   ids: v.optional(v.array(partKey)),
   index: integer,
   copies: v.pipe(integer, v.minValue(1), v.maxValue(4)),
@@ -30,6 +34,7 @@ const side = v.union([
   v.object({ ...fitting, slot: v.literal('chute'), group: maybeNumber, offset: maybeNumber }),
 ])
 const node = v.object({
+  tankId: maybeNumber,
   slot: v.picklist(['pod', 'upper', 'tank', 'engine']),
   index: integer,
   sides: v.array(side),
@@ -37,6 +42,7 @@ const node = v.object({
   split: maybeFlag,
 })
 const design = v.object({
+  pipes: v.optional(v.array(v.object({ from: integer, to: integer }))),
   pod: v.nullable(integer),
   tank: v.nullable(integer),
   engine: v.nullable(integer),
@@ -63,6 +69,9 @@ const jet = v.object({
   fuel: number,
 })
 const stage = v.object({
+  tanks: v.optional(
+    v.array(v.object({ id: integer, full: nonnegative, fuel: nonnegative, outlets: v.array(integer) })),
+  ),
   name: text,
   dry: number,
   fuel: number,
@@ -73,6 +82,7 @@ const stage = v.object({
   node: maybeNumber,
   part: v.optional(text),
   separator: v.optional(v.nullable(text)),
+  pump,
   airStart: maybeFlag,
   early: maybeFlag,
   split: maybeFlag,
@@ -304,6 +314,9 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
       (s) =>
         s.fuel < 0 ||
         s.fuel > s.full ||
+        (s.tanks &&
+          (s.tanks.some((t) => t.fuel < 0 || t.fuel > t.full) ||
+            Math.abs(s.tanks.reduce((sum, t) => sum + t.fuel, 0) - s.fuel) > 1e-6)) ||
         s.dry < 0 ||
         s.rcs?.some((b) => {
           const block = parts.utility[b.index]

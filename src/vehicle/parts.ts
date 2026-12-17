@@ -1,5 +1,6 @@
+import { restorePipes, type Pipe } from './plumbing.ts'
 import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
-import type { Point } from './assembly.ts'
+import type { Point, PumpDirection } from './assembly.ts'
 import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
@@ -21,6 +22,8 @@ export interface Mount {
   at: number
 }
 interface SideMount {
+  tankId?: number
+  pump?: PumpDirection
   ids?: string[]
   index: number
   separator?: number
@@ -32,6 +35,7 @@ export type Surface = SideMount & Mount & { slot: SurfaceSlot }
 export type Canopy = SideMount & { slot: 'chute'; group?: number; offset?: number }
 export type Side = Surface | Canopy
 export interface StackNode {
+  tankId?: number
   slot: AxialSlot
   index: number
   sides: Side[]
@@ -41,6 +45,7 @@ export interface StackNode {
   engine?: never
 }
 export interface Design {
+  pipes?: Pipe[]
   pod: number | null
   upper: number | null
   tank: number | null
@@ -98,6 +103,8 @@ export function design(data: unknown = {}): Design {
     .map(({ index, angle, at }) => ({ index, angle, at }))
   if (!input.nodes) return c
   const nodes = restoreNodes(input.nodes)
+  const pipes = restorePipes(nodes, input.pipes)
+  if (pipes.length) c.pipes = pipes
   return compose(c, input.joints ? nodes : legacyJoints(nodes))
 }
 

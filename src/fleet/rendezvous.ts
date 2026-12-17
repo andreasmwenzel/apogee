@@ -1,5 +1,6 @@
 import type { OrbitalState, Flight } from '../flight/sim.ts'
 import type { Traffic } from '../map/sandbox.ts'
+import { balance } from '../flight/pipe-flow.ts'
 import { required } from '../required.ts'
 import { Vector3 } from 'three'
 import { canPlan, coast, cost, minBurn, orbitGeometry, period, timeToAngle } from '../flight/maneuvers.ts'
@@ -113,12 +114,14 @@ export function pump(from: TankStack, to: TankStack, kg: number) {
   for (const stage of from.stages) {
     const drained = Math.min(stage.fuel, left)
     stage.fuel -= drained
+    balance(stage)
     left -= drained
   }
   left = amount
   for (const stage of to.stages) {
     const added = Math.min(stage.full - stage.fuel, left)
     stage.fuel += added
+    balance(stage)
     left -= added
   }
   return amount

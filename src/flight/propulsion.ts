@@ -1,3 +1,5 @@
+import { advancePipes, cloneSupply, pipeFlow, plumbed } from './pipe-flow.ts'
+import { advancePump, hasPump, pumpRates } from './pump.ts'
 import type { StageAction } from '../vehicle/staging.ts'
 import type { Body } from '../world/system.ts'
 import { build, complete, type Design } from '../vehicle/parts.ts'
@@ -13,13 +15,22 @@ export const stageMass = (s: Stage) => s.dry + s.fuel + (s.rcs?.reduce((sum, b) 
 // Rated vacuum thrust determines mass flow even as exhaust performance falls.
 export const efficiency = (engine: { seaIsp?: number; isp: number }, rho: number) =>
   Math.max(0, 1 - ((1 - (engine.seaIsp ?? engine.isp * 0.885) / engine.isp) * rho) / 1.225)
-export const availableThrust = (active: Stage[], rho: number) =>
-  active.reduce((total, s) => total + s.force * efficiency(s, rho), 0)
+export function pipeThrust(flow: ReturnType<typeof pipeFlow>, rho: number) {
+  let thrust = 0
+  for (const [stage, burn] of flow.burns) thrust += burn * G0 * stage.isp * efficiency(stage, rho)
+  return thrust
+}
+
+export function availableThrust(stack: Stage[], rho: number, active?: Stage[]) {
+  if (plumbed(stack)) return pipeThrust(pipeFlow(stack, 1), rho)
+  if (hasPump(stack)) return pumpThrust(pumpRates(stack, 1), rho)
+  return (active ?? engines(stack)).reduce((total, s) => total + s.force * efficiency(s, rho), 0)
+}
 
 export function performanceAt(config: Design, body: Body) {
   const stack = build(config),
     performance = stats(stack)
-  const ratio = availableThrust(engines(stack), body.rho) / (performance.mass * body.gravity)
+  const ratio = availableThrust(stack, body.rho) / (performance.mass * body.gravity)
   return { ...performance, ratio, stack }
 }
 
@@ -36,21 +47,62 @@ export function stats(stages: Stage[]) {
   }
   // The core can burn alongside the side boosters. Split the vacuum
   // budget wherever an engine runs dry and discard spent booster mass.
-  if (parallel(stages[0]) && !stages[0].airStart) dv = parallelBudget(stages, mass)
-  const active = engines(stages)
-  return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
+  if (plumbed(stages)) dv = pipeBudget(cloneSupply(stages), mass)
+  else if (hasPump(stages) || (parallel(stages[0]) && !stages[0].airStart)) dv = parallelBudget(stages, mass)
+  return { mass, dv, thrust: availableThrust(stages, 0) }
 }
+export function pumpThrust(rates: ReturnType<typeof pumpRates>, rho: number) {
+  const { from, to, sourceBurn, targetBurn } = rates
+  return G0 * (sourceBurn * from.isp * efficiency(from, rho) + targetBurn * to.isp * efficiency(to, rho))
+}
+
 export function engines(s: Stage[]) {
+  if (plumbed(s)) return [...pipeFlow(s, 1).burns.keys()]
+  if (hasPump(s)) {
+    const { from, sourceBurn, targetBurn } = pumpRates(s, 1)
+    return s.slice(0, 2).filter((stage) => (stage === from ? sourceBurn : targetBurn) > 0)
+  }
   return s
     .slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1)
     .filter((e) => !e.waiting && e.fuel > 0 && e.force > 0)
 }
+// Each full/empty boundary changes the burn rates. Predict only to the
+// next separation, then price the rest with the detached tanks removed.
+function pipeBudget(stack: Stage[], mass: number, requested = Infinity) {
+  delete stack[0].waiting
+  let total = 0
+  while (stack[0].fuel > 0 && requested > total) {
+    const flow = pipeFlow(stack, 1)
+    const rate = [...flow.burns.values()].reduce((a, b) => a + b, 0)
+    if (!rate || flow.limit <= 0) break
+    const ve = pipeThrust(flow, 0) / rate
+    const dt = Math.min(flow.limit, (-mass * Math.expm1((total - requested) / ve)) / rate)
+    advancePipes(stack, flow, dt)
+    total += ve * Math.log(mass / (mass - rate * dt))
+    mass -= rate * dt
+    if (dt < flow.limit) break
+  }
+  return Number.isFinite(requested) ? total : total + stats(stack.slice(1)).dv
+}
+
 function parallelBudget(stages: Stage[], mass: number, requested = Infinity) {
   const stack = stages.map((s) => ({ ...s }))
   // Budget assumes pending motors will eventually be ignited.
   delete stack[0].waiting
   let total = 0
   while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
+    if (hasPump(stack)) {
+      const rates = pumpRates(stack, 1)
+      const rate = rates.sourceBurn + rates.targetBurn
+      if (!rate) break
+      const ve = pumpThrust(rates, 0) / rate
+      const dt = Math.min(rates.limit, (-mass * Math.expm1((total - requested) / ve)) / rate)
+      advancePump(rates, dt)
+      total += ve * Math.log(mass / (mass - rate * dt))
+      mass -= rate * dt
+      if (dt < rates.limit) break
+      continue
+    }
     const active = engines(stack)
     const flow = active.map((s) => s.force / (G0 * s.isp))
     const rate = flow.reduce((a, b) => a + b)
@@ -96,7 +148,17 @@ export function stage(f: Flight) {
 export function spendDeltaV(f: Flight, dv: number) {
   if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
   delete f.stages[0].waiting
-  if (parallel(f.stages[0]) && !f.stages[0].airStart) {
+  while (plumbed(f.stages) && dv > 1e-6) {
+    dv -= pipeBudget(
+      f.stages,
+      f.stages.reduce((n, s) => n + stageMass(s), 0),
+      dv,
+    )
+    if (dv <= 1e-6) return true
+    if (f.stages.length === 1) return false
+    stage(f)
+  }
+  if (hasPump(f.stages) || (parallel(f.stages[0]) && !f.stages[0].airStart)) {
     dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
     if (dv > 1e-6) stage(f)
   }
