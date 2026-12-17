@@ -74,6 +74,9 @@ export function bindControls({
     }
     const a = btn.dataset.do
     if (!a) return
+    // Keyboard activation or a second touch can edit the workshop while
+    // a pointer still holds meshes borrowed from the current vehicle.
+    if (drag.active) drag.cancel()
     if (a === 'inspectParts') return inspect()
     if (a === 'closeInspection') {
       delete s.partMenu

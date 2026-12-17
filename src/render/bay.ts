@@ -116,13 +116,20 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
       const half = row ? row.top / 2 : shape.cy
       end.y += item.node.slot === 'pod' ? -half : half
     }
-    let anchor = ship.layout.rows.length && item.node.sides ? end : center
+    let hit: T.Intersection | undefined
     if (pointer) {
       group.updateWorldMatrix(true, true)
       ray.setFromCamera(new T.Vector2((2 * pointer.x) / width - 1, 1 - (2 * pointer.y) / height), camera)
-      const hit = ray.intersectObject(group).find((h) => h.object instanceof RocketPiece)
-      if (hit) anchor = hit.point
+      hit = ray.intersectObject(group).find((h) => h.object instanceof RocketPiece)
     }
+    if (section && source?.engine) {
+      // Use the plate on the exact symmetry copy the player grabbed. The
+      // assembly list has no pointer on the model, so use the first copy.
+      const motor = hit?.object ?? group.children[0]
+      if (motor instanceof RocketPiece && motor.userData.engineJoint)
+        end.copy(ship.body.localToWorld(motor.userData.engineJoint.clone()))
+    }
+    const anchor = hit?.point ?? (ship.layout.rows.length && item.node.sides ? end : center)
     const depth = anchor.clone().project(camera).z
     const origin = screen(new T.Vector3())
     return {

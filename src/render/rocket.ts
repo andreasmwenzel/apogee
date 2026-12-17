@@ -123,6 +123,7 @@ interface PieceData {
   rank?: number
   sideIndex?: number
   branchEngine?: boolean
+  engineJoint?: T.Vector3
   side?: number
   mount?: number
 }
@@ -385,8 +386,11 @@ export function rocket(config: ModelDesign, count = Infinity) {
         a.slot === 'tank' ? (m.engine == null ? undefined : parts.engine[m.engine]) : { r: r * 0.8, bells: 1 }
       if (motor) {
         meta.branchEngine = m.slot === 'tank'
+        if (meta.branchEngine)
+          meta.engineJoint = new T.Vector3(x, base + 0.69, 0).applyAxisAngle(up, angle - Math.PI / 2)
         engineCluster(x, base, motor.r, motor.bells, 0.67, angle, meta.branchEngine ? 0.78 : 1)
         meta.branchEngine = false
+        delete meta.engineJoint
       }
       enginePlate(x, base + 0.69, r * 0.73)
       tube(x, base + 0.69, r * 0.73, 0.31, steel, r)

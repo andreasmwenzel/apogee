@@ -48,7 +48,7 @@ try {
     await p.waitForTimeout(220)
     return { x, y }
   }
-  async function inspect(index: number) {
+  async function inspect(index: number | string) {
     await click('inspectParts')
     await p.locator('#installedPart').selectOption(String(index))
     return bounds(p.locator('.inspectionLayer circle').first())
@@ -201,6 +201,12 @@ try {
     console.log('Touch assembly passed')
   } else {
     assert.equal(await p.locator('.stageRow').count(), 1)
+    await click('paint-7')
+    await grab(axis, right)
+    await button('undo').press('Enter')
+    await release()
+    assert.deepEqual(await config(), stack, 'a stale drag must not overwrite Undo')
+    assert.deepEqual(await loose(), [])
     await p.mouse.click(axis, y)
     await p.keyboard.press('Delete')
     assert.deepEqual((await config()).nodes, [stack.nodes[0]])
@@ -235,6 +241,20 @@ try {
     assert.equal(await p.locator('.stageRow').count(), 2)
     await p.screenshot({ path: '/tmp/free-branches.jpg' })
     const paired = await config()
+    if (process.argv.includes('--gl')) {
+      const motor = await inspect('1-0-0-engine')
+      await p.keyboard.press('Escape')
+      const cx = motor.x + motor.width / 2
+      const cy = motor.y + motor.height / 2
+      await p.mouse.move(cx, cy)
+      await p.mouse.down()
+      await p.mouse.move(cx + 50, cy, { steps: 3 })
+      const tip = await bounds(p.locator('#attachmentNodes .connector'))
+      assert.ok(Math.abs(tip.x + tip.width / 2 - cx - 50) < 5, 'the connector must follow the side motor')
+      await p.keyboard.press('Escape')
+      await release()
+      assert.deepEqual(await config(), paired)
+    }
     await p.mouse.move(axis + 73, bay.y + bay.height * 0.46)
     await p.mouse.down()
     await p.mouse.move(right, y, { steps: 4 })
