@@ -69,7 +69,7 @@ const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
 Object.defineProperty(s, 'following', { get: () => chart.following })
-for (const k of ['f', 'bodies', 'warp', 'count', 'pause'] as const)
+for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
   Object.defineProperty(s, k, { get: () => runtime.session.state[k] })
 const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
 const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'), play?.system)
@@ -191,7 +191,7 @@ const { frame } = createFrame({
 })
 function render() {
   roomStatus()
-  const cockpit = s.view === 'pad' && !!s.f
+  const cockpit = s.view === 'pad'
   const changed =
     document.body.dataset.view !== s.view || cockpit !== document.body.classList.contains('cockpit')
   document.body.classList.toggle('cockpit', cockpit)
@@ -205,13 +205,11 @@ function render() {
 function paint() {
   cockpitView.paint(hud, { s: displayState(s), editNode, moveStage })
   paintDebug()
-  if (s.f && s.view === 'pad') {
+  if (s.view === 'pad') {
+    const ball = document.querySelector<HTMLCanvasElement>('#ball')
+    if (!s.f) return navball(ball, { pitch: 0, yaw: 0, bank: 0 }, { v: 0, vr: 0, vt: 0, vn: 0 })
     const m = measure(s.f)
-    navball(
-      document.querySelector<HTMLCanvasElement>('#ball'),
-      s.f,
-      m.alt < s.f.b.H || s.f.gear ? surfaceMotion(s.f, m) : m,
-    )
+    navball(ball, s.f, m.alt < s.f.b.H || s.f.gear ? surfaceMotion(s.f, m) : m)
   }
 }
 function paintDebug() {
@@ -226,21 +224,16 @@ function layout() {
 function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
-  if (
-    !s.f &&
-    !s.count &&
-    (a === 'flightPlan' || (modal.open && modal.dataset.kind === 'plan' && a !== 'close'))
-  )
+  if (!s.f && (a === 'flightPlan' || (modal.open && modal.dataset.kind === 'plan' && a !== 'close')))
     return planAction(a)
-  if (!s.count && a === 'stageList') {
+  if (a === 'stageList') {
     s.showStages = !s.showStages
     return render()
   }
   if (
-    !s.count &&
-    (a === 'staging' ||
-      /^(earlier|later)-/.test(a) ||
-      (modal.open && modal.dataset.kind === 'staging' && a !== 'close'))
+    a === 'staging' ||
+    /^(earlier|later)-/.test(a) ||
+    (modal.open && modal.dataset.kind === 'staging' && a !== 'close')
   )
     return stagingAction(a)
   if (a === 'telemetry' || a === 'debug') {
@@ -257,8 +250,8 @@ function action(a: string): void {
     if (modal.open) settings()
     return
   }
-  if (!s.count && !s.f?.end && isFleetAction(a)) return fleetAction(a)
-  if (a === 'missions' && !s.f && !s.count) {
+  if (!s.f?.end && isFleetAction(a)) return fleetAction(a)
+  if (a === 'missions' && !s.f) {
     modal.close()
     return expedition.open()
   }
@@ -275,12 +268,6 @@ function action(a: string): void {
     if (a.startsWith('scale-') || a.startsWith('rotate')) syncSystem?.()
     return
   }
-  if (a === 'cancel') {
-    send('cancel')
-    render()
-    return
-  }
-  if (s.count) return
   navigate(a)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {
@@ -295,13 +282,11 @@ function action(a: string): void {
     if (a.startsWith('fit-')) return fit(a.slice(4))
     editAssembly(a)
   }
-  if (a === 'launch' && !s.f && !complete(s.config)) return action('build')
-  if (
-    a === 'launch' &&
-    !s.f &&
-    send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) })
-  ) {
-    s.details = false
+  if (a === 'stage' && !s.f) {
+    if (!complete(s.config)) return action('build')
+    if (!send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) }))
+      notify('Check ignition and liftoff thrust in Assembly')
+    return
   }
   if (a === 'afterCrash') {
     action('restart')
@@ -309,7 +294,7 @@ function action(a: string): void {
   }
   if (a === 'revise' || a === 'retry') {
     action('restart')
-    return action(a === 'revise' ? 'build' : 'launch')
+    return action(a === 'revise' ? 'build' : 'stage')
   }
   if (a === 'backToDeck') {
     action('restart')

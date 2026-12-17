@@ -43,7 +43,7 @@ export function followSystem(
     if (closed) return
     const step = ++sequence
     const { epoch, f } = runtime.session.state
-    const ground = !f && !s.count && s.view !== 'map' && !runtime.sortie
+    const ground = !f && s.view !== 'map' && !runtime.sortie
     const workshop = runtime.workshop ?? s
     const params = new URLSearchParams({
       sequence: String(step),
@@ -70,7 +70,7 @@ export function followSystem(
       if (!finite(clock)) throw Error()
       if (failed) notify('Solar system reconnected')
       failed = false
-      if (step === sequence && !s.f && !s.count && vessels.syncClock(clock)) refresh()
+      if (step === sequence && !s.f && vessels.syncClock(clock)) refresh()
     } catch {
       if (!failed && step === sequence) notify('Connection lost · Retrying solar system sync')
       failed = true

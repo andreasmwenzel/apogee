@@ -6,9 +6,6 @@
   .primary:hover:not(:disabled) {
     filter: brightness(1.1);
   }
-  .location:hover {
-    color: #ffc4a8;
-  }
 }
 @media (min-width: 1600px) {
   :root {
@@ -101,27 +98,12 @@
   .camera button {
     min-width: 33px;
   }
-  .location img {
-    width: 43px;
-  }
-  .location {
-    gap: 9px;
-  }
   .mapTools,
   .mapFlight {
     left: 66%;
   }
 }
 @media (max-height: 740px) and (min-width: 760px) {
-  .dock {
-    bottom: 1%;
-    height: 15%;
-  }
-  .launch {
-    min-height: 50px;
-    width: 218px;
-    font-size: 19px;
-  }
   .parts {
     padding: 15px;
   }
@@ -213,33 +195,8 @@
   #shade {
     background: linear-gradient(0deg, #070f1fff, #070f1fdd 16%, transparent 26%);
   }
-  .dock {
-    bottom: 13px;
-    height: auto;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 13px;
-  }
-  .launch {
-    position: static;
-    translate: 0;
-    grid-area: 2/1/3/3;
-    width: 100%;
-    min-height: 52px;
-    font-size: 19px;
-  }
   kbd {
     display: none;
-  }
-  .location img {
-    width: 36px;
-  }
-  .location strong {
-    font-size: 17px;
-  }
-  .location small {
-    font-size: 12px;
-    margin-top: 3px;
   }
   .camera > button.group {
     display: none;
@@ -466,9 +423,6 @@
   }
 }
 @media (max-width: 385px) {
-  .location img {
-    display: none;
-  }
   .picker button {
     padding: 0 2px;
   }

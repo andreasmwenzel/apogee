@@ -81,17 +81,7 @@ export async function waitForChuteWindow(page: Page) {
   })
 }
 
-// Use with openFlightView's millisecond clock. Wait out the countdown before warping.
-export const assistedLaunch = [
-  'flightPlan',
-  'pilot-assist',
-  'acceptPlan',
-  'launch',
-  ...Array<number>(12).fill(250),
-  'warp',
-  'warp',
-  'warp',
-]
+export const assistedLaunch = ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp']
 
 export async function openFlightView(
   browser: Browser,

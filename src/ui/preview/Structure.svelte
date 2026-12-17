@@ -11,7 +11,6 @@
     config: f.config,
     site: 2,
     f,
-    count: 0,
     view: 'pad',
     camera: { azimuth: 0, tilt: 0, zoom: 1.45 },
   }

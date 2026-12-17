@@ -3,7 +3,7 @@ import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { createDispatch } from './commands.ts'
-import { start, measure, step } from './sim.ts'
+import { measure, step } from './sim.ts'
 import { dockedTick, dockStep } from './docking.ts'
 import { stepEva } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
@@ -19,7 +19,6 @@ export interface FlightEvent extends Partial<Touchdown> {
   time: number
   body?: number
   message?: string
-  seconds?: number
   previous?: number
   result?: string
   leg?: string | null
@@ -43,7 +42,7 @@ export function createSession(options: SessionOptions = {}) {
       type,
       tick: state.tick,
       time: state.f?.t ?? 0,
-      body: state.f?.b.id ?? state.pending?.site,
+      body: state.f?.b.id,
       ...extra,
     }
     for (const listen of listeners) listen(event)
@@ -62,16 +61,6 @@ export function createSession(options: SessionOptions = {}) {
   function tick(limit = Infinity) {
     if (state.pause || state.f?.end) return
     state.tick++
-    if (state.count) {
-      state.count--
-      if (!state.count) {
-        const { site, config, auto } = required(state.pending)
-        state.f = start(state.bodies, site, config, auto)
-        delete state.pending
-        emit('launch')
-      } else if (state.count % 60 === 0) emit('countdown', { seconds: state.count / 60 })
-      return
-    }
     const f = state.f
     if (!f) return
     if (f.docked) {

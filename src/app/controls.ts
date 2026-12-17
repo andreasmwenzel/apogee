@@ -59,8 +59,6 @@ export function bindControls({
       skipClick = false
       return
     }
-    // A pointer click must not leave Space bound to the last EVA button.
-    if (e.detail && s.f?.eva) btn.blur()
     const a = btn.dataset.do
     if (!a) return
     if (a === 'closeEvaMenu') return closeMenu()
@@ -173,8 +171,8 @@ export function bindControls({
         if (command) return hold(command, k)
       }
     }
-    if (k === 'h' && s.view === 'pad' && s.f && !e.repeat) return action('cinema')
-    if (k === 'v' && s.view === 'pad' && s.f && !e.repeat) return action('telemetry')
+    if (k === 'h' && s.view === 'pad' && !e.repeat) return action('cinema')
+    if (k === 'v' && s.view === 'pad' && !e.repeat) return action('telemetry')
     if (s.view === 'build' && k === 'x' && !e.repeat) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
@@ -183,8 +181,7 @@ export function bindControls({
       if (s.lightPanel) return action('lighting')
       if (s.conditions) return action('conditions')
 
-      if (s.count) action('cancel')
-      else if (s.view === 'map') action('closeMap')
+      if (s.view === 'map') action('closeMap')
       else if (s.view !== 'pad') action('pad')
       else if (s.f) action('pause')
     }
@@ -209,7 +206,7 @@ export function bindControls({
     if (k === 'f') return action('tracking')
     if (k === '0') action('resetZoom')
     if (k === 'm') action(s.view === 'map' ? 'closeMap' : 'map')
-    if (k === ' ' && s.view === 'pad') return action(s.f?.eva ? 'jump' : s.f ? 'stage' : 'launch')
+    if (k === ' ' && s.view === 'pad') return action(s.f?.eva ? 'jump' : 'stage')
     if (!s.f) return
     if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
     // Accept the shifted characters too, since Left Shift also raises throttle.
@@ -280,6 +277,8 @@ export function bindControls({
     if (drag.active && drag.resume(e, e.target)) return
     skipClick = false
     const btn = e.target.closest('button')
+    // Keep Space available for staging or jumping after a pointer interaction.
+    if (btn?.dataset.do === 'pad' || (s.view === 'pad' && btn?.closest('#hud, header'))) e.preventDefault()
     if (btn?.dataset.do === 'jump' && e.button === 0 && !btn.disabled) return action('jump')
     const key = btn?.dataset.do && buttons[btn.dataset.do]
     if (btn && key) {

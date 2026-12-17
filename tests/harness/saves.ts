@@ -28,7 +28,10 @@ function openCheckpoint(saved: unknown) {
   const checkpoint = parseCheckpoint(saved)
   if (!checkpoint) return 'rejected'
   const session = createSession({ checkpoint })
-  const [change] = lost(saved, session.snapshot())
+  // Old recordings include the preflight countdown. It never created a fleet entry.
+  const [change] = lost(saved, session.snapshot()).filter(
+    ({ path }) => checkpoint.flight || (path !== 'count' && path !== 'pending'),
+  )
   if (change) return 'changed by loading, ' + describe(change)
   session.state.pause = false
   for (let i = 0; i < 120; i++) session.tick()

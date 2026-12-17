@@ -129,9 +129,6 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
   {
     name: 'Orbit, two planned burns and a manual return',
     fly(p) {
-      p.send('launch', { site: 2, config: recovery })
-      p.run(60)
-      p.send('cancel')
       ascend(p)
       p.send('node')
       p.send('node', { axis: 'normal', amount: 10 })

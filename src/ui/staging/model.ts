@@ -1,3 +1,4 @@
+import type { draftPerformance } from '../../flight/propulsion.ts'
 import type { Flight } from '../../flight/sim.ts'
 import type { MoveStage } from '../../app/controllers.ts'
 import type { StageAction } from '../../vehicle/staging.ts'
@@ -32,3 +33,9 @@ export interface ActionProps {
   moveStage: MoveStage
 }
 export const numberOf = (n: number) => String(n).padStart(2, '0')
+
+export function launchWarning(stats: NonNullable<ReturnType<typeof draftPerformance>>) {
+  if (!stats.thrust) return 'Add ignition to Launch'
+  if (stats.ratio <= 1) return 'Insufficient thrust'
+  return null
+}

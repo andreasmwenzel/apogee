@@ -33,10 +33,20 @@ await test('a field trip from before translation controls and powered EVA restor
   assert.equal(replay.state.f?.walk?.rcs, false)
 })
 
+await test('version 1 readers can open new snapshots without starting a countdown', () => {
+  const s = createSession()
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: defaults } }))
+  const saved: Record<string, unknown> = { ...s.snapshot() }
+  assert.equal(saved.count, 0)
+  assert.equal(saved.pending, undefined)
+  delete saved.count
+  assert.ok(isCheckpoint(saved))
+  assert.ok(createSession({ checkpoint: saved }).state.f)
+})
+
 await test('corrupt body references, stage data and maneuver chains cannot enter a session from storage', () => {
   const s = createSession()
   assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: defaults } }))
-  for (let i = 0; i < 180; i++) s.tick()
   const snapshot = s.snapshot()
   assert.ok(snapshot.flight && isCheckpoint(snapshot))
   for (const change of [

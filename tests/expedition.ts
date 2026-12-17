@@ -31,7 +31,7 @@ try {
     await run('build', 'category-utility', 'fit-utility-survey-camera', 'pad')
     assert.equal((await profile(p)).config.mounts.length, 1)
   }
-  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 34)
+  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp', 34)
   if (mobile) {
     // The narrow-screen fallback uses a 2D vehicle and the same Svelte
     // instruments as the 3D view. Check for controls covered by panels.

@@ -11,7 +11,7 @@ try {
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
   const clock = await flightClock(p)
-  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'launch', 12, 'warp', 'warp', 'warp')
+  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp')
   // Use the oblique view where the mirrored cloud deck was visible through space.
   await p.mouse.move(410, 340)
   await p.mouse.down()

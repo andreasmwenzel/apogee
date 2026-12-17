@@ -2,19 +2,11 @@
 
 Use the current task and its acceptance checks to decide what to build. Keep later missions out of today's code. Add a setting, saved field or abstraction only when the behavior under test needs it.
 
-## First priority · Fly straight from the VAB
-
-Make it quick to test a rocket. Move the craft from the Vehicle Assembly Building (VAB) to the pad with the flight instruments live and the engines off. Treat the pad as the first state of flight. Remove the separate launch screen, oversized Launch button and three-second countdown.
-
-Show what will fire next and flag missing ignition or insufficient thrust. Space fires the first stage immediately. Touch players use the staging control. Keep the same controls through liftoff.
-
-**Acceptance flight.** Build a two-stage rocket. Check the instruments and staging order on the pad without burning fuel. Press Space once to ignite the first stage. Release it and press again to fire the next group. Return to the VAB, change one part and repeat without losing the design.
-
-## Ongoing VAB playtests
+## Ongoing Vehicle Assembly Building (VAB) playtests
 
 Work directly with the developer on one playable change at a time. Try it on a real craft together and decide what to keep. Revisit the VAB as new systems give players more to plan.
 
-Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Leave camera behavior and Orbit assist availability unchanged during the launch work. Decide those questions with the developer in their own playtests.
+Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior and Orbit assist availability with the developer in their own playtests.
 
 ## Next · Manage fuel across attached tanks
 
@@ -53,6 +45,7 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 
 ## Delivered
 
+- **Launchpad.** Check the instruments, fuel and first ignition group with the engines off. Correct missing ignition or insufficient thrust before launch. Press Space or tap Stage to ignite immediately. Each new press fires one group. Revert to the pad and return to Assembly to change the design.
 - **Assembly and Career.** Build in 3D, unlock parts, pursue four mission objectives and restore paused flights. New pilots start with an empty vehicle and choose their level of assistance.
 - **Flight.** Rotating air, axial tilt, full-size distances, attitude control, entry heating, finite thermal protection and ground-relative landing speed all affect a mission. Individual fins can heat, bend and break while the original blueprint stays intact.
 - **Navigation and exploration.** Chain up to six maneuver nodes, dock and refuel at Meridian, plan interplanetary transfers, land on Selene, walk, collect a sample and recover on Terra. The curved horizon connects the orbital view to terrain, clouds and contact shadows.

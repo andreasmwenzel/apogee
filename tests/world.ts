@@ -22,8 +22,8 @@ try {
       .map((entry) => required(parseVessel(required(entry)), 'Invalid saved vessel'))
       .sort((a, b) => a.number - b.number)
   }
-  const orbit = ['launch', 12, 'warp', 'warp', 'warp', 34]
-  await run('launch', 12, 8, 'tracking')
+  const orbit = ['stage', 'warp', 'warp', 'warp', 34]
+  await run('stage', 8, 'tracking')
   const [manual] = await records()
   assert.equal(manual.checkpoint.flight.auto, false)
   await run('close')

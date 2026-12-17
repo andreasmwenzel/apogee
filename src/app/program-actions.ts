@@ -33,7 +33,7 @@ export function createProgramActions({
   Pick<Navigation, 'resetCamera'> &
   Pick<Vessels, 'boardFlight'>) {
   function switchMode(career: boolean) {
-    if (s.system || s.f || s.count) return
+    if (s.system || s.f) return
     save()
     s.career = career
     Object.assign(s, loadWorkshop(career), { past: [], future: [], search: '', category: 'pod' })
@@ -80,7 +80,7 @@ export function createProgramActions({
       runtime.sound?.cue('docked')
     },
     fieldTrip() {
-      if (s.f || s.count) return
+      if (s.f) return
       modal.close()
       if (s.view !== 'pad') resetCamera()
       s.view = 'pad'

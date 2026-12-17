@@ -1,41 +1,3 @@
-.dock {
-  position: absolute;
-  inset: auto var(--edge) 3.7%;
-  justify-content: space-between;
-  height: 64px;
-}
-.location {
-  padding: 0;
-  text-align: left;
-  gap: 15px;
-}
-.location img {
-  width: 54px;
-  filter: drop-shadow(0 0 10px #488ee842);
-}
-.location strong {
-  gap: 9px;
-  font-size: 21px;
-  font-weight: 620;
-}
-.location small {
-  margin-top: 6px;
-  font-size: 14px;
-  gap: 5px;
-  color: #c8d5e7;
-  letter-spacing: 0.012em;
-}
-.launch {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  min-height: 62px;
-  width: clamp(240px, 18.2vw, 305px);
-  font-size: 22px;
-  letter-spacing: 0.005em;
-  gap: 12px;
-  border-radius: 14px;
-}
 kbd {
   display: inline-block;
   font: 12px var(--mono);
@@ -46,12 +8,6 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 5px;
   background: #0002;
-}
-.launch kbd {
-  margin-left: 9px;
-  color: #fff9ef;
-  font-size: 12px;
-  background: #a032162e;
 }
 .camera {
   gap: 12px;
@@ -76,17 +32,11 @@ kbd {
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-.counter,
 .resume,
 #notice {
   position: absolute;
   left: 50%;
   translate: -50% 0;
-}
-.counter {
-  top: 39%;
-  font: 800 92px 'Orbitron Variable';
-  text-shadow: 0 2px 25px #172b48;
 }
 #notice {
   top: 14%;

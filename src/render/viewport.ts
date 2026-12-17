@@ -619,15 +619,15 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
       },
       port.site.position,
     )
-    smoke.visible = !build && local && ((s.count > 0 && s.count < 60) || (!!f?.thrust && alt < 100))
-    if (smoke.visible) {
+    smoke.visible = !build && local && !!f?.thrust && alt < 100
+    if (smoke.visible && f) {
       smoke.position.copy(platform.position)
       smoke.position.y += 0.72
       const u = smoke.uniforms
       u.size.value = h * renderer.getPixelRatio() * 4.45
       u.day.value = day
-      u.opacity.value = f ? 1 - clamp((alt - 40) / 60) : 1 - s.count / 60
-      u.t.value = f ? f.t + 0.64 : (1 - s.count / 60) * 0.64
+      u.opacity.value = 1 - clamp((alt - 40) / 60)
+      u.t.value = f.t + 0.64
     }
     field.position.copy(camera.position)
     field.visible = !build && (stars > 0 || nightSky > 0.01)

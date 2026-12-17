@@ -36,7 +36,7 @@ try {
   await click(observer, 'map')
   await click(observer, 'previewPause')
   async function launch(page: Page) {
-    for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(page, key)
+    for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(page, key)
     await page.locator('#clock').waitFor()
     for (let i = 0; i < 3; i++) await page.keyboard.press('t')
   }

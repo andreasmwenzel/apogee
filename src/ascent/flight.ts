@@ -27,7 +27,6 @@ export interface AscentView {
   rotation: boolean
   pause: boolean
   readonly f: Flight | null
-  readonly count: number
   warp: number
 }
 function authority(f: Flight) {
@@ -56,9 +55,6 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
     get f() {
       return session.state.f
     },
-    get count() {
-      return session.state.count
-    },
     warp: 1,
   }
   const stack = performanceAt(config, s.bodies[2])
@@ -76,7 +72,8 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
       finish(false, 'Insufficient thrust', 'Use the vehicle workshop to increase thrust or reduce mass.')
       return
     }
-    phase = 'countdown'
+    if (job.mass) required(required(s.f).stages.at(-1)).dry += job.mass
+    phase = 'climb'
   }
   function stage() {
     if (!s.f || !canStage()) return
@@ -134,16 +131,7 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
   }
   function tick() {
     if (phase === 'ready' || phase === 'end') return
-    const f = s.f
-    if (!f) {
-      session.tick()
-      const launched = session.state.f
-      if (launched) {
-        if (job.mass) required(launched.stages.at(-1)).dry += job.mass
-        phase = 'climb'
-      }
-      return
-    }
+    const f = required(s.f)
     const { m, a, dv, loss, burnTime, target } = guidance(f)
     if (f.t > 420)
       return finish(

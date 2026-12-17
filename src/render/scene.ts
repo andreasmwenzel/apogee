@@ -34,7 +34,6 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
-  count: number
   owned?: OwnedTraffic[]
   explorer?: string
   breakup?: number
@@ -341,5 +340,4 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     }
   } else drawCanvasVehicle(g, s, w / 2, center, height)
   if (f && alt < 90 && f.thrust) smoke(padY + follow, t, Math.min(f.t * 5, 1), scale)
-  if (s.count && s.count < 1) smoke(padY, time, 1 - s.count, scale)
 }

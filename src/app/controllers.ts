@@ -49,7 +49,6 @@ type ButtonCommand =
   | 'rcs'
   | 'refillPack'
   | 'node'
-  | 'cancel'
 
 // Session dispatch also accepts untrusted recordings. Require the matching payload
 // when controllers originate a command.

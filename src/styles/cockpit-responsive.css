@@ -376,9 +376,6 @@
   .buildHint {
     display: none;
   }
-  .dock .launch {
-    min-height: 38px;
-  }
 }
 
 .guidance #tip.activeGuidance {

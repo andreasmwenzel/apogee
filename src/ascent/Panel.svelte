@@ -46,7 +46,6 @@
   </svg>
   <small>Coast if cut now</small>
 </div>
-<div class="a-count">{display.count}</div>
 <div class="a-bottom">
   <div class="a-guide">
     <small class="a-status">{display.status}</small><strong class="a-tip">{display.tip}</strong>

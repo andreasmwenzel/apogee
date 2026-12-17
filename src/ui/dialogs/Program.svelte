@@ -14,10 +14,8 @@
   <p>{s.system.name} · {s.career ? 'Career' : 'Sandbox'}</p>
 {:else}
   <div class="choices">
-    <ActionButton a="career" class={s.career ? 'on' : ''} disabled={!!s.f || !!s.count}>Career</ActionButton>
-    <ActionButton a="sandbox" class={s.career ? '' : 'on'} disabled={!!s.f || !!s.count}>
-      Sandbox
-    </ActionButton>
+    <ActionButton a="career" class={s.career ? 'on' : ''} disabled={!!s.f}>Career</ActionButton>
+    <ActionButton a="sandbox" class={s.career ? '' : 'on'} disabled={!!s.f}>Sandbox</ActionButton>
   </div>
 {/if}
 {#if s.career}
@@ -35,12 +33,7 @@
     {/each}
   </div>
 {/if}
-<ActionButton
-  a="tracking"
-  label="Fleet · F · Switch ships with [ and ]"
-  class="soft wide"
-  disabled={!!s.count}
->
+<ActionButton a="tracking" label="Fleet · F · Switch ships with [ and ]" class="soft wide">
   Tracking station · {count} flights
 </ActionButton>
 <h3>Flight checkpoint</h3>
@@ -52,6 +45,6 @@
   <ActionButton a="saveFlight" label="Save flight" disabled={!s.f || !!s.f.end}>
     {flight ? 'Overwrite save' : 'Save flight'}
   </ActionButton>
-  <ActionButton a="loadFlight" disabled={!flight || !!s.count}>Load flight</ActionButton>
+  <ActionButton a="loadFlight" disabled={!flight}>Load flight</ActionButton>
 </div>
 <ActionButton a="close" class="primary wide">Back</ActionButton>

@@ -13,7 +13,7 @@ try {
   })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
-  await run('launch', ...Array<number>(12).fill(250), 'warp', 'warp', 'warp', 250, 250, 250, 101)
+  await run('stage', 'warp', 'warp', 'warp', 250, 250, 250, 101)
   const readings = await p.locator('.instruments').innerText()
   assert.match(readings, /1.9 km/)
   assert.match(readings, /186 m\/s/)

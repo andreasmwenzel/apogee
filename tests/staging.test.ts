@@ -21,7 +21,6 @@ const later = (index: number) => ({ index, direction: 1 })
 function fly(config: Design) {
   const s = createSession()
   assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config, auto: false } }))
-  for (let i = 0; i < 180; i++) s.tick()
   return s
 }
 function restore(s: Session) {

@@ -185,7 +185,7 @@ try {
     await drag('engine', 'kite', 'Side engines')
     await drag('separator', 'radial-separator', 'Radial joint')
     await click('pad')
-    await click('launch')
+    await click('stage')
     await p.waitForSelector('#clock', { timeout: 16000 })
     assert.equal(await p.locator('.stageRow').count(), 4)
     await click('stage')

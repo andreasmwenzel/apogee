@@ -48,7 +48,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
   return function dispatch({ type, value }: Command): boolean {
     const f = state.f
     if (type === 'fieldTrip') {
-      if (f || state.count) return false
+      if (f) return false
       if (!value || typeof value !== 'object' || !('config' in value)) return false
       state.f = start(bodies, 2, design(value.config), false, true)
       Object.assign(state.f, {
@@ -66,7 +66,6 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
     if (type === 'launch') {
       if (
         f ||
-        state.count ||
         !value ||
         typeof value !== 'object' ||
         !('site' in value) ||
@@ -83,15 +82,8 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
       )
         return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
-      state.pending = { site: value.site, config, auto: !('auto' in value) || value.auto !== false }
-      state.count = 180
-      emit('countdown', { seconds: 3 })
-      return true
-    }
-    if (type === 'cancel' && state.count) {
-      state.count = 0
-      delete state.pending
-      emit('cancelled')
+      state.f = start(bodies, value.site, config, !('auto' in value) || value.auto !== false)
+      emit('launch')
       return true
     }
     if (!f || f.end) return false

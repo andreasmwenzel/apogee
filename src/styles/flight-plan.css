@@ -1,7 +1,4 @@
 .openPlan {
-  position: absolute;
-  top: calc(var(--edge) + 54px);
-  right: var(--edge);
   font-size: 14px;
   padding: 0 15px;
   color: #dff3ff;
@@ -151,7 +148,6 @@ dialog[data-kind='plan'] {
   .openPlan {
     font-size: 12px;
     min-height: 34px;
-    top: calc(var(--edge) + 50px);
   }
   .planGrid {
     grid-template-columns: 1fr;

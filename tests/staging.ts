@@ -1,6 +1,7 @@
 import { bounds, singleTouch, launchChrome, collectErrors } from './browser-helpers.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
+import { profile } from './saved-profile.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { assemble, waitForChuteWindow } from './vehicle.ts'
 
@@ -56,6 +57,19 @@ try {
     }
     await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
     await assemble(page)
+    const stage = page.locator('[data-do=stage]')
+    if (touch) {
+      await run(2)
+      assert.equal(await page.locator('#percent').innerText(), '0%')
+      await stage.tap()
+      await page.locator('#clock').waitFor()
+      assert.equal(await page.locator('#percent').innerText(), '100%')
+      assert.equal(await page.locator('.stageNext').innerText(), 'Separate Twin 18')
+      await stage.tap()
+      await page.locator('.stageRow').nth(2).waitFor({ state: 'detached' })
+      assert.equal(await page.locator('.stageRow').count(), 2)
+      await run('revert', 'restart')
+    }
     await run('build', 'category-chute', 'fit-chute-parachute', 2)
     assert.ok(await page.locator('[data-do=pad]').last().isEnabled())
     await run('staging', 'stagePack-1', 'stagePack-2', 'earlier-chute2', 1)
@@ -123,9 +137,24 @@ try {
     assert.equal(await rows.count(), 0)
     await run('pad', 'stageList', 1)
     await drag(action('i3'), gap(1))
-    await run('launch', 14)
-    assert.equal(await page.locator('.stageNext').textContent(), 'Ignite Twin 18')
-    await run('stage', 1, 'stageLock', 1)
+    const next = page.locator('.stageNext')
+    assert.match(await next.innerText(), /Ignite Vector/i)
+    const design = (await profile(page)).config
+    const tanks = page.locator('.stageLabel b')
+    const fuel = await tanks.allTextContents()
+    assert.deepEqual(fuel, ['100%', '100%', '100%'])
+    assert.equal(await page.locator('#percent').innerText(), '0%')
+    await run(20)
+    assert.deepEqual(await tanks.allTextContents(), fuel)
+    assert.match(await page.locator('#speed').innerText(), /^0 m\/s$/)
+    await page.keyboard.down('Space')
+    await page.keyboard.down('Space')
+    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    await run(2)
+    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    await page.keyboard.up('Space')
+    await page.keyboard.press('Space')
+    await run(1, 'stageLock', 1)
     assert.equal(await rows.count(), 5)
     assert.equal(await page.locator('dialog[open]').count(), 0)
     await drag(group(4), group(3), 0, true)
@@ -162,11 +191,10 @@ try {
     assert.equal(await page.locator('.stageNext').textContent(), 'Ignite Meridian')
     await run('stage', 1)
     assert.equal(await page.locator('.stageNext').textContent(), 'Separate Capsule')
+    await run('revert', 'restart', 'build')
+    assert.deepEqual((await profile(page)).config, design)
     if (width === 390) {
       await run(
-        'revert',
-        'restart',
-        'build',
         'defaults',
         'fit-pod-scout',
         'category-chute',
@@ -186,8 +214,7 @@ try {
         'category-fins',
         'fit-fins-swept',
         'pad',
-        'launch',
-        12,
+        'stage',
         'warp',
         'warp',
         'warp',
@@ -211,6 +238,32 @@ try {
       assert.match(await page.locator('#phase').innerText(), /Parachute/)
       await run(240)
       assert.ok(await page.locator('.surfaceLog').isVisible())
+    }
+    if (!touch) {
+      await run(
+        'defaults',
+        'fit-pod-scout',
+        'category-tank',
+        'fit-tank-t-64',
+        'category-engine',
+        'fit-engine-kite',
+        'pad',
+      )
+      assert.equal(await next.innerText(), 'Insufficient thrust')
+      assert.ok(await stage.isDisabled())
+      await page.keyboard.press('Space')
+      assert.equal(await next.innerText(), 'Insufficient thrust')
+      await run('build', 'category-engine', 'fit-engine-vector')
+      await page.locator('header [data-do=pad]').click()
+      assert.equal(await next.innerText(), 'Ignite Vector')
+      if (!(await rows.count())) await run('stageList')
+      await drag(action('i1'), gap(1))
+      assert.equal(await next.innerText(), 'Add ignition to Launch')
+      assert.ok(await stage.isDisabled())
+      await drag(action('i1'), '#stageRail .stageBlank')
+      assert.equal(await next.innerText(), 'Ignite Vector')
+      await page.keyboard.press('Space')
+      assert.equal(await page.locator('#percent').innerText(), '100%')
     }
     assert.deepEqual(errors, [])
     await page.close()

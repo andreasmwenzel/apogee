@@ -75,7 +75,7 @@ try {
     return { phases: [...phases], message: document.body.innerText.slice(-650) }
   })
   assert.deepEqual(errors, [])
-  assert.deepEqual(log.phases, ['ready', 'countdown', 'climb', 'coast', 'burn', 'end'], log.message)
+  assert.deepEqual(log.phases, ['ready', 'climb', 'coast', 'burn', 'end'], log.message)
   assert.equal(await page.locator('[data-result="success"]').count(), 1, log.message)
   await run(1)
   await observer.getByText(/Room leader/).waitFor({ timeout: 5000 })

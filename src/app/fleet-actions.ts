@@ -39,7 +39,7 @@ export function createFleetActions({
   Pick<Navigation, 'resetCamera' | 'openMap' | 'selectTarget'> &
   Pick<Events, 'science' | 'checkpointFlight'>) {
   function openTracking() {
-    if (s.count || s.f?.end) return
+    if (s.f?.end) return
     checkpointFlight()
     dialog(Tracking, 'tracking')('', {
       s: displayState(s),

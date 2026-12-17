@@ -129,9 +129,7 @@ function launch(config: Design) {
   }
   assert.ok(first.length, 'A vehicle launched with an empty launch stage')
   counts.flights++
-  const countdown = s.state.count
-  for (let i = 0; i < countdown && !s.state.f; i++) s.tick()
-  assert.ok(s.state.f, 'Launch did not finish the countdown')
+  assert.ok(s.state.f, 'Ignition must start the flight immediately')
   // Stay clear of the ground so only staging changes the ship.
   s.state.f.y += 40000
   assert.equal(show(filled(pending(s))), show(filled(rest)), 'The flight starts with a different order')
