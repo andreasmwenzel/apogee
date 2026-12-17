@@ -316,7 +316,7 @@ export function fly(): Recording {
       name,
       config,
       site: 3,
-      pilot: 'coach',
+      pilot: mode === 'career' ? 'manual' : 'coach',
       workshopView: 'build',
       bayFrame: { height: 12, top: 4, dx: 0.2, dy: -0.1 },
       best: 63000,
