@@ -1,3 +1,4 @@
+import { balance } from '../flight/pipe-flow.ts'
 import { bindStructure } from '../flight/structure.ts'
 import { required } from '../required.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -39,6 +40,7 @@ export function handoff(
     f.y = Math.sqrt(f.b.R ** 2 - x ** 2)
     rotateLanded(f, time)
     tank.fuel *= 0.78 + 0.22 * remaining
+    balance(tank)
     f.survey = {
       x: [8, -6, 7][level],
       z: [-5, -7, 8][level],
@@ -61,6 +63,7 @@ export function handoff(
     f.dock = { offset: { x: dx, y: dy, z: 0, a: p.a } }
     f.stationFuel = 7000
     tank.fuel *= 0.54 + (0.2 * result.score) / 100
+    balance(tank)
   }
   const checkpoint = session.snapshot()
   return { ...checkpoint, flight: required(checkpoint.flight) }

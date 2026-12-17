@@ -9,6 +9,8 @@ import { stage, start, stats, step, system, spendDeltaV, G0 } from '../src/fligh
 import { engines } from '../src/flight/propulsion.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
+import { handoff } from '../src/campaign/handoff.ts'
+import { pipeSeconds } from '../src/flight/pipe-flow.ts'
 import { fit, mount } from './assembly-helpers.ts'
 
 const motor = parts.engine[1]
@@ -196,6 +198,45 @@ await test('An upper tank feeds the lower core until separation. Inserting anoth
   stage(f)
   step(f, 0.25)
   close(upper.fuel, upper.full - 100)
+})
+
+await test('Campaign handoff scales individual fuel balances before the next tick', () => {
+  const base = fit(craft(), parts.upper[0])
+  const linked = connect(base, base.nodes, 0, 1, false)
+  assert.ok(linked)
+  const checkpoint = handoff(0, { score: 50 }, linked)
+  assert.ok(parseCheckpoint(checkpoint))
+  const session = createSession({ checkpoint })
+  const f = session.state.f
+  assert.ok(f)
+  const fuel = f.stages[0].fuel
+  close(fuel, 8640)
+  assert.ok(Number.isFinite(stats(f.stages).dv))
+  f.docked = false
+  step(f, 1 / 60)
+  close(f.stages[0].fuel, fuel)
+  checkpoint.flight.stages[0].fuel -= 1
+  assert.equal(parseCheckpoint(checkpoint), undefined)
+})
+
+await test('A full relay feeds firing side engines consistently in the budget and in flight', () => {
+  const base = fit(craft(), parts.upper[0])
+  base.nodes[2].sides[0].copies = 4
+  const first = connect(base, base.nodes, 0, 1, false)
+  assert.ok(first)
+  const linked = connect(first, first.nodes, 1, 2, true)
+  assert.ok(linked)
+  const f = start(system(), 2, { ...linked, airStart: true }, false)
+  f.y += 150000
+  f.throttle = 1
+  const before = stats(f.stages)
+  const duration = pipeSeconds(f.stages, 1)
+  step(f, 1 / 60)
+  close(before.dv - stats(f.stages).dv, motor.isp * G0 * Math.log(before.mass / stats(f.stages).mass))
+  for (let i = 1; i < Math.floor(duration * 60); i++) step(f, 1 / 60)
+  assert.ok(f.stages[0].fuel > 0)
+  step(f, 1 / 60)
+  close(f.stages[0].fuel, 0)
 })
 
 await test('Mirrored routes persist through a checkpoint and consume the predicted propellant', () => {

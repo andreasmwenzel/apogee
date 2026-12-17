@@ -36,6 +36,7 @@ export function createWorkshop({
     s.future = []
     if (config.pipes) {
       const pipes = restorePipes(spine(config), config.pipes)
+      if (pipes.length < config.pipes.length) notify('Disconnected pumps removed. Undo to restore them.')
       config = { ...config, pipes }
       if (!pipes.length) delete config.pipes
     }

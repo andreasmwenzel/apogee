@@ -24,7 +24,6 @@ interface Flow {
   tank: Reservoir
   burn: number
   change: number
-  incoming: number
   sent: number
 }
 
@@ -50,26 +49,43 @@ export function pipeFlow(stack: Stage[], throttle: number) {
             ? (demand * tank.full) / available
             : 0
           : (demand * tank.full) / stage.full
-      ports.set(tank.id, { stage, tank, burn, change: 0, incoming: 0, sent: 0 })
+      ports.set(tank.id, { stage, tank, burn, change: 0, sent: 0 })
     }
   }
-  const links: { source: Flow; target: Flow }[] = []
+  const links: { source: Flow; target: Flow; rate: number }[] = []
   for (const source of ports.values()) {
-    if (source.tank.fuel <= 0) continue
     for (const id of source.tank.outlets) {
       const target = ports.get(id)
       if (!target) continue
-      links.push({ source, target })
-      target.incoming++
+      links.push({ source, target, rate: fuelPump.rate })
     }
   }
-  for (const { source, target } of links) {
-    const rate =
-      target.tank.fuel >= target.tank.full
-        ? Math.min(fuelPump.rate, target.burn / target.incoming)
-        : fuelPump.rate
-    source.sent += rate
-    target.change += rate
+  // A full relay accepts what its engine burns and its outlets forward.
+  // A dry relay feeds its engine first. Resolve both constraints before
+  // predicting the next boundary, regardless of the simulation step size.
+  for (let pass = 0; ; pass++) {
+    for (const port of ports.values()) port.sent = port.change = 0
+    for (const link of links) {
+      link.source.sent += link.rate
+      link.target.change += link.rate
+    }
+    let changed = false
+    for (const link of links) {
+      const { source, target } = link
+      let factor = 1
+      if (!source.tank.fuel && source.sent + source.burn > source.change + 1e-10 && source.sent)
+        factor = Math.max(0, source.change - source.burn) / source.sent
+      if (target.tank.fuel >= target.tank.full && target.change > target.sent + target.burn + 1e-10)
+        factor = Math.min(factor, (target.sent + target.burn) / target.change)
+      if (factor < 1 && link.rate > 0) {
+        // A branched cycle can keep reducing its own supply indefinitely.
+        // After a full traversal, close any still-infeasible outlet for
+        // this interval. Every further pass then removes at least one edge.
+        link.rate = pass < ports.size ? link.rate * factor : 0
+        changed = true
+      }
+    }
+    if (!changed) break
   }
   let limit = Infinity
   for (const flow of ports.values()) {

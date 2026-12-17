@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity'
   import type { Snippet } from 'svelte'
   import { X, Copy, CircleDot } from 'lucide'
   import type { AppState } from '../../app/profile.ts'
@@ -23,12 +24,18 @@
   let hover = $state(-1)
   let cursor = $state<{ x: number; y: number }>()
   let overlay: HTMLDivElement
+  const touch = new MediaQuery('(pointer: coarse)')
   const positions = $derived.by(() => {
     const points: { x: number; y: number }[] = []
     if (s.bay?.config !== s.config) return points
     for (const p of s.bay?.ports ?? []) {
+      const gap = touch.current ? 46 : 33
       let y = p.y
-      while (points.some((q) => Math.hypot(q.x - p.x, q.y - y) < 32)) y += 33
+      let offset = 0
+      while (points.some((q) => Math.hypot(q.x - p.x, q.y - y) < gap - 1)) {
+        offset++
+        y = p.y + (offset % 2 ? 1 : -1) * Math.ceil(offset / 2) * gap
+      }
       points.push({ x: p.x, y })
     }
     return points
@@ -300,6 +307,14 @@
   .tankList b {
     color: #9aebd8;
     font: 13px var(--mono);
+  }
+  @media (pointer: coarse) {
+    .pipeOverlay button,
+    .tankList button,
+    #pipeTool :global(button) {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
   @media (max-width: 490px) {
     #pipeTool :global(button svg) {
