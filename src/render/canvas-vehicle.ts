@@ -236,12 +236,6 @@ export function drawCanvasVehicle(
             for (const k of [-0.35, 0, 0.35])
               shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, '#ffbd40')
           }
-          if (m.pump) {
-            const y = (start + end - 1.6) / 2
-            shell(cx * 0.67, y - 0.08, y + 0.08, 0.53, 0.53, '#8194a5')
-            shell(cx * 0.67, y - 0.18, y + 0.18, 0.24, 0.24, ink)
-            shell(cx * (m.pump === 'inward' ? 0.58 : 0.76), y - 0.19, y + 0.19, 0.07, 0.07, '#66e9cb')
-          }
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)

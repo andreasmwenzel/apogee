@@ -1,5 +1,4 @@
 import { plumbed, pipeSeconds } from './pipe-flow.ts'
-import { hasPump, secondsToSideEmpty } from './pump.ts'
 import type { Flight, Measurement } from './sim.ts'
 import { stageSequence } from '../vehicle/staging.ts'
 import { G0, clamp, measure, orbitTarget, rad, stats, wrap } from './sim.ts'
@@ -87,9 +86,7 @@ export function manualCue(f: Flight, m: Measurement) {
     const pitch = Math.round(76 * clamp((m.alt - 1400) / (target * 0.4)) ** 0.78)
     const seconds = plumbed(f.stages)
       ? pipeSeconds(f.stages, f.throttle)
-      : hasPump(f.stages)
-        ? secondsToSideEmpty(f.stages, f.throttle)
-        : (stage.fuel * G0 * stage.isp) / (stage.force * f.throttle)
+      : (stage.fuel * G0 * stage.isp) / (stage.force * f.throttle)
     const prompt = !f.throttle
       ? 'Z · Restore thrust'
       : seconds < 6 && f.stages.length > 1

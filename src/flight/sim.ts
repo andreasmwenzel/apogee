@@ -16,16 +16,7 @@ import { parts, build } from '../vehicle/parts.ts'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.ts'
 import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.ts'
 import { advancePipes, pipeFlow, plumbed } from './pipe-flow.ts'
-import { advancePump, hasPump, pumpRates } from './pump.ts'
-import {
-  pipeThrust,
-  pumpThrust,
-  engines,
-  stage,
-  stageMass,
-  efficiency,
-  availableThrust,
-} from './propulsion.ts'
+import { pipeThrust, engines, stage, stageMass, efficiency, availableThrust } from './propulsion.ts'
 
 // Stable entry point for simulation consumers and the relay.
 export { planets, system } from '../world/system.ts'
@@ -332,7 +323,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   if (f.auto && (f.stages[0].airStart !== false || !f.stages[1]?.fuel)) delete f.stages[0].waiting
   while (f.auto && f.stages[0].fuel <= 0 && f.stages.length > 1) stage(f)
   const routed = plumbed(f.stages)
-  const firing = routed || hasPump(f.stages) ? undefined : engines(f.stages)
+  const firing = routed ? [] : engines(f.stages)
   const mass = f.stages.reduce((n, s) => n + stageMass(s), 0)
   const rho =
     b.H > 0 && m.alt < b.H
@@ -402,15 +393,6 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       if (duration <= 0) break
       thrust += (pipeThrust(flow, rho) * duration) / dt
       advancePipes(f.stages, flow, duration)
-      remaining -= duration
-    }
-  } else if (!firing) {
-    let remaining = dt
-    while (remaining > 0) {
-      const rates = pumpRates(f.stages, f.throttle)
-      const duration = Math.min(remaining, rates.limit)
-      thrust += (pumpThrust(rates, rho) * duration) / dt
-      advancePump(rates, duration)
       remaining -= duration
     }
   } else {

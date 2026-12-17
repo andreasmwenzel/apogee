@@ -1,0 +1,42 @@
+import type { Definition } from './types.ts'
+
+export const chute: Definition<'chute'>[] = [
+  {
+    id: 'chute-parachute',
+    name: 'Parachute',
+    tier: 2,
+    dry: 65,
+    area: 1200,
+    maxQ: 16000,
+    maxHeat: 18000,
+    openingLoad: 82000,
+    inflation: 0.18,
+    info: '65 kg \u00b7 Main canopy',
+  },
+  {
+    id: 'chute-drogue',
+    name: 'Drogue',
+    tier: 3,
+    dry: 30,
+    area: 90,
+    maxQ: 50000,
+    maxHeat: 40000,
+    openingLoad: 62000,
+    inflation: 0.34,
+    drogue: true,
+    info: '30 kg \u00b7 High-speed braking',
+  },
+  {
+    id: 'chute-radial-parachute',
+    name: 'Radial parachute',
+    tier: 4,
+    dry: 40,
+    area: 500,
+    maxQ: 20000,
+    maxHeat: 18000,
+    openingLoad: 41000,
+    inflation: 0.22,
+    radial: true,
+    info: '40 kg each \u00b7 Pair or quartet',
+  },
+]
