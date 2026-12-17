@@ -82,7 +82,7 @@
     position: relative;
     isolation: isolate;
     --accent: var(--ap-accent);
-    --margin: clamp(1rem, 4vw, 5rem);
+    --header-inset: 1rem;
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -95,7 +95,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: clamp(0.5rem, 2.5dvh, 1.5rem) var(--margin);
+    padding: clamp(0.5rem, 2.5dvh, 1.5rem) var(--header-inset);
   }
   main {
     width: auto;
@@ -110,7 +110,7 @@
     min-height: 0;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
-    margin: 0 var(--margin);
+    margin: 0 clamp(1rem, 4vw, 5rem);
     padding-block: clamp(0.5rem, 5dvh - 1.5rem, 2rem) clamp(1rem, 8dvh - 2rem, 4rem);
   }
   .pilot,
@@ -143,7 +143,7 @@
   }
   nav {
     position: fixed;
-    inset: 4.5rem var(--margin) auto auto;
+    inset: 4.5rem var(--header-inset) auto auto;
     margin: 0;
     padding: 0.35rem;
     border-radius: 0.6rem;
