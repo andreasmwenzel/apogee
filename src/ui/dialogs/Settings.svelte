@@ -53,15 +53,6 @@
 {#if location.pathname === '/index.html'}<p>
     <a href="/systems" style="color:inherit">Solar systems & pilot menu</a>
   </p>{/if}
-<h3>Planet rotation</h3>
-<p>
-  Rotating surfaces carry the launch vehicle and the local atmosphere. The speed display switches to orbital
-  velocity above the atmosphere.
-</p>
-<div class="choices">
-  <ActionButton a="rotateOn" class={s.rotation ? 'on' : ''} disabled={locked}>Rotating</ActionButton>
-  <ActionButton a="rotateOff" class={s.rotation ? '' : 'on'} disabled={locked}>Static</ActionButton>
-</div>
 <h3>Flight control</h3>
 <div class="choices">
   {#each Object.entries(flightModes) as [key, label]}

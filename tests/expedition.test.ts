@@ -25,7 +25,7 @@ function until(s: Session, cond: (f: Flight) => unknown) {
   assert.ok(!s.state.f?.end, s.state.f?.end)
 }
 function launch(scale: number | 'full' = 1, config: Design = defaults) {
-  const s = createSession({ rotation: true, scale, offset: epochs.dawn })
+  const s = createSession({ scale, offset: epochs.dawn })
   send(s, 'launch', { site: 2, config })
   until(s, (f) => !!f)
   assert.equal(relative(required(s.state.f)).v, 0)
@@ -293,7 +293,7 @@ await test('a gentle sideways landing loses the gear but spares the hull', () =>
 
 await test('a circular orbit returns within 5 m after one analytical period at maximum coast step', () => {
   for (const scale of [1, 'full'] as const) {
-    const f = start(system(scale, true), 2, defaults, false)
+    const f = start(system(scale), 2, defaults, false)
     const r = f.b.R + (scale === 1 ? 90000 : 400000)
     const period = 2 * Math.PI * Math.sqrt(r ** 3 / f.b.mu)
     Object.assign(f, { throttle: 0, y: r, vx: Math.sqrt(f.b.mu / r) })
@@ -305,7 +305,7 @@ await test('a circular orbit returns within 5 m after one analytical period at m
 })
 
 await test('air follows the tilted rotating planet and drag responds to relative speed', () => {
-  const f = start(system('full', true), 2, defaults, false)
+  const f = start(system('full'), 2, defaults, false)
   f.throttle = 0
   assert.ok(measure(f).v > 400)
   assert.equal(relative(f).v, 0)
@@ -323,7 +323,9 @@ await test('air follows the tilted rotating planet and drag responds to relative
 await test('a deployed canopy inflates at the same rate under static and rotating air', () => {
   const values = []
   for (const rotation of [false, true]) {
-    const f = start(system('full', rotation), 2, defaults, false)
+    const bodies = system('full')
+    if (!rotation) Object.assign(bodies[2], { spin: 0, wy: 0, wz: 0 })
+    const f = start(bodies, 2, defaults, false)
     Object.assign(f, {
       throttle: 0,
       chute: 0.3,

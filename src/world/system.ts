@@ -58,7 +58,7 @@ export type Body = (typeof planets)[number] &
     epoch?: number
   }
 export type Scale = number | 'full'
-export function system(scale: Scale = 1, rotation = false, offset = 0) {
+export function system(scale: Scale = 1, offset = 0) {
   const bodies = planets.map((p): Body => {
     const full = scale === 'full'
     const R = full
@@ -93,6 +93,6 @@ export function system(scale: Scale = 1, rotation = false, offset = 0) {
     b.rate = Math.sqrt(parent.mu / b.D ** 3)
     b.soi = b.D * (b.mu / parent.mu) ** 0.4
   }
-  for (const b of bodies) Object.assign(b, spinOf(b, rotation))
+  for (const b of bodies) Object.assign(b, spinOf(b))
   return bodies
 }

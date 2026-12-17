@@ -4,7 +4,7 @@ import { rehearse } from '../src/vehicle/rehearsal.ts'
 import { system, start, defaults, stats, spendDeltaV, build } from '../src/flight/sim.ts'
 
 await test('rehearsal reaches the selected orbit on an independent vehicle', () => {
-  const bodies = system(1, true)
+  const bodies = system(1)
   const config = { ...defaults, target: 1.5 }
   const actual = start(bodies, 2, config)
   const old = structuredClone(actual)

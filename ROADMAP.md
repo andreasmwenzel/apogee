@@ -45,7 +45,7 @@ Career starts with Solar orange and the system color. Each research tier adds a 
 
 ## Hosted solar systems
 
-Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode, scale and rotation. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
+Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode and scale. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
 
 **First milestone.** An invited pilot starts a design on one device, launches it and leaves it in orbit. After a server restart, the pilot boards the same ship on another device with the original fuel, research, blueprints and fleet history intact.
 
@@ -62,7 +62,7 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 
 ## Acceptance flight
 
-Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, land under power, collect a sample, save and reload on the surface, launch again and recover on Terra after atmospheric entry. The same vehicle and its remaining propellant carry through all phases. Test on Standard with rotation enabled.
+Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, land under power, collect a sample, save and reload on the surface, launch again and recover on Terra after atmospheric entry. The same vehicle and its remaining propellant carry through all phases. Test on Standard.
 
 ## Reproducible checks
 

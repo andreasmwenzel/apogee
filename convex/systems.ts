@@ -15,14 +15,13 @@ export const list = queryGeneric({
       .collect()
     return {
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, scale, rotation }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, scale }) => ({
         id: _id,
         name,
         mode,
         systemTime,
         primaryColor: primaryColor ?? null,
         scale: scale ?? 1,
-        rotation: rotation ?? true,
         selected: _id === player.selectedSystem,
       })),
     }
@@ -46,7 +45,6 @@ export const create = mutationGeneric({
       systemTime: Date.now() / 1000,
       primaryColor: args.primaryColor,
       scale: 1,
-      rotation: true,
       revision: 0,
     })
     await ctx.db.patch(player._id, { selectedSystem: id })
@@ -86,14 +84,13 @@ export const open = mutationGeneric({
       mode: system.mode,
       systemTime: system.systemTime,
       scale: system.scale ?? 1,
-      rotation: system.rotation ?? true,
     }
   },
 })
 
 export const checkpoint = mutationGeneric({
-  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), scale, rotation: v.boolean() },
-  handler: async (ctx: Writer, { run, sequence, systemTime, scale, rotation }) => {
+  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), scale },
+  handler: async (ctx: Writer, { run, sequence, systemTime, scale }) => {
     const player = await admitted(ctx)
     const play = player?.playing
     if (
@@ -113,7 +110,7 @@ export const checkpoint = mutationGeneric({
       systemTime >= 253402300800
     )
       return false
-    await ctx.db.patch(play.system, { systemTime, scale, rotation })
+    await ctx.db.patch(play.system, { systemTime, scale })
     await ctx.db.patch(player._id, { playing: { ...play, sequence } })
     return true
   },

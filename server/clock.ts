@@ -15,14 +15,12 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
     const ground = sample.get('ground') === 'true'
     const size = sample.get('scale')
     const scale = size === 'full' ? size : Number(size)
-    const rotation = sample.get('rotation')
     if (
       !Number.isSafeInteger(step) ||
       step <= sequence ||
       !Number.isFinite(progress) ||
       progress < 0 ||
-      (scale !== 'full' && scale !== 0.65 && scale !== 1 && scale !== 1.25) ||
-      (rotation !== 'true' && rotation !== 'false')
+      (scale !== 'full' && scale !== 0.65 && scale !== 1 && scale !== 1.25)
     )
       return null
 
@@ -36,7 +34,7 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
     last = now
     running = ground && sample.get('away') !== 'true'
     sequence = step
-    return { sequence, systemTime: time, scale, rotation: rotation === 'true' } as const
+    return { sequence, systemTime: time, scale } as const
   }
 }
 

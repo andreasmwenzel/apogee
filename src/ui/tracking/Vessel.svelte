@@ -16,9 +16,7 @@
   let { s, entry, active, now }: { s: AppState; entry: Ship; active: boolean; now: number } = $props()
   const { id, name, checkpoint, mode } = $derived(entry)
   const sameScale = $derived(checkpoint.scale === s.scale)
-  const bodies = $derived(
-    sameScale ? s.bodies : system(checkpoint.scale, checkpoint.rotation, checkpoint.offset),
-  )
+  const bodies = $derived(sameScale ? s.bodies : system(checkpoint.scale, checkpoint.offset))
   const f = $derived(active && s.f ? s.f : { ...checkpoint.flight, b: bodies[checkpoint.flight.body] })
   const m = $derived(measure(f))
   const remaining = $derived(stats(f.stages).dv)

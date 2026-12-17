@@ -31,7 +31,6 @@ export interface Workshop {
   site: number
   config: Design
   scale: Scale
-  rotation: boolean
   offset: number
   past?: Draft[]
   future?: Draft[]
@@ -50,7 +49,6 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   view: WorkshopView | 'map'
   workshopView: WorkshopView
   scale: Scale
-  rotation: boolean
   offset: number
   previewTime: number
   previewRate: number
@@ -212,7 +210,6 @@ export function loadProfile(
       inviteScale ??
       (career && !workshops.career ? 1 : scales.find((scale) => scale === saved.scale)) ??
       1,
-    rotation: system?.rotation ?? saved.rotation !== false,
     offset: system ? 0 : finite(saved.offset) ? saved.offset : epochs.dawn,
     previewTime: 0,
     previewRate: 1,
@@ -250,7 +247,7 @@ export function loadProfile(
   }
   const save = (workshop?: Workshop | null) => {
     const { pilot, sound, best, orbits, medals, science, career } = s
-    const { config, name, site, scale, rotation, offset } = workshop ?? s
+    const { config, name, site, scale, offset } = workshop ?? s
     workshops[career ? 'career' : 'sandbox'] = {
       config,
       loose: s.loose,
@@ -269,7 +266,6 @@ export function loadProfile(
           name,
           pilot,
           scale,
-          rotation,
           blueprints: s.blueprints,
           offset,
           explorer: s.explorer,

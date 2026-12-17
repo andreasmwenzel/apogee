@@ -109,13 +109,12 @@ await test('career and sandbox drafts are independent and room scale overrides s
 await test('boarding another craft preserves the whole workshop world while saving new progress', () => {
   const storage = memory()
   const profile = loadProfile(storage)
-  const workshop = { name: 'Workshop', site: 2, config: emptyDesign(), scale: 1, offset: 0.3, rotation: true }
+  const workshop = { name: 'Workshop', site: 2, config: emptyDesign(), scale: 1, offset: 0.3 }
   Object.assign(profile.state, {
     name: 'Flyby',
     site: 6,
     scale: 1.25,
     offset: 2,
-    rotation: false,
     best: 5000,
   })
   profile.save(workshop)
@@ -124,14 +123,13 @@ await test('boarding another craft preserves the whole workshop world while savi
   assert.equal(restored.best, 5000)
 })
 
-await test('scale and rotation restart only idle worlds, while an in-flight pilot can change assist', () => {
+await test('scale changes restart only idle worlds, while an in-flight pilot can change assist', () => {
   const calls: (string | [string, boolean])[] = []
   const s: Parameters<typeof changeSetting>[1]['s'] = {
     f: null,
     view: 'map',
     mapMode: 'surface',
     scale: 1,
-    rotation: true,
   }
   const host = {
     s,
@@ -145,15 +143,11 @@ await test('scale and rotation restart only idle worlds, while an in-flight pilo
   assert.equal(changeSetting('unrelated', host), false)
   changeSetting('scale-full', host)
   assert.equal(s.scale, 'full')
-  changeSetting('rotateOff', host)
-  assert.equal(s.rotation, false)
   s.f = {}
   changeSetting('scale-1', host)
-  changeSetting('rotateOn', host)
   changeSetting('assist', host)
   assert.equal(s.scale, 'full')
-  assert.equal(s.rotation, false)
-  assert.deepEqual(calls, ['reset', 'surface', 'reset', 'surface', ['pilot', true]])
+  assert.deepEqual(calls, ['reset', 'surface', ['pilot', true]])
 })
 
 await test('EVA crew wraps both ways and persists separately from the active flight', () => {
@@ -192,7 +186,6 @@ await test('hosted settings override room links and each system keeps its draft 
     primaryColor: 'red',
     systemTime: 100,
     scale: 1,
-    rotation: true,
   } as const
   const params = new URLSearchParams('mode=sandbox&scale=full')
   const first = loadProfile(storage, params, system)

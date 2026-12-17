@@ -1,6 +1,6 @@
 # Hosted solar systems
 
-The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) opens the selected system with its saved clock, mode, planet scale and rotation. Ships and designs still use browser storage.
+The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) opens the selected system with its saved clock, mode and planet scale. Ships and designs still use browser storage.
 
 ## Phase 1
 

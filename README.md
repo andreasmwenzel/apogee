@@ -128,7 +128,7 @@ Try two T-12 side tanks on a T-36 core with three Vector engines. Pump inward at
 
 On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.
 
-Before launch, open **System Map → Locate launch site**. Select **300×** to watch Meridian move through daylight or **1800×** to see a whole Standard rotation in 24 seconds. The preview has its own clock. Reopening the map starts it at launch time. Switch **Planet rotation** to **Rotating** in Settings if a previous session used Static.
+Before launch, open **System Map → Locate launch site**. Select **300×** to watch Meridian move through daylight or **1800×** to see a whole Standard rotation in 24 seconds. The preview has its own clock. Reopening the map starts it at launch time.
 
 In a stable coasting orbit, open **System Map → Show ground track**. Cyan shows the orbit. The dotted gold line follows the point directly below the ship over the next revolution, allowing for the planet’s spin. Use the grid button to hide surface annotations. You can drag the camera without changing the orbit. Flight and map now use the same mission clock.
 
@@ -136,7 +136,7 @@ Select **Sunlit**, **Penumbra** or **Eclipse** beside the clock to see location,
 
 ## Return a sample from Selene
 
-Choose **Standard** scale, rotating planets and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
+Choose **Standard** scale and assisted flight for this trip. This walkthrough uses the Sandbox workshop. The same design becomes available in Career at tier four.
 
 1. In **Assembly**, fit Scout, Meridian, T-64, Vector, Twin 18 and Swept fins. Open **Staging**. Add a parachute, fit an inline separator below Scout and Meridian, and fit the radial separators to Twin 18. All tiers are available in the sandbox.
 2. Drag a part to the highlighted mount or click to fit it. In **Surface**, drag equipment onto the exposed tank. Drop height and angle determine its position. Drag the view around to reach the far side. On touch screens, start a drag on the grip. Use undo and redo to compare designs.

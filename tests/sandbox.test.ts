@@ -10,7 +10,7 @@ const close = (a: number, b: number, epsilon = 1e-4) =>
   assert.ok(Math.abs(a - b) < epsilon, a + ' differs from ' + b)
 await test('traffic stays bound to its parent and closes over one period on every scale', () => {
   for (const scale of [0.65, 1, 1.25, 'full'] as const) {
-    const bodies = system(scale, true)
+    const bodies = system(scale)
     const traffic = createTraffic(bodies)
     assert.equal(new Set(traffic.map((o) => o.id)).size, traffic.length)
     for (const o of traffic) {
@@ -55,7 +55,7 @@ await test('custom sandbox definitions specify an inclined ellipse and reject un
     assert.throws(() => createTraffic(bodies, [{ ...example, ...change }]))
 })
 await test('world, traffic and active ship locks keep all three coordinates at the viewport pivot', () => {
-  const bodies = system(1, true),
+  const bodies = system(1),
     traffic = createTraffic(bodies)
   const f = start(bodies, 2, defaults)
   const s = { bodies, traffic, f, selected: 2 }

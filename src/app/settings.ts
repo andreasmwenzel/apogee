@@ -18,7 +18,6 @@ export function changeSetting(
       view: string
       mapMode: string
       scale: number | 'full'
-      rotation: boolean
       f: Pick<Flight, 'landed' | 'docked' | 'transfer' | 'guidance'> | null
       director?: boolean
       pilot?: string
@@ -39,11 +38,9 @@ export function changeSetting(
     render()
     return true
   }
-  const rotation = a === 'rotateOn' || a === 'rotateOff'
-  if (rotation || a.startsWith('scale-')) {
+  if (a.startsWith('scale-')) {
     if (s.f) return true
-    if (rotation) s.rotation = a === 'rotateOn'
-    else s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
+    s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
     newSession()
     if (s.view === 'map') focus(s.mapMode, true)
   } else if (Object.hasOwn(flightModes, a)) {

@@ -224,11 +224,10 @@ try {
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
   assert.equal(await laptop.locator('html').getAttribute('data-theme'), 'violet')
   assert.ok(await laptop.locator('dialog [data-do=manual].on').count())
-  await laptop.getByRole('button', { name: 'Scale 0.65' }).click()
   const change = laptop.waitForResponse(
-    (r) => r.url().includes('/system/save?') && r.url().includes('rotation=false'),
+    (r) => r.url().includes('/system/save?') && r.url().includes('scale=0.65'),
   )
-  await laptop.getByRole('button', { name: 'Static' }).click()
+  await laptop.getByRole('button', { name: 'Scale 0.65' }).click()
   assert.ok((await change).ok())
   await leave(laptop)
   await selected(laptop, 'Terra')
@@ -238,7 +237,7 @@ try {
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Green')
   assert.equal(await laptop.locator('.paints button:disabled').count(), 0)
   assert.ok(await laptop.locator('dialog [data-do="scale-1"].on').count())
-  assert.ok(await laptop.locator('dialog [data-do=rotateOn].on').count())
+  assert.equal(await laptop.getByRole('button', { name: /^(Static|Rotating)$/ }).count(), 0)
   const changed = (await db.query(list, {}))?.systems
   assert.ok(changed && changed[0].systemTime > terra.systemTime)
   assert.equal(changed[1].systemTime, selene.systemTime)
@@ -255,7 +254,6 @@ try {
   assert.equal(changed[0].primaryColor, 'red')
   assert.equal(changed[1].primaryColor, 'green')
   assert.ok(await phone.locator('dialog [data-do="scale-0.65"].on').count())
-  assert.ok(await phone.locator('dialog [data-do=rotateOff].on').count())
   assert.equal(
     await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
     JSON.stringify({ pilot: 'assist', scale: 'full' }),

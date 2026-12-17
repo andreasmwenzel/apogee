@@ -295,7 +295,7 @@ export function fly(): Recording {
   const recorded = missions.map(({ name, options, fly }) => {
     const entries: Entry[] = []
     world.begin(name)
-    const p = pilot(entries, world, { rotation: true, epoch: 50, offset: epochs.dawn, ...options })
+    const p = pilot(entries, world, { epoch: 50, offset: epochs.dawn, ...options })
     let error: string | undefined
     try {
       fly(p)

@@ -23,7 +23,6 @@ export interface AscentView {
   camera: { zoom: number; azimuth: number; tilt: number }
   bodies: Flight['bodies']
   scale: number
-  rotation: boolean
   pause: boolean
   readonly f: Flight | null
   warp: number
@@ -38,7 +37,7 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
   const route = { ...routes[level] }
   route.altitude += Math.round((job.shift || 0) * 4) * 1000
   const config = design(input)
-  const session = createSession({ rotation: true, offset: route.offset })
+  const session = createSession({ offset: route.offset })
   const s: AscentView = {
     view: 'pad',
     site: 2,
@@ -47,7 +46,6 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
     camera: { zoom: 1, azimuth: 0, tilt: 0 },
     bodies: session.state.bodies,
     scale: 1,
-    rotation: true,
     pause: false,
     get f() {
       return session.state.f

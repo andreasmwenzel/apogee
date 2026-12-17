@@ -28,7 +28,6 @@ export default defineSchema({
     // Systems created before color selection keep their original appearance.
     primaryColor: v.optional(color),
     scale: v.optional(scale),
-    rotation: v.optional(v.boolean()),
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),

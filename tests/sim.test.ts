@@ -54,7 +54,7 @@ await test('lift changes cross-range velocity and vanishes in vacuum', () => {
     return f.vx
   }
   assert.ok(vx(2, 2) > vx(2, 0))
-  assert.equal(vx(6, 2), 0)
+  assert.equal(vx(6, 2), vx(6, 0))
 })
 await test('coasting through multiple periods preserves the apsides', () => {
   const f = assisted(),

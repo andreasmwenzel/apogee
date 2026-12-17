@@ -68,7 +68,6 @@ export function createFlightEvents({
   function newSession(checkpoint?: Checkpoint) {
     runtime.session = createSession({
       scale: s.scale,
-      rotation: s.rotation,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,

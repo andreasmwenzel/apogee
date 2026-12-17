@@ -85,7 +85,6 @@ export function createFleetActions({
         config: design(config),
         site: origin,
         scale: checkpoint.scale,
-        rotation: checkpoint.rotation,
         offset: checkpoint.offset,
       })
     }
@@ -107,7 +106,6 @@ export function createFleetActions({
       site: s.site,
       scale: s.scale,
       offset: s.offset,
-      rotation: s.rotation,
       config: s.config,
       name: s.name,
       past: s.past,
@@ -123,7 +121,6 @@ export function createFleetActions({
       config: boarded.config,
       site: boarded.origin,
       scale: runtime.session.state.scale,
-      rotation: runtime.session.state.rotation,
       offset: runtime.session.state.offset,
       name,
       view: 'pad',

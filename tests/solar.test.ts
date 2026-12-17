@@ -17,7 +17,7 @@ import { isCheckpoint } from '../src/flight/checkpoint.ts'
 const close = (a: number, b: number, tolerance = 1e-8) =>
   assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
 await test('axial tilt and the direction of spin agree with pad velocity and fixed longitude', () => {
-  for (const b of system(1, true).slice(1)) {
+  for (const b of system(1).slice(1)) {
     const t = spinPeriod(b) * 0.31
     const p = launchSite(b, t)
     const v = wind({ ...p, b })
@@ -31,7 +31,7 @@ await test('axial tilt and the direction of spin agree with pad velocity and fix
   }
 })
 await test('eclipse includes totality and penumbra, without darkening the sunward side', () => {
-  const bodies = system(1, true),
+  const bodies = system(1),
     b = bodies[2],
     t = 130
   const p = positions(bodies, t)[2],
@@ -53,7 +53,7 @@ await test('eclipse includes totality and penumbra, without darkening the sunwar
 })
 await test('lighting presets are orbital initial conditions and survive a checkpoint', () => {
   for (const [name, offset] of Object.entries(epochs)) {
-    const a = createSession({ rotation: true, offset })
+    const a = createSession({ offset })
     const checkpoint: unknown = JSON.parse(JSON.stringify(a.snapshot()))
     assert.ok(isCheckpoint(checkpoint))
     const b = createSession({ checkpoint })
@@ -68,7 +68,7 @@ await test('lighting presets are orbital initial conditions and survive a checkp
 })
 
 await test('unpowered elliptical coast closes after 10 periods within a centimetre', () => {
-  const bodies = system(1, true),
+  const bodies = system(1),
     f = start(bodies, 2, defaults, false)
   const r = f.b.R + 85000,
     a = r * 1.24
@@ -86,7 +86,7 @@ import { Vector3 } from 'three'
 import { shadowCaster } from '../src/world/ephemeris.ts'
 
 await test('flight nadir, map longitude and geographic coordinates identify the same terrain', () => {
-  const f = start(system('full', true), 2, defaults)
+  const f = start(system('full'), 2, defaults)
   Object.assign(f, { x: 4000000, y: 3500000, z: -4200000, t: 83044 })
   const m = measure(f),
     frame = geographicMatrix(f.b, f.t)
@@ -99,7 +99,7 @@ await test('flight nadir, map longitude and geographic coordinates identify the 
 })
 await test('forecast predicts the actual eclipse and exit on both scales, including cooling in shadow', () => {
   for (const scale of [1, 'full'] as const) {
-    const bodies = system(scale, true, epochs.noon),
+    const bodies = system(scale, epochs.noon),
       f = start(bodies, 2, defaults, false)
     const r = f.b.R + (scale === 1 ? 85000 : 400000)
     Object.assign(f, { y: r, vx: Math.sqrt(f.b.mu / r), throttle: 0, orbit: true })
@@ -123,7 +123,7 @@ await test('forecast predicts the actual eclipse and exit on both scales, includ
   }
 })
 await test('a transiting moon shades a local patch while the rest of Terra remains illuminated', () => {
-  const bodies = system(1, true, epochs.noon),
+  const bodies = system(1, epochs.noon),
     b = bodies[2]
   bodies[6].phase = 0
   const pts = positions(bodies, 0)

@@ -28,7 +28,6 @@ export async function openPlay(id: string) {
         mode: v.picklist(['career', 'sandbox']),
         systemTime: v.pipe(v.number(), v.finite()),
         scale: v.picklist([0.65, 1, 1.25, 'full']),
-        rotation: v.boolean(),
       }),
     }),
     body,
@@ -75,7 +74,6 @@ export function followSystem(
       away: String(away),
       progress: String(Math.max(0, (f ? epoch + f.t : vessels.clock) - play.system.systemTime)),
       scale: String(workshop.scale),
-      rotation: String(workshop.rotation),
     })
     try {
       const result = await fetch('/system/save?' + params, {

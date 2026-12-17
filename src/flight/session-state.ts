@@ -7,7 +7,6 @@ import type { Flight } from './sim.ts'
 interface SessionData {
   epoch: number
   offset: number
-  rotation: boolean
   scale: Scale
   tick: number
   pause: boolean
@@ -42,7 +41,6 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
 }
 export interface SessionOptions {
   scale?: Scale
-  rotation?: boolean
   offset?: number
   epoch?: number
   checkpoint?: Checkpoint
@@ -86,7 +84,6 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
 
 export function createSessionState({
   scale = 1,
-  rotation = false,
   offset = 0,
   epoch = 0,
   checkpoint,
@@ -94,7 +91,7 @@ export function createSessionState({
   if (checkpoint && checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
   const saved = checkpoint && structuredClone(checkpoint)
   offset = saved?.offset ?? offset
-  const bodies = system(saved?.scale ?? scale, saved?.rotation ?? rotation, offset)
+  const bodies = system(saved?.scale ?? scale, offset)
   epoch = saved?.epoch ?? epoch
   for (const b of bodies.slice(1)) {
     b.epoch = epoch
@@ -104,7 +101,6 @@ export function createSessionState({
     bodies,
     epoch,
     offset,
-    rotation: saved?.rotation ?? rotation,
     scale: saved?.scale ?? scale,
     // Only restore persisted fields. Live bodies and flight references belong to this session.
     tick: saved?.tick ?? 0,

@@ -73,11 +73,7 @@
       {#if selected && timestamp}
         <small>{selected.mode} / Private</small>
         <h2>{selected.name}</h2>
-        <p>
-          {selected.scale === 'full' ? 'Full size' : selected.scale + '×'} planets · {selected.rotation
-            ? 'Rotating'
-            : 'Static'}
-        </p>
+        <p>{selected.scale === 'full' ? 'Full size' : selected.scale + '×'} planets</p>
         <p>System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time></p>
         {#if connected}
           <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>

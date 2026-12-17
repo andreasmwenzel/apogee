@@ -168,7 +168,7 @@ function frameNodes(map: Camera, s: MapState, drawing: Partial<MapContext> = {})
 await test('world meshes keep physical radii even when smaller than a pixel', () => {
   for (const scale of [1, 'full'] as const) {
     const map = mapCamera(),
-      s = { bodies: system(scale, true), selected: 2 }
+      s = { bodies: system(scale), selected: 2 }
     map.size(1280, 726)
     map.focus(s, 0, 'system', true)
     const nodes = frameNodes(map, s)
