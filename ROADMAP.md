@@ -25,12 +25,22 @@ Possible sessions include adding a part, trying assembly without camera panning 
 
 **Acceptance flight.** Light all three engines and drain the two outer tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments.
 
+## After fuel management · Dock two ships in orbit
+
+Pilots can already refuel at Meridian. The next step is to fly a tanker to a ship they launched earlier. Start with two ships in one pilot’s fleet.
+
+- **Approach.** Select the other ship, match its orbit and use relative speed and port alignment to guide the final approach.
+- **Dock.** Align the ports manually. Once they connect, the ships fly as one craft. Use the existing tank transfer controls across the connection when crossfeed is open.
+- **Undock.** Fly each ship independently again. Each keeps its own parts, damage and remaining fuel.
+
+**Acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
+
 ## Later missions
 
 These flights describe what players should eventually be able to do. Choose the implementation when work starts on each mission.
 
 - **Bring a spaceplane home.** Plan for stability as fuel burns, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that visible damage, handling and the restored flight agree.
-- **Assemble and refuel a ship in orbit.** Launch a station in two pieces, dock them manually and send up a tanker. Transfer fuel, save and reload while docked, then fly the tanker home. Account for each ship's fuel and hardware after separation.
+- **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
 
 ## Hosted solar systems
