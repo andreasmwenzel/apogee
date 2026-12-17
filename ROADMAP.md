@@ -37,9 +37,11 @@ These flights describe what players should eventually be able to do. Choose the 
 
 ## Solar system colors
 
-At creation, ask the player to choose red, blue or green. Store that primary color once on the solar system and keep it immutable. Use it for the initial interface theme. Save later theme changes separately in Preferences.
+Present red, blue and green in random order each time the creation form opens. Start with no selection and require an explicit choice before creation. Keep the order stable while the player tries colors. Apply each selection to the interface immediately and show matching accents on a preview rocket.
 
-**Acceptance check.** Create a red system and verify that the interface starts red. Choose a blue theme in Preferences, then reopen the system. The interface stays blue and the system's primary color stays red.
+When the player creates the solar system, store the chosen primary color permanently on that system. Use it for the initial interface theme. Save later theme changes separately in Preferences.
+
+**Acceptance check.** Verify that creation is blocked until a color is selected. Try green, then red. The interface and rocket should update with each choice. Create the system, choose a blue theme in Preferences and reopen it. The interface stays blue and the system's primary color stays red.
 
 ## Hosted solar systems
 
