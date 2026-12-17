@@ -24,7 +24,7 @@
   </button>
   <div class="exits">
     <button data-do="leaveSystem" onclick={() => panel.hidePopover()}>
-      <Icon i={Orbit} />Leave solar system
+      <Icon i={Orbit} />Leave system
     </button>
     <form action="/logout" method="post">
       <button><Icon i={LogOut} />Sign out</button>
@@ -63,7 +63,7 @@
     inset: 60px var(--gutter) auto auto;
     pointer-events: auto;
     margin: 0;
-    width: min(306px, 94vw);
+    width: min(278px, 94vw);
     max-height: calc(100dvh - 70px);
     padding: 6px;
     background: linear-gradient(135deg, #14253a, #081321);
@@ -92,7 +92,7 @@
   }
   .exits {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1.25fr 1fr;
     border-top: var(--line);
     padding-top: 5px;
     margin-top: 5px;
@@ -100,8 +100,11 @@
   .exits form {
     border-left: var(--line);
   }
-  #pilot-menu .exits button {
+  #pilot-menu .exits form button {
     color: #ffc390;
+  }
+  #pilot-menu .exits button {
+    color: var(--ap-accent);
     justify-content: center;
     white-space: normal;
     height: auto;

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { mount, unmount, createRawSnippet, tick } from 'svelte'
-import { system as worlds } from '../../src/world/system.ts'
-import { planetImage } from '../../src/render/worlds.ts'
+import { createSessionState } from '../../src/flight/session-state.ts'
+import { positions } from '../../src/world/ephemeris.ts'
+import { layout } from '../src/lib/system-map'
+import { starNames, suggestStar } from '../src/lib/star-names'
 import Picker from '../src/routes/systems/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
@@ -44,6 +46,35 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+test('the name hint picks an unused star once per form, even when the catalog changes', async () => {
+  const systems = $state(
+    starNames.slice(1).map((star) => ({
+      ...system,
+      id: star,
+      selected: false,
+      name: ' ' + star.toUpperCase() + ' ',
+    })),
+  )
+  mock.query.mockReturnValue({ data: { systems } })
+  instance = mount(Picker, { target: document.body })
+  const open = page.getByRole('button', { name: 'New solar system' })
+  const field = page.getByLabelText('Solar system name')
+  await open.click()
+  await expect.element(field).toHaveValue('')
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[0])
+  systems[0] = { ...systems[0], name: starNames[0] }
+  await page.getByLabelText('Sandbox').click()
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[0])
+  await page.getByRole('button', { name: 'Solar systems', exact: true }).click()
+  await open.click()
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[1])
+})
+
+test('all star names are eligible again when every suggestion is in use', () => {
+  const systems = starNames.map((name) => ({ name }))
+  expect(starNames).toContain(suggestStar(systems))
+})
+
 test('a declined or unconfirmed creation preserves the draft and a successful retry clears it', async () => {
   mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
   instance = mount(Picker, { target: document.body })
@@ -75,42 +106,52 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
   await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
 })
 
-test('map follows the system clock and shows the same worlds for different rocket trims', async () => {
-  const show = (primaryColor: string, systemTime: number) => {
-    mock.query.mockReturnValue({ data: { systems: [{ ...system, primaryColor, systemTime }] } })
-    instance = mount(Picker, { target: document.body })
-    const orb = page.getByRole('img', { name: primaryColor + ' rocket trim' })
-    expect(orb.element().getAttribute('data-color')).toBe(primaryColor)
-    return page.getByRole('img', { name: /System map/ }).element()
-  }
-  const map = show('green', 100)
-  expect(map.querySelector('text')).toBeNull()
-  expect(document.querySelector('.selection select')).toBeNull()
-  const bodies = worlds()
-  expect(map.querySelectorAll('image')).toHaveLength(bodies.length)
-  expect(map.querySelectorAll('ellipse')).toHaveLength(bodies.length - 1)
-  for (const body of bodies) {
-    const image = Array.from(map.querySelectorAll('image')).find(
-      (img) => img.getAttribute('href') === planetImage(body),
-    )
-    expect(image).toBeDefined()
-    if (body.parent !== null) {
-      const parent = image?.parentElement?.parentElement?.querySelector(':scope > image')
-      expect(parent?.getAttribute('href')).toBe(planetImage(bodies[body.parent]))
+test('the enlarged preview preserves flight bearings for every planet and moon at system time', () => {
+  const epoch = Date.parse('2026-12-17T20:25:13Z') / 1000
+  const { bodies } = createSessionState({ epoch })
+  for (const elapsed of [0, 91234.5]) {
+    const flight = positions(bodies, elapsed)
+    const { camera, nodes, orbits } = layout(epoch + elapsed, 680, 360)
+    expect((Math.asin(camera.position.clone().normalize().z) * 180) / Math.PI).toBeCloseTo(16)
+    expect(nodes).toHaveLength(bodies.length)
+    expect(orbits).toHaveLength(bodies.length - 1)
+    for (const { body, center } of nodes) {
+      if (body.parent === null) continue
+      const parent = nodes.find((node) => node.id === body.parent)
+      const ring = orbits.find((orbit) => orbit.id === body.id)
+      expect(ring?.center).toEqual(parent?.center)
+      const p = flight[body.parent]
+      const b = flight[body.id]
+      if (!parent) throw Error('Missing parent')
+      const offset = center.clone().sub(parent.center)
+      expect(offset.length()).toBeCloseTo(ring?.radius ?? 0, 9)
+      expect(offset.x / offset.length()).toBeCloseTo((b.x - p.x) / body.D, 8)
+      expect(offset.y / offset.length()).toBeCloseTo((b.y - p.y) / body.D, 8)
     }
   }
-  const images = (svg: Element) =>
-    Array.from(svg.querySelectorAll('image'), (image) => [
-      image.getAttribute('href'),
-      image.parentElement?.getAttribute('transform'),
-    ])
-  const first = images(map)
-  await unmount(instance)
-  expect(images(show('blue', 100))).toEqual(first)
-  await unmount(instance)
-  const later = images(show('blue', 100000))
-  expect(later[0]).toEqual(first[0])
-  expect(later[2]).not.toEqual(first[2])
+})
+
+test('the unlabeled map redraws for system time and ignores rocket trim', async () => {
+  const selected = $state({ ...system, primaryColor: 'green', systemTime: 100 })
+  mock.query.mockReturnValue({ data: { systems: [selected] } })
+  instance = mount(Picker, { target: document.body })
+  const map = page
+    .getByRole('img', { name: /System map/ })
+    .element()
+    .querySelector('canvas')
+  if (!map) throw Error('Expected a map canvas')
+  expect(document.querySelector('.selection select')).toBeNull()
+  // The isolated picker has no full-height host to size its flex layout.
+  map.style.width = '480px'
+  map.style.height = '240px'
+  await expect.poll(() => map.width).toBe(Math.round(480 * Math.min(devicePixelRatio, 2)))
+  const first = map.toDataURL()
+  selected.primaryColor = 'blue'
+  await tick()
+  expect(map.toDataURL()).toBe(first)
+  selected.systemTime = 100000
+  await tick()
+  expect(map.toDataURL()).not.toBe(first)
 })
 
 test('switching systems matches the selected outline, mode and Play button to the system color', async () => {

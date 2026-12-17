@@ -48,7 +48,7 @@
 {:else if !catalog.data}
   <p role="status">Loading…</p>
 {:else if creating}
-  <CreateSystem {connected} back={() => (creating = false)} />
+  <CreateSystem systems={catalog.data.systems} {connected} back={() => (creating = false)} />
 {:else}
   <div class="workspace picker">
     <section class="catalog" aria-label="Your solar systems">

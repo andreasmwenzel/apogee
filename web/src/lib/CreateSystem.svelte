@@ -1,13 +1,17 @@
 <script lang="ts">
   import { useConvexClient } from 'convex-svelte'
+  import { untrack } from 'svelte'
   import { report } from '../../../src/hosted/browser-reports.ts'
   import { ArrowLeft, ArrowRight } from 'lucide'
-  import { create, type SystemColor } from '../../../src/hosted/api.ts'
+  import { create, type Catalog, type SystemColor } from '../../../src/hosted/api.ts'
   import Icon from '../../../src/ui/components/Icon.svelte'
   import Choice from '../../../src/ui/kit/Choice.svelte'
   import RocketPreview from './RocketPreview.svelte'
+  import { suggestStar } from './star-names'
 
-  let { connected, back }: { connected: boolean; back: () => void } = $props()
+  let { systems, connected, back }: { systems: Catalog['systems']; connected: boolean; back: () => void } =
+    $props()
+  const suggestion = untrack(() => suggestStar(systems))
   const client = useConvexClient()
   const colors: SystemColor[] = ['red', 'blue', 'green']
   for (let i = colors.length - 1; i > 0; i--) {
@@ -52,7 +56,14 @@
     </button>
     <h1>New solar system</h1>
     <label for="name">Solar system name</label>
-    <input id="name" bind:value={name} required maxlength="40" placeholder="e.g. Altair" disabled={busy} />
+    <input
+      id="name"
+      bind:value={name}
+      required
+      maxlength="40"
+      placeholder={'e.g. ' + suggestion}
+      disabled={busy}
+    />
   </div>
   <div class="fields">
     <fieldset disabled={busy}>

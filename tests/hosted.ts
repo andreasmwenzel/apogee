@@ -23,7 +23,7 @@ async function pilotMenu(page: Page) {
 async function leave(page: Page) {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(page)
-  const leaveSystem = page.getByRole('button', { name: 'Leave solar system' })
+  const leaveSystem = page.getByRole('button', { name: 'Leave system' })
   const left = await leaveSystem.boundingBox()
   const right = await page.getByRole('button', { name: 'Sign out' }).boundingBox()
   assert.ok(left && right && left.y === right.y && left.x + left.width <= right.x)
@@ -263,6 +263,14 @@ try {
   assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
   assert.equal(await laptop.locator('html').getAttribute('data-theme'), 'violet')
+  const launch = laptop.locator('.buildBottom [data-do=pad]')
+  const launchColor = () =>
+    launch.evaluate(async (button) => {
+      await Promise.all(button.getAnimations().map((a) => a.finished))
+      return getComputedStyle(button).backgroundColor
+    })
+  assert.ok(await launch.isDisabled())
+  const violet = await launchColor()
   const modes = 'dialog :is([data-do=manual], [data-do=coach], [data-do=assist])'
   assert.equal(await laptop.locator(modes).count(), 0)
   const change = await laptop.waitForResponse((r) => r.url().includes('/system/save?'))
@@ -316,10 +324,28 @@ try {
   await phone.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()
   await laptop.getByRole('button', { name: 'Cobalt' }).click()
   await phone.locator('.hosted[data-theme=cobalt]').waitFor()
-  await laptop.locator('html[data-theme]').waitFor({ state: 'detached' })
+  await laptop.locator('html[data-theme=cobalt]').waitFor()
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   assert.equal(laptop.url(), game)
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
+  const cobalt = await launchColor()
+  assert.notEqual(cobalt, violet)
+  await laptop.locator('header [data-do=program]').click()
+  const accent = await laptop.locator('.pilot b').evaluate((el) => getComputedStyle(el).backgroundColor)
+  for (const selector of ['.labTrack [aria-pressed=true]', '.labNext small:first-child']) {
+    assert.equal(await laptop.locator(selector).evaluate((el) => getComputedStyle(el).color), accent)
+  }
+  assert.equal(
+    await laptop
+      .locator('dialog .primary[data-do=close]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    accent,
+  )
+  assert.equal(
+    await laptop.locator('.labNext .primary:disabled').evaluate((el) => getComputedStyle(el).backgroundColor),
+    cobalt,
+  )
+  await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await laptop.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()
   await pilotMenu(laptop)
   const lastSave = laptop.waitForResponse(
