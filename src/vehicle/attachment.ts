@@ -35,7 +35,17 @@ interface Picker {
   pick(x: number, y: number): PickResult | undefined | null
 }
 import { lift, looseNode } from './loose.ts'
-import { mounts, compose, geometry, place, partOf, radial, surfaceHost, mountHeight } from './assembly.ts'
+import {
+  axial,
+  mounts,
+  compose,
+  geometry,
+  place,
+  partOf,
+  radial,
+  surfaceHost,
+  mountHeight,
+} from './assembly.ts'
 
 // The remaining sockets keep their original world positions while the
 // selected branch is lifted. Never offer a joint on the branch itself.
@@ -86,10 +96,8 @@ export function sockets(
       for (const x of [-1, 1]) add(project(x, rows[0].base + 1), { host: 0 }, 'Radial mount')
     } else add(project(0, rows[0].top - (part.drogue ? 0.9 : 0.4)), { host: 0 }, 'Pod mount')
   }
-  const axial = ['pod', 'upper', 'tank', 'engine'].includes(slot)
-  if (!rows.length && axial) add({ x, y }, { insert: 0 }, 'Start stack')
   const bottom = rows.at(-1)
-  if (axial && bottom) {
+  if (axial(slot) && bottom) {
     for (const { n, top, i } of rows) {
       if ((slot === 'pod' && i !== 0) || n.slot === 'pod') continue
       if (slot === 'engine' && (rows[i - 1]?.n.slot !== 'tank' || n.slot === 'engine')) continue

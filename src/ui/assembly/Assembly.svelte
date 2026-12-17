@@ -12,7 +12,6 @@
     ArrowLeftRight,
     Fuel,
     Mountain,
-    Plus,
     Copy,
     SlidersHorizontal,
     ClipboardList,
@@ -163,8 +162,7 @@
     </ActionButton>{/if}
 </div>
 {#if !nodes.length && !s.dragPart}<div class="emptyBay">
-    <Icon i={Plus} size={28} />
-    <span>Drop here to start a stack</span>
+    Drag a pod, tank or engine anywhere in the bay
   </div>{/if}
 {#if !s.dragPart}<StageToggle {s} {moveStage} {stats} />{/if}
 {#if editing}

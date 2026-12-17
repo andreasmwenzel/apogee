@@ -17,7 +17,7 @@ try {
   const config = () => savedStack(p)
   const button = (a: string) => p.locator('[data-do="' + a + '"]:visible').first()
   const click = (a: string) => button(a).click()
-  async function drag(slot: string, id: string, node: string, shot?: string) {
+  async function drag(slot: string, id: string, target: string | { x: number; y: number }, shot?: string) {
     await click('category-' + slot)
     const item = button('fit-' + slot + '-' + id)
     await item.scrollIntoViewIfNeeded()
@@ -30,16 +30,38 @@ try {
       await p.mouse.down()
       await p.mouse.move(401, 319, { steps: 3 })
     }
-    const point = await bounds(p.locator('[data-node="' + node + '"]').first())
-    if (mobile) await touch('touchMove', point.x + point.width / 2, point.y + point.height / 2)
-    else await p.mouse.move(point.x + point.width / 2, point.y + point.height / 2, { steps: 4 })
+    const point =
+      typeof target === 'string'
+        ? await bounds(p.locator('[data-node="' + target + '"]').first())
+        : { ...target, width: 0, height: 0 }
+    const x = point.x + point.width / 2,
+      y = point.y + point.height / 2
+    if (mobile) await touch('touchMove', x, y)
+    else await p.mouse.move(x, y, { steps: 4 })
+    if (typeof target !== 'string') {
+      assert.equal(await p.locator('#attachmentNodes i').count(), 0)
+      assert.equal(await p.locator('#part-ghost').innerText(), 'Start stack')
+    }
     if (shot) await p.screenshot({ path: '/tmp/free-' + shot + '.jpg' })
     if (mobile) await touch('touchEnd')
     else await p.mouse.up()
     await p.waitForTimeout(220)
+    return { x, y }
   }
-  await drag('pod', 'scout', 'Start stack')
-  await drag('tank', 't-6', 'Attach below')
+  // Start well away from the hangar center. The pod owns the next socket,
+  // even after restoring the workshop on a fresh page.
+  const first = mobile ? { x: 100, y: 175 } : { x: 518, y: 290 }
+  await drag('pod', 'scout', first)
+  assert.equal((await config()).nodes[0].slot, 'pod')
+  assert.deepEqual((await profile(p)).loose, [])
+  await click('undo')
+  await p.locator('.emptyBay').waitFor()
+  await click('redo')
+  await p.reload()
+  await p.locator('.library').waitFor()
+  const next = await drag('tank', 't-6', 'Attach below')
+  assert.ok(Math.abs(next.x - first.x) < 6 && next.y > first.y, 'the joint should be under the dropped pod')
+  await p.keyboard.press('0')
   await drag('engine', 'kite', 'Attach below')
   assert.equal((await config()).nodes.length, 3)
   // Lift the tank directly from the vehicle, move it twice, and reinsert it.

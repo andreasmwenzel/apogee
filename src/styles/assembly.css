@@ -13,24 +13,11 @@
   text-align: center;
   top: 47%;
   translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  gap: 12px;
+  width: max-content;
+  max-width: min(80%, 260px);
   color: #dfebf9;
   font-size: 14px;
   text-shadow: 0 2px 5px #051424;
-}
-.emptyBay svg {
-  width: 76px;
-  height: 76px;
-  padding: 22px;
-  border-radius: 50%;
-  border: 1px dashed var(--ap-accent);
-  color: var(--ap-accent);
-  background: #0715239c;
-  box-shadow: 0 0 0 9px color-mix(in srgb, var(--ap-accent) 9%, transparent);
-}
-.emptyBay span {
   background: #071625b8;
   padding: 7px 12px;
   border-radius: 8px;
@@ -163,11 +150,6 @@
     font-size: 11px;
     min-height: 29px;
     gap: 4px;
-  }
-  .emptyBay svg {
-    width: 54px;
-    height: 54px;
-    padding: 14px;
   }
 }
 @media (max-width: 510px) {

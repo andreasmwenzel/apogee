@@ -146,11 +146,14 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     g.stroke()
     // Keep the top of the stack and the hangar floor fixed when a branch
     // is removed. Smaller vessels continue to use the same camera distance.
-    const frameHeight = Math.max(ship.height, s.bayFrame?.height ?? 0)
-    const unit = (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / Math.max(9, frameHeight)
+    const frame = ship.rows.length ? s.bayFrame : null
+    const frameHeight = Math.max(ship.height, frame?.height ?? 0)
+    // Match the empty bay to the scale used by the first short section.
+    const unit =
+      (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / (ship.rows.length ? Math.max(9, frameHeight) : 9)
     const space = baySpace(w, h, canvas.getBoundingClientRect().top)
-    const dx = (s.bayFrame?.dx ?? 0) * space.width
-    const dy = (s.bayFrame?.dy ?? 0) * space.height
+    const dx = (frame?.dx ?? 0) * space.width
+    const dy = (frame?.dy ?? 0) * space.height
     s.bay = {
       config: s.config,
       x: x + dx,
@@ -163,13 +166,15 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       dy,
     }
     s.bay.figures = looseFigures(s)
-    g.strokeStyle = '#accdf151'
-    g.setLineDash([6, 5])
-    g.beginPath()
-    g.moveTo(x, 0)
-    g.lineTo(x, h)
-    g.stroke()
-    g.setLineDash([])
+    if (ship.rows.length) {
+      g.strokeStyle = '#accdf151'
+      g.setLineDash([6, 5])
+      g.beginPath()
+      g.moveTo(s.bay.x, 0)
+      g.lineTo(s.bay.x, h)
+      g.stroke()
+      g.setLineDash([])
+    }
     if (view) view.render(s, w, h, x, y, unit, 0)
     else {
       drawCanvasVehicle(g, s, s.bay.x, s.bay.y, ship.height * unit)

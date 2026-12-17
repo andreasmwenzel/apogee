@@ -6,7 +6,7 @@ import { clamp } from '../flight/orbital-math.ts'
 import { canvas, view, draw, w, h } from '../render/scene.ts'
 import { assembleAt, sockets, pickPart, pickFigure, type Socket } from '../vehicle/attachment.ts'
 import { canPark, lift, looseNode, stackSource, type DragSource, type Loose } from '../vehicle/loose.ts'
-import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
+import { axial, spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
 import { partById, parts, type Part } from '../vehicle/catalog.ts'
 import type { Design } from '../vehicle/parts.ts'
 
@@ -181,7 +181,8 @@ export function createPartDrag({
       }
     }
     const remove = source && inside
-    const draft = assembleAt(s.config, part, best?.point, s.symmetry, source)
+    const start = overBay && !free && axial(part.slot) && !spine(s.config).length
+    const draft = assembleAt(s.config, part, start ? { insert: 0 } : best?.point, s.symmetry, source)
     const park = overBay && !best && canPark(part)
     const frame = { dx: 0, dy: 0, ...s.bayFrame, height: s.bay.frameHeight }
     d.hit = null
@@ -191,7 +192,15 @@ export function createPartDrag({
     if (remove || (draft && !returned)) {
       d.hit = { draft: remove ? d.lifted : required(draft), loose: d.remaining }
       if (remove && root) d.hit.bayFrame = null
-      else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
+      else if (start && draft) {
+        // The first part establishes the stack axis. Keep the same bay-relative
+        // offset as a whole-vehicle move, including when lifting a parked stack.
+        d.hit.bayFrame = {
+          height: geometry(draft).height,
+          dx: (x - s.bay.x) / space.width,
+          dy: (y - s.bay.y) / space.height,
+        }
+      } else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
     } else if (park && root) {
       const dx = (s.bay.dx + (held?.offset.x ?? p.x - d.x)) / space.width
       const dy = (s.bay.dy + (held?.offset.y ?? p.y - d.y)) / space.height
@@ -236,7 +245,9 @@ export function createPartDrag({
     required(ghost.querySelector('span')).textContent = remove
       ? 'Remove ' + name
       : draft
-        ? required(best).label
+        ? start
+          ? 'Start stack'
+          : required(best).label
         : park
           ? root
             ? 'Move vehicle'
