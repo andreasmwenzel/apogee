@@ -35,6 +35,12 @@ These flights describe what players should eventually be able to do. Choose the 
 - **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
 
+## Solar system colors
+
+At creation, ask the player to choose red, blue or green. Store that primary color once on the solar system and keep it immutable. Use it for the initial interface theme. Save later theme changes separately in Preferences.
+
+**Acceptance check.** Create a red system and verify that the interface starts red. Choose a blue theme in Preferences, then reopen the system. The interface stays blue and the system's primary color stays red.
+
 ## Hosted solar systems
 
 Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode, scale and rotation. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
