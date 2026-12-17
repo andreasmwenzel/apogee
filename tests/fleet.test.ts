@@ -24,8 +24,8 @@ async function relay(t: TestContext) {
   t.after(() => {
     server.close()
   })
-  return (room = 'public', scale: number | 'full' = 1) => {
-    const ws = new WebSocket('ws://' + host + '/fleet?room=' + room + '&scale=' + scale, {
+  return (room = 'public') => {
+    const ws = new WebSocket('ws://' + host + '/fleet?room=' + room, {
       origin: 'http://' + host,
     })
     t.after(() => ws.terminate())
@@ -42,7 +42,7 @@ async function relay(t: TestContext) {
 }
 
 await test(
-  'an arriving pilot sees coasts in the same room and scale until thrust or disconnect',
+  'an arriving pilot sees coasts in the same room until thrust or disconnect',
   { timeout: 3000 },
   async (t) => {
     const join = await relay(t)
@@ -51,7 +51,6 @@ await test(
     assert.equal(hello.count, 1)
     a.ws.send(JSON.stringify(orbit))
     assert.equal((await join('group').read()).count, 1)
-    assert.equal((await join('public', 'full').read()).count, 1)
     const b = join()
     assert.equal((await b.read()).count, 2)
     assert.equal((await a.read()).count, 2)

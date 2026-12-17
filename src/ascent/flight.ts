@@ -22,7 +22,6 @@ export interface AscentView {
   zoom: number
   camera: { zoom: number; azimuth: number; tilt: number }
   bodies: Flight['bodies']
-  scale: number
   pause: boolean
   readonly f: Flight | null
   warp: number
@@ -45,7 +44,6 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
     zoom: 1,
     camera: { zoom: 1, azimuth: 0, tilt: 0 },
     bodies: session.state.bodies,
-    scale: 1,
     pause: false,
     get f() {
       return session.state.f

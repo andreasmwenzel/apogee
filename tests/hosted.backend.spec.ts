@@ -70,7 +70,7 @@ test('live access ends when refresh returns a different pilot', async ({ onTestF
     ';',
   )[0]
   expect(await (await request('/session', cookie)).text()).toContain('view')
-  const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=test&scale=1', {
+  const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=test', {
     origin,
     headers: { cookie },
   })

@@ -19,7 +19,6 @@ try {
       .click({ timeout: 12000 })
   await shot('offline')
   await click('settings')
-  await click('scale-0.65')
   await click('manual')
   await click('close')
   await click('build')
@@ -80,7 +79,7 @@ try {
   await p.reload()
   assert.match(await p.locator('h1').innerText(), /Voyager 8/)
   assert.deepEqual(errors, [])
-  console.log('Offline play, controls, assembly, scale, site changes and persistence passed')
+  console.log('Offline play, controls, assembly, site changes and persistence passed')
 } finally {
   await browser.close()
 }

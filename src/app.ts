@@ -135,14 +135,13 @@ const expedition = campaign(s, {
   full: () => action('full'),
   leave(command, checkpoint) {
     if (checkpoint) {
-      const { site, scale, offset, config } = s
-      runtime.workshop = { site, scale, offset, config, name: s.name }
+      const { site, offset, config } = s
+      runtime.workshop = { site, offset, config, name: s.name }
       newSession({ ...checkpoint, epoch: vessels.clock - required(checkpoint.flight).t })
       vessels.begin(s.name, runtime.session)
       checkpointFlight()
       const f = required(s.f)
       Object.assign(s, {
-        scale: runtime.session.state.scale,
         offset: runtime.session.state.offset,
         site: f.origin,
         config: f.config,
@@ -158,8 +157,7 @@ const expedition = campaign(s, {
   },
 })
 
-const syncSystem =
-  play &&
+if (play)
   followSystem(
     play,
     s,
@@ -287,10 +285,7 @@ function action(a: string): void {
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()
-  if (changeSetting(a, { s, send, newSession, focus, save, settings, render })) {
-    if (a.startsWith('scale-')) syncSystem?.()
-    return
-  }
+  if (changeSetting(a, { s, send, save, settings, render })) return
   navigate(a)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {

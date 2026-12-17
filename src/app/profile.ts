@@ -11,7 +11,6 @@ import { unlocked } from '../progress/program.ts'
 import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
 
 import type { Design, Part, Slot } from '../vehicle/parts.ts'
-import type { Scale } from '../world/system.ts'
 import type { SessionState } from '../flight/session-state.ts'
 import type { Walk } from '../flight/eva.ts'
 import type { Bay } from '../render/loose-parts.ts'
@@ -30,7 +29,6 @@ export interface Workshop {
   name: string
   site: number
   config: Design
-  scale: Scale
   offset: number
   past?: Draft[]
   future?: Draft[]
@@ -48,7 +46,6 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   site: number
   view: WorkshopView | 'map'
   workshopView: WorkshopView
-  scale: Scale
   offset: number
   previewTime: number
   previewRate: number
@@ -139,8 +136,6 @@ export function loadProfile(
 ) {
   const key = localKey('apogee-v1', system)
   const saved = readProfile(storage, key)
-  const scales: Scale[] = [0.65, 1, 1.25, 'full']
-  const inviteScale = scales.find((scale) => String(scale) === params.get('scale'))
   const mode = system?.mode ?? params.get('mode')
   const career =
     mode === 'career' || (mode !== 'sandbox' && mode !== 'campaign' && (!saved.lab || saved.career === true))
@@ -205,11 +200,6 @@ export function loadProfile(
   }
   const s: AppState = {
     view: initial.workshopView,
-    scale:
-      system?.scale ??
-      inviteScale ??
-      (career && !workshops.career ? 1 : scales.find((scale) => scale === saved.scale)) ??
-      1,
     offset: system ? 0 : finite(saved.offset) ? saved.offset : epochs.dawn,
     previewTime: 0,
     previewRate: 1,
@@ -247,7 +237,7 @@ export function loadProfile(
   }
   const save = (workshop?: Workshop | null) => {
     const { pilot, sound, best, orbits, medals, science, career } = s
-    const { config, name, site, scale, offset } = workshop ?? s
+    const { config, name, site, offset } = workshop ?? s
     workshops[career ? 'career' : 'sandbox'] = {
       config,
       loose: s.loose,
@@ -265,7 +255,6 @@ export function loadProfile(
           config,
           name,
           pilot,
-          scale,
           blueprints: s.blueprints,
           offset,
           explorer: s.explorer,

@@ -3,7 +3,6 @@ import { v } from 'convex/values'
 
 export const theme = v.union(v.literal('cobalt'), v.literal('mint'), v.literal('coral'), v.literal('violet'))
 export const color = v.union(v.literal('red'), v.literal('blue'), v.literal('green'))
-export const scale = v.union(v.literal(0.65), v.literal(1), v.literal(1.25), v.literal('full'))
 
 export default defineSchema({
   revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
@@ -27,7 +26,6 @@ export default defineSchema({
     name: v.string(),
     // Systems created before color selection keep their original appearance.
     primaryColor: v.optional(color),
-    scale: v.optional(scale),
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),

@@ -215,20 +215,16 @@ try {
     await page.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
     await page.locator('dialog').getByText(title, { exact: true }).waitFor()
   }
-  await laptop.evaluate(() =>
-    localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist', scale: 'full' })),
-  )
+  await laptop.evaluate(() => localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist' })))
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
   assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
   assert.equal(await laptop.locator('html').getAttribute('data-theme'), 'violet')
   assert.ok(await laptop.locator('dialog [data-do=manual].on').count())
-  const change = laptop.waitForResponse(
-    (r) => r.url().includes('/system/save?') && r.url().includes('scale=0.65'),
-  )
-  await laptop.getByRole('button', { name: 'Scale 0.65' }).click()
-  assert.ok((await change).ok())
+  const change = await laptop.waitForResponse((r) => r.url().includes('/system/save?'))
+  assert.ok(change.ok())
+  assert.ok(!new URL(change.url()).searchParams.has('scale'))
   await leave(laptop)
   await selected(laptop, 'Terra')
   await laptop.getByRole('button', { name: /Selene/ }).click()
@@ -236,8 +232,7 @@ try {
   await showSettings(laptop, 'Selene')
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Green')
   assert.equal(await laptop.locator('.paints button:disabled').count(), 0)
-  assert.ok(await laptop.locator('dialog [data-do="scale-1"].on').count())
-  assert.equal(await laptop.getByRole('button', { name: /^(Static|Rotating)$/ }).count(), 0)
+  assert.equal(await laptop.getByRole('button', { name: /^(Static|Rotating|Scale |Full size)/ }).count(), 0)
   const changed = (await db.query(list, {}))?.systems
   assert.ok(changed && changed[0].systemTime > terra.systemTime)
   assert.equal(changed[1].systemTime, selene.systemTime)
@@ -253,14 +248,13 @@ try {
   assert.equal(data.system.theme, 'violet')
   assert.equal(changed[0].primaryColor, 'red')
   assert.equal(changed[1].primaryColor, 'green')
-  assert.ok(await phone.locator('dialog [data-do="scale-0.65"].on').count())
   assert.equal(
     await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
-    JSON.stringify({ pilot: 'assist', scale: 'full' }),
+    JSON.stringify({ pilot: 'assist' }),
   )
   await leave(phone)
   await selected(phone, 'Terra')
-  console.log('Switching systems kept their clocks, settings and local progress separate across devices.')
+  console.log('Switching systems kept their clocks and local progress separate across devices.')
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()

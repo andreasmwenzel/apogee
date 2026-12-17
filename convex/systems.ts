@@ -1,6 +1,6 @@
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { color, scale } from './schema'
+import { color } from './schema'
 import { admitted, type Reader, type Writer } from './players'
 
 export const list = queryGeneric({
@@ -15,13 +15,12 @@ export const list = queryGeneric({
       .collect()
     return {
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, scale }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor }) => ({
         id: _id,
         name,
         mode,
         systemTime,
         primaryColor: primaryColor ?? null,
-        scale: scale ?? 1,
         selected: _id === player.selectedSystem,
       })),
     }
@@ -44,7 +43,6 @@ export const create = mutationGeneric({
       mode: args.mode,
       systemTime: Date.now() / 1000,
       primaryColor: args.primaryColor,
-      scale: 1,
       revision: 0,
     })
     await ctx.db.patch(player._id, { selectedSystem: id })
@@ -83,14 +81,13 @@ export const open = mutationGeneric({
       pilot: player.displayName,
       mode: system.mode,
       systemTime: system.systemTime,
-      scale: system.scale ?? 1,
     }
   },
 })
 
 export const checkpoint = mutationGeneric({
-  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), scale },
-  handler: async (ctx: Writer, { run, sequence, systemTime, scale }) => {
+  args: { run: v.string(), sequence: v.number(), systemTime: v.number() },
+  handler: async (ctx: Writer, { run, sequence, systemTime }) => {
     const player = await admitted(ctx)
     const play = player?.playing
     if (
@@ -110,7 +107,7 @@ export const checkpoint = mutationGeneric({
       systemTime >= 253402300800
     )
       return false
-    await ctx.db.patch(play.system, { systemTime, scale })
+    await ctx.db.patch(play.system, { systemTime })
     await ctx.db.patch(player._id, { playing: { ...play, sequence } })
     return true
   },

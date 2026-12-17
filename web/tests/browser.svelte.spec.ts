@@ -76,7 +76,7 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
 
 test('map follows the system clock and shows the same worlds for different rocket trims', async () => {
   const show = (primaryColor: string, systemTime: number) => {
-    mock.query.mockReturnValue({ data: { systems: [{ ...system, scale: 1, primaryColor, systemTime }] } })
+    mock.query.mockReturnValue({ data: { systems: [{ ...system, primaryColor, systemTime }] } })
     instance = mount(Picker, { target: document.body })
     const orb = page.getByRole('img', { name: primaryColor + ' rocket trim' })
     expect(orb.element().getAttribute('data-color')).toBe(primaryColor)

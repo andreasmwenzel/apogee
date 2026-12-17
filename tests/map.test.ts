@@ -166,15 +166,13 @@ function frameNodes(map: Camera, s: MapState, drawing: Partial<MapContext> = {})
   return visible
 }
 await test('world meshes keep physical radii even when smaller than a pixel', () => {
-  for (const scale of [1, 'full'] as const) {
-    const map = mapCamera(),
-      s = { bodies: system(scale), selected: 2 }
-    map.size(1280, 726)
-    map.focus(s, 0, 'system', true)
-    const nodes = frameNodes(map, s)
-    assert.equal(nodes.length, s.bodies.length)
-    for (const node of nodes) close(node.radius * map.span, node.body.R)
-  }
+  const map = mapCamera(),
+    s = { bodies: system(), selected: 2 }
+  map.size(1280, 726)
+  map.focus(s, 0, 'system', true)
+  const nodes = frameNodes(map, s)
+  assert.equal(nodes.length, s.bodies.length)
+  for (const node of nodes) close(node.radius * map.span, node.body.R)
 })
 await test('zooming on an edge-on moving moon retains the moon from system scale to close view', () => {
   const { map, s } = setup()

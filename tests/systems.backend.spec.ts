@@ -84,7 +84,7 @@ test('logout invalidates only the caller’s session, including its existing acc
   expect(await phone.query(api.players.current)).toMatchObject({ displayName: 'Pilot' })
 })
 
-test('a system opens at creation time and restores its own confirmed settings and time', async ({
+test('a system opens at creation time and restores its own confirmed clock and mode', async ({
   onTestFinished,
 }) => {
   vi.useFakeTimers()
@@ -106,13 +106,11 @@ test('a system opens at creation time and restores its own confirmed settings an
   expect(await other.mutation(api.systems.open, open)).toBeNull()
   expect(await jo.mutation(api.systems.open, open)).toMatchObject({
     mode: 'career',
-    scale: 1,
     systemTime: created / 1000,
   })
   const change = {
     run: open.run,
     sequence: 2,
-    scale: 0.65,
     systemTime: a.systemTime + 42,
   } as const
   for (const denied of [other, phone])
@@ -132,14 +130,12 @@ test('a system opens at creation time and restores its own confirmed settings an
   expect(await jo.mutation(api.systems.open, open)).toBeNull()
   expect(await phone.mutation(api.systems.open, { id: b.id, run: 'second' })).toMatchObject({
     mode: 'sandbox',
-    scale: 1,
     systemTime: created / 1000 + 86400,
   })
   expect(await jo.mutation(api.systems.checkpoint, { ...change, sequence: 3 })).toBe(false)
   await phone.mutation(api.systems.select, { id: a.id })
   expect(await phone.mutation(api.systems.open, { id: a.id, run: 'third' })).toMatchObject({
     mode: 'career',
-    scale: 0.65,
     systemTime: change.systemTime,
   })
   expect((await jo.query(api.systems.list))?.systems[0].systemTime).toBe(b.systemTime)

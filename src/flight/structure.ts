@@ -161,7 +161,7 @@ export function heatFin(s: FinState, heat: number, skin: number, dt: number) {
   }
 }
 export function jointFailure(s: FinState, pressure: number, dt: number) {
-  // Retain a quarter of cold strength so a routine full-scale climb survives.
+  // Retain a quarter of cold strength so a routine climb survives.
   const strength = 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
   const overload = pressure / strength - 1
   if (overload > 0) s.damage = clamp(s.damage + dt * overload * 4)

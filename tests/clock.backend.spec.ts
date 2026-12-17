@@ -6,7 +6,6 @@ const system: SolarSystem = {
   id: 'test',
   name: 'Terra',
   mode: 'career',
-  scale: 1,
   pilot: 'Nova',
   theme: 'cobalt',
   primaryColor: 'red',
@@ -18,7 +17,6 @@ function sample(sequence: number, ground: boolean, progress = 0) {
     sequence: String(sequence),
     ground: String(ground),
     progress: String(progress),
-    scale: '1',
   })
 }
 

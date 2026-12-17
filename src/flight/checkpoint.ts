@@ -285,7 +285,6 @@ const flight = v.object({
 
 const checkpoint = v.object({
   version: v.literal(1),
-  scale: v.union([number, v.literal('full')]),
   epoch: number,
   offset: number,
   tick: integer,

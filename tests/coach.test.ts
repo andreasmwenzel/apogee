@@ -7,7 +7,7 @@ import { measure, stage, start, step, system } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
 
 function launch(target = 1) {
-  const f = start(system(1), 2, design({ target }), false)
+  const f = start(system(), 2, design({ target }), false)
   trackAscent(f)
   return f
 }

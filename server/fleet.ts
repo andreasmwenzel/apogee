@@ -5,11 +5,11 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import { measure, stableOrbit, system } from '../src/flight/sim.ts'
 
 type Room = Map<WebSocket, Pilot>
-const systems = new Map(([0.65, 1, 1.25, 'full'] as const).map((scale) => [String(scale), system(scale)]))
+const bodies = system()
 const prefixes = ['Atlas', 'Nova', 'Lyra', 'Vega', 'Juno', 'Orion', 'Luna', 'Astra']
 const decoder = new TextDecoder()
 
-function validOrbit(values: unknown, bodies: ReturnType<typeof system>): values is Orbit {
+function validOrbit(values: unknown): values is Orbit {
   if (!isOrbit(values)) return false
   const [body, x, y, z, vx, vy, vz, rate] = values
   const b = bodies[body]
@@ -42,15 +42,11 @@ export function serveFleet(
     if (authorize !== 'local' && (!session || session.aborted)) return socket.destroy()
     const { origin, host } = request.headers
     const query = new URLSearchParams(request.url.slice(7))
-    const name = query.get('room')
-    const scale = query.get('scale')
-    const bodies = scale ? systems.get(scale) : undefined
-    const key = name + ':' + scale
+    const key = query.get('room')
     if (
       (origin !== 'http://' + host && origin !== 'https://' + host) ||
-      !name ||
-      !/^[\w-]{1,32}$/.test(name) ||
-      !bodies ||
+      !key ||
+      !/^[\w-]{1,32}$/.test(key) ||
       (rooms.get(key)?.size ?? 0) >= 32
     )
       return socket.destroy()
@@ -144,7 +140,7 @@ export function serveFleet(
           }
           return
         }
-        if (orbit !== null && !validOrbit(orbit, bodies)) return reject(1008, 'InvalidFleetOrbit')
+        if (orbit !== null && !validOrbit(orbit)) return reject(1008, 'InvalidFleetOrbit')
         pilot.orbit = orbit
         pilot.received = performance.now()
         broadcast({ pilot })

@@ -18,7 +18,7 @@ const fit = (config: Design, part: Part, host = 1, angle = 0, copies = 1) =>
   required(place(config, part, { host, angle, at: 0.5 }, copies), 'Hardware must fit')
 const orbital = { ...defaults, engine: null, tank: null, boost: 0, fins: 0 }
 function orbit(config: Design = orbital, offset = epochs.noon) {
-  const f = start(system(1, offset), 2, config, false)
+  const f = start(system(offset), 2, config, false)
   Object.assign(f, { orbit: true, throttle: 0, y: f.y + 92000 })
   f.vx = measure(f).circular
   return f

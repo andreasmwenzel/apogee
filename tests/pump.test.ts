@@ -355,7 +355,7 @@ await test('Parked orbits and departure waits transfer exactly as much as a pilo
   const entry = world.entries[0]
   assert.equal(entry.mode, 'coast')
   const seed = structuredClone(entry.checkpoint)
-  const marker = world.objects(session.state.bodies, 1)[0]
+  const marker = world.objects(session.state.bodies)[0]
   const late = marker.at(10)
   const early = marker.at(2)
   close(early.stages[1].fuel, 18800)
@@ -425,7 +425,7 @@ await test('Exchanging fuel after a parked coast fills the current tanks and ref
   donor.state.f.throttle = 0
   donor.state.f.orbit = true
   world.begin('Donor', donor)
-  const [marker] = world.objects(donor.state.bodies, 1)
+  const [marker] = world.objects(donor.state.bodies)
   const position = marker.at(10)
   Object.assign(donor.state.f, { x: position.x, y: position.y, vx: position.vx, vy: position.vy, t: 10 })
   assert.equal(world.transfer(donor, marker.id, true, 3000), 3000)

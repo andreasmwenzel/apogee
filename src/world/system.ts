@@ -51,32 +51,23 @@ export type Body = (typeof planets)[number] &
     mu: number
     H: number
     D: number
-    full: boolean
     children: Body[]
     rate: number
     soi: number
     epoch?: number
   }
-export type Scale = number | 'full'
-export function system(scale: Scale = 1, offset = 0) {
+export function system(offset = 0) {
   const bodies = planets.map((p): Body => {
-    const full = scale === 'full'
-    const R = full
-      ? ([696340, 6052, 6371, 3389, 69911, 24622, 1737][p.id] ?? p.r * 10) * 1000
-      : p.r * 1000 * scale
-    const gravity = full ? ([274, 8.87, G0, 3.72, 24.79, 11.15, 1.62][p.id] ?? p.g * G0) : p.g * G0 * scale
+    const R = p.r * 1000
+    const gravity = p.g * G0
     return {
       ...p,
       phase: p.phase + (p.parent === 0 ? offset : 0),
       R,
       gravity,
       mu: gravity * R * R,
-      H: full ? (p.h ? (p.id === 2 ? 100000 : p.h * 2500) : 0) : p.h * 1000 * scale,
-      D: full
-        ? ([0, 108200000, 149600000, 227900000, 778500000, 4495100000, 384400, 680000, 970000][p.id] ??
-            p.d * 38) * 1000
-        : p.d * 1000 * scale,
-      full,
+      H: p.h * 1000,
+      D: p.d * 1000,
       children: [],
       rate: 0,
       soi: Infinity,

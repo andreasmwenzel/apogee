@@ -27,7 +27,6 @@ export async function openPlay(id: string) {
         theme: v.picklist(['cobalt', 'mint', 'coral', 'violet']),
         mode: v.picklist(['career', 'sandbox']),
         systemTime: v.pipe(v.number(), v.finite()),
-        scale: v.picklist([0.65, 1, 1.25, 'full']),
       }),
     }),
     body,
@@ -67,13 +66,11 @@ export function followSystem(
     const step = ++sequence
     const { epoch, f } = runtime.session.state
     const ground = !f && s.view !== 'map' && !runtime.sortie
-    const workshop = runtime.workshop ?? s
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
       away: String(away),
       progress: String(Math.max(0, (f ? epoch + f.t : vessels.clock) - play.system.systemTime)),
-      scale: String(workshop.scale),
     })
     try {
       const result = await fetch('/system/save?' + params, {
@@ -112,5 +109,4 @@ export function followSystem(
   window.addEventListener('pagehide', () => visibility(true))
   window.addEventListener('pageshow', () => visibility(document.hidden))
   pulse()
-  return pulse
 }

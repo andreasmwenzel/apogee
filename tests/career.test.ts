@@ -26,7 +26,7 @@ function careerDesign(level: number) {
   return design()
 }
 await test('Finch can approach the edge of space by trading fins for mass, then reach orbit with new hardware', () => {
-  const worlds = system(1)
+  const worlds = system()
   const test = (config: Design) => {
     const result = rehearse(worlds, 2, config, true)
     return { ...result, ap: required(result.ap, 'Missing apogee') }

@@ -45,7 +45,7 @@ Career starts with Solar orange and the system color. Each research tier adds a 
 
 ## Hosted solar systems
 
-Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode and scale. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
+Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock and mode. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
 
 **First milestone.** An invited pilot starts a design on one device, launches it and leaves it in orbit. After a server restart, the pilot boards the same ship on another device with the original fuel, research, blueprints and fleet history intact.
 
@@ -55,23 +55,22 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 
 - **Launchpad.** Check the instruments, fuel and first ignition group with the engines off. Correct missing ignition or insufficient thrust before launch. Press Space or tap Stage to ignite immediately. Each new press fires one group. Revert to the pad and return to Assembly to change the design.
 - **Assembly and Career.** Build in 3D, unlock parts, pursue four mission objectives and restore paused flights. New pilots start with an empty vehicle and choose their level of assistance.
-- **Flight.** Rotating air, axial tilt, full-size distances, attitude control, entry heating, finite thermal protection and ground-relative landing speed all affect a mission. Individual fins can heat, bend and break while the original blueprint stays intact.
+- **Flight.** Rotating air, axial tilt, attitude control, entry heating, finite thermal protection and ground-relative landing speed all affect a mission. Individual fins can heat, bend and break while the original blueprint stays intact.
 - **Navigation and exploration.** Chain up to six maneuver nodes, dock and refuel at Meridian, plan interplanetary transfers, land on Selene, walk, collect a sample and recover on Terra. The curved horizon connects the orbital view to terrain, clouds and contact shadows.
 - **Shared and offline play.** Share stable coasts in public and invite rooms, track pilots on the map and match orbital periods for science. The original [offline build](https://github.com/andreasmwenzel/apogee/releases/tag/classic) remains available.
 - **Engine and testing.** The map inspector samples the selected orbit. Assembly reuses calculations when the design and launch body stay the same. The [test harnesses](CONTRIBUTING.md#test-harnesses) compare missions across revisions, reopen older saves and exercise staging orders.
 
 ## Acceptance flight
 
-Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, land under power, collect a sample, save and reload on the surface, launch again and recover on Terra after atmospheric entry. The same vehicle and its remaining propellant carry through all phases. Test on Standard.
+Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, land under power, collect a sample, save and reload on the surface, launch again and recover on Terra after atmospheric entry. The same vehicle and its remaining propellant carry through all phases.
 
 ## Reproducible checks
 
 [Flight tests](tests/expedition.test.ts) measure orbital energy and timing indirectly through return position, orbital radius and insertion speed. They also check rotating air, thermal and structural failure, manual landing, conservation of station fuel, all four outbound interplanetary routes from Terra and checkpoint recovery.
 
-- At a maximum coast step of 0.5 s, the 90 km Standard and 400 km Full size circular cases both returned within a millimetre of the initial point after one period. The isolated eccentric orbit regression requires less than a centimetre of accumulated position error after ten periods. These are numerical checks inside the two-body model.
+- At a maximum coast step of 0.5 s, the 90 km circular orbit returned within a millimetre of the initial point after one period. The isolated eccentric orbit regression requires less than a centimetre of accumulated position error after ten periods. These are numerical checks inside the two-body model.
 - [Daylight playback](tests/daylight.ts) measures map rotation, the relative brightness of both hemispheres, pause and warp, and hull brightness during eclipse in offline Chrome.
-- The stock Standard crew reached Selene at 0.72 m/s ground speed and recovered on Terra at 6.31 m/s in a headless flight. The trajectory and terrain vary with launch timing and hardware.
-- The stock Full size test reached low Terra orbit at 7,805 m/s. Direct recovery peaked at 1,250 K and 6.89 g. This configuration has little propellant left after ascent.
+- The stock crew reached Selene at 0.72 m/s ground speed and recovered on Terra at 6.31 m/s in a headless flight. The trajectory and terrain vary with launch timing and hardware.
 - [Offline expedition test](tests/expedition.ts) installs a survey camera and completes the acceptance flight in Career. A second run docks, transfers propellant, restores the pre-docking checkpoint and travels to Ares. A narrow-screen fallback run checks a two-node maneuver and control placement through EVA. The test controls the browser animation clock while using the same commands, flight state and renderer as normal play.
 
 Use the [structural flight harnesses](tests/harness/structure.md) to reproduce an asymmetric failure in Node, compare Chrome instruments in WebGL and Canvas, or measure the cost of a rebuild. Keep useful new scenarios in the repository so the next change can run the same flight.

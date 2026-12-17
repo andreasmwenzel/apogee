@@ -284,8 +284,8 @@ await test('long coasts approach thermal equilibrium without oscillation', () =>
   }
 })
 
-await test('the stock full-scale ascent retains both fins through the gravity turn', () => {
-  const f = start(system('full'), 2, design(), true)
+await test('the stock ascent retains both fins through the gravity turn', () => {
+  const f = start(system(), 2, design(), true)
   for (let i = 0; i < 75 * 60; i++) step(f, dt)
   assert.ok(!f.end)
   assert.equal(f.finLosses, undefined)

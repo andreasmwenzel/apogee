@@ -69,11 +69,10 @@
       {#if error}<p role="alert">{error}</p>{/if}
     </section>
     <section class="selection" aria-label="Selected system">
-      <SystemMap scale={selected?.scale} time={selected?.systemTime} />
+      <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
         <small>{selected.mode} / Private</small>
         <h2>{selected.name}</h2>
-        <p>{selected.scale === 'full' ? 'Full size' : selected.scale + '×'} planets</p>
         <p>System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time></p>
         {#if connected}
           <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>

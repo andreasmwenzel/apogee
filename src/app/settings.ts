@@ -2,30 +2,22 @@ import type { Flight } from '../flight/sim.ts'
 import { crew, crewMember } from '../crew.ts'
 import { flightModes } from '../flight/coach.ts'
 
-// World changes invalidate every body's orbital state. Pilot changes can be made in flight.
 export function changeSetting(
   a: string,
   {
     s,
     send,
-    newSession,
-    focus,
     save,
     settings,
     render,
   }: {
     s: {
-      view: string
-      mapMode: string
-      scale: number | 'full'
       f: Pick<Flight, 'landed' | 'docked' | 'transfer' | 'guidance'> | null
       director?: boolean
       pilot?: string
       explorer?: string
     }
     send: (command: 'pilot', value: boolean) => void
-    newSession: () => void
-    focus: (mode: string, instant: boolean) => void
     save: () => void
     settings: () => void
     render: () => void
@@ -38,12 +30,7 @@ export function changeSetting(
     render()
     return true
   }
-  if (a.startsWith('scale-')) {
-    if (s.f) return true
-    s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
-    newSession()
-    if (s.view === 'map') focus(s.mapMode, true)
-  } else if (Object.hasOwn(flightModes, a)) {
+  if (Object.hasOwn(flightModes, a)) {
     s.pilot = a
     s.director = false
     const f = s.f

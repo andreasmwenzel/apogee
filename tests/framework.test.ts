@@ -218,13 +218,12 @@ await test('valid holds take manual control and an unknown hold leaves the pilot
 await test('reopening a system retains its ephemeris without folding the epoch into mission time twice', () => {
   const epoch = Date.UTC(2026, 0, 1) / 1000
   const t = 31 * 86400
-  const settings = { scale: 1.25 }
-  const first = createSession({ ...settings, epoch })
-  const reopened = createSession({ ...settings, epoch: epoch + t })
+  const first = createSession({ epoch })
+  const reopened = createSession({ epoch: epoch + t })
   const expected = positions(first.state.bodies, t)
   const actual = positions(reopened.state.bodies, 0)
   for (const [i, point] of actual.entries()) {
     assert.ok(Math.hypot(point.x - expected[i].x, point.y - expected[i].y) < 0.01)
   }
-  assert.deepEqual(positions(createSession({ ...settings, epoch: epoch + t }).state.bodies, 0), actual)
+  assert.deepEqual(positions(createSession({ epoch: epoch + t }).state.bodies, 0), actual)
 })

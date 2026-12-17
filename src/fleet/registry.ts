@@ -3,7 +3,7 @@ import { cloneSupply, plumbed } from '../flight/pipe-flow.ts'
 import { localKey } from '../app/storage.ts'
 import type { FlightEvent, Session } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
-import type { Body, Scale } from '../world/system.ts'
+import type { Body } from '../world/system.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
 import { required } from '../required.ts'
 import { canExchange, pump } from './rendezvous.ts'
@@ -401,15 +401,7 @@ export function registry(
   function transfer(session: Session, id: string, send: boolean, amount: number) {
     const other = entries.get(id)
     const f = session.state.f
-    if (
-      !active ||
-      !f ||
-      !other ||
-      active === other ||
-      other.checkpoint.scale !== session.state.scale ||
-      !(amount > 0)
-    )
-      return 0
+    if (!active || !f || !other || active === other || !(amount > 0)) return 0
     const target = vesselObject(other, f.bodies, base)
     if (!target || !canExchange(f, target)) return 0
     // Exchange against today's balances. Replaying the coast after filling
@@ -495,9 +487,9 @@ export function registry(
       return [...entries.values()].sort((a, b) => b.updated - a.updated || b.number - a.number)
     },
     find: (id: string) => entries.get(id),
-    objects(bodies: Body[], scale: Scale) {
+    objects(bodies: Body[]) {
       return [...entries.values()]
-        .filter((e) => e !== active && e.checkpoint.scale === scale)
+        .filter((e) => e !== active)
         .map((e) => vesselObject(e, bodies, active ? base : clock))
         .filter((o) => o !== undefined)
     },

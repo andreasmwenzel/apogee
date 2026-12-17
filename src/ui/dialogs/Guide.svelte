@@ -159,8 +159,7 @@
 <h3>Mission control</h3>
 <p>
   The clipboard opens objectives, research and the local flight checkpoint. Career research uses flight data
-  and Terra surveys. Sandbox has a separate workshop with all parts available. Full size needs substantially
-  more fuel.
+  and Terra surveys. Sandbox has a separate workshop with all parts available.
 </p>
 <h3>Docking and other planets</h3>
 <p>

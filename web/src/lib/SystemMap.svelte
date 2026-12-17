@@ -1,10 +1,10 @@
 <script lang="ts">
   import { planetImage } from '../../../src/render/worlds.ts'
   import { positions } from '../../../src/world/ephemeris.ts'
-  import { system, type Body, type Scale } from '../../../src/world/system.ts'
+  import { system, type Body } from '../../../src/world/system.ts'
 
-  let { scale, time = 0 }: { scale?: Scale; time?: number } = $props()
-  const bodies = $derived(system(scale))
+  let { time = 0 }: { time?: number } = $props()
+  const bodies = system()
   const points = $derived(positions(bodies, time))
   const tilt = 0.72
 

@@ -11,7 +11,7 @@
     connected: boolean
     choose: (id: string) => void
   } = $props()
-  const { name, mode, selected, scale, primaryColor } = $derived(system)
+  const { name, mode, selected, primaryColor } = $derived(system)
 </script>
 
 <button
@@ -29,15 +29,7 @@
     aria-label={primaryColor ? primaryColor + ' rocket trim' : 'Unpainted rocket'}
   ></span>
   <span class="label">
-    {name}<small>
-      {mode} · {scale === 'full'
-        ? 'Full size'
-        : scale === 1
-          ? 'Standard'
-          : scale === 0.65
-            ? 'Small'
-            : 'Large'}
-    </small>
+    {name}<small>{mode}</small>
   </span>
   {#if selected}<Icon i={Check} />{/if}
 </button>

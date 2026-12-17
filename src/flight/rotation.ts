@@ -1,13 +1,9 @@
 import type { Flight, Measurement, OrbitalState } from './sim.ts'
 // Angular velocity is expressed in the inertial orbit frame. Positive spin
 // carries the launch meridian east. Moons are tidally locked.
-export function spinOf(b: { id: number; full: boolean; parent: number | null; rate: number }) {
+export function spinOf(b: { id: number; parent: number | null; rate: number }) {
   const tilt = (([0, 7, 23.4, 25, 3, 62][b.id] ?? 0) * Math.PI) / 180
-  const rate = b.parent
-    ? b.rate
-    : b.full && b.id === 2
-      ? (2 * Math.PI) / 86164
-      : (2 * Math.PI) / (([500, 42, 12, 15, 9, 27][b.id] ?? 24) * 3600)
+  const rate = b.parent ? b.rate : (2 * Math.PI) / (([500, 42, 12, 15, 9, 27][b.id] ?? 24) * 3600)
   return { tilt, spin: rate, wy: rate * Math.sin(tilt), wz: -rate * Math.cos(tilt) }
 }
 export function wind(f: Pick<OrbitalState, 'b' | 'x' | 'y' | 'z'>) {
