@@ -67,6 +67,36 @@ try {
     await p.waitForTimeout(180)
   }
   const joint = () => bounds(p.locator('[data-node="Attach below"]').first())
+  if (process.argv.includes('--gl')) {
+    // Tilt far enough that an upright screen-space copy would miss the joint.
+    // Even a stationary second click used to park the tank and engine.
+    async function tilt(dy: number) {
+      await p.mouse.move(left, y)
+      await p.mouse.down()
+      await p.mouse.move(left, y + dy, { steps: 4 })
+      await p.mouse.up()
+      await p.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+    }
+    await tilt(120)
+    await p.mouse.click(axis, y)
+    await p.locator('#mount-target').waitFor({ state: 'visible' })
+    await p.mouse.click(axis, y)
+    assert.deepEqual(await config(), stack)
+    assert.deepEqual(await loose(), [])
+    await grab(axis, right)
+    const socket = await joint()
+    const connector = await bounds(p.locator('#attachmentNodes .connector'))
+    assert.ok(
+      Math.abs(socket.y + socket.height / 2 - connector.y - connector.height / 2) < 1,
+      'the held section must retain its projected height at pickup',
+    )
+    await p.mouse.move(axis + 9, y)
+    await p.locator('#mount-target').waitFor({ state: 'visible' })
+    await release()
+    assert.deepEqual(await config(), stack)
+    assert.deepEqual(await loose(), [])
+    await tilt(-120)
+  }
   await grab(axis, right)
   const originalJoint = await joint()
   assert.deepEqual(await config(), stack, 'lifting must not edit the saved design')
@@ -75,6 +105,7 @@ try {
   assert.deepEqual((await config()).nodes, [stack.nodes[0]], 'the engine moves with its tank')
   const parked = await loose()
   assert.deepEqual(parked[0].tail, [stack.nodes[2]])
+  if (process.argv.includes('--gl')) assert.ok(parked[0].position, 'store the 3D parking position')
 
   assert.deepEqual(
     parked.map((item) => item.node),

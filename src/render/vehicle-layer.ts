@@ -30,7 +30,6 @@ export function vehicleLayer(
     key: string,
     debris: Debris[] = [],
     lastFlight: Flight | null,
-    lastLifted = false,
     lastTime = 0
   function separate(old: Craft, t: number) {
     const angles = new Set<number | undefined>(
@@ -105,20 +104,6 @@ export function vehicleLayer(
       scene.add(ship.root)
       key = id
     }
-    const source = s.view === 'build' ? s.dragSource : undefined
-    if (source || lastLifted) {
-      for (const mesh of ship.body.children) {
-        if (!(mesh instanceof RocketPiece)) continue
-        const { node, sideIndex, branchEngine } = mesh.userData
-        mesh.visible = !(
-          source?.i != null &&
-          (source.j == null
-            ? node != null && node >= source.i
-            : source.i === node && source.j === sideIndex && (!source.engine || branchEngine))
-        )
-      }
-      lastLifted = !!source
-    }
     lastFlight = s.f
     lastTime = s.f?.t ?? 0
     return ship
@@ -140,7 +125,7 @@ export function vehicleLayer(
   function pick(x: number, y: number, W: number, H: number): PickResult | undefined {
     if (!ship) return
     ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera)
-    const hit = ray.intersectObject(ship.body, true).find((h) => h.object.visible)
+    const hit = ray.intersectObjects(ship.body.children, false).find((h) => h.object.visible)
     if (!(hit?.object instanceof RocketPiece)) return
     const local = ship.body.worldToLocal(hit.point)
     const { node, slot, sideIndex, branchEngine } = hit.object.userData

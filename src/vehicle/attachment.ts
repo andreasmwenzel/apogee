@@ -15,7 +15,7 @@ type XY = { x: number; y: number }
 export interface Socket extends XY {
   point: Point
   label: string
-  joint?: boolean
+  jointY?: number
   dot?: HTMLElement
 }
 interface Bounds extends XY {
@@ -57,8 +57,8 @@ export function sockets(
       y: y + (height / 2 - b) * unit,
     }
   const targets: Socket[] = []
-  const add = (position: XY, point: Point, label: string) =>
-    targets.push({ ...position, point, label, joint: rows.length > 0 && point.insert != null })
+  const add = (position: XY, point: Point, label: string, jointY?: number) =>
+    targets.push({ ...position, point, label, jointY })
   const { slot } = part
   if (slot === 'separator') {
     for (const { host, branch, target } of mounts(
@@ -94,14 +94,14 @@ export function sockets(
       if ((slot === 'pod' && i !== 0) || n.slot === 'pod') continue
       if (slot === 'engine' && (rows[i - 1]?.n.slot !== 'tank' || n.slot === 'engine')) continue
       if (slot === 'upper' && rows[i - 1]?.n.slot === 'tank') continue
-      add(project(0, top), { insert: i }, i ? 'Insert' : 'Attach above')
+      add(project(0, top), { insert: i }, i ? 'Insert' : 'Attach above', top)
     }
     if (
       slot !== 'pod' &&
       (slot !== 'engine' || bottom.n.slot === 'tank') &&
       (slot !== 'upper' || bottom.n.slot !== 'tank')
     )
-      add(project(0, bottom.base), { insert: rows.length }, 'Attach below')
+      add(project(0, bottom.base), { insert: rows.length }, 'Attach below', bottom.base)
     if (!source)
       for (const { n, top, base, i } of rows) {
         if (n.slot === slot) add(project(0, (top + base) / 2), { replace: i }, 'Replace ' + partOf(n).name)

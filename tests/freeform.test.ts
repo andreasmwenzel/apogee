@@ -90,7 +90,13 @@ await test('a parked tank retains its mounted parts and is excluded from the act
   const original = mount(stack(pod, small, engine), parts.utility[3], { host: 1, at: 0.25, angle: 0 }, 4)
   const source = stackSource(original, 1)
   const bare = lift(original, source)
-  const parked = { node: looseNode(small, source), tail: source.tail, x: 0.2, y: 0.3 }
+  const parked = {
+    node: looseNode(small, source),
+    tail: source.tail,
+    x: 0.2,
+    y: 0.3,
+    position: { x: -2, y: 0.5, z: 3 },
+  }
   assert.deepEqual(bare, stack(pod))
   const [item] = restoreLoose(JSON.parse(JSON.stringify([parked])), 1)
   assert.deepEqual(item, parked)
@@ -127,4 +133,5 @@ await test('loose parts restore only valid positions and researched hardware', (
     item,
   ])
   assert.deepEqual(restoreLoose([advanced], Infinity), [advanced])
+  assert.deepEqual(restoreLoose([{ ...item, position: { x: 0, y: NaN, z: 3 } }], 1), [item])
 })

@@ -274,7 +274,10 @@ export function bindControls({
     if (e.code === 'ShiftLeft' || e.code === 'ControlLeft') release(e.code)
     release(e.key.toLowerCase())
   })
-  window.addEventListener('resize', closeMenu)
+  window.addEventListener('resize', () => {
+    closeMenu()
+    if (drag.active) drag.cancel()
+  })
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   required(document.querySelector('dialog')).addEventListener('beforetoggle', clear)
@@ -335,7 +338,11 @@ export function bindControls({
       delete s.partMenu
       paint()
     }
-    if (!routing && drag.begin(e, btn, p)) return
+    if (!routing && drag.begin(e, btn, p)) {
+      // Keep the projected sockets fixed if a drag interrupts a zoom.
+      s.zoom = s.camera.zoom
+      return
+    }
     if (e.target !== canvas) {
       lastTap = null
       return

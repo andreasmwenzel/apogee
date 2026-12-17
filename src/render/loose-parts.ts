@@ -3,9 +3,8 @@ import type { Loose } from '../vehicle/loose.ts'
 import type { PickResult } from '../vehicle/attachment.ts'
 import { required } from '../required.ts'
 import type { RenderState } from './scene.ts'
-import * as T from 'three'
 import { geometry, partOf } from '../vehicle/assembly.ts'
-import { rocket, type ModelDesign } from './rocket.ts'
+import type { ModelDesign } from './rocket.ts'
 
 interface Figure {
   config: ModelDesign
@@ -32,7 +31,7 @@ export interface Bay {
 
 // Draw a single example of a detached radial group at a neutral angle. The
 // original mount and copy count stay on the loose node for reattachment.
-function figure({ node, tail }: Loose, paint: number): Figure {
+export function figure({ node, tail }: Pick<Loose, 'node' | 'tail'>, paint: number): Figure {
   if (node.sides) {
     const nodes = [node, ...(tail ?? [])]
     const config = { nodes, paint, pod: node.slot === 'pod' ? node.index : null }
@@ -115,42 +114,4 @@ export function looseFigures(s: RenderState): LooseFigure[] {
     const size = figureSize(item, bay, s.config.paint)
     return { item, x, y, ...size, height: Math.max(36, size.height) }
   })
-}
-
-export function looseLayer(renderer: T.WebGLRenderer, discard: (root: T.Object3D) => void) {
-  const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(0, 1, 0, -1, 1, 3000)
-  camera.position.z = 1500
-  const key = new T.DirectionalLight(0xfff4de, 2.4)
-  key.position.set(4, 6, 5)
-  scene.add(new T.HemisphereLight(0xdcefff, 0x8394bd, 1.9), key)
-  const models = new Map<string, ReturnType<typeof rocket>>()
-  return (figures: LooseFigure[], w: number, h: number, azimuth: number) => {
-    const used = new Set<string>()
-    camera.right = w
-    camera.bottom = -h
-    camera.updateProjectionMatrix()
-    renderer.autoClear = false
-    for (const { config, scale, cx, cy, x, y } of figures) {
-      const id = JSON.stringify(config)
-      used.add(id)
-      if (!models.has(id)) models.set(id, rocket(config, Infinity))
-      const model = required(models.get(id))
-      scene.add(model.root)
-      model.body.position.set(-cx, -cy, 0)
-      model.root.position.set(x, -y, 0)
-      model.root.scale.setScalar(scale)
-      model.root.rotation.set(0.105, config.sideOnly ? 0 : -azimuth, 0)
-      renderer.clearDepth()
-      renderer.render(scene, camera)
-      scene.remove(model.root)
-    }
-    renderer.autoClear = true
-    for (const [id, model] of models) {
-      if (!used.has(id)) {
-        discard(model.root)
-        models.delete(id)
-      }
-    }
-  }
 }

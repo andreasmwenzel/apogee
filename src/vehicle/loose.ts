@@ -2,6 +2,9 @@ import type { Design, Part, Side, StackNode } from './parts.ts'
 import { list, record, finite } from '../validation.ts'
 import { required } from '../required.ts'
 export interface Loose {
+  // Hangar coordinates in metres. The bay fractions keep parts accessible
+  // in Canvas and when a different viewport puts the 3D position offscreen.
+  position?: { x: number; y: number; z: number }
   x: number
   y: number
   node: StackNode | Side
@@ -61,7 +64,10 @@ export function restoreLoose(items: unknown, level: number): Loose[] {
       )
     )
       continue
-    result.push({ node: clean, ...(tail.length ? { tail } : {}), x, y })
+    const loose: Loose = { node: clean, ...(tail.length ? { tail } : {}), x, y }
+    const p = item.position
+    if (record(p) && finite(p.x) && finite(p.y) && finite(p.z)) loose.position = { x: p.x, y: p.y, z: p.z }
+    result.push(loose)
   }
   return result
 }
