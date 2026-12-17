@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { mount, unmount, createRawSnippet, tick } from 'svelte'
+import { system as worlds } from '../../src/world/system.ts'
+import { planetImage } from '../../src/render/worlds.ts'
 import Picker from '../src/routes/systems/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
@@ -78,26 +80,36 @@ test('map follows the system clock and shows the same worlds for different rocke
     instance = mount(Picker, { target: document.body })
     const orb = page.getByRole('img', { name: primaryColor + ' rocket trim' })
     expect(orb.element().getAttribute('data-color')).toBe(primaryColor)
-    return page.getByRole('img', { name: /Sol orbital map/ }).element()
+    return page.getByRole('img', { name: /System map/ }).element()
   }
   const map = show('green', 100)
-  expect(map.querySelectorAll('ellipse')).toHaveLength(5)
-  expect(map.textContent).toContain('Terra')
-  const images = (svg: Element) => Array.from(svg.querySelectorAll('image'), (image) => image.outerHTML)
+  expect(map.querySelector('text')).toBeNull()
+  expect(document.querySelector('.selection select')).toBeNull()
+  const bodies = worlds()
+  expect(map.querySelectorAll('image')).toHaveLength(bodies.length)
+  expect(map.querySelectorAll('ellipse')).toHaveLength(bodies.length - 1)
+  for (const body of bodies) {
+    const image = Array.from(map.querySelectorAll('image')).find(
+      (img) => img.getAttribute('href') === planetImage(body),
+    )
+    expect(image).toBeDefined()
+    if (body.parent !== null) {
+      const parent = image?.parentElement?.parentElement?.querySelector(':scope > image')
+      expect(parent?.getAttribute('href')).toBe(planetImage(bodies[body.parent]))
+    }
+  }
+  const images = (svg: Element) =>
+    Array.from(svg.querySelectorAll('image'), (image) => [
+      image.getAttribute('href'),
+      image.parentElement?.getAttribute('transform'),
+    ])
   const first = images(map)
-  expect(first).toHaveLength(6)
   await unmount(instance)
   expect(images(show('blue', 100))).toEqual(first)
   await unmount(instance)
   const later = images(show('blue', 100000))
   expect(later[0]).toEqual(first[0])
   expect(later[2]).not.toEqual(first[2])
-  await page
-    .getByRole('combobox', { name: 'Map focus' })
-    .selectOptions(page.getByRole('option', { name: /Terra/ }))
-  await expect
-    .element(page.getByRole('img', { name: /Terra orbital map · Selene, Ember, Frost/ }))
-    .toBeVisible()
 })
 
 test('selection waits for Convex and disconnected controls cannot write', async () => {

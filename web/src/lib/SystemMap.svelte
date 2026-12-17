@@ -1,121 +1,85 @@
 <script lang="ts">
-  import { position } from '../../../src/flight/orbital-math.ts'
   import { planetImage } from '../../../src/render/worlds.ts'
-  import { system, type Scale } from '../../../src/world/system.ts'
+  import { positions } from '../../../src/world/ephemeris.ts'
+  import { system, type Body, type Scale } from '../../../src/world/system.ts'
 
   let { scale, time = 0 }: { scale?: Scale; time?: number } = $props()
   const bodies = $derived(system(scale))
-  let focus = $state(0)
-  const center = $derived(bodies[focus])
-  const inclination = 0.66
+  const points = $derived(positions(bodies, time))
+  const tilt = 0.72
 
-  const markers = $derived.by(() => {
-    // Preserve each orbital angle, spacing the orbits out so inner worlds remain distinct.
-    const largest = Math.max(...center.children.map((b) => b.R))
-    const worlds = [center, ...center.children].map((body, i) => {
-      const orbit = (210 * i) / center.children.length
-      const point = position(body, time)
-      const k = i ? orbit / body.D : 0
-      const r = i ? 6 + 10 * Math.sqrt(body.R / largest) : 16
-      return { body, orbit, r, x: point.x * k, y: -point.y * k * inclination }
+  // Keep the flight map's orbital directions. Reserve enough room on each
+  // schematic ring for the world and all its satellites, even at conjunction.
+  function layout(body: Body, r: number) {
+    const largest = Math.max(...body.children.map((child) => child.R))
+    let extent = r / tilt
+    const children = body.children.map((child) => {
+      const size = Math.sqrt(child.R / largest)
+      const marker: Marker = layout(child, body.parent === null ? 8 + 13 * size : 2.5 + 1.8 * size)
+      const orbit = extent + marker.extent + (body.parent === null ? 6 : 1)
+      extent = orbit + marker.extent
+      const dx = points[child.id].x - points[body.id].x
+      const dy = points[child.id].y - points[body.id].y
+      const k = orbit / Math.hypot(dx, dy)
+      return { marker, orbit, x: dx * k, y: -dy * k * tilt }
     })
-    // Try each side of a marker before placing a name over another world or label.
-    const occupied = worlds.map(({ x, y, r }) => ({ x, y, w: r + 2, h: r + 2 }))
-    return worlds.map((world) => {
-      const { x, y, r, body } = world
-      const w = body.name.length * 4.6
-      const h = 10
-      const dx = r + w + 4
-      const dy = r + h + 4
-      const candidates = [
-        { x, y: y + dy },
-        { x, y: y - dy },
-        { x: x + dx, y },
-        { x: x - dx, y },
-      ]
-      for (const gap of [dy, dy + 2 * h, dy + 4 * h]) {
-        for (const offset of [w, -w, dx, -dx]) {
-          candidates.push({ x: x + offset, y: y + gap }, { x: x + offset, y: y - gap })
-        }
-      }
-      const label =
-        candidates.find(
-          (p) =>
-            Math.abs(p.x) + w < 240 &&
-            Math.abs(p.y) + h < 160 &&
-            occupied.every((b) => Math.abs(b.x - p.x) >= w + b.w || Math.abs(b.y - p.y) >= h + b.h),
-        ) ?? candidates[0]
-      occupied.push({ ...label, w, h })
-      return { ...world, label }
-    })
-  })
+    return { body, r, extent, children }
+  }
+  type Marker = {
+    body: Body
+    r: number
+    extent: number
+    children: { marker: Marker; orbit: number; x: number; y: number }[]
+  }
+  const root = $derived(layout(bodies[0], 23))
+  const span = $derived(root.extent + 6)
 </script>
 
-<div class="map">
-  <select bind:value={focus} aria-label="Map focus">
-    {#each bodies.filter((b) => b.children.length) as world (world.id)}
-      <option value={world.id}>
-        {world.name} · {world.children.length}
-        {world.id === 0 ? 'planets' : world.children.length === 1 ? 'moon' : 'moons'}
-      </option>
-    {/each}
-  </select>
-  <svg
-    viewBox="-240 -160 480 320"
-    role="img"
-    aria-label={center.name + ' orbital map · ' + center.children.map((b) => b.name).join(', ')}
-  >
-    {#each markers.slice(1) as { body, orbit } (body.id)}
-      <ellipse rx={orbit} ry={orbit * inclination} />
-    {/each}
-    {#each markers as { body, r, x, y, label } (body.id)}
-      <image
-        class:sun={body.id === 0}
-        href={planetImage(body)}
-        x={x - r}
-        y={y - r}
-        width={2 * r}
-        height={2 * r}
-      />
-      <text x={label.x} y={label.y} dy=".35em">{body.name}</text>
-    {/each}
-  </svg>
-</div>
+{#snippet world(node: Marker)}
+  <image
+    class:sun={node.body.parent === null}
+    href={planetImage(node.body)}
+    x={-node.r}
+    y={-node.r}
+    width={2 * node.r}
+    height={2 * node.r}
+  />
+  {#each node.children as { orbit }}
+    <ellipse rx={orbit} ry={orbit * tilt} />
+  {/each}
+  {#each node.children as { marker, x, y } (marker.body.id)}
+    <g transform={'translate(' + x + ' ' + y + ')'}>
+      {@render world(marker)}
+    </g>
+  {/each}
+{/snippet}
+
+<svg
+  viewBox={[-span, -span * tilt, 2 * span, 2 * span * tilt].join(' ')}
+  role="img"
+  aria-label={'System map · ' + bodies.map((b) => b.name).join(', ')}
+>
+  {@render world(root)}
+</svg>
 
 <style>
-  .map {
-    margin: 0 auto 0.75rem;
-    max-width: 31rem;
-  }
-  select {
-    min-height: var(--ap-target);
-    border: 1px solid var(--line);
-    border-radius: var(--ap-radius);
-    background: #0b1729ed;
-    color: inherit;
-    padding: 0.45rem;
-    font: 500 0.85rem var(--ap-font);
-    cursor: pointer;
-  }
   svg {
     display: block;
     width: 100%;
+    margin: 0 auto 0.75rem;
+    max-width: 31rem;
   }
   ellipse {
     stroke: #a2cfff75;
     stroke-width: 1;
+    vector-effect: non-scaling-stroke;
     fill: none;
   }
-  .sun {
-    filter: drop-shadow(0 0 8px #ffc069) drop-shadow(0 0 20px #ff7d23ad);
+  g ellipse {
+    stroke: #b7d9ff55;
+    stroke-width: 0.7;
   }
-  text {
-    font-size: 16px;
-    font-weight: 550;
-    text-anchor: middle;
-    fill: white;
-    stroke: #061122;
-    stroke-width: 4;
-    paint-order: stroke;
+  .sun {
+    filter: drop-shadow(0 0 12px #ffc069) drop-shadow(0 0 30px #ff7d23ad);
   }
 </style>
