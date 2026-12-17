@@ -29,6 +29,20 @@ Review the same flight with the HUD hidden and visible on a phone and desktop, a
 - Reuse the stage numbers and symbols from flight. Keep essential build figures together and leave the full breakdown available on demand.
 - Make the trip to the pad and back to editing short. **To launchpad** leaves the vehicle on the pad. Space fires the next stage. Preserve the design for the next attempt.
 
+## Part popovers
+
+[![Six compact part menus, including a fuel breakdown and a survey camera with grouped controls](design/part-popovers.png)](design/part-popovers.png)
+
+Anchor the popover to the selected part with a short line. Keep the part visible as the camera moves. Highlight every copy affected by an edit. The chain and count in the header let the pilot switch between one part and its symmetry group.
+
+Use short labels, aligned values and compact rows. The reference shows a 212 CSS pixel wide menu with roughly 17 pixel rows at desktop scale, captured at twice that resolution. Keep the larger touch targets described above. Explain individual controls on hover, keyboard focus or long press.
+
+Keep related readings together. For example, the tank shows loaded fuel, the striped reserve and how much the engines can use. Hovering or focusing priority should reveal drain order on the craft.
+
+When larger text or a long list would force scrolling, group related rows under an icon strip. The camera groups capture, pointing and data settings. Let pilots switch layouts without changing their settings.
+
+The six examples illustrate layout and interaction. Part capabilities and values are illustrative.
+
 ## Choose a control
 
 - Use [ActionButton](../src/ui/components/ActionButton.svelte) with `variant="primary"` for the main action in a panel and `secondary` for other actions. Reserve the filled `stage` variant for an explicit staging action in expanded controls. Supply a visible label or an accessible name for icon buttons. Leave navigation as a link.
