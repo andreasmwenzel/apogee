@@ -5,7 +5,7 @@ Use Node 24 and `npm ci` at the repository root. These commands run on demand. T
 | Question                                                                      | Command                                                                                                    |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Does the exposed fin break and does the other one survive?                    | `npm run harness:structure`                                                                                |
-| What changed around separation?                                               | `npm run --silent harness:structure -- --case load --frame 45 --frame 46 --frame 47 --json`                |
+| What changed around separation?                                               | `npm run --silent harness:structure -- --case load --frame 48 --frame 49 --frame 50 --json`                |
 | Does a second power path change flight before a failure?                      | `npm run harness:structure -- --sweep`                                                                     |
 | Do Chrome's instruments agree with Node?                                      | `npm run harness:structure:chrome`                                                                         |
 | Can I capture one frame for a bug report?                                     | `npm run harness:structure:chrome -- --renderer canvas --case mirror --frame 95 --out test-results/mirror` |
@@ -23,7 +23,7 @@ The sweep runs 27 pairs of 95 steps. It combines three speeds, three angles and 
 
 Install Google Chrome. The Chrome runner starts its own loopback Vite server and a temporary browser profile. It runs Canvas and WebGL unless you select one with `--renderer`. It uses the Step button to reach each requested frame after zero, checks the actual renderer and visible readings, then writes PNGs and JSON under `test-results/structure/`. The JSON includes the Node sample and Chrome's displayed text. Repeating a run replaces files with the same name. Inspect the images for missing geometry or layout problems. The runner checks text, not pixels.
 
-For manual inspection, run `npm run dev` and open `/tests/structure.html?case=load&frame=42` in a separate profile. Append `&canvas` for the fallback. Step to 46 or watch at quarter speed. This page uses source files directly. The regular game browser suites use the last production build.
+For manual inspection, run `npm run dev` and open `/tests/structure.html?case=load&frame=42` in a separate profile. Append `&canvas` for the fallback. Step to 49 or watch at quarter speed. This page uses source files directly. The regular game browser suites use the last production build.
 
 ## Extend the tests
 

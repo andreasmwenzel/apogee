@@ -7,6 +7,7 @@ import { start, step, system, stage, trialFlight } from '../src/flight/sim.ts'
 import { impact } from '../src/flight/impact.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import {
+  heatFin,
   advanceFin,
   advanceStructure,
   structure,
@@ -235,4 +236,58 @@ await test('automatic staging precedes a root failure within a warped tick', () 
   near(required(f.finLosses)[0].time, dt)
   near(f.t, 5 * dt)
   assert.ok(isCheckpoint(s.snapshot()))
+})
+
+await test('legacy checkpoints reject invalid fin geometry before restore', () => {
+  const s = createSession()
+  s.state.f = rig('load').f
+  const saved = s.snapshot()
+  const flight = required(saved.flight)
+  delete flight.finState
+  flight.config.fins = 999
+  assert.ok(!isCheckpoint(saved))
+})
+
+await test('a crosswind heats opposite fins when sideslip reverses', () => {
+  function temperatures(vz: number) {
+    const c = design({ boost: 0 })
+    const nodes = spine(c)
+    const fins = required(nodes[2].sides.find((m) => m.slot === 'fins'))
+    assert.ok(fins.slot === 'fins')
+    fins.angle = 0
+    const f = start(system(), 2, compose(c, nodes), false)
+    f.y += 16500
+    f.vy = 900
+    f.vz = vz
+    f.pitch = 0
+    f.throttle = 0
+    step(f, dt)
+    return Object.values(required(f.finState)).map((s) => s.temperature)
+  }
+  const [a, b] = temperatures(800)
+  const [c, d] = temperatures(-800)
+  // At the launch meridian, +Z velocity faces the fin mounted at angle zero.
+  assert.ok(a > b)
+  near(a, d)
+  near(b, c)
+})
+
+await test('long coasts approach thermal equilibrium without oscillation', () => {
+  const fin = { temperature: 285, bend: 0, rate: 0, damage: 0 }
+  const fine = { ...fin }
+  for (let i = 0; i < 12; i++) {
+    const previous = fin.temperature
+    heatFin(fin, 0, 240, 120)
+    for (let j = 0; j < 120; j++) heatFin(fine, 0, 240, 1)
+    assert.ok(fin.temperature >= 240 && fin.temperature <= previous)
+    near(fin.temperature, fine.temperature, 0.1)
+  }
+})
+
+await test('the stock full-scale ascent retains both fins through the gravity turn', () => {
+  const f = start(system('full'), 2, design(), true)
+  for (let i = 0; i < 75 * 60; i++) step(f, dt)
+  assert.ok(!f.end)
+  assert.equal(f.finLosses, undefined)
+  assert.equal(structure(f).fins.length, 2)
 })

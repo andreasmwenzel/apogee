@@ -62,6 +62,7 @@ export function compileStructure(config: Design, retained: number) {
         if (ids.has(id)) throw Error('Duplicate part ID')
         ids.add(id)
         if (m.slot !== 'fins') continue
+        if (n.slot !== 'tank') throw Error('Fins must attach to a tank')
         const a = m.angle + (2 * Math.PI * k) / m.copies
         const part = parts.fins[m.index]
         fins.push({
@@ -148,12 +149,20 @@ export function flex(s: FinState, pressure: number, dt: number, stiffness: numbe
   }
 }
 export function heatFin(s: FinState, heat: number, skin: number, dt: number) {
-  const conduction = 32 * (skin - s.temperature)
-  const cooling = 4e-8 * (s.temperature ** 4 - 285 ** 4)
-  s.temperature = Math.max(3, s.temperature + (dt * (heat + conduction - cooling)) / 900)
+  // Interplanetary coasts can advance 120 s at once. Re-evaluate radiative
+  // conductance as the fin cools and relax toward equilibrium without overshoot.
+  const steps = Math.max(1, Math.ceil(dt / 5))
+  for (let i = 0; i < steps; i++) {
+    const t = s.temperature
+    const radiation = 4e-8 * (t + 285) * (t * t + 285 * 285)
+    const conductance = 32 + radiation
+    const net = heat + 32 * (skin - t) + radiation * (285 - t)
+    s.temperature = Math.max(3, t - (net / conductance) * Math.expm1((-conductance * dt) / (900 * steps)))
+  }
 }
 export function jointFailure(s: FinState, pressure: number, dt: number) {
-  const strength = 260000 * (1 - 0.8 * clamp((s.temperature - 390) / 320))
+  // Retain a quarter of cold strength so a routine full-scale climb survives.
+  const strength = 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
   const overload = pressure / strength - 1
   if (overload > 0) s.damage = clamp(s.damage + dt * overload * 4)
   return s.damage >= 1
@@ -188,16 +197,17 @@ function survivingCopies(m: Side, failed: Set<string>): Side[] {
   )
 }
 
-export function advanceStructure(f: Flight, alpha: number, dt: number) {
+export function advanceStructure(f: Flight, pitchFlow: number, dt: number, lateralFlow = 0) {
   if (!f.finState) return
   const model = structure(f)
   let failed: Set<string> | undefined
-  const cross = Math.sin(alpha)
-  const right = cross * Math.cos(f.bank),
-    north = cross * Math.sin(f.bank)
+  const cos = Math.cos(f.bank),
+    sin = Math.sin(f.bank)
+  const right = pitchFlow * cos - lateralFlow * sin
+  const sideFlow = pitchFlow * sin + lateralFlow * cos
   for (const fin of model.fins) {
     const state = f.finState[fin.id]
-    const side = (right * fin.x + north * fin.z) / 1.35
+    const side = (right * fin.x + sideFlow * fin.z) / 1.35
     if (advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt)) {
       failed ??= new Set()
       failed.add(fin.id)

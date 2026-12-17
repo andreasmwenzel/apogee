@@ -6,9 +6,9 @@ import { design } from '../../src/vehicle/parts.ts'
 
 export const cases = {
   coast: { name: 'Aligned control', speed: 900, angle: 0, backup: false },
-  load: { name: 'Off-axis entry', speed: 1600, angle: 0.55, backup: false },
-  mirror: { name: 'Mirrored entry', speed: 1600, angle: -0.55, backup: false },
-  backup: { name: 'Backup circuit', speed: 1600, angle: 0.55, backup: true },
+  load: { name: 'Off-axis entry', speed: 1600, angle: -0.55, backup: false },
+  mirror: { name: 'Mirrored entry', speed: 1600, angle: 0.55, backup: false },
+  backup: { name: 'Backup circuit', speed: 1600, angle: -0.55, backup: true },
 }
 export type Scenario = keyof typeof cases
 export const scenarios = Object.keys(cases).filter((key): key is Scenario => Object.hasOwn(cases, key))

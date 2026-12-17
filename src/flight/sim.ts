@@ -336,7 +336,13 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   const q = 0.5 * rho * flow.v * flow.v
   const canopy = canopyArea(f, q, dt)
   const hv = surfaceMotion(f, m)
-  const alpha = wrap(f.pitch - Math.atan2(hv.vt * Math.cos(f.yaw) + hv.vn * Math.sin(f.yaw), m.vr))
+  const along = hv.vt * Math.cos(f.yaw) + hv.vn * Math.sin(f.yaw)
+  const alpha = wrap(f.pitch - Math.atan2(along, m.vr))
+  // Project the air-relative velocity onto both transverse axes. Pure sideslip
+  // can load a fin even when the pitch error is zero.
+  const speed = flow.v || 1
+  const lateralFlow = (hv.vt * Math.sin(f.yaw) - hv.vn * Math.cos(f.yaw)) / speed
+  const pitchFlow = (along * Math.cos(f.pitch) - m.vr * Math.sin(f.pitch)) / speed
   const lateral = parallel(f.stages[0])
   const core = f.stages[lateral ? 1 : 0] ?? {}
   const fins = core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)
@@ -356,7 +362,8 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
     const offset = q && fins && finMoment(f, f.stages.length - Number(lateral))
     if (offset) {
-      const pressure = q * 0.65 * dragCoefficient(mach, Math.cos(alpha)) * Math.cos(alpha)
+      const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
+      const pressure = q * 0.65 * dragCoefficient(mach, axial) * axial
       f.rate += ((offset.x - center.x * fins) * pressure * dt) / center.pitch
       f.yawRate = (f.yawRate ?? 0) - ((offset.z - center.z * fins) * pressure * dt) / center.yaw
     }
@@ -443,7 +450,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
   loads(f, rho, flow.v, dt, dot)
-  advanceStructure(f, alpha, dt)
+  advanceStructure(f, pitchFlow, dt, lateralFlow)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)

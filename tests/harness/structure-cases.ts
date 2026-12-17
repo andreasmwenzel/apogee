@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { structure } from '../../src/flight/structure.ts'
 import { cases, lastFrame, rig, scenarios, type Scenario } from './rig.ts'
 
 export function select(name?: string, frames?: string[]) {
@@ -25,6 +26,11 @@ const expected: Record<Scenario, { lost: string[]; powered: boolean }> = {
 }
 export function replay(scenario: Scenario, frame: number) {
   const trial = rig(scenario)
+  // For this unbanked launch on +Y, the body right axis in world space
+  // is (cos pitch, -sin pitch, 0). Check the flow direction independently.
+  const { vx, vy, pitch } = trial.f
+  const velocityRight = vx * Math.cos(pitch) - vy * Math.sin(pitch)
+  const windward = structure(trial.f).fins.find((fin) => fin.x * velocityRight > 0)
   for (let i = 0; i < frame; i++) trial.tick()
   const data = trial.sample()
   const label = scenario + ' at frame ' + frame
@@ -33,6 +39,7 @@ export function replay(scenario: Scenario, frame: number) {
   if (frame === 42) assert.deepEqual(lost, [], label)
   if (frame === 95) {
     assert.deepEqual(lost, expected[scenario].lost, label)
+    if (lost.length) assert.equal(lost[0], windward?.id, label + ' lost the sheltered fin')
     assert.equal(data.thrust > 0, expected[scenario].powered, label)
     assert.equal(data.volts, expected[scenario].powered ? 28 : 0, label)
   }

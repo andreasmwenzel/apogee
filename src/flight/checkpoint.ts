@@ -315,9 +315,10 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
   )
     return false
   if (f.config.nodes?.some((n) => n.sides.some((m) => m.ids))) return false
-  if (!f.finState && !f.finLosses && !f.hull?.nodes?.some((n) => n.sides.some((m) => m.ids))) return true
   try {
     const current = compileStructure(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
+    // Legacy saves have no individual history, but restore still needs valid geometry.
+    if (!f.finState && !f.finLosses && !f.hull?.nodes?.some((n) => n.sides.some((m) => m.ids))) return true
     const active = new Set(current.fins.map((p) => p.id))
     if (
       Object.keys(f.finState ?? {}).length !== active.size ||
