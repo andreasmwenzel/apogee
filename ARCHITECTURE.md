@@ -89,7 +89,7 @@ The cache uses hull identity and retained stage count. Replace a hull when geome
 
 Run `npm run dev` and open `/tests/structure.html?case=load&frame=42`. Step past tick 46. Try `mirror`, `backup` and `coast` in the same page. Append `&canvas` to exercise the fallback. Each step advances 1/60 s. The fixture starts at 16.5 km with a vertical speed of −180 m/s. Loaded cases start at 1,600 m/s horizontally with a ±0.55 rad offset. The aligned control uses 900 m/s.
 
-The fixture in `src/ui/preview/rig.ts` powers a 480 W pump from 10 kJ through one or both fin roots. A lost connection affects the following tick. This circuit drives the real throttle and consumes stage fuel only in the lab. The lab never writes pilot saves. Normal flight uses the same fin solver.
+The fixture in `tests/harness/rig.ts` powers a 480 W pump from 10 kJ through one or both fin roots. A lost connection affects the following tick. This circuit drives the real throttle and consumes stage fuel only in the lab. The lab never writes pilot saves. Normal flight uses the same fin solver.
 
 - `node --test tests/structure.test.ts` checks mirrored loads, independent variables, simultaneous loss, conservation, training, impact, legacy saves and replay.
 - `node scripts/flight-baseline.ts` runs three 600-tick flights. Compare with the same script on the original engine.

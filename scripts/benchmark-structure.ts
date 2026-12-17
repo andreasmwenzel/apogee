@@ -10,7 +10,7 @@ import {
 } from '../src/flight/structure.ts'
 import { compose, spine } from '../src/vehicle/assembly.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { rig } from '../src/ui/preview/rig.ts'
+import { rig } from '../tests/harness/rig.ts'
 import { required } from '../src/required.ts'
 
 // Synthetic axial stacks keep one rigid body and one powered pump circuit.

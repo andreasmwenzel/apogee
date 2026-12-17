@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { draw, resize, startupImages, view } from '../../render/scene.ts'
-  import { rig, cases } from './rig.ts'
+  import { rig, cases, scenarios, lastFrame } from '../../../tests/harness/rig.ts'
   const params = new URLSearchParams(location.search)
-  const scenario =
-    Object.keys(cases).find((key): key is keyof typeof cases => key === params.get('case')) ?? 'load'
+  const scenario = scenarios.find((key) => key === params.get('case')) ?? 'load'
   const { f, tick, sample } = rig(scenario)
   const scene = {
     bodies: f.bodies,
@@ -22,11 +21,11 @@
   let data = $state.raw(sample())
   let ready = $state(false)
   function advance(n: number) {
-    for (let i = 0; i < n && frame < 240 && !f.end; i++) {
+    for (let i = 0; i < n && frame < lastFrame && !f.end; i++) {
       tick()
       frame++
     }
-    if (frame === 240 || f.end) running = false
+    if (frame === lastFrame || f.end) running = false
     data = sample()
     draw(scene, f.t)
   }
@@ -37,7 +36,7 @@
       await Promise.all(startupImages(2).map((img) => img.decode()))
       if (!alive) return
       resize()
-      advance(Math.min(240, Number(params.get('frame')) || 0))
+      advance(Math.min(lastFrame, Number(params.get('frame')) || 0))
       ready = true
       let last = 0
       function step(now: number) {
@@ -64,14 +63,14 @@
 </script>
 
 <svelte:window onresize={layout} />
-<main>
+<main data-ready={ready}>
   <header>
     <div>
       <small>APOGEE / FLIGHT TESTS</small>
       <h1>{cases[scenario].name}</h1>
     </div>
     <div class="clock">
-      <small>{view ? 'WebGL' : 'Canvas'} · {frame} / 240</small>T+ {data.time.toFixed(3)} s
+      <small>{view ? 'WebGL' : 'Canvas'} · {frame} / {lastFrame}</small>T+ {data.time.toFixed(3)} s
     </div>
   </header>
   <section>
@@ -108,11 +107,11 @@
         </a>{/each}
     </nav>
     <nav>
-      <button disabled={!ready || frame === 240} onclick={() => (running = !running)}>
+      <button disabled={!ready || frame === lastFrame} onclick={() => (running = !running)}>
         {running ? 'Pause' : 'Run at ¼×'}
       </button>
       <button
-        disabled={!ready || frame === 240}
+        disabled={!ready || frame === lastFrame}
         onclick={() => {
           running = false
           advance(1)

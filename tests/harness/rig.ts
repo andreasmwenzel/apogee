@@ -1,8 +1,8 @@
 // The lab supplies the pump circuit. Flight still owns aerodynamics, fuel use,
 // thrust, joint failure and motion. Nothing in the lab writes a pilot profile.
-import { start, step, system, measure } from '../../flight/sim.ts'
-import { structure } from '../../flight/structure.ts'
-import { design } from '../../vehicle/parts.ts'
+import { start, step, system, measure } from '../../src/flight/sim.ts'
+import { structure } from '../../src/flight/structure.ts'
+import { design } from '../../src/vehicle/parts.ts'
 
 export const cases = {
   coast: { name: 'Aligned control', speed: 900, angle: 0, backup: false },
@@ -10,8 +10,19 @@ export const cases = {
   mirror: { name: 'Mirrored entry', speed: 1600, angle: -0.55, backup: false },
   backup: { name: 'Backup circuit', speed: 1600, angle: 0.55, backup: true },
 }
-export function rig(scenario: keyof typeof cases, config = design({ boost: 0 }), energy = 10000) {
-  const { speed, angle, backup } = cases[scenario]
+export type Scenario = keyof typeof cases
+export const scenarios = Object.keys(cases).filter((key): key is Scenario => Object.hasOwn(cases, key))
+export const lastFrame = 240
+
+export function rig(scenario: Scenario, config = design({ boost: 0 }), energy = 10000) {
+  return flightRig(cases[scenario], config, energy)
+}
+
+export function flightRig(
+  { speed, angle, backup }: Pick<typeof cases.load, 'speed' | 'angle' | 'backup'>,
+  config = design({ boost: 0 }),
+  energy = 10000,
+) {
   const f = start(system(), 2, config, false)
   f.y += 16500
   f.vx = speed

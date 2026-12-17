@@ -16,7 +16,7 @@ import {
 } from '../src/flight/structure.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { compose, spine, compile } from '../src/vehicle/assembly.ts'
-import { rig, type cases } from '../src/ui/preview/rig.ts'
+import { rig, type cases } from './harness/rig.ts'
 import { required } from '../src/required.ts'
 
 const dt = 1 / 60
