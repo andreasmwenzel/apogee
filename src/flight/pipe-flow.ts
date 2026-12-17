@@ -30,6 +30,13 @@ interface Flow {
 // Resolve every inlet against the same starting state. At a full recipient,
 // matching pumps split the space made by the recipient's engine equally.
 export function pipeFlow(stack: Stage[], throttle: number) {
+  const flow = resolveFlow(stack, throttle, 0)
+  // Near-empty loops can alternate boundaries indefinitely. Resolve their
+  // transfers over one physics tick using the available fuel and headroom.
+  return !throttle && flow.limit < 1 / 60 ? resolveFlow(stack, 0, 1 / 60) : flow
+}
+
+function resolveFlow(stack: Stage[], throttle: number, interval: number) {
   const ports = new Map<number, Flow>()
   const burns = new Map<Stage, number>()
   for (const [i, stage] of stack.entries()) {
@@ -60,9 +67,13 @@ export function pipeFlow(stack: Stage[], throttle: number) {
       links.push({ source, target, rate: fuelPump.rate })
     }
   }
+  const supply = ({ tank, change, burn }: Flow) =>
+    Math.max(0, change - burn + (interval ? tank.fuel / interval : tank.fuel ? Infinity : 0))
+  const capacity = ({ tank, sent, burn }: Flow) =>
+    sent + burn + (interval ? (tank.full - tank.fuel) / interval : tank.fuel < tank.full ? Infinity : 0)
   // A full relay accepts what its engine burns and its outlets forward.
   // A dry relay feeds its engine first. Resolve both constraints before
-  // predicting the next boundary, regardless of the simulation step size.
+  // predicting the next boundary.
   for (let pass = 0; ; pass++) {
     for (const port of ports.values()) port.sent = port.change = 0
     for (const link of links) {
@@ -73,10 +84,9 @@ export function pipeFlow(stack: Stage[], throttle: number) {
     for (const link of links) {
       const { source, target } = link
       let factor = 1
-      if (!source.tank.fuel && source.sent + source.burn > source.change + 1e-10 && source.sent)
-        factor = Math.max(0, source.change - source.burn) / source.sent
-      if (target.tank.fuel >= target.tank.full && target.change > target.sent + target.burn + 1e-10)
-        factor = Math.min(factor, (target.sent + target.burn) / target.change)
+      if (source.sent > supply(source) + 1e-10) factor = supply(source) / source.sent
+      if (target.change > capacity(target) + 1e-10)
+        factor = Math.min(factor, capacity(target) / target.change)
       if (factor < 1 && link.rate > 0) {
         // A branched cycle can keep reducing its own supply indefinitely.
         // After a full traversal, close any still-infeasible outlet for
@@ -84,6 +94,25 @@ export function pipeFlow(stack: Stage[], throttle: number) {
         link.rate = pass < ports.size ? link.rate * factor : 0
         changed = true
       }
+    }
+    if (!changed) break
+  }
+  // When a competing donor runs dry, its share of a full inlet is free
+  // again. Restore feasible transfers before pricing a long coast.
+  for (let pass = 0; pass < ports.size; pass++) {
+    let changed = false
+    for (const link of links) {
+      const { source, target } = link
+      const extra = Math.min(
+        fuelPump.rate - link.rate,
+        supply(source) - source.sent,
+        capacity(target) - target.change,
+      )
+      if (extra <= 1e-10) continue
+      source.sent += extra
+      target.change += extra
+      link.rate += extra
+      changed = true
     }
     if (!changed) break
   }
@@ -98,7 +127,7 @@ export function pipeFlow(stack: Stage[], throttle: number) {
     if (flow.change > 0) limit = Math.min(limit, (tank.full - tank.fuel) / flow.change)
   }
   for (const [stage, burn] of burns) if (!stage.tanks) limit = Math.min(limit, stage.fuel / burn)
-  return { ports, burns, limit }
+  return { ports, burns, limit: interval || limit }
 }
 
 export function advancePipes(stack: Stage[], flow: ReturnType<typeof pipeFlow>, seconds: number) {
