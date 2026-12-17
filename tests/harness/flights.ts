@@ -76,7 +76,7 @@ function pilot(entries: Entry[], world: ReturnType<typeof registry>, options: Se
     session: () => s,
     send(type: string, value?: unknown) {
       const accepted = s.dispatch({ type, value })
-      log('command ' + type, accepted)
+      log('command ' + type, { value, accepted })
       state()
       return accepted
     },
@@ -314,7 +314,20 @@ export function fly(): Recording {
   ] as const) {
     const { state, save } = loadProfile(storage, new URLSearchParams({ mode }))
     state.blueprints.push({ name: name + ' blueprint', config, pilot: 'coach' })
-    Object.assign(state, { name, config, site: 3, pilot: 'coach' })
+    Object.assign(state, {
+      name,
+      config,
+      site: 3,
+      pilot: 'coach',
+      workshopView: 'build',
+      bayFrame: { height: 12, dx: 0.2, dy: -0.1 },
+      best: 63000,
+      science: 27,
+      medals: [1, 2],
+      orbits: [2, 6],
+    })
+    state.loose.push({ x: 0.3, y: 0.4, node: { slot: 'tank', index: 8, sides: [] } })
+    Object.assign(state.lab, { level: 3, balance: 17, earned: ['climb', 'space'], launches: 7, best: 63000 })
     save()
   }
   return { missions: recorded, storage: Object.fromEntries(storage.data) }

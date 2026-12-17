@@ -56,10 +56,10 @@ Harnesses in `tests/harness` look for problems that single test cases miss. Run 
 | Run                       | Use it to answer                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run harness:replay`  | Did this change alter how ships fly? Flies the same missions with your working tree and its merge base on `main`, then reports the first difference. Pass another ref to compare it. |
-| `npm run harness:saves`   | Can players keep their saves? Older revisions write checkpoints, fleets and workshops, and the current code opens them. Pass refs to choose the revisions.                           |
+| `npm run harness:saves`   | Can we restore flight checkpoints, fleets, both workshops and Career progress? Pass refs to choose the revisions. Campaign saves have separate storage and are outside this check.   |
 | `npm run harness:staging` | Does Space do what the staging panel shows? Tries every single move, then random sessions. Pass `-- --seed 2 --flights 10000` to search further.                                     |
 
-A difference in `harness:replay` is a question, not always a bug. Explain intended physics changes in the pull request. The missions live in [flights.ts](tests/harness/flights.ts). It also runs inside older revisions, so import only modules they have.
+Replay fails on changed commands, events and checkpoint fields, including additions. Inspect the first difference in each mission. To allow a deliberate new checkpoint field, use `npm run harness:replay -- --allow-new data.flight.finState`. Repeat the flag for each approved path. Changes to existing values still fail. Explain intended physics changes in the pull request. The missions live in [flights.ts](tests/harness/flights.ts). It also runs inside older revisions, so import only modules they have.
 
 Agents and contributors should use these harnesses and improve them freely. Add missions and vehicles, tighten the rules, replace a weak harness or add a new one with its own `harness:` script. Break the game on purpose to check that a new harness notices. Keep harnesses typed and independent of CI. When one finds a bug, add a small regression test to `tests/*.test.ts`, which CI does run.
 

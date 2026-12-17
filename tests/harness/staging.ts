@@ -17,7 +17,7 @@ const { values } = parseArgs({
 })
 const seed = Number(values.seed)
 const flights = Number(values.flights)
-if (!Number.isInteger(seed) || !Number.isInteger(flights) || flights < 0)
+if (!Number.isSafeInteger(seed) || !Number.isSafeInteger(flights) || flights < 0)
   throw Error('Usage: npm run harness:staging -- [--seed 1] [--flights 2000]')
 
 type Rows = string[][]
@@ -57,13 +57,17 @@ function locked(rows: Rows, move: Move) {
   if (move.from === 0 && !move.id) return true
   return move.to === 0 && !(move.join && (move.id ? [move.id] : rows[move.from]).every((id) => id[0] === 'i'))
 }
-function refused(rows: Rows, move: Move, launch: boolean) {
+function refused(rows: Rows, move: Move, config?: Design) {
   counts.refused++
-  // A covered engine cannot join the launch slot either. Only the vehicle knows which those are.
-  if (launch && (locked(rows, move) || ('to' in move && move.to === 0))) return
+  if (config && locked(rows, move)) return
+  if (config && 'to' in move && move.to === 0) {
+    const stages = compile(config)
+    const exposed = stages.length - Number(parallel(stages[0]))
+    if ((move.id ? [move.id] : rows[move.from]).some((id) => rank(id) < exposed)) return
+  }
   // With nothing left to fire there is no stage to add a blank beside.
   if (!rows.length) return
-  assert.equal(show(edited(rows, move, launch)), show(rows), 'A valid move was refused')
+  assert.equal(show(edited(rows, move, !!config)), show(rows), 'A valid move was refused')
 }
 
 function moves(rows: Rows): Move[] {
@@ -104,7 +108,7 @@ function edit(config: Design, move: Move) {
   const rows = preflight(config)
   const result = editStaging(config, { sequence: sequenceKeyOf(rows), ...move })
   if (result === config) {
-    refused(rows, move, true)
+    refused(rows, move, config)
     return config
   }
   counts.edits++
@@ -125,7 +129,9 @@ function launch(config: Design) {
   }
   assert.ok(first.length, 'A vehicle launched with an empty launch stage')
   counts.flights++
-  while (!s.state.f) s.tick()
+  const countdown = s.state.count
+  for (let i = 0; i < countdown && !s.state.f; i++) s.tick()
+  assert.ok(s.state.f, 'Launch did not finish the countdown')
   // Stay clear of the ground so only staging changes the ship.
   s.state.f.y += 40000
   assert.equal(show(filled(pending(s))), show(filled(rest)), 'The flight starts with a different order')
@@ -142,7 +148,7 @@ function reload(s: Session) {
 function moveInFlight(s: Session, move: Move) {
   const rows = pending(s)
   if (!s.dispatch({ type: 'staging', value: { sequence: sequenceKeyOf(rows), ...move } })) {
-    refused(rows, move, false)
+    refused(rows, move)
     return
   }
   counts.edits++
@@ -154,10 +160,10 @@ function press(s: Session, lit: Set<number>) {
   const rows = filled(pending(s))
   const fired = rows.shift()
   const f = required(s.state.f)
+  const before = f.capsule ? 0 : f.stages.length
   assert.equal(s.dispatch({ type: 'stage' }), !!fired, 'Space did not match the panel')
   if (!fired) return false
   counts.presses++
-  const before = f.capsule ? 0 : f.stages.length
   const drops = fired.filter((id) => id[0] === 'd').map(rank)
   const left = Math.min(before, ...drops)
   for (const id of fired) if (id[0] === 'i' && rank(id) <= left) lit.add(rank(id))
@@ -184,7 +190,8 @@ function press(s: Session, lit: Set<number>) {
   for (const [i, stage] of f.stages.entries()) {
     const exposed = i === 0 || (i === 1 && parallel(f.stages[0]))
     const burns = exposed && lit.has(f.stages.length - i)
-    assert.equal(stage.fuel < fuel[i], burns, `${stage.name} ${burns ? 'did not ignite' : 'is burning'}`)
+    if (burns) assert.ok(stage.fuel < fuel[i], stage.name + ' did not ignite')
+    else assert.equal(stage.fuel, fuel[i], stage.name + ' changed fuel while idle')
   }
   return true
 }
@@ -218,7 +225,7 @@ for (const [name, config] of Object.entries(vehicles)) {
     attempt(steps, () => flyOut(launch(edit(config, move)), steps))
   }
   const start = launch(config)
-  if (!start) continue
+  assert.ok(start, name + ' must launch before edits')
   for (const move of moves(pending(start.s))) {
     const steps = [name, `Flight ${show(pending(start.s))} ${JSON.stringify(move)}`]
     attempt(steps, () => {
@@ -269,5 +276,6 @@ console.log(
     `${counts.presses} stage presses, ${counts.grounded} vehicles too weak to launch`,
 )
 for (const [message, { count, example }] of failures) console.log(`${count}x ${message}\n    ${example}`)
+assert.ok(counts.flights && counts.presses, 'No staging coverage')
 if (failures.size) process.exitCode = 1
 else console.log('Every stage press matched the panel')

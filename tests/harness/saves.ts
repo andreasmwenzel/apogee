@@ -46,47 +46,62 @@ function openStorage(saved: Record<string, string>) {
   }
   const fleet = registry(storage)
   for (const [key, text] of Object.entries(saved)) {
-    const value: unknown = JSON.parse(text)
-    if (!record(value)) continue
-    if (key.startsWith('apogee-vessel')) {
-      const ship = fleet.find(String(value.id))
-      const name = `Ship "${String(value.name)}"`
-      if (!ship) {
-        problems.push(name + ' is missing from the fleet')
-        continue
+    try {
+      const value: unknown = JSON.parse(text)
+      if (!record(value)) continue
+      if (key.startsWith('apogee-vessel')) {
+        const ship = fleet.find(String(value.id))
+        const name = `Ship "${String(value.name)}"`
+        if (!ship) {
+          problems.push(name + ' is missing from the fleet')
+          continue
+        }
+        const before =
+          record(value.checkpoint) && record(value.checkpoint.flight) ? value.checkpoint.flight : {}
+        const { flight } = ship.checkpoint
+        // A parked ship keeps moving. Its identity, design and cargo do not change.
+        for (const change of [
+          ...lost([value.name, value.history], [ship.name, ship.history]),
+          ...lost([before.config, before.samples], [flight.config, flight.samples]),
+        ])
+          problems.push(`${name} changed, ${describe(change)}`)
+        if (fleet.fleet.includes(ship)) {
+          const checkpoint = fleet.take(ship.id)
+          if (!checkpoint) problems.push(name + ' cannot be boarded')
+          else fleet.park(createSession({ checkpoint }))
+        }
+      } else if (record(value.workshops)) {
+        for (const mode of ['career', 'sandbox']) {
+          const draft = value.workshops[mode]
+          if (!record(draft)) continue
+          try {
+            const { state } = loadProfile(storage, new URLSearchParams({ mode }))
+            const profile = ['blueprints', 'best', 'science', 'medals', 'orbits', 'lab'] as const
+            const workshop = ['name', 'config', 'site', 'loose', 'bayFrame'] as const
+            const expected = {
+              ...Object.fromEntries(profile.map((k) => [k, value[k]])),
+              ...Object.fromEntries(workshop.map((k) => [k, draft[k]])),
+              pilot: draft.pilot ?? value.pilot,
+              workshopView: draft.location,
+            }
+            const keys = [...profile, ...workshop, 'pilot', 'workshopView'] as const
+            const actual = Object.fromEntries(keys.map((k) => [k, state[k]]))
+            for (const change of lost(expected, actual))
+              problems.push(`The ${mode} workshop changed, ${describe(change)}`)
+          } catch (error) {
+            problems.push(mode + ' workshop: ' + String(error))
+          }
+        }
       }
-      const before =
-        record(value.checkpoint) && record(value.checkpoint.flight) ? value.checkpoint.flight : {}
-      const { flight } = ship.checkpoint
-      // A parked ship keeps moving. Its identity, design and cargo do not change.
-      for (const change of [
-        ...lost([value.name, value.history], [ship.name, ship.history]),
-        ...lost([before.config, before.samples], [flight.config, flight.samples]),
-      ])
-        problems.push(`${name} changed, ${describe(change)}`)
-      if (fleet.fleet.includes(ship)) {
-        const checkpoint = fleet.take(ship.id)
-        if (!checkpoint) problems.push(name + ' cannot be boarded')
-        else fleet.park(createSession({ checkpoint }))
-      }
-    } else if (record(value.workshops)) {
-      for (const mode of ['career', 'sandbox']) {
-        const draft = value.workshops[mode]
-        if (!record(draft)) continue
-        const { state } = loadProfile(storage, new URLSearchParams({ mode }))
-        const { name, config, site, blueprints } = state
-        for (const change of lost(
-          [draft.name, draft.config, draft.site, value.blueprints],
-          [name, config, site, blueprints],
-        ))
-          problems.push(`The ${mode} workshop changed, ${describe(change)}`)
-      }
+    } catch (error) {
+      problems.push(key + ': ' + String(error))
     }
   }
   return problems
 }
 
 for (const ref of choose()) {
+  console.log(`${git('log', '-1', '--format=%h %cs %s', ref)}`)
   const { missions, storage } = flyRevision(ref)
   const problems = openStorage(storage)
   const broken = new Map<string, number>()
@@ -95,14 +110,18 @@ for (const ref of choose()) {
     for (const entry of entries) {
       if (entry.label !== 'state') continue
       count++
-      const problem = openCheckpoint(entry.data)
+      let problem
+      try {
+        problem = openCheckpoint(entry.data)
+      } catch (error) {
+        problem = String(error)
+      }
       if (problem) broken.set(`${name}: ${problem}`, (broken.get(`${name}: ${problem}`) ?? 0) + 1)
     }
   }
   for (const [problem, times] of broken) problems.push(`${problem} (${times} checkpoints)`)
   required(count || null, 'The older revision saved no checkpoints')
   const skipped = missions.filter((mission) => mission.error)
-  console.log(`${git('log', '-1', '--format=%h %cs %s', ref)}`)
   console.log(
     `  ${count} checkpoints and ${Object.keys(storage).length} stored items, ${problems.length} problems`,
   )
