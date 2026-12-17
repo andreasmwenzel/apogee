@@ -5,6 +5,7 @@ import type { Pose } from './eva-motion.ts'
 import type { RenderState } from './scene.ts'
 import type { Body } from '../world/system.ts'
 import { canopyColors, canopies } from './canopies.ts'
+import { engineSupplied } from '../flight/fuel.ts'
 import { parallel } from '../vehicle/assembly.ts'
 import { terraLandscape } from './terra-landscape.ts'
 import { nearbyVessels } from './nearby.ts'
@@ -416,12 +417,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
     }
     for (const [i, flame] of ship.flames.entries()) {
       const booster = flame.userData.radial
-      flame.visible =
-        !!f?.thrust &&
-        (!parallel(f.stages[0]) ||
-          (booster
-            ? !f.stages[0].waiting && f.stages[0].fuel > 0
-            : !f.stages[0].airStart && f.stages[1].fuel > 0))
+      flame.visible = !!f?.thrust && (!parallel(f.stages[0]) || engineSupplied(f.stages, booster ? 0 : 1))
       const heat = flame.visible && f ? Math.sqrt(f.throttle) : 0
       flame.userData.liner.emissive.setRGB(heat * 0.19, heat * 0.042, heat * 0.012)
       if (flame.visible && f) {

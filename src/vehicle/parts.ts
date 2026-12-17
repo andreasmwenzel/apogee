@@ -1,5 +1,5 @@
 import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
-import type { Point } from './assembly.ts'
+import type { FeedMode, Point } from './assembly.ts'
 import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
@@ -20,7 +20,9 @@ export interface Mount {
   angle: number
   at: number
 }
+
 interface SideMount {
+  feed?: FeedMode
   ids?: string[]
   index: number
   separator?: number

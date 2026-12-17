@@ -1,3 +1,5 @@
+import { crossfeed, fuelToSeparation, massFlow } from './fuel.ts'
+import { engines } from './propulsion.ts'
 import type { Flight, Measurement } from './sim.ts'
 import { stageSequence } from '../vehicle/staging.ts'
 import { G0, clamp, measure, orbitTarget, rad, stats, wrap } from './sim.ts'
@@ -83,7 +85,9 @@ export function manualCue(f: Flight, m: Measurement) {
     f.ascentLog?.inserting || m.ap >= target || ((f.ascentLog?.cutAp ?? 0) >= target && m.ap > target * 0.94)
   if (!coast && m.alt < target * 0.94) {
     const pitch = Math.round(76 * clamp((m.alt - 1400) / (target * 0.4)) ** 0.78)
-    const seconds = (stage.fuel * G0 * stage.isp) / (stage.force * f.throttle)
+    const seconds = crossfeed(f.stages)
+      ? fuelToSeparation(f.stages) / (f.throttle * engines(f.stages).reduce((sum, s) => sum + massFlow(s), 0))
+      : (stage.fuel * G0 * stage.isp) / (stage.force * f.throttle)
     const prompt = !f.throttle
       ? 'Z · Restore thrust'
       : seconds < 6 && f.stages.length > 1

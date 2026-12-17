@@ -6,6 +6,7 @@ import type { Flight } from './sim.ts'
 import { bindStructure } from './structure.ts'
 import { required } from '../required.ts'
 import { parallel } from '../vehicle/assembly.ts'
+import { crossfeed, drawShared, engineSupplied, fuelToSeparation, massFlow } from './fuel.ts'
 import { G0 } from './orbital-math.ts'
 
 export const stageMass = (s: Stage) => s.dry + s.fuel + (s.rcs?.reduce((sum, b) => sum + b.fuel, 0) ?? 0)
@@ -36,19 +37,28 @@ export function stats(stages: Stage[]) {
   }
   // The core can burn alongside the side boosters. Split the vacuum
   // budget wherever an engine runs dry and discard spent booster mass.
-  if (parallel(stages[0]) && !stages[0].airStart) dv = parallelBudget(stages, mass)
+  if (crossfeed(stages) || (parallel(stages[0]) && !stages[0].airStart)) dv = parallelBudget(stages, mass)
   const active = engines(stages)
   return { mass, dv, thrust: active.reduce((n, s) => n + s.force, 0) }
 }
 export function engines(s: Stage[]) {
-  return s
-    .slice(0, parallel(s[0]) && !s[0].airStart ? 2 : 1)
-    .filter((e) => !e.waiting && e.fuel > 0 && e.force > 0)
+  return s.slice(0, 2).filter((_, i) => engineSupplied(s, i))
 }
 function parallelBudget(stages: Stage[], mass: number, requested = Infinity) {
   const stack = stages.map((s) => ({ ...s }))
   // Budget assumes pending motors will eventually be ignited.
   delete stack[0].waiting
+  if (crossfeed(stack)) {
+    const active = engines(stack)
+    const rate = active.reduce((sum, s) => sum + massFlow(s), 0)
+    if (!rate) return Number.isFinite(requested) ? 0 : stats(stack.slice(1)).dv
+    const ve = active.reduce((sum, s) => sum + s.force, 0) / rate
+    const available = fuelToSeparation(stack)
+    const dv = ve * Math.log(mass / (mass - available))
+    const used = requested >= dv ? available : mass * -Math.expm1(-requested / ve)
+    drawShared(Number.isFinite(requested) ? stages : stack, used)
+    return Number.isFinite(requested) ? Math.min(requested, dv) : dv + stats(stack.slice(1)).dv
+  }
   let total = 0
   while (parallel(stack[0]) && stack[0].fuel > 1e-7 && requested > total) {
     const active = engines(stack)
@@ -96,7 +106,7 @@ export function stage(f: Flight) {
 export function spendDeltaV(f: Flight, dv: number) {
   if (!(dv > 0 && stats(f.stages).dv >= dv)) return false
   delete f.stages[0].waiting
-  if (parallel(f.stages[0]) && !f.stages[0].airStart) {
+  if (crossfeed(f.stages) || (parallel(f.stages[0]) && !f.stages[0].airStart)) {
     dv -= parallelBudget(f.stages, stats(f.stages).mass, dv)
     if (dv > 1e-6) stage(f)
   }

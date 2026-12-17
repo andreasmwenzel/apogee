@@ -106,6 +106,12 @@ In Sandbox, try a late core ignition on the example vehicle below. The boosters 
 
 The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
+### Liquid side tanks
+
+In **Flight plan → Radial crossfeed**, choose which tanks supply the engines on the lowest stage. New liquid side tanks start on **Outer first**. The two or four identical side tanks drain evenly. Separate when they reach zero to keep the core fuel. If you wait, the side engines can draw from the core.
+
+**Together** drains the same fraction from every connected tank. **Core first** reverses the priority. **Closed** isolates the core and side tanks, as on older designs. Self-contained boosters always use their own propellant. Engine ignition and separation still follow the staging sequence.
+
 ## Watch a sunrise from orbit
 
 On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.

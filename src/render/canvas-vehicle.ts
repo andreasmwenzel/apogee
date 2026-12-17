@@ -3,6 +3,7 @@ import type { ModelDesign } from './rocket.ts'
 import type { DragSource } from '../vehicle/loose.ts'
 import type { Bay } from './loose-parts.ts'
 import { canopyColors, canopies } from './canopies.ts'
+import { engineSupplied } from '../flight/fuel.ts'
 import { geometry, radial, parallel, mountHeight, mountId } from '../vehicle/assembly.ts'
 import { paints, parts } from '../vehicle/parts.ts'
 import { bellCenters } from './engine.ts'
@@ -56,10 +57,7 @@ export function drawCanvasVehicle(
     g.fill()
   }
   function engine(cx: number, r: number, height: number, bells = 1, scale = 1, side = false) {
-    const firing =
-      f?.thrust &&
-      (!parallel(f.stages[0]) ||
-        (side ? !f.stages[0].waiting && f.stages[0].fuel : !f.stages[0].airStart && f.stages[1].fuel))
+    const firing = f?.thrust && (!parallel(f.stages[0]) || engineSupplied(f.stages, side ? 0 : 1))
     const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
     const azimuth = s.camera?.azimuth ?? 0
     const positions = bellCenters(bells, scale)

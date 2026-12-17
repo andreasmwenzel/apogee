@@ -61,6 +61,30 @@
       <p>Main stack propellant</p>
       <Options name="fill" values={[50, 75, 100].map((n) => [n, n + '%'])} current={c.fill ?? 100} />
       {#if p.stack[0].airStart !== undefined}
+        {#if p.stack[0].feed}
+          <p>Radial crossfeed · {p.stack[0].copies} side tanks</p>
+          <Options
+            name="feed"
+            values={[
+              ['outer', 'Outer first'],
+              ['together', 'Together'],
+              ['core', 'Core first'],
+              ['closed', 'Closed'],
+            ]}
+            current={p.stack[0].feed}
+          />
+          <small>
+            {#if p.stack[0].feed === 'closed'}
+              Each engine draws from its own stack. The radial joints block fuel.
+            {:else if p.stack[0].feed === 'together'}
+              All tanks lose the same fraction of their fuel and empty together.
+            {:else if p.stack[0].feed === 'core'}
+              All engines draw from the core first. Dropping the side tanks can leave the core empty.
+            {:else}
+              All engines drain the side tanks evenly, then draw from the core until separation.
+            {/if}
+          </small>
+        {/if}
         <p>Core ignition</p>
         <Options
           name="ignite"

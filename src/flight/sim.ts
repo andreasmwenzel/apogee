@@ -15,6 +15,7 @@ import { loads } from './loads.ts'
 import { parts, build } from '../vehicle/parts.ts'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.ts'
 import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.ts'
+import { crossfeed, drawShared, massFlow } from './fuel.ts'
 import { engines, stage, stageMass, efficiency, availableThrust } from './propulsion.ts'
 
 // Stable entry point for simulation consumers and the relay.
@@ -383,10 +384,15 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
             : 'Coasting'
   }
   let thrust = 0
-  for (const s of firing) {
-    const burn = Math.min(s.fuel, (s.force * f.throttle * dt) / (G0 * s.isp))
-    s.fuel -= burn
-    thrust += (burn * G0 * s.isp * efficiency(s, rho)) / dt
+  if (crossfeed(f.stages)) {
+    const requested = firing.reduce((sum, s) => sum + massFlow(s), 0) * f.throttle * dt
+    if (requested > 0) thrust = force * (drawShared(f.stages, requested) / requested) * f.throttle
+  } else {
+    for (const s of firing) {
+      const burn = Math.min(s.fuel, (s.force * f.throttle * dt) / (G0 * s.isp))
+      s.fuel -= burn
+      thrust += (burn * G0 * s.isp * efficiency(s, rho)) / dt
+    }
   }
   // Transonic wave drag, cross-flow drag and lifting surfaces.
   const area = 10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0)

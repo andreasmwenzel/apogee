@@ -3,6 +3,7 @@ import { compileStructure } from './structure.ts'
 import type { Checkpoint } from './session-state.ts'
 import type { Maneuver } from './sim.ts'
 import { planets } from '../world/system.ts'
+import { feedModes } from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 
 // Only numeric IDs cross the storage boundary. Live body references are rebuilt by the session.
@@ -19,6 +20,7 @@ const mount = { index: integer, angle: number, at: number }
 const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
 const fitting = {
+  feed: v.optional(v.picklist(feedModes)),
   ids: v.optional(v.array(partKey)),
   index: integer,
   copies: v.pipe(integer, v.minValue(1), v.maxValue(4)),
@@ -73,6 +75,7 @@ const stage = v.object({
   node: maybeNumber,
   part: v.optional(text),
   separator: v.optional(v.nullable(text)),
+  feed: v.optional(v.picklist(feedModes)),
   airStart: maybeFlag,
   early: maybeFlag,
   split: maybeFlag,

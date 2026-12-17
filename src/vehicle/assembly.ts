@@ -6,6 +6,10 @@ import type { Design, Side, StackNode } from './parts.ts'
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
 import { parts } from './catalog.ts'
 
+export const feedModes = ['outer', 'together', 'core', 'closed'] as const
+export type FeedMode = (typeof feedModes)[number]
+export const isFeedMode = (value: unknown): value is FeedMode => feedModes.some((mode) => mode === value)
+
 export interface Jet {
   id: string
   index: number
@@ -25,6 +29,7 @@ export interface Stage {
   node?: number
   part?: string
   separator?: string | null
+  feed?: FeedMode
   airStart?: boolean
   early?: boolean
   split?: boolean
@@ -124,6 +129,7 @@ export function restoreSide(m: unknown): Side | undefined {
     at: Math.max(0, Math.min(1, m.at)),
     angle: m.angle,
     copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
+    ...(m.slot === 'tank' && isFeedMode(m.feed) && { feed: m.feed }),
     ...(m.slot === 'tank' ? { engine: integer(m.engine) && parts.engine[m.engine] ? m.engine : null } : {}),
   }
 }
@@ -336,7 +342,12 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
       const copies = mode === 4 ? 4 : slot === 'utility' && mode === 1 ? 1 : 2
       const m: Surface = { slot, index, angle: point.angle, at: point.at, copies }
       if (radial(m) && previous?.separator != null) m.separator = previous.separator
-      if (slot === 'tank') m.engine = moving?.engine ?? null
+      if (slot === 'tank') {
+        m.engine = moving?.engine ?? null
+        // Unmarked legacy side tanks were isolated. Only new mounts default open.
+        if (!moving?.copies) m.feed = 'outer'
+        else if (moving.feed) m.feed = moving.feed
+      }
       if (
         radial(m) &&
         (nodes.some((t) => t.sides.some(radial)) ||
@@ -429,6 +440,7 @@ export function compile(c: Design): Stage[] {
           side = {
             name: m.slot === 'tank' ? 'Side engines' : 'Boosters',
             part: a.name,
+            ...(m.slot === 'tank' && { feed: m.feed ?? 'closed' }),
             airStart: !!c.airStart,
             early: !!c.earlyCore,
             separator: separatorOf(m)?.name ?? null,

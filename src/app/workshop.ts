@@ -7,7 +7,7 @@ import type { Draft } from './profile.ts'
 import Staging from '../ui/staging/Staging.svelte'
 import { editStaging } from '../vehicle/staging.ts'
 import { parts, partById } from '../vehicle/catalog.ts'
-import { removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.ts'
+import { isFeedMode, removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.ts'
 import { flightModes } from '../flight/coach.ts'
 import { displayState } from '../ui/surface.svelte.ts'
 import FlightPlan from '../ui/plan/FlightPlan.svelte'
@@ -124,7 +124,16 @@ export function createWorkshop({
       const [name, value] = a.split('-'),
         n = Number(value)
       if (name === 'pilot' && Object.hasOwn(flightModes, value)) s.pilot = value
-      else {
+      else if (name === 'feed' && isFeedMode(value)) {
+        const config = design(s.config)
+        const tanks = spine(config)
+          .flatMap((node) => node.sides)
+          .find((side) => side.slot === 'tank')
+        if (!tanks) return
+        tanks.feed = value
+        edit(config)
+        s.trial = null
+      } else {
         const options: Record<string, string> = { height: 'target', ignite: 'airStart', fill: 'fill' }
         const key = options[name]
         if (!key) return
