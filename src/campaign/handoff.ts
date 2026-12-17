@@ -1,3 +1,4 @@
+import { bindStructure } from '../flight/structure.ts'
 import { required } from '../required.ts'
 import type { Design } from '../vehicle/parts.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
@@ -25,6 +26,7 @@ export function handoff(
   f.throttle = 0
   f.thrust = 0
   f.stages = f.stages.slice(-1)
+  bindStructure(f)
   const tank = f.stages[0]
   if (surface) {
     const { x, vx, vy, remaining, time } = surface

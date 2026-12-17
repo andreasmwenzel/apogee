@@ -18,13 +18,14 @@ export function rig(scenario: keyof typeof cases, config = design({ boost: 0 }),
   f.vy = -180
   f.pitch = Math.atan2(speed, -180) + angle
   const roots = structure(f).fins
-  const source = roots[0].id
+  const feeds = roots.slice(0, backup ? 2 : 1).map((root) => root.id)
   const initial = f.stages[0].fuel
   let joules = energy
   let volts = 0
   let delivery = 0
   function pump() {
-    const connected = structure(f).ids.has(source) || backup
+    const live = structure(f).ids
+    const connected = feeds.some((id) => live.has(id))
     const dt = 1 / 60
     const demand = 480 * dt
     const power = connected ? Math.min(joules, demand) : 0

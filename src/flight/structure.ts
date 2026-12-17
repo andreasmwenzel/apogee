@@ -1,7 +1,7 @@
 import { measure, type Flight } from './sim.ts'
 import { massProperties, inertialForce } from './rcs.ts'
 import type { Design, Side } from '../vehicle/parts.ts'
-import { geometry, mountHeight, parallel, radial, compose, mountId } from '../vehicle/assembly.ts'
+import { spine, geometry, mountHeight, parallel, radial, compose, mountId } from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { clamp } from './orbital-math.ts'
 
@@ -76,7 +76,16 @@ export function compileStructure(config: Design, retained: number) {
       }
     }
   }
-  return { config, retained, ids, fins }
+  // A complete ring cancels exactly. Broken rings keep the original azimuths.
+  const moments = new Map<number, { x: number; z: number }>()
+  for (const fin of fins) {
+    const m = moments.get(fin.rank) ?? { x: 0, z: 0 }
+    m.x += fin.x * fin.lift
+    m.z += fin.z * fin.lift
+    moments.set(fin.rank, m)
+  }
+  for (const [rank, m] of moments) if (Math.hypot(m.x, m.z) < 1e-10) moments.delete(rank)
+  return { config, retained, ids, fins, moments }
 }
 
 const models = new WeakMap<Flight, ReturnType<typeof compileStructure>>()
@@ -87,6 +96,33 @@ export function structure(f: Flight) {
   const model = compileStructure(config, count(f))
   models.set(f, model)
   return model
+}
+
+// Old impacts filtered whole mounts, keeping the original order. Recover
+// launch addresses before assigning temperatures or consuming RCS fuel.
+export function restoreMounts(f: Flight) {
+  const nodes = f.hull?.nodes
+  if (!nodes || nodes.some((n) => n.sides.some((m) => m.ids))) return
+  const original = spine(f.config)
+  const remap = new Map<string, string>()
+  for (const [i, n] of nodes.entries()) {
+    let cursor = 0
+    for (const [j, m] of n.sides.entries()) {
+      const index = original[i]?.sides.findIndex(
+        (part, k) =>
+          k >= cursor && part.slot === m.slot && part.index === m.index && part.copies === m.copies,
+      )
+      if (index == null || index < 0) continue
+      cursor = index + 1
+      m.ids = Array.from({ length: m.copies }, (_, k) => {
+        const id = mountId(i, index, k)
+        remap.set(mountId(i, j, k), id)
+        return id
+      })
+    }
+  }
+  for (const stage of f.stages)
+    for (const block of stage.rcs ?? []) block.id = remap.get(block.id) ?? block.id
 }
 
 export function bindStructure(f: Flight) {
@@ -142,15 +178,7 @@ export function advanceFin(
 // First moment of axial fin drag. The existing vehicle drag already includes
 // the area of all retained fins. Apply only its offset moment here.
 export function finMoment(f: Flight, rank: number) {
-  let x = 0,
-    z = 0
-  if (f.finLosses?.length)
-    for (const fin of structure(f).fins)
-      if (fin.rank === rank) {
-        x += fin.x * fin.lift
-        z += fin.z * fin.lift
-      }
-  return { x, z }
+  return structure(f).moments.get(rank)
 }
 
 function survivingCopies(m: Side, failed: Set<string>): Side[] {

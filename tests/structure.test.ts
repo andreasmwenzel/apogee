@@ -1,3 +1,4 @@
+import { handoff } from '../src/campaign/handoff.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createSession, type FlightEvent } from '../src/flight/session.ts'
@@ -43,7 +44,7 @@ await test('off-axis flow breaks the exposed root and the alternate feed isolate
   assert.equal(mirror.f.finLosses?.[0].id, '2-0-1')
   assert.equal(backed.f.finLosses?.[0].time, event.time)
   assert.equal(single.f.finLosses?.length, 1)
-  near(finMoment(single.f, 2).x, -finMoment(mirror.f, 2).x)
+  near(required(finMoment(single.f, 2)).x, -required(finMoment(mirror.f, 2)).x)
   assert.ok(backed.f.rate * mirror.f.rate < 0)
   assert.deepEqual(single.f.config, design({ boost: 0 }))
   assert.equal(structure(single.f).fins.length, 1)
@@ -188,4 +189,27 @@ await test('checkpoints around failure replay the same events and reject corrupt
   legacy.pitch = 0
   assert.ok(impact(legacy, 15, -15))
   assert.equal(legacy.finState, undefined)
+})
+
+await test('training and old damaged hulls save only the surviving mounts', () => {
+  const c = design()
+  const training = handoff(2, { score: 90, touchdown: { x: 2, vx: 0, vy: -1, remaining: 0.9, time: 12 } }, c)
+  assert.ok(isCheckpoint(training))
+  assert.equal(training.flight.finState, undefined)
+  const s = createSession()
+  const f = start(s.state.bodies, 2, c, false)
+  s.state.f = f
+  stage(f)
+  const nodes = spine(c)
+  nodes[2].sides = nodes[2].sides.filter((m) => m.slot !== 'boost')
+  f.hull = compose(c, nodes)
+  delete f.finState
+  const old = s.snapshot()
+  assert.ok(isCheckpoint(old))
+  const restored = createSession({ checkpoint: old }).snapshot()
+  assert.ok(isCheckpoint(restored))
+  assert.deepEqual(Object.keys(required(restored.flight?.finState)), ['2-1-0', '2-1-1'])
+  const ids = required(restored.flight?.hull?.nodes?.[2].sides[0].ids)
+  ids[1] = ids[0]
+  assert.ok(!isCheckpoint(restored))
 })

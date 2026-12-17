@@ -354,11 +354,11 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     if (f.jets) jets = inertialForce(f, m, rcs)
     if (steer || yaw || f.throttle) f.align = false
     const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
-    if (f.finLosses?.length && q && fins) {
-      const offset = finMoment(f, f.stages.length - Number(lateral))
+    const offset = q && fins && finMoment(f, f.stages.length - Number(lateral))
+    if (offset) {
       const pressure = q * 0.65 * dragCoefficient(mach, Math.cos(alpha)) * Math.cos(alpha)
-      f.rate += (offset.x * pressure * dt) / center.pitch
-      f.yawRate = (f.yawRate ?? 0) - (offset.z * pressure * dt) / center.yaw
+      f.rate += ((offset.x - center.x * fins) * pressure * dt) / center.pitch
+      f.yawRate = (f.yawRate ?? 0) - ((offset.z - center.z * fins) * pressure * dt) / center.yaw
     }
     const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
     f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch

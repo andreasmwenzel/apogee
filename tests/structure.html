@@ -10,6 +10,11 @@
     <canvas id="scene"></canvas>
     <canvas id="model"></canvas>
     <div id="instruments"></div>
+    <script>
+      // Claim the model canvas before the viewport requests WebGL to test its fallback.
+      if (new URLSearchParams(location.search).has('canvas'))
+        document.getElementById('model').getContext('2d')
+    </script>
     <script type="module" src="/src/ui/preview/structure.ts"></script>
   </body>
 </html>

@@ -16,6 +16,7 @@
     view: 'pad',
     camera: { azimuth: 0, tilt: 0, zoom: 1.45 },
   }
+  const query = params.has('canvas') ? '?canvas&case=' : '?case='
   let frame = $state(0)
   let running = $state(false)
   let data = $state.raw(sample())
@@ -102,7 +103,7 @@
   </aside>
   <footer>
     <nav>
-      {#each Object.entries(cases) as [key, item]}<a class:active={scenario === key} href={'?case=' + key}>
+      {#each Object.entries(cases) as [key, item]}<a class:active={scenario === key} href={query + key}>
           {item.name}
         </a>{/each}
     </nav>
@@ -119,7 +120,7 @@
       >
         Step
       </button>
-      <a href={'?case=' + scenario}>Reset</a>
+      <a href={query + scenario}>Reset</a>
     </nav>
   </footer>
 </main>
