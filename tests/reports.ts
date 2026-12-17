@@ -99,11 +99,20 @@ async function play(mode: SinkMode | 'disabled') {
         canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
       }
     })
+    if (mode === 'accept' && !live) {
+      // A truncated reply while opening a system.
+      const other = await browser.newPage()
+      await other.request.get(origin + '/login')
+      await other.route('**/system/open?*', (route) => route.fulfill({ status: 200, body: '{"system":' }))
+      await other.goto(origin + '/play?system=' + system.id)
+      await other.waitForURL(origin + '/systems')
+      await other.close()
+    }
     if (live) {
       await delay(5000)
       await reports?.flush()
     } else if (mode === 'accept') {
-      await until(() => sink.received.length >= 3, 'Missing reports')
+      await until(() => sink.received.length >= 4, 'Missing reports')
       await delay(500)
       assert.deepEqual(
         sink.received
@@ -111,6 +120,7 @@ async function play(mode: SinkMode | 'disabled') {
           .map(({ project, operation, type }) => [project, operation, type].join(' '))
           .sort(),
         [
+          'browser play.open Error',
           'browser webgl.context WebGLContextLost',
           'browser window.error TypeError',
           'convex systems:checkpoint Error',

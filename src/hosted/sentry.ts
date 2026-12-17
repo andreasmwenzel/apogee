@@ -29,5 +29,6 @@ export function sentry({ browser, convex, release, environment }: ReportConfig, 
   const clients = { browser: open(browser), convex: open(convex) }
   return (project: keyof typeof clients, error: unknown, tags: Record<string, string>) => {
     clients[project].captureException(error, {}, new Scope().setTags(tags))
+    return clients[project].flush(1000)
   }
 }

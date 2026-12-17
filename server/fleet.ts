@@ -96,6 +96,13 @@ export function serveFleet(
       }
       broadcast({ count: room.size })
 
+      // Name the kind of rejection. The message itself stays out of the report.
+      function reject(code: number, name: string) {
+        const error = new Error()
+        error.name = name
+        failed?.(error)
+        ws.close(code)
+      }
       let since = Date.now(),
         updates = 0
       ws.on('message', (data, binary) => {
@@ -103,13 +110,13 @@ export function serveFleet(
           updates = 0
           since = Date.now()
         }
-        if (binary || ++updates > 16) return ws.close(1008)
+        if (binary || ++updates > 16) return reject(1008, 'UnexpectedFleetMessage')
         let orbit: unknown
         try {
           const bytes = Array.isArray(data) ? Buffer.concat(data) : data
           orbit = JSON.parse(decoder.decode(bytes))
         } catch {
-          return ws.close(1007)
+          return reject(1007, 'InvalidFleetJson')
         }
         if (
           typeof orbit === 'object' &&
@@ -130,14 +137,14 @@ export function serveFleet(
             points < 1 ||
             points > 100
           )
-            return ws.close(1008)
+            return reject(1008, 'InvalidFleetScore')
           if (points > scores[course]) {
             scores[course] = points
             broadcast({ score: { name: pilot.name, scores } })
           }
           return
         }
-        if (orbit !== null && !validOrbit(orbit, bodies)) return ws.close(1008)
+        if (orbit !== null && !validOrbit(orbit, bodies)) return reject(1008, 'InvalidFleetOrbit')
         pilot.orbit = orbit
         pilot.received = performance.now()
         broadcast({ pilot })

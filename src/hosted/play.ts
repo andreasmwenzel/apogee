@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { finite, record } from '../validation.ts'
-import { report, startReports } from './browser-reports.ts'
+import { delivered, report, startReports } from './browser-reports.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Runtime } from '../app/controllers.ts'
 import type { Registry } from '../fleet/registry.ts'
@@ -13,6 +13,8 @@ export async function openPlay(id: string) {
   const response = await fetch('/system/open?' + new URLSearchParams({ id }), { method: 'POST', headers })
   // The server has already reported its own failure.
   if (!response.ok) return null
+  // A truncated reply fails the same check as one with missing fields.
+  const body: unknown = await response.json().catch(() => null)
   const result = v.safeParse(
     v.object({
       run: v.string(),
@@ -25,10 +27,11 @@ export async function openPlay(id: string) {
         rotation: v.boolean(),
       }),
     }),
-    await response.json(),
+    body,
   )
   if (!result.success) {
     report('browser', 'play.open', new Error('Unexpected solar system'))
+    await delivered()
     return null
   }
   const { system, run } = result.output

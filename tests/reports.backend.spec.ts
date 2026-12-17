@@ -162,14 +162,23 @@ test('each hosted failure goes once to the project that owns it', async () => {
     const opened = await request('/system/open?id=system-secret', cookie, { 'X-Apogee-View': view })
     expect(opened.status).toBe(503)
   }
-  const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=secret&scale=1', {
-    origin,
-    headers: { cookie },
-  })
-  await once(socket, 'open')
-  const closed = once(socket, 'close')
-  socket.send('x'.repeat(600))
-  await closed
+  const messages = [
+    'x'.repeat(600),
+    '{"secret',
+    '["secret"]',
+    '{"type":"score","course":0,"points":"secret"}',
+    Buffer.from('secret'),
+  ]
+  for (const message of [...messages, ...messages]) {
+    const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=secret&scale=1', {
+      origin,
+      headers: { cookie },
+    })
+    await once(socket, 'open')
+    const closed = once(socket, 'close')
+    socket.send(message)
+    await closed
+  }
   expect(
     (await request('/token', cookie, { 'X-Apogee-View': view, 'X-Apogee-Refresh': 'true' })).status,
   ).toBe(401)
@@ -183,7 +192,11 @@ test('each hosted failure goes once to the project that owns it', async () => {
     'convex players:signOut Error',
     'convex systems:open Error',
     'server GET /callback RangeError',
+    'server fleet.socket InvalidFleetJson',
+    'server fleet.socket InvalidFleetOrbit',
+    'server fleet.socket InvalidFleetScore',
     'server fleet.socket RangeError',
+    'server fleet.socket UnexpectedFleetMessage',
     'server session.refresh SyntaxError',
   ])
   expect(
