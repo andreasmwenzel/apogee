@@ -20,7 +20,7 @@ import {
 import { terraSites, valleyHeight, seaLevel } from '../src/world/terra.ts'
 
 function survey(config: Design) {
-  const session = createSession({ rotation: true })
+  const session = createSession()
   assert.ok(session.dispatch({ type: 'fieldTrip', value: { config } }))
   return session
 }

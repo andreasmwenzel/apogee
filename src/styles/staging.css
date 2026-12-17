@@ -200,30 +200,6 @@ dialog[data-kind='staging'] {
     /* Leave the flight controls accessible below the translation pad. */
     bottom: 201px;
   }
-  .buildTools {
-    width: max-content;
-    left: calc(50% - 16px);
-    top: 8px;
-    gap: 2px;
-  }
-  .buildTools small {
-    position: absolute;
-    padding: 0 3px;
-    top: calc(100% + 4px);
-    width: max-content;
-    left: 50%;
-    translate: -50%;
-    border: none;
-    text-shadow: 0 2px 4px #000;
-  }
-  .buildTools button {
-    gap: 4px;
-  }
-}
-@media (max-width: 400px) {
-  .buildTools button span {
-    display: none;
-  }
 }
 @media (max-width: 362px) {
   .categories button {

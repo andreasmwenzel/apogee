@@ -28,7 +28,7 @@ try {
   await click(pilot, 'newRoom')
   await pilot.getByText(/1 online · [0-9]/).waitFor()
   const link = await pilot.getByLabel('Invite link', { exact: true }).inputValue()
-  await observer.addInitScript(() => localStorage.setItem('apogee-v1', JSON.stringify({ scale: 1.25 })))
+  assert.ok(!new URL(link).searchParams.has('scale'))
   await observer.goto(link)
   await assemble(observer)
   await pilot.getByText(/2 online · [0-9]/).waitFor()

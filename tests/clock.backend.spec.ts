@@ -6,8 +6,9 @@ const system: SolarSystem = {
   id: 'test',
   name: 'Terra',
   mode: 'career',
-  scale: 1,
-  rotation: true,
+  pilot: 'Nova',
+  theme: 'cobalt',
+  primaryColor: 'red',
   systemTime: 100,
 }
 
@@ -16,8 +17,6 @@ function sample(sequence: number, ground: boolean, progress = 0) {
     sequence: String(sequence),
     ground: String(ground),
     progress: String(progress),
-    scale: '1',
-    rotation: 'true',
   })
 }
 
@@ -62,4 +61,8 @@ test('opening and checkpointing a system use the current login and fail closed o
   expect(await play?.save({ ...token, token: 'new' }, sample(1, false, 34))).toBe(134)
   expect(requests[2].headers.get('authorization')).toBe('Bearer new')
   expect(await play?.save(token, sample(2, false, 45))).toBeNull()
+  for (const fields of ['theme=red', 'displayName=+', 'theme=mint&displayName=Jo', 'role=admin']) {
+    expect(await play?.updatePilot(token, new URLSearchParams(fields))).toBe(false)
+  }
+  expect(requests).toHaveLength(4)
 })

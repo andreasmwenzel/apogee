@@ -1,16 +1,17 @@
+import { vehicleModels, metal, panel, safety } from './palette.ts'
 import { required } from '../required.ts'
-import { canopyColors } from './canopies.ts'
+import { canopyColor } from './canopies.ts'
 import { pipePaths } from './pipe-path.ts'
 import { geometry, partOf, radial, mountId, mountHeight } from '../vehicle/assembly.ts'
 import * as T from 'three'
 import { bellGeometry, linerMaterial, thrusterGeometry, bellCenters } from './engine.ts'
 import { exhaust } from './exhaust.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { parts, paints, type Design, type Part, type Surface, type Slot } from '../vehicle/parts.ts'
+import { parts, type Design, type Part, type Surface, type Slot } from '../vehicle/parts.ts'
 
 export type ModelDesign = Partial<Design> & { paint: number; sideOnly?: boolean }
 type Row = ReturnType<typeof geometry>['rows'][number]
-type Paint = T.ColorRepresentation | T.Material | T.Texture
+type Finish = T.ColorRepresentation | T.Material | T.Texture
 type Jet = {
   jet: T.Mesh<T.ConeGeometry, T.MeshBasicMaterial>
   origin: T.Vector3
@@ -18,11 +19,11 @@ type Jet = {
   direction: T.Vector3
   id: string
 }
-const black = '#172238',
-  steel = '#576780',
-  white = '#f3f4ef',
+const black = panel.graphite,
+  steel = metal.steel,
+  white = panel.ivory,
   grey = '#bac4d1',
-  silver = '#8694a7',
+  silver = metal.silver,
   glass = '#23496a',
   alloy = '#bbc0c2'
 const tau = Math.PI * 2
@@ -66,7 +67,7 @@ function decal(paint: string, booster: boolean, length = 0) {
     g.fillStyle = steel
     for (const dx of [-17, 14]) for (const y of [629, 703]) g.fillRect(x + dx, y, 3, 3)
     g.fillRect(x - 10, 645, 20, 4)
-    g.fillStyle = '#bd512d'
+    g.fillStyle = paint
     g.fillRect(x - 10, 651, 20, 6)
     g.fillStyle = '#435262'
     g.fillRect(x - 8, 677, 16, 4)
@@ -136,7 +137,8 @@ export class RocketPiece extends T.Mesh<T.BufferGeometry, T.Material> {
 }
 
 export function rocket(config: ModelDesign, count = Infinity) {
-  const paint = paints[config.paint],
+  const models = vehicleModels(config),
+    paint = models.paint.primary,
     body = new T.Group()
   // Empty slots reserve the attachment location only. No hardware is fitted.
   const layout = geometry(config, count)
@@ -147,8 +149,8 @@ export function rocket(config: ModelDesign, count = Infinity) {
   const tankSkins = new Map<number, T.Texture>()
   let boosterSkin: T.Texture | undefined
   let slot: Slot = 'engine'
-  const materials = new Map<Paint, T.MeshPhongMaterial>()
-  function part(geometry: T.BufferGeometry, color: Paint, x: number, y: number, z = 0) {
+  const materials = new Map<Finish, T.MeshPhongMaterial>()
+  function part(geometry: T.BufferGeometry, color: Finish, x: number, y: number, z = 0) {
     if (!(color instanceof T.Material) && !materials.has(color))
       materials.set(
         color,
@@ -169,13 +171,13 @@ export function rocket(config: ModelDesign, count = Infinity) {
     body.add(obj)
     return obj
   }
-  function tube(x: number, y: number, r: number, h: number, color: Paint, top = r) {
+  function tube(x: number, y: number, r: number, h: number, color: Finish, top = r) {
     return part(new T.CylinderGeometry(top, r, h, 80), color, x, y + h / 2)
   }
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, col: Paint) {
+  function box(x: number, y: number, z: number, w: number, h: number, d: number, col: Finish) {
     return part(new T.BoxGeometry(w, h, d), col, x, y, z)
   }
-  function strip(x: number, y: number, r: number, h: number, color: Paint, n = 48) {
+  function strip(x: number, y: number, r: number, h: number, color: Finish, n = 48) {
     for (let i = 0; i < n; i++) {
       const a = (i * tau) / n
       box(x + Math.sin(a) * r, y + h / 2, Math.cos(a) * r, 0.026, h, 0.026, color).rotation.y = a
@@ -245,7 +247,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
       nozzles.push({ position, radius: r * scale, radial })
     }
   }
-  function profile(y: number, color: Paint, points: number[][], x = 0) {
+  function profile(y: number, color: Finish, points: number[][], x = 0) {
     part(
       new T.LatheGeometry(
         points.map(([r, h]) => new T.Vector2(r, h)),
@@ -319,11 +321,11 @@ export function rocket(config: ModelDesign, count = Infinity) {
     } else if (shape === 'wheel') {
       const radius = device.radius
       // Enclosed flywheel cartridge with a raised hub and copper rim.
-      const disc = (r: number, z: number, depth: number, color: Paint) => {
+      const disc = (r: number, z: number, depth: number, color: Finish) => {
         part(new T.CylinderGeometry(r, r, depth, 32), color, 0, 0, z).rotation.x = Math.PI / 2
       }
       disc(radius, 0.3, 0.21, steel)
-      disc(radius * 0.93, 0.414, 0.035, '#ec984f')
+      disc(radius * 0.93, 0.414, 0.035, metal.copper)
       disc(radius * 0.74, 0.43, 0.045, black)
       disc(radius * 0.33, 0.46, 0.04, silver)
       for (let i = 0; i < 6; i++) {
@@ -412,7 +414,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
       for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
       if (m.separator != null && m.separator >= 0) {
         box(1.1, y, 0, 0.4, 1.1, 0.58, black)
-        for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, '#ffbd40')
+        for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, safety.stripe)
       }
     }
     for (const mesh of body.children.slice(start)) {
@@ -431,7 +433,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
     if (above?.separator != null && above.separator >= 0) {
       const y = row.top - 0.28
       tube(0, y, 1.1, 0.32, black)
-      tube(0, y + 0.08, 1.115, 0.16, above.separator === 2 ? '#73e3c8' : '#ffc041')
+      tube(0, y + 0.08, 1.115, 0.16, above.separator === 2 ? '#73e3c8' : safety.stripe)
       strip(0, y + 0.04, 1.12, 0.24, steel, 16)
     }
     if (p.slot === 'engine' && row !== layout.rows.at(-1)) {
@@ -517,15 +519,15 @@ export function rocket(config: ModelDesign, count = Infinity) {
             const x = Math.sin(a) * 1.08,
               z = Math.cos(a) * 1.08
             box(x, y + 0.95, z, 0.56, 0.91, 0.42, steel).rotation.y = a
-            box(x, y + 1, z, 0.51, 0.65, 0.47, canopyColors[m.index]).rotation.y = a
+            box(x, y + 1, z, 0.51, 0.65, 0.47, canopyColor(m.index, paint)).rotation.y = a
             box(x, y + 1, z, 0.14, 0.67, 0.49, white).rotation.y = a
           }
         } else if (parts.chute[m.index].drogue && !config.sideOnly) {
-          tube(0, row.top - 1.2, 0.78, 0.31, canopyColors[m.index], 0.71)
+          tube(0, row.top - 1.2, 0.78, 0.31, canopyColor(m.index, paint), 0.71)
           tube(0, row.top - 1.13, 0.78, 0.08, black, 0.77)
         } else {
           tube(0, row.top - 0.85, 0.56, 0.16, black)
-          tube(0, row.top - 0.69, 0.54, 0.49, canopyColors[m.index], 0.47)
+          tube(0, row.top - 0.69, 0.54, 0.49, canopyColor(m.index, paint), 0.47)
           tube(0, row.top - 0.52, 0.54, 0.11, white, 0.51)
           tube(0, row.top - 0.2, 0.48, 0.19, steel, 0.26)
         }
@@ -559,7 +561,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
             bottom: number,
             top: number,
             offset: number,
-            color: Paint,
+            color: Finish,
           ) => {
             const r = (t: number) => 0.89 - 0.14 * t + offset
             part(
@@ -691,5 +693,5 @@ export function rocket(config: ModelDesign, count = Infinity) {
   body.position.y = -heightOffset
   root.add(body)
   for (const { jet } of jets) root.add(jet)
-  return { root, body, height: y, flames, jets, layout }
+  return { root, body, models, height: y, flames, jets, layout }
 }

@@ -18,8 +18,9 @@ const system = {
   name: 'Private system',
   mode: 'sandbox',
   systemTime: 1800000000,
-  scale: 1,
-  rotation: true,
+  pilot: 'Test pilot',
+  primaryColor: 'green',
+  theme: 'cobalt',
 }
 
 async function until(check: () => boolean, message: string) {

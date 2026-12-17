@@ -1,3 +1,4 @@
+import { metal, type Paint } from '../render/palette.ts'
 import { disposeMissionScene } from '../campaign/dispose.ts'
 import type { Approach, Alignment } from './flight.ts'
 import { required } from '../required.ts'
@@ -8,7 +9,7 @@ import { random, terra } from '../render/worlds.ts'
 
 const tau = 2 * Math.PI
 
-type Finish = T.Material | number
+type Finish = T.Material | number | string
 type Port = Approach['port']
 
 function texture(width: number, height: number, paint: (g: CanvasRenderingContext2D) => void) {
@@ -64,7 +65,7 @@ function structure(group: T.Group) {
   }
   function build() {
     for (const [key, geometries] of batches) {
-      const mat = typeof key === 'number' ? new T.MeshPhongMaterial({ color: key, shininess: 28 }) : key
+      const mat = key instanceof T.Material ? key : new T.MeshPhongMaterial({ color: key, shininess: 28 })
       const mesh = new T.Mesh(mergeGeometries(geometries), mat)
       group.add(mesh)
     }
@@ -73,12 +74,11 @@ function structure(group: T.Group) {
 }
 
 const shell = 0xd2d8d7,
-  titanium = 0x7d8fa1,
+  titanium = metal.titanium,
   graphite = 0x273547,
   black = 0x0e1929,
-  gold = 0xd98932,
-  orange = 0xe65e17
-function station(port: Port) {
+  gold = 0xd98932
+function station(paint: Paint, port: Port) {
   const base = new T.Group()
   const { box, axial, strut, part, build } = structure(base)
   const windows = new T.MeshBasicMaterial({ color: 0xffefc1 })
@@ -158,7 +158,7 @@ function station(port: Port) {
         box(titanium, center + 1.88 * c, cy + 1.88 * s, -9, 0.24, 0.64, 5.5, a)
         box(windows, center + 0.86 * c, cy + 0.86 * s, -4.53, 0.2, 0.34, 0.04, a)
       }
-      for (const y of [-0.66, 0, 0.66]) box(orange, center, cy + y, -4.52, 0.88, 0.12, 0.08)
+      for (const y of [-0.66, 0, 0.66]) box(paint.primary, center, cy + y, -4.52, 0.88, 0.12, 0.08)
       strut(gold, [center + side * 1.8, cy, -8], [side * 15, 0, -10.5], 0.13)
     }
     const boom = side * 11.7
@@ -179,11 +179,11 @@ function station(port: Port) {
   return base
 }
 
-function collar(port: Port) {
+function collar(paint: Paint, port: Port) {
   const root = new T.Group()
   const { box, axial, part, build } = structure(root)
   const lights = new T.MeshBasicMaterial({ color: 0x83ffe5 })
-  const paint = texture(1024, 1024, (g) => {
+  const face = texture(1024, 1024, (g) => {
     const steel = g.createLinearGradient(0, 0, 850, 910)
     steel.addColorStop(0, '#7288a6')
     steel.addColorStop(0.5, '#253348')
@@ -198,7 +198,7 @@ function collar(port: Port) {
     g.stroke()
     for (let i = 0; i < 48; i++) {
       g.rotate(tau / 48)
-      g.fillStyle = i % 4 ? '#86929c' : '#efa342'
+      g.fillStyle = i % 4 ? '#86929c' : paint.primary
       g.fillRect(0, -455, 6, i % 4 ? 12 : 29)
     }
     g.fillStyle = '#f4f2e4'
@@ -208,7 +208,7 @@ function collar(port: Port) {
     g.font = 'bold 46px monospace'
     g.fillStyle = '#95a8b7'
     g.fillText('M E R I D I A N', 0, 242)
-    g.fillStyle = '#f99330'
+    g.fillStyle = paint.primary
     for (let i = -4; i <= 4; i++) g.fillRect(i * 54 - 14, 305, 29, 39)
     g.fillStyle = 'white'
     g.fillRect(-18, -18, 36, 36)
@@ -223,7 +223,7 @@ function collar(port: Port) {
   axial(shell, 0, 0, -0.62, 1.58, 0.32)
   axial(titanium, 0, 0, -0.34, 1.3, 0.26)
   axial(graphite, 0, 0, -0.18, 1.15, 0.22)
-  part(new T.MeshPhongMaterial({ map: paint }), new T.CircleGeometry(0.989, 64), 0, 0, -0.045)
+  part(new T.MeshPhongMaterial({ map: face }), new T.CircleGeometry(0.989, 64), 0, 0, -0.045)
   for (const r of [0.99, 1.16, 1.65])
     part(r === 1.16 ? shell : black, new T.TorusGeometry(r, 0.052, 8, 72), 0, 0, -0.07)
   for (let i = 0; i < 48; i++) {
@@ -241,7 +241,7 @@ function collar(port: Port) {
     radial(1.62, -0.19, 0.26, 0.38, 0.28, shell)
     radial(1.62, -0.041, 0.105, 0.24, 0.038, black)
     if (i % 12 === 0) {
-      radial(2.47, -1.67, 0.56, 0.48, 2.7, orange)
+      radial(2.47, -1.67, 0.56, 0.48, 2.7, paint.primary)
       radial(2.47, -0.29, 0.38, 0.32, 0.24, black)
       radial(2.47, -0.151, 0.22, 0.16, 0.08, lights)
     }
@@ -251,10 +251,10 @@ function collar(port: Port) {
 }
 
 // The collar face is the origin. The spine extends along local -Z.
-export function meridian(port: Port) {
+export function meridian(paint: Paint, port: Port) {
   const group = new T.Group()
-  const base = station(port)
-  const { root, lights } = collar(port)
+  const base = station(paint, port)
+  const { root, lights } = collar(paint, port)
   group.add(base, root)
   return { group, root, lights }
 }
@@ -342,16 +342,16 @@ function vista(scene: T.Scene, night: boolean) {
   return { earth, map }
 }
 
-export function instrument(canvas: HTMLCanvasElement, port: Port, night: boolean) {
+export function instrument(paint: Paint, canvas: HTMLCanvasElement, port: Port, night: boolean) {
   const context = canvas.getContext('webgl2', { antialias: true })
-  if (!context) return schematic(canvas, port)
+  if (!context) return schematic(paint, canvas, port)
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
   const adapt = renderScale(renderer)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.1, 4000)
   scene.background = new T.Color(0x020713)
   const { earth, map } = vista(scene, night)
-  const { group, root, lights } = meridian(port)
+  const { group, root, lights } = meridian(paint, port)
   const key = new T.DirectionalLight(night ? 0x7f96e4 : 0xffdbb0, night ? 1.2 : 3.4)
   key.position.set(-8, 5, 3.4)
   const rim = new T.DirectionalLight(0x78cfff, 2.3)
@@ -401,7 +401,7 @@ export function instrument(canvas: HTMLCanvasElement, port: Port, night: boolean
 }
 
 // Preserve the angular size and parallax of the guidance camera on a 2D canvas.
-function schematic(canvas: HTMLCanvasElement, port: Port) {
+function schematic(paint: Paint, canvas: HTMLCanvasElement, port: Port) {
   const ctx = required(canvas.getContext('2d'))
   const seed = random(24)
   const stars = Array.from({ length: 780 }, () => [seed(), seed(), seed() ** 3 * 1.6])
@@ -476,7 +476,7 @@ function schematic(canvas: HTMLCanvasElement, port: Port) {
     ctx.fillText(port.name.slice(0, 2), 0, -0.14)
     for (let i = 0; i < 16; i++) {
       ctx.rotate(tau / 16)
-      ctx.fillStyle = i % 2 ? '#131c2c' : '#ff953d'
+      ctx.fillStyle = i % 2 ? '#131c2c' : paint.primary
       ctx.fillRect(1.3, -0.1, 0.45, 0.2)
       disc(1.94, 0, 0.092, a.centered && a.safe ? '#86ffd4' : '#ffa537')
     }

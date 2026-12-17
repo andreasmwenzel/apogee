@@ -2,25 +2,24 @@ import { transferStep } from '../src/flight/moon-transfer.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { system, defaults, build, stats, stage, step, start, measure } from '../src/flight/sim.ts'
-function assisted(scale = 1, id = 2) {
-  const f = start(system(scale), id, defaults)
+function assisted(id = 2) {
+  const f = start(system(), id, defaults)
   for (let i = 0; i < 60 * 500 && f.auto && !f.end; i++) step(f, 1 / 60)
-  assert.ok(!f.end && f.orbit && !f.auto, f.b.name + ' failed at ' + scale)
+  assert.ok(!f.end && f.orbit && !f.auto, f.b.name + ' failed')
   assert.ok(measure(f).pe > f.b.H)
   return f
 }
-await test('system layout and constant density scale', () => {
-  const a = system(),
-    b = system(1.25)
-  assert.equal(a[0].children.length, 5)
-  assert.equal(a[2].children.length, 3)
-  assert.equal(a.length, 14)
-  assert.equal(b[2].gravity, a[2].gravity * 1.25)
-  assert.equal(b[2].R, a[2].R * 1.25)
+await test('system layout and Terra dimensions', () => {
+  const bodies = system()
+  assert.equal(bodies[0].children.length, 5)
+  assert.equal(bodies[2].children.length, 3)
+  assert.equal(bodies.length, 14)
+  assert.equal(bodies[2].R, 600000)
+  assert.equal(bodies[2].gravity, 9.80665)
+  assert.equal(bodies[2].D, 4350000000)
 })
-await test('orbital ascent from every solid world at each scale', () => {
-  for (const scale of [0.65, 1, 1.25])
-    for (const b of system(scale)) if (b.id && b.id !== 4) assisted(scale, b.id)
+await test('orbital ascent from every solid world', () => {
+  for (const b of system()) if (b.id && b.id !== 4) assisted(b.id)
 })
 await test('vertical flight has a finite coast altitude, drag, and propellant loss', () => {
   const f = start(system(), 2, defaults, false)
@@ -54,7 +53,7 @@ await test('lift changes cross-range velocity and vanishes in vacuum', () => {
     return f.vx
   }
   assert.ok(vx(2, 2) > vx(2, 0))
-  assert.equal(vx(6, 2), 0)
+  assert.equal(vx(6, 2), vx(6, 0))
 })
 await test('coasting through multiple periods preserves the apsides', () => {
   const f = assisted(),
@@ -67,7 +66,7 @@ await test('moon transfers spend fuel and circularize in the new reference frame
   for (const id of [6, 7, 8, 9, 13]) {
     const parent = system()[id].parent
     assert.ok(parent != null)
-    const f = assisted(1, parent),
+    const f = assisted(parent),
       target = f.bodies[id],
       dv = stats(f.stages).dv
     f.transfer = { leg: 'Wait', target }

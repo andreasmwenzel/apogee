@@ -1,10 +1,11 @@
+import type { Paint } from './palette.ts'
 import { required } from '../required.ts'
 import * as T from 'three'
 import mark from '../../public/mark.svg?raw'
 
 // Enamel signs are part of the buildings, so they get the same perspective
 // and illumination as the surrounding steel.
-export function sign(width: number) {
+export function sign(paint: Paint, width: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 204
@@ -18,7 +19,7 @@ export function sign(width: number) {
   g.translate(21, 16)
   g.scale(3.8, 3.8)
   for (const p of new DOMParser().parseFromString(mark, 'image/svg+xml').querySelectorAll('path')) {
-    g.fillStyle = required(p.getAttribute('fill'))
+    g.fillStyle = p.hasAttribute('data-trim') ? paint.primary : required(p.getAttribute('fill'))
     g.fill(new Path2D(required(p.getAttribute('d'))))
   }
   g.restore()

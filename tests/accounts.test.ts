@@ -63,7 +63,7 @@ void test('private play requires admission and sign-out revokes the cookie and o
     ?.split(';')[0]
   assert.ok(second && second !== key)
   assert.equal((await token(second)).status, 403)
-  const ws = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=test&scale=1', {
+  const ws = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=test', {
     origin,
     headers: { cookie: key },
   })

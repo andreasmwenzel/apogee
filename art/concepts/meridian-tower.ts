@@ -1,27 +1,49 @@
 import * as T from 'three'
+import { metal, type Paint } from '../../src/render/palette.ts'
+import { setVertexColor } from '../../src/render/resources.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Meridian 01. The origin is at deck height, with the service platforms facing +X.
-export function meridianTower() {
+export function meridianTower(paint: Paint) {
   const dark = 0x253342,
-    steel = 0x485766,
+    steel = metal.structuralSteel,
     edge = 0x77838b,
-    white = 0xd5d7d1,
-    red = 0xb7472d,
-    ochre = 0xf5ae38
+    white = 0xd5d7d1
   const bits: T.BufferGeometry[] = []
-  function piece(geo: T.BufferGeometry, col: number, x: number, y: number, z: number, angle = 0) {
+  function piece(
+    geo: T.BufferGeometry,
+    col: T.ColorRepresentation,
+    x: number,
+    y: number,
+    z: number,
+    angle = 0,
+  ) {
     geo.rotateZ(angle).translate(x, y, z)
-    const c = new T.Color(col),
-      values = new Float32Array(geo.attributes.position.count * 3)
-    for (let i = 0; i < values.length; i += 3) c.toArray(values, i)
-    geo.setAttribute('color', new T.BufferAttribute(values, 3))
+    setVertexColor(geo, col)
     bits.push(geo)
   }
-  function box(c: number, x: number, y: number, z: number, w: number, h: number, d: number, angle = 0) {
+  function box(
+    c: T.ColorRepresentation,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    angle = 0,
+  ) {
     piece(new T.BoxGeometry(w, h, d), c, x, y, z, angle)
   }
-  function strut(c: number, x: number, y: number, u: number, v: number, z: number, w: number, d: number) {
+  function strut(
+    c: T.ColorRepresentation,
+    x: number,
+    y: number,
+    u: number,
+    v: number,
+    z: number,
+    w: number,
+    d: number,
+  ) {
     box(c, (x + u) / 2, (y + v) / 2, z, Math.hypot(u - x, v - y), w, d, Math.atan2(v - y, u - x))
   }
   box(dark, 0, 0.23, 0, 2.77, 0.46, 2.1)
@@ -31,8 +53,8 @@ export function meridianTower() {
   for (const side of [-1, 1]) {
     const z = side * 0.84
     box(white, -0.83, 7.7, z, 0.86, 14.46, 0.06)
-    box(red, -0.83, 11.72, z * 1.045, 0.87, 1.68, 0.05)
-    box(red, -0.83, 10.67, z * 1.045, 0.87, 0.15, 0.05)
+    box(paint.primary, -0.83, 11.72, z * 1.045, 0.87, 1.68, 0.05)
+    box(paint.primary, -0.83, 10.67, z * 1.045, 0.87, 0.15, 0.05)
     box(dark, -0.83, 2.5, z * 1.045, 0.87, 3.82, 0.05)
     for (const x of [-1.32, -0.315, 1.18]) box(steel, x, 7.71, z, 0.145, 14.6, 0.15)
     for (let j = 0; j < 6; j++) {
@@ -60,15 +82,15 @@ export function meridianTower() {
     box(edge, (end - 1.43) / 2, y + 0.146, 0, end + 1.43, 0.055, 2.045)
     for (const side of [-1, 1]) {
       strut(steel, 1.14, y - 1.29, end - 0.36, y - 0.08, side * 0.69, 0.175, 0.14)
-      box(ochre, (end - 1.39) / 2, y + 0.64, side * 0.96, end + 1.39, 0.057, 0.05)
+      box(paint.dark, (end - 1.39) / 2, y + 0.64, side * 0.96, end + 1.39, 0.057, 0.05)
       for (let j = 0; j <= 5; j++)
-        box(ochre, -1.37 + ((end + 1.33) * j) / 5, y + 0.39, side * 0.96, 0.047, 0.5, 0.045)
+        box(paint.dark, -1.37 + ((end + 1.33) * j) / 5, y + 0.39, side * 0.96, 0.047, 0.5, 0.045)
     }
-    box(ochre, end - 0.04, y + 0.64, 0, 0.05, 0.057, 1.96)
-    box(red, end - 0.24, y - 0.005, 0, 0.49, 0.26, 2.04)
+    box(paint.dark, end - 0.04, y + 0.64, 0, 0.05, 0.057, 1.96)
+    box(paint.primary, end - 0.24, y - 0.005, 0, 0.49, 0.26, 2.04)
   }
   box(dark, -0.05, 15.09, 0, 2.96, 0.26, 2.1)
-  box(red, -0.05, 15.27, 0, 2.98, 0.12, 2.12)
+  box(paint.primary, -0.05, 15.27, 0, 2.98, 0.12, 2.12)
   box(white, -0.32, 15.71, 0, 1.93, 0.77, 1.58)
   box(dark, -0.32, 16.15, 0, 2.12, 0.16, 1.72)
   for (const side of [-1, 1]) box(dark, -0.13, 15.79, side * 0.795, 1.34, 0.29, 0.025)

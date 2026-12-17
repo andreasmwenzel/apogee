@@ -124,7 +124,7 @@ export function flightAction(
   if (a === 'warpUp' || a === 'warpDown') send('warp', a === 'warpUp' ? 'up' : 'down')
   if (a === 'warpStop') send('warp', 1)
   if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)
-  if (a === 'auto') send('pilot', !f.auto)
+  if (!s.career && a === 'auto') send('pilot', !f.auto)
   if (a.startsWith('hold-')) {
     const mode = a.slice(5)
     if (isHoldMode(mode)) send('hold', mode)

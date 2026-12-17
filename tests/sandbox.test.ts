@@ -8,21 +8,19 @@ import { mapCamera } from '../src/map/camera.ts'
 
 const close = (a: number, b: number, epsilon = 1e-4) =>
   assert.ok(Math.abs(a - b) < epsilon, a + ' differs from ' + b)
-await test('traffic stays bound to its parent and closes over one period on every scale', () => {
-  for (const scale of [0.65, 1, 1.25, 'full'] as const) {
-    const bodies = system(scale, true)
-    const traffic = createTraffic(bodies)
-    assert.equal(new Set(traffic.map((o) => o.id)).size, traffic.length)
-    for (const o of traffic) {
-      const f = o.at(1234)
-      const m = measure(f)
-      assert.ok(m.pe > o.b.H && m.ap + o.b.R < (o.b.soi ?? Infinity), o.name)
-      const later = o.at(1234 + o.duration)
-      for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const) close(later[k], f[k], 0.001)
-      if (o.id === 'meridian') {
-        const actual = station({ b: o.b }, 1234)
-        for (const k of ['x', 'y', 'vx', 'vy'] as const) close(actual[k], f[k])
-      }
+await test('traffic stays bound to its parent and closes over one period', () => {
+  const bodies = system()
+  const traffic = createTraffic(bodies)
+  assert.equal(new Set(traffic.map((o) => o.id)).size, traffic.length)
+  for (const o of traffic) {
+    const f = o.at(1234)
+    const m = measure(f)
+    assert.ok(m.pe > o.b.H && m.ap + o.b.R < (o.b.soi ?? Infinity), o.name)
+    const later = o.at(1234 + o.duration)
+    for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const) close(later[k], f[k], 0.001)
+    if (o.id === 'meridian') {
+      const actual = station({ b: o.b }, 1234)
+      for (const k of ['x', 'y', 'vx', 'vy'] as const) close(actual[k], f[k])
     }
   }
 })
@@ -55,7 +53,7 @@ await test('custom sandbox definitions specify an inclined ellipse and reject un
     assert.throws(() => createTraffic(bodies, [{ ...example, ...change }]))
 })
 await test('world, traffic and active ship locks keep all three coordinates at the viewport pivot', () => {
-  const bodies = system(1, true),
+  const bodies = system(),
     traffic = createTraffic(bodies)
   const f = start(bodies, 2, defaults)
   const s = { bodies, traffic, f, selected: 2 }

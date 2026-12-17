@@ -15,7 +15,7 @@
   min-height: 34px;
   white-space: nowrap;
   font: 12px var(--mono);
-  color: #9de9ff;
+  color: var(--ap-accent);
 }
 .mapTools {
   left: calc(50% + 100px);
@@ -104,7 +104,8 @@
   translate: 6px;
 }
 .axis button:active {
-  background: #994629;
+  background: var(--ap-selected);
+  color: var(--ap-accent);
 }
 .stages {
   padding: 13px 15px;

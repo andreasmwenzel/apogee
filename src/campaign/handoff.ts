@@ -19,7 +19,7 @@ export function handoff(
   if (result.checkpoint) return { ...result.checkpoint, flight: required(result.checkpoint.flight) }
   const level = Math.floor(index / 3)
   const surface = result.touchdown
-  const session = createSession({ rotation: true, offset: epochs.noon })
+  const session = createSession({ offset: epochs.noon })
   const f = start(session.state.bodies, surface ? 6 + level : 2, config, false)
   session.state.f = f
   f.origin = 2

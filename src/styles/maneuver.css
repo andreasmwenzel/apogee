@@ -51,7 +51,7 @@
 .burnSlider {
   width: 100%;
   margin: 10px 0;
-  accent-color: #ffcb61;
+  accent-color: var(--ap-accent);
   cursor: pointer;
 }
 .burnHeading {
@@ -60,7 +60,7 @@
   color: #c4d1e2;
 }
 .burnHeading button {
-  color: #88e8ff;
+  color: var(--ap-accent);
   font-size: 14px;
 }
 .burnAxis {

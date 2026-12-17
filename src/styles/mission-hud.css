@@ -15,7 +15,7 @@
   flex: 1;
 }
 .objectives b {
-  color: #93cffa;
+  color: var(--ap-accent);
   font: 13px var(--mono);
 }
 .objectives small {

@@ -128,5 +128,5 @@ export function launchSite(b: Body, t: number) {
   return fixedPosition({ b, t: -t, x: 0, y: b.R, z: 0 })
 }
 export function spinPeriod(b: Body) {
-  return b.spin ? tau / b.spin : Infinity
+  return tau / b.spin
 }

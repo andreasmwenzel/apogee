@@ -1,16 +1,12 @@
 :root {
   --glass: rgba(9, 20, 34, 0.9);
   --ice: #94c9ec;
-  --gold: #ffc478;
   --dim: #adc1d7;
   --rule: 1px solid #c8e3ff24;
 }
 header {
   background: #08111f;
   border-bottom: 1px solid #badfff2b;
-}
-nav .selected {
-  background: linear-gradient(0deg, #c7dfff11, transparent);
 }
 .panel,
 .group,
@@ -28,18 +24,20 @@ dialog,
   background: #081525e6;
   border-radius: 11px;
 }
-.primary {
+/* Staging keeps its dedicated action color in every interface theme. */
+.stages .primary {
   background: linear-gradient(180deg, #ff9056, #ed6224);
+  border-color: #ff9759;
   box-shadow:
     0 4px 20px #761e0029,
     inset 0 1px #ffdaa87a;
 }
 button[aria-pressed='true'] {
-  background: #26415c;
-  color: #b6eaff;
+  background: var(--ap-selected);
+  color: var(--ap-accent);
 }
 .conditions > button:first-child {
-  color: var(--gold);
+  color: var(--ap-accent);
   min-height: 40px;
   font-size: 14px;
   padding: 0 14px;
@@ -89,8 +87,8 @@ button[aria-pressed='true'] {
   padding: 0 9px;
 }
 .lightOptions button[aria-pressed='true'] {
-  background: #60442d;
-  color: #ffda9e;
+  background: var(--ap-selected);
+  color: var(--ap-accent);
 }
 .lightOptions button svg {
   width: 16px;
@@ -141,7 +139,7 @@ button[aria-pressed='true'] {
   color: #c3d7eb;
 }
 .worldClock div:last-child svg {
-  color: var(--gold);
+  color: var(--ap-accent);
 }
 .worldClock b {
   font-size: 12px;
@@ -175,7 +173,7 @@ button[aria-pressed='true'] {
   padding: 0 7px;
 }
 .flightBar .lit {
-  color: var(--gold);
+  color: var(--ap-accent);
 }
 .sunStatus svg:first-child {
   width: 16px;
@@ -203,7 +201,7 @@ button[aria-pressed='true'] {
   border-top: var(--rule);
 }
 .lightReadout svg {
-  color: var(--gold);
+  color: var(--ap-accent);
 }
 .orbitPanel .wide {
   margin-top: 14px;
@@ -405,8 +403,8 @@ button[aria-pressed='true'] {
   width: 100%;
   min-height: 31px;
   font-size: 13px;
-  color: #ffdfa2;
-  background: #f9d58e0c;
+  color: var(--ap-accent);
+  background: color-mix(in srgb, var(--ap-accent) 6%, transparent);
   margin: -6px 0 8px;
 }
 .groundView svg {

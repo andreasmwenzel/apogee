@@ -62,7 +62,7 @@ export function createFrame({
         runtime.credit--
       }
       if (s.f?.testFlight && !s.f.landed && !s.f.end) science()
-      if (s.f && vessels.tick(s.f, notify)) s.owned = vessels.objects(s.bodies, s.scale)
+      if (s.f && vessels.tick(s.f, notify)) s.owned = vessels.objects(s.bodies)
       if (now - lastHUD > 60) {
         paint()
         lastHUD = now

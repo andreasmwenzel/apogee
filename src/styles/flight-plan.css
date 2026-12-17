@@ -35,7 +35,7 @@ dialog[data-kind='plan'] {
 }
 .planGrid h3 {
   font-size: 15px;
-  color: #ffb67d;
+  color: var(--ap-accent);
   font-weight: 650;
   margin: 16px 0 9px;
 }
@@ -60,9 +60,9 @@ dialog[data-kind='plan'] {
   border-radius: 5px;
 }
 .planGrid button[aria-pressed='true'] {
-  background: #225c5a;
-  color: #aeffe3;
-  box-shadow: inset 0 0 0 1px #4ccba4;
+  background: var(--ap-selected);
+  color: var(--ap-accent);
+  box-shadow: inset 0 0 0 1px var(--ap-accent);
 }
 .planGrid .wide {
   margin-top: 12px;
@@ -110,7 +110,7 @@ dialog[data-kind='plan'] {
 .planGrid time,
 .planGrid li b {
   font: 12px var(--mono);
-  color: #a4dff7;
+  color: var(--ap-accent);
 }
 .planGrid li b {
   margin-left: auto;
@@ -122,7 +122,7 @@ dialog[data-kind='plan'] {
   background: #071320;
 }
 .runLegend span:first-child {
-  color: #94e4ff;
+  color: var(--ap-accent);
 }
 .runLegend span:last-child {
   color: #ffac5c;
@@ -178,7 +178,7 @@ dialog[data-kind='plan'] {
   visibility: hidden;
 }
 dialog[data-kind='end'] h2 {
-  color: #ff9c66;
+  color: var(--ap-accent);
 }
 dialog[data-kind='end'] .choices button {
   font-size: 14px;

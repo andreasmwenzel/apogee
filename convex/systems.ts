@@ -1,6 +1,6 @@
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { scale } from './schema'
+import { color } from './schema'
 import { admitted, type Reader, type Writer } from './players'
 
 export const list = queryGeneric({
@@ -15,11 +15,12 @@ export const list = queryGeneric({
       .collect()
     return {
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor }) => ({
         id: _id,
         name,
         mode,
         systemTime,
+        primaryColor: primaryColor ?? null,
         selected: _id === player.selectedSystem,
       })),
     }
@@ -27,7 +28,11 @@ export const list = queryGeneric({
 })
 
 export const create = mutationGeneric({
-  args: { name: v.string(), mode: v.union(v.literal('career'), v.literal('sandbox')) },
+  args: {
+    name: v.string(),
+    mode: v.union(v.literal('career'), v.literal('sandbox')),
+    primaryColor: color,
+  },
   handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
     const name = args.name.trim()
@@ -37,8 +42,7 @@ export const create = mutationGeneric({
       name,
       mode: args.mode,
       systemTime: Date.now() / 1000,
-      scale: 1,
-      rotation: true,
+      primaryColor: args.primaryColor,
       revision: 0,
     })
     await ctx.db.patch(player._id, { selectedSystem: id })
@@ -72,17 +76,18 @@ export const open = mutationGeneric({
     return {
       id: key,
       name: system.name,
+      primaryColor: system.primaryColor ?? null,
+      theme: player.theme ?? 'cobalt',
+      pilot: player.displayName,
       mode: system.mode,
       systemTime: system.systemTime,
-      scale: system.scale ?? 1,
-      rotation: system.rotation ?? true,
     }
   },
 })
 
 export const checkpoint = mutationGeneric({
-  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), scale, rotation: v.boolean() },
-  handler: async (ctx: Writer, { run, sequence, systemTime, scale, rotation }) => {
+  args: { run: v.string(), sequence: v.number(), systemTime: v.number() },
+  handler: async (ctx: Writer, { run, sequence, systemTime }) => {
     const player = await admitted(ctx)
     const play = player?.playing
     if (
@@ -102,7 +107,7 @@ export const checkpoint = mutationGeneric({
       systemTime >= 253402300800
     )
       return false
-    await ctx.db.patch(play.system, { systemTime, scale, rotation })
+    await ctx.db.patch(play.system, { systemTime })
     await ctx.db.patch(player._id, { playing: { ...play, sequence } })
     return true
   },

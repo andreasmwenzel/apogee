@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { mount, unmount, createRawSnippet, tick } from 'svelte'
+import { createSessionState } from '../../src/flight/session-state.ts'
+import { positions } from '../../src/world/ephemeris.ts'
+import { layout } from '../src/lib/system-map'
+import { starNames, suggestStar } from '../src/lib/star-names'
 import Picker from '../src/routes/systems/+page.svelte'
-import Account from '../src/routes/account/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
-import { select, create, rename } from '../../src/hosted/api.ts'
+import { select, create, rename, setTheme } from '../../src/hosted/api.ts'
 
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
@@ -29,7 +32,7 @@ vi.mock('convex-svelte', () => ({
   setupAuth: mock.setup,
 }))
 const system = { id: '1', name: 'Ares', mode: 'career', selected: true, systemTime: 1 }
-const pilot = { id: 'jo', displayName: 'Jo', role: 'admin' }
+const pilot = { id: 'jo', displayName: 'Jo', role: 'admin', theme: 'cobalt' }
 let instance: ReturnType<typeof mount>
 beforeEach(() => {
   vi.resetAllMocks()
@@ -39,16 +42,53 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await unmount(instance)
+  sessionStorage.removeItem('apogee-ready')
   vi.unstubAllGlobals()
+})
+
+test('the name hint picks an unused star once per form, even when the catalog changes', async () => {
+  const systems = $state(
+    starNames.slice(1).map((star) => ({
+      ...system,
+      id: star,
+      selected: false,
+      name: ' ' + star.toUpperCase() + ' ',
+    })),
+  )
+  mock.query.mockReturnValue({ data: { systems } })
+  instance = mount(Picker, { target: document.body })
+  const open = page.getByRole('button', { name: 'New solar system' })
+  const field = page.getByLabelText('Solar system name')
+  await open.click()
+  await expect.element(field).toHaveValue('')
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[0])
+  systems[0] = { ...systems[0], name: starNames[0] }
+  await page.getByLabelText('Sandbox').click()
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[0])
+  await page.getByRole('button', { name: 'Solar systems', exact: true }).click()
+  await open.click()
+  await expect.element(field).toHaveAttribute('placeholder', 'e.g. ' + starNames[1])
+})
+
+test('all star names are eligible again when every suggestion is in use', () => {
+  const systems = starNames.map((name) => ({ name }))
+  expect(starNames).toContain(suggestStar(systems))
 })
 
 test('a declined or unconfirmed creation preserves the draft and a successful retry clears it', async () => {
   mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
   instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
   const field = page.getByLabelText('Solar system name')
   const submit = page.getByRole('button', { name: 'Create solar system' })
   await expect.element(submit).toBeDisabled()
   await field.fill(' Ares ')
+  await expect.element(submit).toBeDisabled()
+  const colors = page.getByRole('group', { name: 'System color' })
+  const order = colors.element().textContent
+  await page.getByRole('radio', { name: 'green' }).click()
+  await page.getByRole('radio', { name: 'red' }).click()
+  expect(colors.element().textContent).toBe(order)
   await page.getByLabelText('Sandbox').click()
   await submit.click()
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('declined')
@@ -56,10 +96,98 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('Could not confirm')
   await expect.element(field).toHaveValue(' Ares ')
   await submit.click()
-  expect(mock.mutation).toHaveBeenLastCalledWith(create, { name: 'Ares', mode: 'sandbox' })
+  expect(mock.mutation).toHaveBeenLastCalledWith(create, {
+    name: 'Ares',
+    mode: 'sandbox',
+    primaryColor: 'red',
+  })
   expect(mock.report.mock.calls).toEqual([['convex', 'systems:create', expect.any(Error)]])
-  await expect.element(field).toHaveValue('')
+  await expect.element(field).not.toBeInTheDocument()
   await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
+})
+
+test('the enlarged preview preserves flight bearings for every planet and moon at system time', () => {
+  const epoch = Date.parse('2026-12-17T20:25:13Z') / 1000
+  const { bodies } = createSessionState({ epoch })
+  for (const elapsed of [0, 91234.5]) {
+    const flight = positions(bodies, elapsed)
+    const { camera, nodes, orbits } = layout(epoch + elapsed, 680, 360)
+    expect((Math.asin(camera.position.clone().normalize().z) * 180) / Math.PI).toBeCloseTo(16)
+    expect(nodes).toHaveLength(bodies.length)
+    expect(orbits).toHaveLength(bodies.length - 1)
+    for (const { body, center } of nodes) {
+      if (body.parent === null) continue
+      const parent = nodes.find((node) => node.id === body.parent)
+      const ring = orbits.find((orbit) => orbit.id === body.id)
+      expect(ring?.center).toEqual(parent?.center)
+      const p = flight[body.parent]
+      const b = flight[body.id]
+      if (!parent) throw Error('Missing parent')
+      const offset = center.clone().sub(parent.center)
+      expect(offset.length()).toBeCloseTo(ring?.radius ?? 0, 9)
+      expect(offset.x / offset.length()).toBeCloseTo((b.x - p.x) / body.D, 8)
+      expect(offset.y / offset.length()).toBeCloseTo((b.y - p.y) / body.D, 8)
+    }
+  }
+})
+
+test('the unlabeled map redraws for system time and ignores rocket trim', async () => {
+  const selected = $state({ ...system, primaryColor: 'green', systemTime: 100 })
+  mock.query.mockReturnValue({ data: { systems: [selected] } })
+  instance = mount(Picker, { target: document.body })
+  const map = page
+    .getByRole('img', { name: /System map/ })
+    .element()
+    .querySelector('canvas')
+  if (!map) throw Error('Expected a map canvas')
+  expect(document.querySelector('.selection select')).toBeNull()
+  // The isolated picker has no full-height host to size its flex layout.
+  map.style.width = '480px'
+  map.style.height = '240px'
+  await expect.poll(() => map.width).toBe(Math.round(480 * Math.min(devicePixelRatio, 2)))
+  // Below the outer orbit the page's planet should show through without a second star field.
+  const strip = map
+    .getContext('2d')
+    ?.getImageData(0, Math.floor(map.height * 0.9), map.width, Math.floor(map.height * 0.1))
+  expect(strip?.data.some((value) => value !== 0)).toBe(false)
+  const first = map.toDataURL()
+  selected.primaryColor = 'blue'
+  await tick()
+  expect(map.toDataURL()).toBe(first)
+  selected.systemTime = 100000
+  await tick()
+  expect(map.toDataURL()).not.toBe(first)
+})
+
+test('switching systems matches the selected outline, mode and Play button to the system color', async () => {
+  const systems = $state(
+    ['red', 'green', 'blue', null].map((primaryColor, i) => ({
+      ...system,
+      id: String(i),
+      name: 'System ' + i,
+      primaryColor,
+      selected: false,
+    })),
+  )
+  mock.query.mockReturnValue({ data: { systems } })
+  instance = mount(Picker, { target: document.body })
+  const map = page.getByRole('img', { name: /System map/ }).element()
+  const rows = systems.map(({ name }) => page.getByRole('button', { name: new RegExp(name) }).element())
+  const inactive = getComputedStyle(rows[0]).borderColor
+  for (const [index, theme] of ['coral', 'mint', 'cobalt', null].entries()) {
+    systems.forEach((row, i) => (row.selected = i === index))
+    await tick()
+    const play = page.getByRole('link', { name: 'Play ' + systems[index].name }).element()
+    const accent = getComputedStyle(play).backgroundColor
+    expect(play.closest('[data-theme]')?.getAttribute('data-theme') ?? null).toBe(theme)
+    expect(getComputedStyle(page.getByText('career / Private').element()).color).toBe(accent)
+    expect(getComputedStyle(rows[index]).boxShadow).toContain(accent)
+    rows.forEach((row, i) => {
+      expect(row.getAttribute('data-theme')).toBe(i === index ? theme : null)
+      expect(getComputedStyle(row).borderColor).toBe(i === index ? accent : inactive)
+    })
+    expect(map.closest('[data-theme]')).toBeNull()
+  }
 })
 
 test('selection waits for Convex and disconnected controls cannot write', async () => {
@@ -78,9 +206,12 @@ test('selection waits for Convex and disconnected controls cannot write', async 
   instance = mount(Picker, { target: document.body })
   const old = page.getByRole('button', { name: /Ares/ })
   const next = page.getByRole('button', { name: /Selene/ })
-  await expect.poll(() => old.element().textContent).toContain('1970-01-01 00:00:01 UTC')
+  await expect
+    .poll(() => document.querySelector('.selection a + footer time')?.textContent)
+    .toContain('1970-01-01 00:00:01 UTC')
   await old.click()
   expect(mock.mutation).not.toHaveBeenCalled()
+  expect(document.body.textContent).not.toContain('Ships and designs stay on this device.')
   await next.click()
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('unavailable')
   await next.click()
@@ -108,10 +239,73 @@ test.each([
   expect(mock.report).toHaveBeenCalledTimes('error' in result ? 1 : 0)
 })
 
+test('the pilot can change the interface theme or retry a failed update', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
+  await openPreferences()
+  await expect.element(page.getByRole('button', { name: 'cobalt' })).toHaveAttribute('aria-pressed', 'true')
+  const choose = page.getByRole('button', { name: 'mint' })
+  await choose.click()
+  await expect.element(page.getByRole('alert')).toBeVisible()
+  await choose.click()
+  await expect.element(page.getByRole('alert')).toBeVisible()
+  await choose.click()
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+  expect(mock.mutation).toHaveBeenLastCalledWith(setTheme, { theme: 'mint' })
+  expect(mock.report.mock.calls).toEqual([['convex', 'players:setTheme', expect.any(Error)]])
+})
+
+test('the preview rotates and resets without setting a system color', async () => {
+  instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  const rocket = page.getByRole('button', { name: /Rotate rocket/ })
+  await expect.element(rocket).toBeEnabled()
+  const canvas = page.getByRole('region', { name: 'Rocket preview' }).element().querySelector('canvas')
+  const image = () => canvas?.toDataURL()
+  const start = image()
+  await rocket.click()
+  await userEvent.keyboard('{ArrowLeft}{ArrowUp}{ArrowDown}{ArrowRight}{Home}a')
+  const button = rocket.element()
+  const capture = vi.spyOn(button, 'setPointerCapture').mockImplementation(() => {})
+  const drag = (type: string, pointerId: number, x: number) =>
+    button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: x }))
+  drag('pointerdown', 1, 20)
+  drag('pointerdown', 2, 30)
+  drag('pointermove', 2, 40)
+  drag('pointermove', 1, 50)
+  drag('lostpointercapture', 1, 50)
+  expect(capture).toHaveBeenCalledOnce()
+  capture.mockRestore()
+  await tick()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Zoom out' }).click()
+  await page.getByRole('button', { name: 'Reset view' }).click()
+  expect(image()).toBe(start)
+  await expect.element(page.getByRole('button', { name: 'Create solar system' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Solar systems', exact: true }).click()
+  await expect.element(rocket).not.toBeInTheDocument()
+})
+
+async function openPreferences() {
+  openSession()
+  await page.getByRole('button', { name: /Pilot menu/ }).click()
+  await page.getByRole('button', { name: 'Account & preferences' }).click()
+}
+
+test('preferences close in place without replacing the current screen', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  await openPreferences()
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  await page.getByRole('button', { name: 'Close preferences' }).click()
+  await expect.element(page.getByRole('button', { name: /Pilot menu/ })).toBeVisible()
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  await expect.element(page.getByLabelText('Display name')).not.toBeInTheDocument()
+})
+
 test('a profile edit survives a failed save', async () => {
   mock.query.mockReturnValue({ data: pilot })
   mock.mutation.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(pilot)
-  instance = mount(Account, { target: document.body })
+  await openPreferences()
   const input = page.getByLabelText('Display name')
   await expect.element(input).toHaveValue('Jo')
   await input.fill(' Kit ')
@@ -132,7 +326,8 @@ test('signed out landing page starts the WorkOS flow', async () => {
 })
 
 const children = createRawSnippet(() => ({ render: () => '<div>Private content</div>' }))
-function openSession() {
+function openSession(ready = true) {
+  if (ready) sessionStorage.setItem('apogee-ready', 'first')
   instance = mount(Layout, {
     target: document.body,
     props: {
@@ -142,6 +337,27 @@ function openSession() {
     },
   })
 }
+test('the welcome screen waits for game assets and can retry a failed download', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  const asset = Promise.withResolvers<Response>()
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('/sky.png'))
+    .mockResolvedValueOnce(new Response('', { status: 503 }))
+    .mockResolvedValueOnce(new Response('/sky.png'))
+    .mockReturnValueOnce(asset.promise)
+  vi.stubGlobal('fetch', request)
+  openSession(false)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect.element(page.getByText('Welcome, Jo')).toBeVisible()
+  await expect.element(page.getByRole('progressbar')).toBeVisible()
+  expect(document.body.textContent).not.toContain('Private content')
+  expect(sessionStorage.getItem('apogee-ready')).toBeNull()
+  asset.resolve(new Response('sky'))
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  expect(sessionStorage.getItem('apogee-ready')).toBe('first')
+})
+
 test('token refresh is bound to this page and a stale login removes the private UI', async () => {
   const request = vi
     .fn()
@@ -155,6 +371,11 @@ test('token refresh is bound to this page and a stale login removes the private 
   mock.query.mockReturnValue({ data: pilot })
   openSession()
   await expect.element(page.getByText('Private content')).toBeVisible()
+  await page.getByRole('button', { name: /Pilot menu/ }).click()
+  await expect.element(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect
+    .element(page.getByRole('link', { name: /Solar systems|Open local saves/ }))
+    .not.toBeInTheDocument()
   expect(await token({ forceRefreshToken: true })).toBe('token')
   expect(request).toHaveBeenCalledWith('/token', {
     method: 'POST',

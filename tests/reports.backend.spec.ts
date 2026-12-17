@@ -170,7 +170,7 @@ test('each hosted failure goes once to the project that owns it', async () => {
     Buffer.from('secret'),
   ]
   for (const message of [...messages, ...messages]) {
-    const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=secret&scale=1', {
+    const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=secret', {
       origin,
       headers: { cookie },
     })

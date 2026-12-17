@@ -1,18 +1,19 @@
+import type { Paint } from '../render/palette.ts'
 import { discard } from '../render/resources.ts'
 import * as T from 'three'
 import { ship } from './ship.ts'
 import { horizon } from './horizon.ts'
 import { fallback } from './fallback.ts'
 
-export function createBackdrop(canvas: HTMLCanvasElement) {
+export function createBackdrop(paint: Paint, canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
-  if (!context) return fallback(canvas)
+  if (!context) return fallback(paint, canvas)
   canvas.style.touchAction = 'none'
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(26, 1, 0.1, 100)
   const backdrop = horizon(),
-    { root: craft, pulse } = ship()
+    { root: craft, pulse } = ship(paint)
   const key = new T.DirectionalLight(0xffe1bb, 3.75)
   key.position.set(4, 15, 5)
   key.castShadow = true

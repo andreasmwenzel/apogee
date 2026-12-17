@@ -1,3 +1,4 @@
+import type { Paint } from '../render/palette.ts'
 import type { Descent } from './flight.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -13,7 +14,7 @@ function kit() {
   const batches: T.BufferGeometry[][] = [[], []]
   function part(
     shape: T.BufferGeometry,
-    col: number,
+    col: T.ColorRepresentation,
     x: number,
     y: number,
     z: number,
@@ -34,7 +35,7 @@ function kit() {
     top: number,
     base: number,
     h: number,
-    color: number,
+    color: T.ColorRepresentation,
     x = 0,
     z = 0,
     n = 16,
@@ -49,7 +50,7 @@ function kit() {
     w: number,
     h: number,
     d: number,
-    color: number,
+    color: T.ColorRepresentation,
     lit = false,
     angle = 0,
   ) {
@@ -88,7 +89,7 @@ function kit() {
   }
   return { drum, box, rod, build }
 }
-export function craft() {
+export function craft(paint: Paint) {
   const { drum, box, rod, build } = kit()
   drum(1.04, 0.46, 0.84, 1.14, black)
   drum(0.54, 0.83, 0.86, 0.12, alloy)
@@ -111,7 +112,7 @@ export function craft() {
   }
   for (const dx of [-1, 1]) {
     box(dx * 1.9, 3.04, 0, 0.62, 1.2, 1, ivory)
-    box(dx * 1.91, 3.24, 0, 0.64, 0.23, 1.02, 0xe0561f)
+    box(dx * 1.91, 3.24, 0, 0.64, 0.23, 1.02, paint.primary)
     drum(2.32, 0.26, 0.43, 0.38, black, dx * 1.91)
     rod([dx * 1.91, 3.5, 0], [dx * 1.91, 4.96, 0], 0.04, alloy)
     box(dx * 1.91, 4.96, 0, 0.14, 0.14, 0.14, 0xff8344, true)
@@ -128,7 +129,7 @@ export function craft() {
   return build()
 }
 
-export function outpost(f: Descent) {
+export function outpost(paint: Paint, f: Descent) {
   const { drum, box, rod, build } = kit()
   const r = f.radius + 3
   drum(-0.43, r + 0.55, r + 1, 0.73, black, 0, 0, 32)
@@ -146,7 +147,7 @@ export function outpost(f: Descent) {
       i % 5 ? 0.52 : 1,
       0.12,
       0.32,
-      i % 5 ? gold : mint,
+      i % 5 ? paint.primary : mint,
       i % 5 === 0,
       a,
     )

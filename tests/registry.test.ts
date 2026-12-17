@@ -45,7 +45,7 @@ await test('saved orbits and map markers follow the same clock across a reload',
   world.begin('Pathfinder', second)
   assert.ok(second.state.f && first.state.f)
   second.state.f.t += 3600
-  const expected = world.objects(second.state.bodies, 1)[0].at(second.state.f.t)
+  const expected = world.objects(second.state.bodies)[0].at(second.state.f.t)
   world.park(second)
   const reloaded = registry(db)
   const restored = reloaded.take(id)
@@ -85,7 +85,7 @@ await test('legacy vessels keep their canopy while a corrupt neighbour stays unt
     restored.entries.map((v) => v.id),
     [saved.id],
   )
-  const [marker] = restored.objects(mission.state.bodies, 1)
+  const [marker] = restored.objects(mission.state.bodies)
   const f = marker.at(0)
   assert.ok(f.parachute && f.podSeparator)
   assert.equal(f.chutes.length, 1)
@@ -103,7 +103,7 @@ await test('a fuel transfer updates the existing map marker and persists on relo
   const donor = orbit()
   assert.ok(donor.state.f)
   world.begin('Donor', donor)
-  const [marker] = world.objects(donor.state.bodies, 1)
+  const [marker] = world.objects(donor.state.bodies)
   const t = donor.state.f.t
   const before = tankLevels(marker.at(t)).fuel
   assert.equal(world.transfer(donor, marker.id, true, 50), 50)
@@ -175,7 +175,7 @@ await test('background flight crosses into Selene orbit with the same capture an
   for (let i = 0; i < 12000; i++) b.tick()
   world.begin('Relay')
   assert.ok(b.state.f)
-  const before = world.objects(b.state.bodies, 1)[0]
+  const before = world.objects(b.state.bodies)[0]
   assert.equal(before.mode, 'transit')
   for (let i = 0; i < 8000 && a.state.f.transfer; i++) a.tick()
   assert.equal(a.state.f.b.id, 6)
@@ -184,7 +184,7 @@ await test('background flight crosses into Selene orbit with the same capture an
   const alerts: string[] = []
   world.tick(b.state.f, (text) => alerts.push(text))
   assert.ok(alerts.some((text) => text.includes('Arrival')))
-  assert.equal(world.objects(b.state.bodies, 1)[0].b.id, 6)
+  assert.equal(world.objects(b.state.bodies)[0].b.id, 6)
   world.park(b)
   const reloaded = registry(db)
   const moon = reloaded.take(id)
@@ -210,7 +210,7 @@ await test('an unused maneuver remains editable after several laps and an armed 
     world.begin('Observer')
     assert.ok(b.state.f)
     b.state.f.t = 7500
-    const other = world.objects(b.state.bodies, 1)[0]
+    const other = world.objects(b.state.bodies)[0]
     assert.equal(other.mode, 'coast')
     const expected = other.at(b.state.f.t)
     if (!armed) {

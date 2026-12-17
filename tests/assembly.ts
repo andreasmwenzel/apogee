@@ -16,6 +16,13 @@ try {
   await click('inspect-7')
   await click('site')
   await click('build')
+  // The last swatch sits next to the undo controls on smaller laptops.
+  await p.setViewportSize({ width: 1152, height: 768 })
+  await click('paint-7')
+  assert.equal((await saved()).paint, 7)
+  await click('undo')
+  assert.equal((await saved()).paint, 0)
+  await p.setViewportSize({ width: 1366, height: 800 })
   await click('category-utility')
   const drag = async (id: string, x: number, y: number) => {
     const box = await bounds(btn(id))

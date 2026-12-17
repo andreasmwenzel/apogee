@@ -15,10 +15,11 @@ import Diagnostics from './ui/flight/Diagnostics.svelte'
 import { surface, displayState } from './ui/surface.svelte.ts'
 import { navball } from './ui/navball.ts'
 import { tier } from './progress/program.ts'
+import { systemModels } from './render/palette.ts'
 import { complete } from './vehicle/parts.ts'
 import { bindControls } from './app/controls.ts'
 import { measure } from './flight/sim.ts'
-import { resize, chart, startupImages } from './render/scene.ts'
+import { initScene, resize, chart, startupImages } from './render/scene.ts'
 import { $, modal } from './app/markup.ts'
 import { loadProfile } from './app/profile.ts'
 import { createRooms } from './app/rooms.ts'
@@ -28,6 +29,7 @@ import { createWorkshop } from './app/workshop.ts'
 import { createFleetActions, isFleetAction } from './app/fleet-actions.ts'
 import { createFlightEvents } from './app/flight-events.ts'
 import { createFrame } from './app/frame.ts'
+import type { PilotChange } from './hosted/api.ts'
 import { openPlay, followSystem } from './hosted/play.ts'
 import { watchErrors } from './hosted/browser-reports.ts'
 import { flightAction } from './app/flight-actions.ts'
@@ -67,6 +69,9 @@ if (hosted && !play) {
   throw new Error('Solar system unavailable')
 }
 if (hosted) watchErrors()
+if (play) document.documentElement.dataset.theme = play.system.theme
+const models = systemModels(play?.system.primaryColor)
+initScene(models)
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
@@ -84,7 +89,7 @@ function audio() {
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
 const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet })
-const { program, settings, guide, finish } = createDialogs({ s, vessels })
+const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels })
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,
   send,
@@ -115,7 +120,7 @@ const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = crea
   resetCamera,
 })
 newSession()
-const expedition = campaign(s, {
+const expedition = campaign(s, models, {
   onFlight: (state) => {
     runtime.sortie = state
   },
@@ -129,16 +134,14 @@ const expedition = campaign(s, {
   full: () => action('full'),
   leave(command, checkpoint) {
     if (checkpoint) {
-      const { site, scale, offset, rotation, config } = s
-      runtime.workshop = { site, scale, offset, rotation, config, name: s.name }
+      const { site, offset, config } = s
+      runtime.workshop = { site, offset, config, name: s.name }
       newSession({ ...checkpoint, epoch: vessels.clock - required(checkpoint.flight).t })
       vessels.begin(s.name, runtime.session)
       checkpointFlight()
       const f = required(s.f)
       Object.assign(s, {
-        scale: runtime.session.state.scale,
         offset: runtime.session.state.offset,
-        rotation: runtime.session.state.rotation,
         site: f.origin,
         config: f.config,
         view: 'pad',
@@ -153,8 +156,7 @@ const expedition = campaign(s, {
   },
 })
 
-const syncSystem =
-  play &&
+if (play)
   followSystem(
     play,
     s,
@@ -224,6 +226,19 @@ function layout() {
   resize()
   runtime.dirty = true
 }
+async function updatePilot(change: PilotChange) {
+  if (!play || !s.system || !(await play.updatePilot(change))) return false
+  if ('displayName' in change) {
+    s.system = { ...s.system, pilot: change.displayName }
+    roomStatus()
+  } else {
+    s.system = { ...s.system, theme: change.theme }
+    document.documentElement.dataset.theme = change.theme
+  }
+  if (modal.open && modal.dataset.kind === 'pilot') pilotAccount(updatePilot)
+  return true
+}
+
 function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
@@ -264,13 +279,12 @@ function action(a: string): void {
   const programAction = Object.entries(programActions).find(([key]) => key === a)
   if (programAction) return programAction[1]()
   if (a === 'help') return guide()
+  if (a === 'leaveSystem') return leaveSystem()
+  if (a === 'pilotAccount') return pilotAccount(updatePilot)
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()
-  if (changeSetting(a, { s, send, newSession, focus, save, settings, render })) {
-    if (a.startsWith('scale-') || a.startsWith('rotate')) syncSystem?.()
-    return
-  }
+  if (changeSetting(a, { s, send, save, settings, render })) return
   navigate(a)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {

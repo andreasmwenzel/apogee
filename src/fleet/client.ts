@@ -1,4 +1,4 @@
-import type { Body, Scale } from '../world/system.ts'
+import type { Body } from '../world/system.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Traffic } from '../map/sandbox.ts'
 import { readMessage, type Pilot, type Orbit } from './protocol.ts'
@@ -24,7 +24,6 @@ export interface FleetState {
 }
 interface SessionView {
   f: Flight | null
-  scale: Scale
   bodies: Body[]
   warp: number
 }
@@ -69,7 +68,6 @@ export function connectFleet(
   s.fleet = fleet
 
   let socket: WebSocket | null = null,
-    scale: Scale,
     changed = false,
     nextTry = 0,
     nextSend = 0,
@@ -83,10 +81,9 @@ export function connectFleet(
     changed = true
   }
   function connect() {
-    scale = active().scale
     const url = new URL('/fleet', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    url.search = new URLSearchParams({ room: fleet.room, scale: String(scale) }).toString()
+    url.search = new URLSearchParams({ room: fleet.room }).toString()
     const ws = new WebSocket(url)
     socket = ws
     fleet.status = 'connecting'
@@ -151,7 +148,6 @@ export function connectFleet(
   function tick(running = !s.pause) {
     if (!enabled || !fleet.room) return false
     const now = performance.now()
-    if (socket && active().scale !== scale) reset()
     if (!socket && now >= nextTry) connect()
     publish(running, now)
     const repaint = changed

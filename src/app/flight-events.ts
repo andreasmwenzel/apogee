@@ -67,16 +67,16 @@ export function createFlightEvents({
   }
   function newSession(checkpoint?: Checkpoint) {
     runtime.session = createSession({
-      scale: s.scale,
-      rotation: s.rotation,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,
     })
+    // A standalone checkpoint can come from the Sandbox fleet.
+    if (s.career && s.f?.auto) runtime.session.dispatch({ type: 'pilot', value: false })
     s.director = false
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)
-    s.owned = vessels.objects(s.bodies, runtime.session.state.scale)
+    s.owned = vessels.objects(s.bodies)
     let rewardedTick: number | undefined
     runtime.session.subscribe((e) => {
       const f = s.f

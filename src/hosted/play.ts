@@ -1,3 +1,4 @@
+import type { PilotChange } from './api.ts'
 import * as v from 'valibot'
 import { finite, record } from '../validation.ts'
 import { delivered, report, startReports } from './browser-reports.ts'
@@ -21,10 +22,11 @@ export async function openPlay(id: string) {
       system: v.object({
         id: v.literal(id),
         name: v.string(),
+        pilot: v.string(),
+        primaryColor: v.nullable(v.picklist(['red', 'blue', 'green'])),
+        theme: v.picklist(['cobalt', 'mint', 'coral', 'violet']),
         mode: v.picklist(['career', 'sandbox']),
         systemTime: v.pipe(v.number(), v.finite()),
-        scale: v.picklist([0.65, 1, 1.25, 'full']),
-        rotation: v.boolean(),
       }),
     }),
     body,
@@ -35,7 +37,16 @@ export async function openPlay(id: string) {
     return null
   }
   const { system, run } = result.output
-  return { system, headers: { ...headers, 'X-Apogee-Run': run } }
+  const runHeaders = { ...headers, 'X-Apogee-Run': run }
+  async function updatePilot(change: PilotChange) {
+    const response = await fetch('/pilot', {
+      method: 'POST',
+      headers: runHeaders,
+      body: new URLSearchParams(change),
+    })
+    return response.ok
+  }
+  return { system, headers: runHeaders, updatePilot }
 }
 
 export function followSystem(
@@ -50,27 +61,26 @@ export function followSystem(
   let failed = false
   let closed = false
   let away = document.hidden
-  async function sync() {
+  async function sync(signingOut = false) {
     if (closed) return
+    if (signingOut) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
     const ground = !f && s.view !== 'map' && !runtime.sortie
-    const workshop = runtime.workshop ?? s
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
-      away: String(away),
+      away: String(away || signingOut),
       progress: String(Math.max(0, (f ? epoch + f.t : vessels.clock) - play.system.systemTime)),
-      scale: String(workshop.scale),
-      rotation: String(workshop.rotation),
     })
     try {
       const result = await fetch('/system/save?' + params, {
         method: 'POST',
         headers: play.headers,
         keepalive: true,
+        signal: signingOut ? AbortSignal.timeout(2500) : undefined,
       })
-      if (step !== sequence) return
+      if (closed || step !== sequence) return
       if ([401, 403, 409].includes(result.status)) {
         closed = true
         location.replace(result.status === 409 ? '/systems' : '/')
@@ -83,10 +93,24 @@ export function followSystem(
       failed = false
       if (step === sequence && !s.f && vessels.syncClock(clock)) refresh()
     } catch {
-      if (!failed && step === sequence) notify('Connection lost · Retrying solar system sync')
+      if (!closed && !failed && step === sequence) notify('Connection lost · Retrying solar system sync')
       failed = true
     }
   }
+  // Logout revokes the session before pagehide can send its usual last sample.
+  document.addEventListener('submit', async (event) => {
+    const form = event.target
+    if (!(form instanceof HTMLFormElement) || form.getAttribute('action') !== '/logout') return
+    event.preventDefault()
+    if (closed) return
+    await sync(true)
+    // Switching views while the save was pending can unmount the pilot menu.
+    if (!form.isConnected) {
+      form.hidden = true
+      document.body.append(form)
+    }
+    form.submit()
+  })
   // Map preview is speculative. Only the actual flight contributes warped seconds.
   const pulse = () => void sync()
   window.setInterval(() => {
@@ -99,7 +123,9 @@ export function followSystem(
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden))
   window.addEventListener('pagehide', () => visibility(true))
-  window.addEventListener('pageshow', () => visibility(document.hidden))
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && closed) return location.replace('/')
+    visibility(document.hidden)
+  })
   pulse()
-  return pulse
 }

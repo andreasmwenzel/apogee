@@ -1,3 +1,4 @@
+import type { Models, Paint } from './palette.ts'
 import { setProjection } from './part-inspection.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
@@ -60,7 +61,14 @@ const pad = new Image(),
   sky = new Image()
 pad.src = '/pad.png'
 sky.src = '/sky.png'
-export const view = viewport(modelCanvas, { pad, sky, atlas: required(atlas) })
+export let view: ReturnType<typeof viewport> = null
+let paint: Paint
+
+// Static scenery bakes its paint into the meshes when the system opens.
+export function initScene(models: Models) {
+  paint = models.paint
+  view = viewport(modelCanvas, { pad, sky, atlas: required(atlas) }, models)
+}
 
 // Only a saved vehicle opens on the pad. The hangar and expedition deck
 // can draw immediately while textures for later flights load in parallel.
@@ -295,6 +303,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   }
   if (f?.landed && b.id === 2) {
     fieldPick = drawField(
+      paint,
       g,
       f,
       w,
@@ -317,7 +326,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   if (f?.landed) {
     landscape(g, b, w, h, false)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
-    fieldPick = drawField(g, f, w, h, null, s.explorer, zoom, pose, drawVehicle)
+    fieldPick = drawField(paint, g, f, w, h, null, s.explorer, zoom, pose, drawVehicle)
     return
   }
   const lift = (alt * shipH) / 49,
@@ -329,7 +338,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     g.globalAlpha = 1 - skyFade
     if (b.id === 2) {
       const unit = baseH / Math.max(17.3, ship.height)
-      drawField(g, null, w, h, { launch: true, unit, y: padY + follow })
+      drawField(paint, g, null, w, h, { launch: true, unit, y: padY + follow })
     } else {
       g.translate(w / 2, y)
       g.scale(scale, scale)

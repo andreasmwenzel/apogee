@@ -4,7 +4,7 @@
   import { Boxes, MapPin, Orbit, Radar, Rocket } from 'lucide'
   import { canPlan } from '../../flight/maneuvers.ts'
   import { canExchange } from '../../fleet/rendezvous.ts'
-  import { measure, stats, system } from '../../flight/sim.ts'
+  import { measure, stats } from '../../flight/sim.ts'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { dist, num, periapsis, time } from '../components/model.ts'
@@ -15,16 +15,11 @@
   import FlightLog from './FlightLog.svelte'
   let { s, entry, active, now }: { s: AppState; entry: Ship; active: boolean; now: number } = $props()
   const { id, name, checkpoint, mode } = $derived(entry)
-  const sameScale = $derived(checkpoint.scale === s.scale)
-  const bodies = $derived(
-    sameScale ? s.bodies : system(checkpoint.scale, checkpoint.rotation, checkpoint.offset),
-  )
-  const f = $derived(active && s.f ? s.f : { ...checkpoint.flight, b: bodies[checkpoint.flight.body] })
+  const f = $derived(active && s.f ? s.f : { ...checkpoint.flight, b: s.bodies[checkpoint.flight.body] })
   const m = $derived(measure(f))
   const remaining = $derived(stats(f.stages).dv)
   const partner = $derived(
     !active &&
-      sameScale &&
       mode === 'coast' &&
       s.f &&
       canPlan(s.f) &&
@@ -39,7 +34,6 @@
       : 0,
   )
   const orbital = $derived(f.orbit && !f.landed && !f.end)
-  const canLocate = $derived(!ended && sameScale)
 </script>
 
 <div class="tsHero">
@@ -71,7 +65,7 @@
     {#if partner}<ActionButton a={'visit-' + id} class="soft" i={Radar}>
         {canExchange(s.f, partner) ? 'Transfer fuel' : 'Rendezvous'}
       </ActionButton>{/if}
-    {#if canLocate}<ActionButton a={'locate-' + id} i={Orbit} class="soft">Show on map</ActionButton>{/if}
+    {#if !ended}<ActionButton a={'locate-' + id} i={Orbit} class="soft">Show on map</ActionButton>{/if}
     <ActionButton a={'repeat-' + id} class={ended ? 'primary' : 'soft'} i={Boxes}>Reuse design</ActionButton>
   </div>
   {#if !active && mode === 'impact'}<p class="tsNote">
@@ -80,12 +74,8 @@
   {#if !ended && !active && mode === 'suspended'}<p class="tsNote">
       Flight paused. Take control to continue from this point.
     </p>{/if}
-  {#if !sameScale}<p class="tsNote">
-      This mission uses {checkpoint.scale === 'full' ? 'full size' : checkpoint.scale + '× scale'}. Its orbit
-      is on a different map.
-    </p>{/if}
   {#if mode === 'transit' && checkpoint.flight.transfer}<p class="tsNote">
-      En route to {bodies[checkpoint.flight.transfer.target].name}. Guidance continues through approach and
+      En route to {s.bodies[checkpoint.flight.transfer.target].name}. Guidance continues through approach and
       capture while you fly other vessels.
     </p>{/if}
   <FlightLog {entry} {s} />

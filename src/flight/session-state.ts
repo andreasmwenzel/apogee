@@ -1,14 +1,12 @@
 import { bindStructure, restoreMounts } from './structure.ts'
 import { stageHardware } from '../vehicle/staging.ts'
-import { system, type Body, type Scale } from '../world/system.ts'
+import { system, type Body } from '../world/system.ts'
 import { packFuel, type Walk } from './eva.ts'
 import type { Flight } from './sim.ts'
 
 interface SessionData {
   epoch: number
   offset: number
-  rotation: boolean
-  scale: Scale
   tick: number
   pause: boolean
   warp: number
@@ -41,8 +39,6 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
     | null
 }
 export interface SessionOptions {
-  scale?: Scale
-  rotation?: boolean
   offset?: number
   epoch?: number
   checkpoint?: Checkpoint
@@ -84,17 +80,11 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
   return restored
 }
 
-export function createSessionState({
-  scale = 1,
-  rotation = false,
-  offset = 0,
-  epoch = 0,
-  checkpoint,
-}: SessionOptions): SessionState {
+export function createSessionState({ offset = 0, epoch = 0, checkpoint }: SessionOptions): SessionState {
   if (checkpoint && checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
   const saved = checkpoint && structuredClone(checkpoint)
   offset = saved?.offset ?? offset
-  const bodies = system(saved?.scale ?? scale, saved?.rotation ?? rotation, offset)
+  const bodies = system(offset)
   epoch = saved?.epoch ?? epoch
   for (const b of bodies.slice(1)) {
     b.epoch = epoch
@@ -104,8 +94,6 @@ export function createSessionState({
     bodies,
     epoch,
     offset,
-    rotation: saved?.rotation ?? rotation,
-    scale: saved?.scale ?? scale,
     // Only restore persisted fields. Live bodies and flight references belong to this session.
     tick: saved?.tick ?? 0,
     f: saved?.flight ? restoreFlight(saved.flight, bodies) : null,

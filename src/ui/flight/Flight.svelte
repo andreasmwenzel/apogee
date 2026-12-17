@@ -74,14 +74,14 @@
           <ActionButton class="soft wide" a="abort">Take control</ActionButton>
         </div>{:else}
         {#if f.capsule}<LoadPanel {f} />{/if}
-        {#if !f.capsule && s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node}<ActionButton
+        {#if (!s.career || f.orbit) && !f.capsule && s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node}<ActionButton
             a="director"
             i={Target}
             aria-expanded={director}
           >
             Flight director <Icon i={director ? ChevronUp : ChevronDown} size={14} />
           </ActionButton>{/if}
-        {#if director && !f.transfer && !f.node}<ActionButton
+        {#if !s.career && director && !f.transfer && !f.node}<ActionButton
             a="auto"
             i={Target}
             label="Toggle orbit assist"

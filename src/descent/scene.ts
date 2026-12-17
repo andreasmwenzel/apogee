@@ -1,3 +1,4 @@
+import type { Paint } from '../render/palette.ts'
 import { disposeMissionScene } from '../campaign/dispose.ts'
 import type { Descent } from './flight.ts'
 import * as T from 'three'
@@ -121,7 +122,7 @@ function particles() {
   return points
 }
 
-export function makeView(canvas: HTMLCanvasElement, f: Descent) {
+export function makeView(paint: Paint, canvas: HTMLCanvasElement, f: Descent) {
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) return
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
@@ -132,8 +133,8 @@ export function makeView(canvas: HTMLCanvasElement, f: Descent) {
     camera = new T.PerspectiveCamera(42, 1, 0.15, 3000)
   const { ground, fog, sun, water } = surface(f.level)
   const { globe, field } = sky(water)
-  const ship = craft(),
-    pad = outpost(f),
+  const ship = craft(paint),
+    pad = outpost(paint, f),
     dust = particles()
   const key = new T.DirectionalLight(sun, 3.85)
   key.position.set(-54, 31, 21)

@@ -17,7 +17,7 @@
 <div class="worldClock">
   <div>
     <Icon i={Globe} size={15} />
-    Rotation <b>{b.spin ? time(Math.round(rotation)) : 'Static'}</b>
+    Rotation <b>{time(Math.round(rotation))}</b>
   </div>
   <div>
     <Icon i={showTrack ? Orbit : Sun} size={15} />

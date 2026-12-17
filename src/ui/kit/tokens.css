@@ -5,8 +5,6 @@
   --ap-line: #395069;
   --ap-text: #f6f9ff;
   --ap-muted: #adc2da;
-  --ap-accent: #8ddfff;
-  --ap-selected: #143954;
   --ap-action: #ff763c;
   --ap-ready: #80efca;
   --ap-font: 'Inter Tight Variable', system-ui, sans-serif;
@@ -28,4 +26,22 @@
 .ap-surface :is(button, input, select, a):focus-visible {
   outline: 3px solid var(--ap-accent);
   outline-offset: 3px;
+}
+
+:root,
+[data-theme='cobalt'] {
+  --ap-accent: #8ddfff;
+  --ap-selected: #143954;
+}
+[data-theme='coral'] {
+  --ap-accent: #ff9a91;
+  --ap-selected: #49252c;
+}
+[data-theme='mint'] {
+  --ap-accent: #80efbf;
+  --ap-selected: #123c36;
+}
+[data-theme='violet'] {
+  --ap-accent: #cab1ff;
+  --ap-selected: #382856;
 }

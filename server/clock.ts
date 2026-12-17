@@ -1,4 +1,4 @@
-import { checkpoint, openSystem, type SolarSystem } from '../src/hosted/api.ts'
+import { checkpoint, openSystem, rename, setTheme, type SolarSystem } from '../src/hosted/api.ts'
 import { connection, named } from './convex.ts'
 import type { Identity } from './identity.ts'
 
@@ -13,17 +13,7 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
     const step = Number(sample.get('sequence'))
     const progress = Number(sample.get('progress'))
     const ground = sample.get('ground') === 'true'
-    const size = sample.get('scale')
-    const scale = size === 'full' ? size : Number(size)
-    const rotation = sample.get('rotation')
-    if (
-      !Number.isSafeInteger(step) ||
-      step <= sequence ||
-      !Number.isFinite(progress) ||
-      progress < 0 ||
-      (scale !== 'full' && scale !== 0.65 && scale !== 1 && scale !== 1.25) ||
-      (rotation !== 'true' && rotation !== 'false')
-    )
+    if (!Number.isSafeInteger(step) || step <= sequence || !Number.isFinite(progress) || progress < 0)
       return null
 
     // The local integrator currently supplies elapsed simulation seconds,
@@ -36,7 +26,7 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
     last = now
     running = ground && sample.get('away') !== 'true'
     sequence = step
-    return { sequence, systemTime: time, scale, rotation: rotation === 'true' } as const
+    return { sequence, systemTime: time } as const
   }
 }
 
@@ -48,6 +38,17 @@ export async function startPlay(url: string, identity: Identity, id: string) {
   return {
     system,
     run,
+    async updatePilot(identity: Identity, fields: URLSearchParams) {
+      if (fields.size !== 1) return false
+      const displayName = fields.get('displayName')?.trim()
+      const theme = fields.get('theme')
+      const client = connection(url, identity)
+      if (displayName && displayName.length <= 32 && !/\p{Cc}/u.test(displayName))
+        return !!(await named(rename, client.mutation(rename, { displayName })))
+      if (theme === 'cobalt' || theme === 'mint' || theme === 'coral' || theme === 'violet')
+        return named(setTheme, client.mutation(setTheme, { theme }))
+      return false
+    },
     async save(identity: Identity, params: URLSearchParams) {
       const next = sample(params)
       if (!next) return null

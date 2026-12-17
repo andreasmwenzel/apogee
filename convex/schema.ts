@@ -1,7 +1,8 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
-export const scale = v.union(v.literal(0.65), v.literal(1), v.literal(1.25), v.literal('full'))
+export const theme = v.union(v.literal('cobalt'), v.literal('mint'), v.literal('coral'), v.literal('violet'))
+export const color = v.union(v.literal('red'), v.literal('blue'), v.literal('green'))
 
 export default defineSchema({
   revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
@@ -14,6 +15,7 @@ export default defineSchema({
         sequence: v.number(),
       }),
     ),
+    theme: v.optional(theme),
     selectedSystem: v.optional(v.id('systems')),
     workosId: v.string(),
     displayName: v.string(),
@@ -22,8 +24,8 @@ export default defineSchema({
   systems: defineTable({
     owner: v.id('players'),
     name: v.string(),
-    scale: v.optional(scale),
-    rotation: v.optional(v.boolean()),
+    // Systems created before color selection keep their original appearance.
+    primaryColor: v.optional(color),
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),

@@ -84,7 +84,10 @@ try {
     const foreign = convex('run', 'smoke:foreignSystem').trim().replaceAll('"', '')
     assert.ok(foreign)
     assert.equal(invoke('user_visitor', 'systems:list'), '')
-    assert.equal(invoke('user_visitor', 'systems:create', { name: 'Denied', mode: 'career' }), 'false')
+    assert.equal(
+      invoke('user_visitor', 'systems:create', { name: 'Denied', mode: 'career', primaryColor: 'red' }),
+      'false',
+    )
     assert.equal(invoke('user_test_owner', 'systems:select', { id: foreign }), 'false')
     assert.doesNotMatch(invoke('user_test_owner', 'systems:list'), /Private/)
     console.log('Private solar system reads, creation and selection checks passed.')

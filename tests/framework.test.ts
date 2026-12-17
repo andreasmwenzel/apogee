@@ -1,3 +1,4 @@
+import { surfaceMotion } from '../src/flight/rotation.ts'
 import { positions } from '../src/world/ephemeris.ts'
 import type { Design } from '../src/vehicle/parts.ts'
 import test from 'node:test'
@@ -68,8 +69,9 @@ await test('off-axis thrust, attitude and velocity in 3D', () => {
   f.yaw = 40 * rad
   for (let i = 0; i < 90; i++) step(f, 1 / 60)
   assert.ok(f.z < 0 && f.vz < 0)
-  assert.ok(measure(f).inclination > 39 * rad)
   const m = measure(f)
+  const motion = surfaceMotion(f, m)
+  assert.ok(Math.abs(Math.atan2(motion.vn, motion.vt) - f.yaw) < 0.1 * rad)
   assert.ok(Math.abs(Math.hypot(m.vt, m.vr, m.vn) - m.v) < 1e-9)
   const target = projection(f)(
     Math.cos(f.yaw) * Math.sin(f.pitch),
@@ -151,12 +153,14 @@ await test('a manual vertical climb has the same motion at 1× and 25×', () => 
   const atSpeed = measure(real.state.f)
   assert.ok(Math.abs(m.alt - atSpeed.alt) < 1e-6)
   assert.ok(Math.abs(m.v - atSpeed.v) < 1e-6)
-  assert.equal(m.horizontal, 0)
-  assert.equal(m.vr, m.v)
-  assert.equal(f.pitch, 0)
+  assert.ok(Math.abs(m.horizontal - atSpeed.horizontal) < 1e-6)
+  assert.ok(Math.abs(m.vr - atSpeed.vr) < 1e-6)
+  assert.ok(surfaceMotion(f, m).horizontal < 1)
+  assert.ok(Math.abs(f.pitch - real.state.f.pitch) < 1e-9)
+  assert.ok(Math.abs(f.pitch) < 0.1 * rad)
   assert.ok(m.ap > m.alt && m.pe < 0 && !f.orbit)
   assert.ok(f.thrust != null)
-  const expected = (f.thrust - f.drag) / stats(f.stages).mass - m.g
+  const expected = (f.thrust - f.drag) / stats(f.stages).mass - m.g + m.horizontal ** 2 / m.r
   warped.dispatch({ type: 'warp', value: 1 })
   warped.tick()
   assert.ok(Math.abs((measure(f).vr - m.vr) * 60 - expected) < 0.01)
@@ -214,13 +218,12 @@ await test('valid holds take manual control and an unknown hold leaves the pilot
 await test('reopening a system retains its ephemeris without folding the epoch into mission time twice', () => {
   const epoch = Date.UTC(2026, 0, 1) / 1000
   const t = 31 * 86400
-  const settings = { scale: 1.25, rotation: true }
-  const first = createSession({ ...settings, epoch })
-  const reopened = createSession({ ...settings, epoch: epoch + t })
+  const first = createSession({ epoch })
+  const reopened = createSession({ epoch: epoch + t })
   const expected = positions(first.state.bodies, t)
   const actual = positions(reopened.state.bodies, 0)
   for (const [i, point] of actual.entries()) {
     assert.ok(Math.hypot(point.x - expected[i].x, point.y - expected[i].y) < 0.01)
   }
-  assert.deepEqual(positions(createSession({ ...settings, epoch: epoch + t }).state.bodies, 0), actual)
+  assert.deepEqual(positions(createSession({ epoch: epoch + t }).state.bodies, 0), actual)
 })

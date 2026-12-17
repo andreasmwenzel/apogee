@@ -71,7 +71,12 @@ export function createFleetActions({
   function returnToPort(designSource: Vessel | null, build: boolean) {
     park()
     if (build && !designSource)
-      Object.assign(s, { config: emptyDesign(), name: 'Untitled', category: 'pod', search: '' })
+      Object.assign(s, {
+        config: emptyDesign(s.system?.primaryColor),
+        name: 'Untitled',
+        category: 'pod',
+        search: '',
+      })
     if (designSource) {
       const { name, checkpoint } = designSource
       const { config, origin } = checkpoint.flight
@@ -79,8 +84,6 @@ export function createFleetActions({
         name,
         config: design(config),
         site: origin,
-        scale: checkpoint.scale,
-        rotation: checkpoint.rotation,
         offset: checkpoint.offset,
       })
     }
@@ -100,9 +103,7 @@ export function createFleetActions({
     if (!existing) park()
     runtime.workshop ??= {
       site: s.site,
-      scale: s.scale,
       offset: s.offset,
-      rotation: s.rotation,
       config: s.config,
       name: s.name,
       past: s.past,
@@ -112,13 +113,11 @@ export function createFleetActions({
     const boarded = required(s.f)
     if (!existing) {
       vessels.begin(name, runtime.session)
-      s.owned = vessels.objects(s.bodies, s.scale)
+      s.owned = vessels.objects(s.bodies)
     }
     Object.assign(s, {
       config: boarded.config,
       site: boarded.origin,
-      scale: runtime.session.state.scale,
-      rotation: runtime.session.state.rotation,
       offset: runtime.session.state.offset,
       name,
       view: 'pad',

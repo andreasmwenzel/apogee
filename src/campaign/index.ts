@@ -2,6 +2,7 @@ import { localKey } from '../app/storage.ts'
 import type { AppState } from '../app/profile.ts'
 import type { DeckState, Dispatch, Mission, Result } from './types.ts'
 import { required } from '../required.ts'
+import type { Models } from '../render/palette.ts'
 import { complete } from '../vehicle/parts.ts'
 import { surface, displayState } from '../ui/surface.svelte.ts'
 import { createBackdrop } from '../orbit-art/index.ts'
@@ -26,7 +27,7 @@ export interface CampaignHost {
   leave(command: 'sandbox' | 'build' | 'continue', checkpoint: ReturnType<typeof handoff> | null): void
 }
 
-export function campaign(s: AppState, host: CampaignHost) {
+export function campaign(s: AppState, models: Models, host: CampaignHost) {
   const shell = required(document.querySelector<HTMLElement>('#expedition'))
   const canvas = required(shell.querySelector('canvas'))
   const menu = required(shell.querySelector<HTMLElement>('#deck'))
@@ -61,7 +62,7 @@ export function campaign(s: AppState, host: CampaignHost) {
     shell.hidden = false
     document.body.classList.add('expedition')
     main.inert = true
-    backdrop ??= createBackdrop(canvas)
+    backdrop ??= models.create(createBackdrop, canvas)
     canvas.hidden = menu.hidden = false
     mission.hidden = true
     last = -Infinity
@@ -113,6 +114,7 @@ export function campaign(s: AppState, host: CampaignHost) {
     document.body.dataset.sortie = ['ascent', 'approach', 'descent'][leg]
     state.job = contract(index, state.mode, log[index].clears, s.config)
     const options: Mission = {
+      models,
       job: state.job,
       finish: (result) => showDeck(result),
       exit: () => showDeck(null),

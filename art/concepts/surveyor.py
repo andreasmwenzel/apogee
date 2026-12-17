@@ -31,7 +31,12 @@ white = material("Ivory", "f5f1e5", 0.18, 0.32)
 black = material("Graphite", "192336", 0.5, 0.28)
 steel = material("Titanium", "a1afbd", 0.72, 0.25)
 gold = material("Foil", "f6b04e", 0.68, 0.3)
-orange = material("Safety red", "ff521c", 0.18, 0.32)
+primary = material("paint.primary", "d5dce5", 0.18, 0.32)
+dark = material("paint.dark", "394657", 0.5, 0.28)
+illuminated = material("paint.illuminated", "ffffff", 0.1, 0.32)
+lamp = illuminated.node_tree.nodes.get("Principled BSDF")
+lamp.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+lamp.inputs["Emission Strength"].default_value = 1
 blue = material("Cells", "203775", 0.46, 0.26)
 glass = material("Glass", "143250", 0.48, 0.15)
 
@@ -83,8 +88,8 @@ for z, r, h, mat, top in [
     (-0.84, 0.69, 0.1, black, None),
     (-0.72, 0.68, 0.14, gold, None),
     (-0.25, 0.67, 0.8, white, None),
-    (0.18, 0.685, 0.08, black, None),
-    (0.29, 0.72, 0.14, orange, None),
+    (0.18, 0.685, 0.08, dark, None),
+    (0.29, 0.72, 0.14, primary, None),
     (0.55, 0.70, 0.39, white, 0.585),
     (0.84, 0.584, 0.19, glass, 0.52),
     (1.04, 0.518, 0.225, white, 0.39),
@@ -106,7 +111,8 @@ for i in range(24):
         box(root, around(0.665, -0.24), (0.185, 0.105, 0.58), steel, 0.025, (0, 0, a))
         box(root, around(0.721, -0.24), (0.132, 0.018, 0.465), black, 0.008, (0, 0, a))
         for j in range(6):
-            box(root, around(0.733, -0.41 + j * 0.067), (0.116, 0.018, 0.015), gold, 0.004, (0, 0, a))
+            strip = illuminated if j == 5 else gold
+            box(root, around(0.733, -0.41 + j * 0.067), (0.116, 0.018, 0.015), strip, 0.004, (0, 0, a))
 for rad, y, mat in [
     (0.215, -0.669, black),
     (0.19, -0.693, steel),
@@ -219,6 +225,7 @@ b.ops.wm.save_as_mainfile(filepath=str(out / "Surveyor.blend"))
 b.ops.wm.read_factory_settings(use_empty=True)
 s = b.context.scene
 b.ops.import_scene.gltf(filepath=str(out / "Surveyor.glb"))
+assert {"paint.primary", "paint.dark", "paint.illuminated"} <= set(b.data.materials.keys())
 compare = trace()
 err = max((a - bb).length for pair, other in zip(reference, compare) for a, bb in zip(pair, other))
 print("Array position errors, max", err, "stowed and extended", compare[0], compare[-1], flush=True)

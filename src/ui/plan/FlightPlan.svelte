@@ -95,15 +95,17 @@
         <p>Target apoapsis</p>
         <Options name="height" values={[1, 1.5, 2].map((n) => [n, dist(n * base)])} current={c.target ?? 1} />
       {/if}
-      <p>Flight control</p>
-      <Options name="pilot" values={Object.entries(flightModes)} current={s.pilot} />
-      <small>
-        {{
-          manual: 'Direct control · No flight cues',
-          coach: 'Manual control with Terra ascent cues',
-          assist: 'Automatic steering, throttle and staging',
-        }[s.pilot]}
-      </small>
+      {#if !s.career}
+        <p>Flight control</p>
+        <Options name="pilot" values={Object.entries(flightModes)} current={s.pilot} />
+        <small>
+          {{
+            manual: 'Direct control · No flight cues',
+            coach: 'Manual control with Terra ascent cues',
+            assist: 'Automatic steering, throttle and staging',
+          }[s.pilot]}
+        </small>
+      {/if}
       <ActionButton a="rehearse" class="soft wide" i={Play}>
         {vertical ? 'Vertical test' : 'Rehearse ascent'}
       </ActionButton>
@@ -149,7 +151,7 @@
         <small>
           {vertical
             ? 'Full thrust · Vertical flight · Separation at burnout'
-            : 'Simulation with orbit assist. Actual times depend on your inputs.'}
+            : 'Simulated ascent. Actual times depend on your inputs.'}
         </small>
       {:else}
         <ol>

@@ -7,27 +7,16 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
   function roomStatus() {
-    const { status, count, room } = s.fleet
-    const params = new URLSearchParams(location.search)
-    if (
-      location.protocol !== 'file:' &&
-      !s.system &&
-      room &&
-      params.has('scale') &&
-      params.get('scale') !== String(s.scale)
-    ) {
-      history.replaceState(null, '', inviteURL(room))
-    }
+    const { status, count } = s.fleet
     const online = status === 'online'
     const label = online ? count + ' online' : status === 'offline' ? 'Offline' : 'Connecting'
-    navigation.paint($('header'), { view: s.view, flying: !!s.f, status, label })
+    navigation.paint($('header'), { view: s.view, flying: !!s.f, status, label, system: s.system })
     if (modal.open && modal.dataset.kind === 'room') flightRoom()
   }
   function inviteURL(room: string) {
     const url = new URL(s.system ? '/index.html' : location.pathname, location.href)
     url.search = new URLSearchParams({
       room,
-      scale: String(s.scale),
       mode: document.body.classList.contains('expedition') ? 'campaign' : s.career ? 'career' : 'sandbox',
     }).toString()
     return url.href

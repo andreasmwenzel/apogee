@@ -64,8 +64,10 @@ try {
     assert.equal(child.exitCode, null, 'Packaged server quit before listening')
     const response = await fetch(origin)
     assert.equal(response.status, 200)
-    assert.match(await response.text(), /_app\/immutable/)
-    for (const path of ['/play', '/systems', '/account']) {
+    const html = await response.text()
+    assert.match(html, /href="\/login"/)
+    assert.doesNotMatch(html, /<script\b/)
+    for (const path of ['/play', '/systems', '/account', '/flight-assets.txt']) {
       assert.equal((await fetch(origin + path)).status, 401, path)
     }
   } finally {

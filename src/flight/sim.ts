@@ -327,9 +327,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   const mass = f.stages.reduce((n, s) => n + stageMass(s), 0)
   const rho =
     b.H > 0 && m.alt < b.H
-      ? b.rho *
-        Math.exp(-Math.max(0, m.alt) / (b.full && b.id === 2 ? 8400 : b.H / 8)) *
-        (1 - clamp((m.alt / b.H) * 10 - 9))
+      ? b.rho * Math.exp(-Math.max(0, m.alt) / (b.H / 8)) * (1 - clamp((m.alt / b.H) * 10 - 9))
       : 0
   const force = availableThrust(f.stages, rho, firing)
   let jets

@@ -5,7 +5,7 @@
   import Choice from '../kit/Choice.svelte'
   import Range from '../kit/Range.svelte'
   import Mini from '../part-library/Mini.svelte'
-  import { parts } from '../../vehicle/parts.ts'
+  import { defaults, paints, parts } from '../../vehicle/parts.ts'
   import Orbit from './Orbit.svelte'
 
   const views = ['Flight', 'VAB', 'Systems'] as const
@@ -109,7 +109,7 @@
         </div>
       </div>
       {#each stack as part, index (part.id)}
-        <div class="part">
+        <div class="part" style:--trim-color={paints[defaults.paint]}>
           <Mini {part} />
           <div class="partName">
             <small>Stage {index}</small>

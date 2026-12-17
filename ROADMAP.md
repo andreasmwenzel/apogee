@@ -8,15 +8,6 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior and Orbit assist availability with the developer in their own playtests.
 
-## Fuel management · Acceptance flight
-
-[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. A one-way pump moves fuel from its source tank to its destination until the source runs dry or the destination fills. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
-
-- **In the VAB**, select a source tank, preview the route and select a destination. Connect individual tanks or mirror the pumps across a symmetry group. Set initial fill for one tank or its symmetry group. Save the loads and connections with the design.
-- **In flight**, inspect tank levels and pump flow. Show which engines are firing and explain any blocked transfer.
-
-**Acceptance flight.** Pump inward from two T-12 side tanks to a T-36 core. Run three Vector engines at 75% throttle and drain the side tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat without pumps. A pilot should be able to explain the difference from the instruments.
-
 ## Next · Dock two ships in orbit
 
 Pilots can already refuel at Meridian. The next step is to fly a tanker to a ship they launched earlier. Start with two ships in one pilot’s fleet.
@@ -35,17 +26,9 @@ These flights describe what players should eventually be able to do. Choose the 
 - **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
 
-## Solar system colors
-
-Present red, blue and green in random order each time the creation form opens. Start with no selection and require an explicit choice before creation. Keep the order stable while the player tries colors. Apply each selection to the interface immediately and show matching accents on a preview rocket.
-
-When the player creates the solar system, store the chosen primary color permanently on that system. Use it for the initial interface theme. Save later theme changes separately in Preferences.
-
-**Acceptance check.** Verify that creation is blocked until a color is selected. Try green, then red. The interface and rocket should update with each choice. Create the system, choose a blue theme in Preferences and reopen it. The interface stays blue and the system's primary color stays red.
-
 ## Hosted solar systems
 
-Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode, scale and rotation. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
+Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks invitations, save import, recovery and monitoring.
 
 **First milestone.** An invited pilot starts a design on one device, launches it and leaves it in orbit. After a server restart, the pilot boards the same ship on another device with the original fuel, research, blueprints and fleet history intact.
 
@@ -53,27 +36,16 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 
 ## Delivered
 
-- **Launchpad.** Check the instruments, fuel and first ignition group with the engines off. Correct missing ignition or insufficient thrust before launch. Press Space or tap Stage to ignite immediately. Each new press fires one group. Revert to the pad and return to Assembly to change the design.
-- **Assembly and Career.** Build in 3D, unlock parts, pursue four mission objectives and restore paused flights. New pilots start with an empty vehicle and choose their level of assistance.
-- **Flight.** Rotating air, axial tilt, full-size distances, attitude control, entry heating, finite thermal protection and ground-relative landing speed all affect a mission. Individual fins can heat, bend and break while the original blueprint stays intact.
-- **Navigation and exploration.** Chain up to six maneuver nodes, dock and refuel at Meridian, plan interplanetary transfers, land on Selene, walk, collect a sample and recover on Terra. The curved horizon connects the orbital view to terrain, clouds and contact shadows.
-- **Shared and offline play.** Share stable coasts in public and invite rooms, track pilots on the map and match orbital periods for science. The original [offline build](https://github.com/andreasmwenzel/apogee/releases/tag/classic) remains available.
-- **Engine and testing.** The map inspector samples the selected orbit. Assembly reuses calculations when the design and launch body stay the same. The [test harnesses](CONTRIBUTING.md#test-harnesses) compare missions across revisions, reopen older saves and exercise staging orders.
+- [x] Sign in, load flight assets and choose a private system from a map at its saved time.
+- [x] Preview system colors on a rotatable rocket, unlock new trim in Career and choose a separate pilot theme.
+- [x] Build in 3D, unlock parts through research and resume paused flights.
+- [x] Set tank loads, route [fuel pumps](https://github.com/andreasmwenzel/apogee/issues/35) and [keep the core full through booster separation](tests/pump.test.ts).
+- [x] Check instruments and staging on the pad, ignite one group at a time and revert to Assembly.
+- [x] Fly through rotating air and manage entry heating, structural damage and landing speed.
+- [x] Chain maneuver nodes, dock and refuel at Meridian, and plan interplanetary transfers.
+- [x] [Land on Selene, collect a sample, reload on the surface and return to Terra](tests/expedition.ts).
+- [x] Share coasting flights in public or invite rooms and track other pilots on the map.
+- [x] Release the [offline game](https://github.com/andreasmwenzel/apogee/releases/tag/classic).
+- [x] Check [orbital accuracy](tests/expedition.test.ts), [daylight](tests/daylight.ts) and [structural failures](tests/harness/structure.md) in repeatable tests.
 
-## Acceptance flight
-
-Fit a part in Assembly, launch from Meridian, orbit Terra, transfer to Selene, land under power, collect a sample, save and reload on the surface, launch again and recover on Terra after atmospheric entry. The same vehicle and its remaining propellant carry through all phases. Test on Standard with rotation enabled.
-
-## Reproducible checks
-
-[Flight tests](tests/expedition.test.ts) measure orbital energy and timing indirectly through return position, orbital radius and insertion speed. They also check rotating air, thermal and structural failure, manual landing, conservation of station fuel, all four outbound interplanetary routes from Terra and checkpoint recovery.
-
-- At a maximum coast step of 0.5 s, the 90 km Standard and 400 km Full size circular cases both returned within a millimetre of the initial point after one period. The isolated eccentric orbit regression requires less than a centimetre of accumulated position error after ten periods. These are numerical checks inside the two-body model.
-- [Daylight playback](tests/daylight.ts) measures map rotation, the relative brightness of both hemispheres, pause and warp, and hull brightness during eclipse in offline Chrome.
-- The stock Standard crew reached Selene at 0.72 m/s ground speed and recovered on Terra at 6.31 m/s in a headless flight. The trajectory and terrain vary with launch timing and hardware.
-- The stock Full size test reached low Terra orbit at 7,805 m/s. Direct recovery peaked at 1,250 K and 6.89 g. This configuration has little propellant left after ascent.
-- [Offline expedition test](tests/expedition.ts) installs a survey camera and completes the acceptance flight in Career. A second run docks, transfers propellant, restores the pre-docking checkpoint and travels to Ares. A narrow-screen fallback run checks a two-node maneuver and control placement through EVA. The test controls the browser animation clock while using the same commands, flight state and renderer as normal play.
-
-Use the [structural flight harnesses](tests/harness/structure.md) to reproduce an asymmetric failure in Node, compare Chrome instruments in WebGL and Canvas, or measure the cost of a rebuild. Keep useful new scenarios in the repository so the next change can run the same flight.
-
-See the [flight guide](README.md) for controls and the [architecture notes](ARCHITECTURE.md#where-a-new-feature-belongs) for where to add a feature.
+[Flight guide](README.md) · [Test harnesses](CONTRIBUTING.md#test-harnesses) · [Architecture](ARCHITECTURE.md#where-a-new-feature-belongs)

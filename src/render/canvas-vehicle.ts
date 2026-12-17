@@ -3,11 +3,12 @@ import { surfaceMotion } from '../flight/rotation.ts'
 import type { ModelDesign } from './rocket.ts'
 import type { DragSource } from '../vehicle/loose.ts'
 import type { Bay } from './loose-parts.ts'
-import { canopyColors, canopies } from './canopies.ts'
+import { canopyColor, canopies } from './canopies.ts'
 import { engines } from '../flight/propulsion.ts'
 import { pipePaths } from './pipe-path.ts'
 import { geometry, radial, parallel, mountHeight, mountId } from '../vehicle/assembly.ts'
-import { paints, parts } from '../vehicle/parts.ts'
+import { vehicleModels, metal, safety } from './palette.ts'
+import { parts } from '../vehicle/parts.ts'
 import { bellCenters } from './engine.ts'
 import { measure, type Flight } from '../flight/sim.ts'
 
@@ -31,7 +32,7 @@ export function drawCanvasVehicle(
   const { f } = s
   const config: ModelDesign = s.f?.hull ?? s.config
   const lifted = s.dragSource
-  const paint = paints[config.paint]
+  const paint = vehicleModels(config).paint.primary
   const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
   const { height: length, rows, sideRank } = geometry(config, count)
   const scale = height / length
@@ -199,7 +200,7 @@ export function drawCanvasVehicle(
               const radius = equipment.radius
               for (const [scale, color] of [
                 [1, ink],
-                [0.92, '#ec984f'],
+                [0.92, metal.copper],
                 [0.74, ink],
                 [0.33, '#bcc8d8'],
               ] as const) {
@@ -244,7 +245,7 @@ export function drawCanvasVehicle(
             const offset = cx * 0.6
             shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
             for (const k of [-0.35, 0, 0.35])
-              shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, '#ffbd40')
+              shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, safety.stripe)
           }
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
@@ -273,7 +274,7 @@ export function drawCanvasVehicle(
     if (above?.separator != null && above.separator >= 0) {
       const a = length - row.top
       shell(0, a, a + 0.32, 1.1, 1.1, ink)
-      shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : '#ffbd40')
+      shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : safety.stripe)
     }
   }
   if (pod)
@@ -287,7 +288,7 @@ export function drawCanvasVehicle(
         const r = radial ? 0.26 : drogue ? 0.8 : 0.55
         const h = drogue ? 0.17 : 0.42
         shell(cx, cy - h, cy + h, r, r * 0.86, ink)
-        shell(cx, cy - h * 0.78, cy + h * 0.78, r, r * 0.9, canopyColors[m.index])
+        shell(cx, cy - h * 0.78, cy + h * 0.78, r, r * 0.9, canopyColor(m.index, paint))
         shell(cx, cy - h * 0.14, cy + h * 0.14, r, r)
         sides?.push({
           node: 0,
@@ -354,7 +355,7 @@ export function drawCanvasVehicle(
         g.lineTo(right, edge(right))
         g.lineTo(right, top)
         g.quadraticCurveTo((left + right) / 2, top - 0.4, left, top)
-        g.fillStyle = i % 2 ? canopyColors[panel.index] : '#fff4dc'
+        g.fillStyle = i % 2 ? canopyColor(panel.index, paint) : '#fff4dc'
         g.fill()
       }
       g.restore()

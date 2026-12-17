@@ -1,3 +1,4 @@
+import { manualAscent } from './harness/manual-ascent.ts'
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { profile } from './saved-profile.ts'
 import { returnFlight } from './vehicle.ts'
@@ -14,6 +15,7 @@ try {
   await run(2)
   assert.equal(await page.locator('.emptyBay').count(), 1)
   assert.equal(await page.locator('.installed').count(), 0)
+  assert.ok(await page.locator('[data-do=paint-2]').isDisabled())
   await run('pad')
   assert.ok(await page.locator('[data-do=stage]').isDisabled())
   await page.keyboard.press('Space')
@@ -90,6 +92,7 @@ try {
     'tracking',
     'spaceCenter',
     'build',
+    'paint-2',
     'category-upper',
     'fit-upper-wisp',
     'category-chute',
@@ -112,6 +115,8 @@ try {
   assert.equal((await lab()).balance, 15)
   await run('restart', 'build', 'category-tank')
   assert.equal((await lab()).level, 2)
+  assert.equal((await profile(page)).config.paint, 2)
+  assert.ok(await page.locator('[data-do=paint-2]').isEnabled())
   await run(
     'fit-tank-t-12',
     'category-utility',
@@ -129,11 +134,13 @@ try {
   await run('program', 'unlock', 'close', 'tracking', 'spaceCenter')
   await page.reload()
   assert.equal((await lab()).level, 3)
-  await run('program', 'sandbox', 'close')
+  await run('flightPlan', 'storeDesign', 'acceptPlan', 'program', 'sandbox', 'close')
   assert.equal(await page.locator('.emptyBay').count(), 1)
+  await run('flightPlan', 'recall-0', 'pilot-assist', 'storeDesign', 'acceptPlan')
   await run('program', 'career', 'close')
   assert.equal(await page.locator('body').getAttribute('data-view'), 'pad')
-  await run('build', 'category-tank')
+  await run('flightPlan', 'recall-0', 'toWorkshop', 'category-tank')
+  assert.equal((await profile(page)).pilot, 'manual')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
     'fit-tank-t-24',
@@ -149,14 +156,12 @@ try {
     'fit-utility-relay-dish',
     'pad',
     'flightPlan',
-    'pilot-assist',
-    'acceptPlan',
-    'stage',
-    'warp',
-    'warp',
-    'warp',
-    55,
   )
+  assert.equal(await page.locator('[data-do^=pilot-]').count(), 0)
+  await run('acceptPlan', 'stage')
+  await manualAscent(page)
+  await run('director')
+  assert.equal(await page.locator('[data-do=auto]').count(), 0)
   assert.ok((await lab()).earned.includes('relay'))
   await run('program', 'unlock', 'close')
   assert.equal((await lab()).level, 4)
@@ -174,35 +179,14 @@ try {
     'fit-boost-twin-18',
     'pad',
     'stage',
-    'warp',
-    'warp',
-    'warp',
-    34,
-    'moons',
-    'transfer',
-    'depart',
-    85,
-    'pad',
-    1,
   )
+  await manualAscent(page)
+  await run('director', 'moons', 'transfer', 'depart', 85, 'pad', 1)
   assert.ok((await lab()).earned.includes('selene'))
   assert.equal((await lab()).balance, 40)
-  await run(
-    'program',
-    'unlock',
-    'close',
-    'land',
-    86,
-    'eva',
-    'sample',
-    1,
-    'eva',
-    'relaunch',
-    'warp',
-    32,
-    'return',
-    1,
-  )
+  await run('program', 'unlock', 'close', 'land', 86, 'eva', 'sample', 1, 'eva', 'relaunch')
+  await manualAscent(page)
+  await run('return', 1)
   await returnFlight(page)
   await run(84)
   assert.ok((await lab()).earned.includes('return'))
@@ -215,12 +199,9 @@ try {
     'height-1',
     'acceptPlan',
     'stage',
-    'warp',
-    'warp',
-    'warp',
-    68,
-    'map',
   )
+  await manualAscent(page)
+  await run('map')
   await page.selectOption('#world', '3')
   await run(4, 'transfer', 'departPlanet', 168, 'pad', 1)
   assert.ok((await lab()).earned.includes('planet'))

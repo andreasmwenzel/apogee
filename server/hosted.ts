@@ -1,3 +1,4 @@
+import { text } from 'node:stream/consumers'
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import sirv from 'sirv'
@@ -37,7 +38,7 @@ function failure(res: ServerResponse, status: number, message: string) {
 function route({ method, url = '/' }: IncomingMessage) {
   const path = url.split('?')[0]
   const known = ['/', '/login', '/callback', '/logout', '/session', '/token', '/play', '/account', '/systems']
-  return method + ' ' + ([...known, '/system/open', '/system/save'].includes(path) ? path : 'asset')
+  return method + ' ' + ([...known, '/system/open', '/system/save', '/pilot'].includes(path) ? path : 'asset')
 }
 
 export function hostedServer(origin: string, accounts: Accounts, convexUrl: string, reports?: ServerReports) {
@@ -130,7 +131,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         res.setHeader('Set-Cookie', [setCookie(sessionKey, '', 0), setCookie(loginKey, '', 0)])
         return redirect(res, session ? accounts.logout(session.identity) : '/')
       }
-      if (!['/token', '/system/open', '/system/save'].includes(pathname)) return res.writeHead(404).end()
+      if (!['/token', '/system/open', '/system/save', '/pilot'].includes(pathname))
+        return res.writeHead(404).end()
       const login = find(id)
       if (!login) return res.writeHead(401).end()
       if (req.headers['x-apogee-view'] !== login.viewId) return res.writeHead(403).end()
@@ -143,9 +145,15 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         res.writeHead(200, { 'Content-Type': 'application/json' })
         return res.end(JSON.stringify({ system: play.system, run: play.run }))
       }
-      if (pathname === '/system/save') {
+      if (pathname === '/system/save' || pathname === '/pilot') {
         const play = session.play
         if (!play || req.headers['x-apogee-run'] !== play.run) return res.writeHead(409).end()
+        if (pathname === '/pilot') {
+          const size = Number(req.headers['content-length'])
+          if (!(size > 0 && size <= 512)) return res.writeHead(400).end()
+          const fields = new URLSearchParams(await text(req))
+          return res.writeHead((await play.updatePilot(session.identity, fields)) ? 204 : 400).end()
+        }
         const time = await play.save(session.identity, searchParams)
         if (time === null) return res.writeHead(409).end()
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -177,8 +185,10 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         deadline: Date.now() + lifetime * 1000,
       })
       res.setHeader('Set-Cookie', [setCookie(loginKey, '', 0), setCookie(sessionKey, key, lifetime)])
-      return redirect(res, '/account')
+      return redirect(res, '/systems')
     }
+    if (pathname.startsWith('/_app/immutable/'))
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
     if (pathname.startsWith('/_app/')) return (web ??= sirv('dist/web'))(req, res)
     const session = await active(id)
     if (pathname === '/session') {
@@ -187,14 +197,19 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         JSON.stringify(session ? { view: session.viewId, url: convexUrl, reports: reports?.page } : null),
       )
     }
-    if (pathname === '/' && session) return redirect(res, '/account')
+    if (pathname === '/' && session) return redirect(res, '/systems')
     if (pathname !== '/' && pathname !== '/mark.svg' && !session)
       return failure(res, 401, 'Sign in to Apogee at /')
-    if (['/', '/account', '/systems'].includes(pathname)) {
-      req.url = '/index.html'
+    if (pathname === '/account') return redirect(res, '/systems')
+    if (['/', '/systems'].includes(pathname)) {
+      req.url = pathname === '/' ? '/index.html' : '/systems.html'
       return (web ??= sirv('dist/web'))(req, res)
     }
     if (pathname === '/play') req.url = '/index.html'
+    // Cache only static game files across the picker → Play navigation.
+    if (pathname.startsWith('/assets/'))
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+    else if (/^\/[\w-]+\.(png|svg)$/.test(pathname)) res.setHeader('Cache-Control', 'private, max-age=3600')
     game ??= sirv('dist')
     game(req, res)
   }

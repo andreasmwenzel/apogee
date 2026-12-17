@@ -35,7 +35,7 @@
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
 {:else}
   <h3>Invite a pilot</h3>
-  <p>Anyone with this link can join your room at the same planet scale.</p>
+  <p>Anyone with this link can join your room.</p>
   <input bind:this={link} readonly aria-label="Invite link" value={invite} />
   <ActionButton onclick={copyInvite} label="Copy invite link" class="primary wide" disabled={!invite}>
     {copied?.url === invite ? copied.message : 'Copy invite link'}

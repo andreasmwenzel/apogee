@@ -4,14 +4,14 @@ import type { LayoutLoad } from './$types'
 export const ssr = false
 
 export const load = (async ({ fetch, url }) => {
+  if (url.pathname === '/') return { session: null }
   const response = await fetch('/session', { cache: 'no-store' })
   // An expected error. The server has already reported its own failure.
   if (!response.ok) error(503, 'Could not check the pilot session')
   const session: unknown = await response.json()
   if (!session) {
     // The cookie can expire between loading the static shell and this request.
-    if (url.pathname !== '/') redirect(303, '/')
-    return { session: null }
+    redirect(303, '/')
   }
   if (
     typeof session !== 'object' ||

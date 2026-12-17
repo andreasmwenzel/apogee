@@ -1,5 +1,5 @@
 // Produce a separate double-clickable game alongside the standard web build.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 const read = (p: string) => readFileSync('dist/' + p, 'utf8')
 const data = (p: string, type: string) =>
   'data:' + type + ';base64,' + readFileSync('dist/' + p).toString('base64')
@@ -40,6 +40,15 @@ const hosted = [
   ),
 ]
 writeFileSync('dist/LICENSES.txt', hosted.join('\n\n'))
+
+// The hosted welcome screen warms the same files that the game will request.
+const assets = [
+  ...readdirSync('dist').filter((file) => /\.(png|svg)$/.test(file)),
+  ...readdirSync('dist/assets')
+    .filter((file) => /\.(js|css|woff2)$/.test(file) && !file.startsWith('sentry-'))
+    .map((file) => 'assets/' + file),
+]
+writeFileSync('dist/flight-assets.txt', assets.map((file) => '/' + file).join('\n'))
 
 const html = read('index.html')
   .replace(

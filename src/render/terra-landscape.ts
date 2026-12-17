@@ -1,3 +1,4 @@
+import type { Paint } from './palette.ts'
 import { isDrawable } from './resources.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Camera } from './scene.ts'
@@ -275,7 +276,7 @@ function scatter(
   }
 }
 
-function landmark(scene: T.Object3D, site: Site, height: Ground) {
+function landmark(paint: Paint, scene: T.Object3D, site: Site, height: Ground) {
   const { x, z, kind } = site
   const root = new T.Group()
   root.position.set(x, height(x, z), z)
@@ -288,8 +289,7 @@ function landmark(scene: T.Object3D, site: Site, height: Ground) {
     return obj
   }
   const dark = 0x273954,
-    white = 0xf4f5eb,
-    orange = 0xfc5b20
+    white = 0xf4f5eb
   const box = (
     color: T.ColorRepresentation,
     x: number,
@@ -302,23 +302,23 @@ function landmark(scene: T.Object3D, site: Site, height: Ground) {
   const mast = kind === 'relay' ? 8 : 3.4
   if (kind === 'relay') {
     add(new T.CylinderGeometry(1.7, 2.2, 1.1, 12), dark, 0, 0.4, 0)
-    add(new T.CylinderGeometry(1.5, 1.5, 0.22, 12), orange, 0, 1, 0)
+    add(new T.CylinderGeometry(1.5, 1.5, 0.22, 12), paint.primary, 0, 1, 0)
     add(new T.CylinderGeometry(0.35, 0.88, 4.5, 12), white, 0, 3, 0)
-    for (let i = 0; i < 4; i++) box(orange, 0, 1.7 + i * 0.72, 0, 1.1 - i * 0.15, 0.23, 1.1 - i * 0.15)
+    for (let i = 0; i < 4; i++) box(paint.primary, 0, 1.7 + i * 0.72, 0, 1.1 - i * 0.15, 0.23, 1.1 - i * 0.15)
     const dish = add(new T.SphereGeometry(4.5, 36, 10, 0, tau, 0, 0.94), white, 0, 8, 0)
     dish.material.side = T.DoubleSide
     dish.rotation.z = 2.46
     dish.rotation.y = 0.56
     box(dark, -1, 6, 0, 0.15, 3.7, 0.15).rotation.z = 0.68
-    add(new T.SphereGeometry(0.35), orange, -2.25, 8.15, 0)
+    add(new T.SphereGeometry(0.35), paint.primary, -2.25, 8.15, 0)
     box(white, 2.8, 1.1, -1.5, 2, 2.4, 2)
     box(dark, 2.8, 2.38, -1.5, 2.1, 0.13, 2.1)
-    box(orange, 2.8, 1.66, -1.5, 2.01, 0.18, 2.01)
+    box(paint.primary, 2.8, 1.66, -1.5, 2.01, 0.18, 2.01)
   }
   box(dark, 0, mast / 2, 0, 0.09, mast, 0.09)
-  box(orange, 0.59, mast - 0.45, 0, 1.18, 0.79, 0.045)
+  box(paint.primary, 0.59, mast - 0.45, 0, 1.18, 0.79, 0.045)
   box(white, 0.19, mast - 0.45, 0, 0.14, 0.79, 0.05)
-  const light = add(new T.SphereGeometry(0.14, 12, 8), orange, 0, mast + 0.1, 0)
+  const light = add(new T.SphereGeometry(0.14, 12, 8), 0xfc5b20, 0, mast + 0.1, 0)
   root.userData.site = site.id
   return { root, light, id: site.id }
 }
@@ -414,7 +414,12 @@ function forest(root: T.Object3D, height: Ground, clear: Ground, discard: (root:
 
 // The launch camera, ascent and EVA share this patch and its five trails.
 // Recovery fields are centred on the landing point instead.
-export function terraLandscape(sites: Site[], pad: Point2 | null, discard: (root: T.Object3D) => void) {
+export function terraLandscape(
+  paint: Paint,
+  sites: Site[],
+  pad: Point2 | null,
+  discard: (root: T.Object3D) => void,
+) {
   const root = new T.Group(),
     rng = random(1918)
   const clear = (x: number, z: number) => (pad ? clearing(x - pad.x, z - pad.z) : Infinity)
@@ -487,8 +492,10 @@ export function terraLandscape(sites: Site[], pad: Point2 | null, discard: (root
         camera.position.copy(aim).addScaledVector(sight.ray.direction, Math.max(0.65, hit.distance - 0.25))
     }
   }
-  const indicators = sites.map((site) => landmark(root, site, height))
-  const camp = landmark(root, { x: 0, z: 0, kind: 'camp', id: 'home' }, (x, z) => terraGround(x, z, pad)).root
+  const indicators = sites.map((site) => landmark(paint, root, site, height))
+  const camp = landmark(paint, root, { x: 0, z: 0, kind: 'camp', id: 'home' }, (x, z) =>
+    terraGround(x, z, pad),
+  ).root
   const flags = indicators.map((i) => i.root)
   let lastFade = 0
   return {

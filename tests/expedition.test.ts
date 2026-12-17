@@ -24,8 +24,8 @@ function until(s: Session, cond: (f: Flight) => unknown) {
   assert.ok(i < 18000, 'timeout ' + s.state.f?.phase)
   assert.ok(!s.state.f?.end, s.state.f?.end)
 }
-function launch(scale: number | 'full' = 1, config: Design = defaults) {
-  const s = createSession({ rotation: true, scale, offset: epochs.dawn })
+function launch(config: Design = defaults) {
+  const s = createSession({ offset: epochs.dawn })
   send(s, 'launch', { site: 2, config })
   until(s, (f) => !!f)
   assert.equal(relative(required(s.state.f)).v, 0)
@@ -63,19 +63,17 @@ await test('EVA walking uses a shared pace with at most a 5% slowdown at any gra
   assert.ok(walkSpeed(bodies[6]) < walkSpeed(bodies[3]))
   assert.ok(walkSpeed(bodies[3]) < base)
   assert.equal(walkSpeed({ ...bodies[6], gravity: bodies[2].gravity }), base)
-  for (const scale of [0.65, 1, 1.25, 'full'] as const) {
-    for (const b of system(scale).slice(1)) {
-      const speed = walkSpeed(b)
-      assert.ok(speed >= base * 0.95 && speed <= base)
-      const f = { ...start(system(scale), b.id, defaults, false, true), walk: newWalk() }
-      const controls = { steer: 1, trim: 1 }
-      const { x, z } = f.walk
-      for (let i = 0; i < 60; i++) stepEva(f, controls)
-      assert.ok(Math.abs(Math.hypot(f.walk.x - x, f.walk.z - z) - speed) < 1e-9)
-      jumpOff(f, controls)
-      assert.ok(f.walk.jump)
-      assert.ok(Math.abs(Math.hypot(f.walk.jump.vx, f.walk.jump.vz) - speed) < 1e-9)
-    }
+  for (const b of system().slice(1)) {
+    const speed = walkSpeed(b)
+    assert.ok(speed >= base * 0.95 && speed <= base)
+    const f = { ...start(system(), b.id, defaults, false, true), walk: newWalk() }
+    const controls = { steer: 1, trim: 1 }
+    const { x, z } = f.walk
+    for (let i = 0; i < 60; i++) stepEva(f, controls)
+    assert.ok(Math.abs(Math.hypot(f.walk.x - x, f.walk.z - z) - speed) < 1e-9)
+    jumpOff(f, controls)
+    assert.ok(f.walk.jump)
+    assert.ok(Math.abs(Math.hypot(f.walk.jump.vx, f.walk.jump.vz) - speed) < 1e-9)
   }
 })
 
@@ -142,7 +140,7 @@ await test('standing jumps have no air control and use the same push-off on ever
 })
 
 await test('crew returns a lunar sample through atmosphere and parachute recovery', () => {
-  let s = launch(1, recoveryDesign())
+  let s = launch(recoveryDesign())
   send(s, 'transfer', 6)
   until(s, (f) => !f.transfer)
   const initial = stats(required(s.state.f).stages).dv
@@ -200,16 +198,16 @@ await test('crew returns a lunar sample through atmosphere and parachute recover
   assert.deepEqual(f.samples, [6])
   assert.equal(s.state.warp, 1)
 })
-await test('Earth-sized Terra parked orbit agrees with circular speed and survives ablative entry', () => {
-  const s = launch('full', recoveryDesign()),
+await test('Terra parking orbit agrees with circular speed and survives reentry', () => {
+  const s = launch(recoveryDesign()),
     f = required(s.state.f)
-  assert.equal(f.b.R, 6371000)
   const m = measure(f)
-  assert.ok(m.v > 7700 && m.v < 7900 && Math.abs(m.v - m.circular) < 20)
+  assert.ok(m.v > 2200 && m.v < 2400 && Math.abs(m.v - m.circular) < 20)
   send(s, 'return')
   stageForLanding(s)
   until(s, (f) => f.landed)
-  assert.ok(f.shield != null && f.shield > 0 && f.shield < 48)
+  assert.ok(f.peakHeat > 600 && f.peakHeat < 1250)
+  assert.equal(f.shield, 48)
   assert.ok(f.peakG < 10)
 })
 await test('thermal protection and structural margins can be exhausted', () => {
@@ -260,7 +258,7 @@ await test('all four interplanetary windows to stable orbits, with live gravity 
 })
 
 await test('manual deorbit, pod separation and deployment use the normal staging sequence', () => {
-  const s = launch(1, recoveryDesign())
+  const s = launch(recoveryDesign())
   assert.equal(s.dispatch({ type: 'entry' }), false)
   send(s, 'gear')
   send(s, 'gear')
@@ -292,22 +290,20 @@ await test('a gentle sideways landing loses the gear but spares the hull', () =>
 })
 
 await test('a circular orbit returns within 5 m after one analytical period at maximum coast step', () => {
-  for (const scale of [1, 'full'] as const) {
-    const f = start(system(scale, true), 2, defaults, false)
-    const r = f.b.R + (scale === 1 ? 90000 : 400000)
-    const period = 2 * Math.PI * Math.sqrt(r ** 3 / f.b.mu)
-    Object.assign(f, { throttle: 0, y: r, vx: Math.sqrt(f.b.mu / r) })
-    const n = Math.ceil(period / 0.5)
-    for (let i = 0; i < n; i++) step(f, period / n)
-    assert.ok(Math.hypot(f.x, f.y - r, f.z) < 5)
-    assert.ok(Math.abs(measure(f).r - r) < 0.001)
-  }
+  const f = start(system(), 2, defaults, false)
+  const r = f.b.R + 90000
+  const period = 2 * Math.PI * Math.sqrt(r ** 3 / f.b.mu)
+  Object.assign(f, { throttle: 0, y: r, vx: Math.sqrt(f.b.mu / r) })
+  const n = Math.ceil(period / 0.5)
+  for (let i = 0; i < n; i++) step(f, period / n)
+  assert.ok(Math.hypot(f.x, f.y - r, f.z) < 5)
+  assert.ok(Math.abs(measure(f).r - r) < 0.001)
 })
 
 await test('air follows the tilted rotating planet and drag responds to relative speed', () => {
-  const f = start(system('full', true), 2, defaults, false)
+  const f = start(system(), 2, defaults, false)
   f.throttle = 0
-  assert.ok(measure(f).v > 400)
+  assert.ok(measure(f).v > 80)
   assert.equal(relative(f).v, 0)
   step(f, 1 / 60)
   assert.equal(f.q, 0)
@@ -323,7 +319,9 @@ await test('air follows the tilted rotating planet and drag responds to relative
 await test('a deployed canopy inflates at the same rate under static and rotating air', () => {
   const values = []
   for (const rotation of [false, true]) {
-    const f = start(system('full', rotation), 2, defaults, false)
+    const bodies = system()
+    if (!rotation) Object.assign(bodies[2], { spin: 0, wy: 0, wz: 0 })
+    const f = start(bodies, 2, defaults, false)
     Object.assign(f, {
       throttle: 0,
       chute: 0.3,

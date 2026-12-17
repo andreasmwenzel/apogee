@@ -1,3 +1,4 @@
+import { relative } from '../../src/flight/rotation.ts'
 import assert from 'node:assert/strict'
 import { structure } from '../../src/flight/structure.ts'
 import { cases, lastFrame, rig, scenarios, type Scenario } from './rig.ts'
@@ -28,8 +29,8 @@ export function replay(scenario: Scenario, frame: number) {
   const trial = rig(scenario)
   // For this unbanked launch on +Y, the body right axis in world space
   // is (cos pitch, -sin pitch, 0). Check the flow direction independently.
-  const { vx, vy, pitch } = trial.f
-  const velocityRight = vx * Math.cos(pitch) - vy * Math.sin(pitch)
+  const { x, y } = relative(trial.f)
+  const velocityRight = x * Math.cos(trial.f.pitch) - y * Math.sin(trial.f.pitch)
   const windward = structure(trial.f).fins.find((fin) => fin.x * velocityRight > 0)
   for (let i = 0; i < frame; i++) trial.tick()
   const data = trial.sample()

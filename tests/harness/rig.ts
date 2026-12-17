@@ -1,3 +1,4 @@
+import { wind } from '../../src/flight/rotation.ts'
 // The lab supplies the pump circuit. Flight still owns aerodynamics, fuel use,
 // thrust, joint failure and motion. Nothing in the lab writes a pilot profile.
 import { start, step, system, measure } from '../../src/flight/sim.ts'
@@ -25,7 +26,8 @@ export function flightRig(
 ) {
   const f = start(system(), 2, config, false)
   f.y += 16500
-  f.vx = speed
+  // The rig specifies airspeed at the test altitude.
+  f.vx = wind(f).x + speed
   f.vy = -180
   f.pitch = Math.atan2(speed, -180) + angle
   const roots = structure(f).fins

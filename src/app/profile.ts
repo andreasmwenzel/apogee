@@ -11,7 +11,6 @@ import { unlocked } from '../progress/program.ts'
 import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
 
 import type { Design, Part, Slot } from '../vehicle/parts.ts'
-import type { Scale } from '../world/system.ts'
 import type { SessionState } from '../flight/session-state.ts'
 import type { Walk } from '../flight/eva.ts'
 import type { Bay } from '../render/loose-parts.ts'
@@ -30,8 +29,6 @@ export interface Workshop {
   name: string
   site: number
   config: Design
-  scale: Scale
-  rotation: boolean
   offset: number
   past?: Draft[]
   future?: Draft[]
@@ -49,8 +46,6 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   site: number
   view: WorkshopView | 'map'
   workshopView: WorkshopView
-  scale: Scale
-  rotation: boolean
   offset: number
   previewTime: number
   previewRate: number
@@ -83,7 +78,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
-  system?: Pick<SolarSystem, 'id' | 'name'>
+  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor' | 'theme'>
   showStages?: boolean
   clean?: boolean
   details?: boolean
@@ -141,8 +136,6 @@ export function loadProfile(
 ) {
   const key = localKey('apogee-v1', system)
   const saved = readProfile(storage, key)
-  const scales: Scale[] = [0.65, 1, 1.25, 'full']
-  const inviteScale = scales.find((scale) => String(scale) === params.get('scale'))
   const mode = system?.mode ?? params.get('mode')
   const career =
     mode === 'career' || (mode !== 'sandbox' && mode !== 'campaign' && (!saved.lab || saved.career === true))
@@ -171,7 +164,8 @@ export function loadProfile(
       JSON.stringify(config) === JSON.stringify(design(career ? starter : {}))
     )
       config = null
-    const vehicle = config && (!career || unlocked(config, lab.level)) ? config : emptyDesign()
+    const vehicle =
+      config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(system?.primaryColor)
     const workshopView: WorkshopView =
       draft.location === 'build' || draft.location === 'pad'
         ? draft.location
@@ -181,7 +175,7 @@ export function loadProfile(
     return {
       config: vehicle,
       workshopView,
-      pilot: pilot(draft.pilot),
+      pilot: career ? 'manual' : pilot(draft.pilot),
       bayFrame:
         record(frame) && typeof frame.height === 'number' && frame.height > 0 && frame.height < 400
           ? {
@@ -206,12 +200,6 @@ export function loadProfile(
   }
   const s: AppState = {
     view: initial.workshopView,
-    scale:
-      system?.scale ??
-      inviteScale ??
-      (career && !workshops.career ? 1 : scales.find((scale) => scale === saved.scale)) ??
-      1,
-    rotation: system?.rotation ?? saved.rotation !== false,
     offset: system ? 0 : finite(saved.offset) ? saved.offset : epochs.dawn,
     previewTime: 0,
     previewRate: 1,
@@ -249,7 +237,7 @@ export function loadProfile(
   }
   const save = (workshop?: Workshop | null) => {
     const { pilot, sound, best, orbits, medals, science, career } = s
-    const { config, name, site, scale, rotation, offset } = workshop ?? s
+    const { config, name, site, offset } = workshop ?? s
     workshops[career ? 'career' : 'sandbox'] = {
       config,
       loose: s.loose,
@@ -267,8 +255,6 @@ export function loadProfile(
           config,
           name,
           pilot,
-          scale,
-          rotation,
           blueprints: s.blueprints,
           offset,
           explorer: s.explorer,

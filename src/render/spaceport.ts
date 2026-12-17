@@ -1,3 +1,4 @@
+import { metal, type Paint } from './palette.ts'
 import { setVertexColor } from './resources.ts'
 import { sign } from './sign.ts'
 import * as T from 'three'
@@ -7,13 +8,12 @@ import { tau } from '../flight/sim.ts'
 
 // Batch each static structure, including the painted markings and railings.
 // The pad origin is the deck centre, with the service road running west.
-export function spaceport() {
+export function spaceport(paint: Paint) {
   const site = new T.Group()
-  const steel = 0x424f65,
+  const steel = metal.structuralSteel,
     navy = 0x17253c,
     silver = 0x9daaba,
-    rust = 0xe65a24,
-    gold = 0xffab34,
+    rail = paint.dark,
     white = 0xe7e7de
   const pieces: T.BufferGeometry[] = []
   function add(
@@ -80,7 +80,7 @@ export function spaceport() {
   }
   drum(steel, 0, 0.025, 0, 5.5, 0.05, 96)
   ring(navy, 1.45, 4.25, 0.06)
-  ring(gold, 4.7, 4.84, 0.06)
+  ring(paint.primary, 4.7, 4.84, 0.06)
   ring(white, 5.23, 5.3, 0.06)
   for (let i = 0; i < 48; i++) {
     const a = (i * tau) / 48
@@ -100,7 +100,7 @@ export function spaceport() {
   for (const side of [-1, 1]) {
     box(white, 7.65, 0.025, side * 1.2, 4.2, 0.02, 0.1)
     box(steel, -15, -0.14, side * 2.6, 10, 0.31, 0.25)
-    box(gold, -15, 0.023, side * 2.33, 10, 0.016, 0.08)
+    box(rail, -15, 0.023, side * 2.33, 10, 0.016, 0.08)
     for (let i = 0; i < 3; i++)
       box(white, 7.2 + i * 0.8, 0.026, side * 0.36, 0.11, 0.02, 0.92, 0, -side * 0.62)
   }
@@ -114,24 +114,24 @@ export function spaceport() {
     box(steel, x + side * 0.54, 7, z - 0.72, 0.17, 14, 0.19)
     for (let i = 0; i < 7; i++) {
       const angle = ((i % 2 ? -1 : 1) * Math.PI) / 4
-      box(i > 4 ? rust : silver, x, 2 * i + 1, z + side, 2.73, 0.13, 0.14, 0, 0, angle)
-      box(i > 4 ? rust : silver, x + side, 2 * i + 1, z, 0.14, 0.13, 2.73, angle)
+      box(i > 4 ? paint.primary : silver, x, 2 * i + 1, z + side, 2.73, 0.13, 0.14, 0, 0, angle)
+      box(i > 4 ? paint.primary : silver, x + side, 2 * i + 1, z, 0.14, 0.13, 2.73, angle)
     }
   }
-  for (let i = 0; i <= 7; i++) box(i > 4 ? rust : steel, x, 2 * i, z, 2.28, 0.18, 2.28)
+  for (let i = 0; i <= 7; i++) box(i > 4 ? paint.primary : steel, x, 2 * i, z, 2.28, 0.18, 2.28)
   for (const y of [6, 12]) {
     box(navy, x + 1.65, y, z, 6, 0.28, 2.55)
     box(silver, x + 3.8, y - 0.36, z, 1.5, 0.45, 1.5)
     for (const dz of [-1, 1]) {
-      for (let i = 0; i <= 6; i++) box(gold, x - 1.3 + i * 0.98, y + 0.46, z + dz * 1.23, 0.043, 0.7, 0.043)
-      box(gold, x + 1.65, y + 0.82, z + dz * 1.23, 6, 0.046, 0.046)
+      for (let i = 0; i <= 6; i++) box(rail, x - 1.3 + i * 0.98, y + 0.46, z + dz * 1.23, 0.043, 0.7, 0.043)
+      box(rail, x + 1.65, y + 0.82, z + dz * 1.23, 6, 0.046, 0.046)
     }
   }
   box(white, x, 13.22, z, 2.11, 1.46, 2.13)
   box(navy, x, 13.4, z + 1.08, 1.96, 0.49, 0.06)
   drum(silver, x, 15, z, 0.045, 2)
   const tower = batch()
-  const badge = sign(5)
+  const badge = sign(paint, 5)
   badge.rotation.z = Math.PI / 2
   badge.position.set(x, 8.96, z + 1.21)
   tower.add(badge)
@@ -140,14 +140,14 @@ export function spaceport() {
   for (const { x, z } of tanks) {
     drum(steel, x, 0.23, z, 2.23, 0.58)
     drum(white, x, 2.55, z, 2, 4.2)
-    drum(rust, x, 4.15, z, 2.02, 0.37)
+    drum(paint.primary, x, 4.15, z, 2.02, 0.37)
     add(new T.SphereGeometry(1.99, 20, 10).scale(1, 0.41, 1), silver, x, 4.62, z)
     box(steel, x, 2.4, z + 2, 0.23, 4.8, 0.15)
   }
   const { x: hx, z: hz } = hangar
   box(silver, hx, 2.75, hz, 14, 5.7, 10)
   box(white, hx, 5.68, hz, 14.4, 0.2, 10.4)
-  box(rust, hx, 5.15, hz, 14.08, 0.34, 10.08)
+  box(paint.primary, hx, 5.15, hz, 14.08, 0.34, 10.08)
   for (const side of [-1, 1]) {
     box(navy, hx + side * 7.03, 2.19, hz, 0.1, 4.48, 8)
     for (let i = 0; i < 6; i++) box(steel, hx + side * 7.1, 0.4 + i * 0.72, hz, 0.08, 0.65, 7.6)
@@ -160,15 +160,15 @@ export function spaceport() {
   batch(true)
   // The crew lift runs from the command module to a recess in the apron.
   box(steel, 0, -0.115, 0, 1.42, 0.22, 1.28)
-  box(gold, 0, -0.06, 0.65, 1.44, 0.11, 0.06)
+  box(rail, 0, -0.06, 0.65, 1.44, 0.11, 0.06)
   for (const side of [-1, 1]) {
-    box(gold, side * 0.65, 0.41, -0.55, 0.05, 0.82, 0.05)
+    box(rail, side * 0.65, 0.41, -0.55, 0.05, 0.82, 0.05)
     box(steel, side * 0.65, 0.41, 0.55, 0.05, 0.82, 0.05)
-    box(gold, side * 0.65, 0.82, 0, 0.05, 0.05, 1.16)
+    box(rail, side * 0.65, 0.82, 0, 0.05, 0.05, 1.16)
   }
   const lift = batch()
   box(steel, 0.5, -0.09, 0, 1, 0.16, 1)
-  box(gold, 0.5, 0.3, -0.47, 1, 0.04, 0.04)
+  box(rail, 0.5, 0.3, -0.47, 1, 0.04, 0.04)
   const bridge = batch()
   drum(steel, 0, 0.5, 0, 0.25, 1)
   const piston = batch()

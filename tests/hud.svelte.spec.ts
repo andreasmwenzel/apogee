@@ -50,7 +50,7 @@ test('the inspector samples only the selection and replaces it at the same previ
     paint()
     expect(calls[0]).toHaveBeenCalledExactlyOnceWith(0)
     expect(calls.slice(1).every((call) => call.mock.calls.length === 0)).toBe(true)
-    s.bodies = system(1.25)
+    s.bodies = system()
     s.traffic = createTraffic(s.bodies)
     s.traffic[0].name = 'Replacement'
     const sample = vi.spyOn(s.traffic[0], 'at')
