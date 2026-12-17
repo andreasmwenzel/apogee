@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { launchChrome } from '../tests/browser-helpers.ts'
-import { assistedLaunch, openFlightView } from '../tests/vehicle.ts'
+import { openFlightView } from '../tests/vehicle.ts'
 
 // Read the final HUD outside the timed region. Each file gets a fresh browser context.
 const files = process.argv.slice(2)
@@ -39,11 +39,21 @@ try {
         times.sort((a, b) => a - b)
         const hud = document.querySelector('#hud')
         if (!hud) throw Error('Missing HUD')
+        // The shared flight deck moved the instruments relative to the guidance panel.
+        const text =
+          action === 'flight'
+            ? [
+                hud.querySelector('.instruments')?.textContent,
+                ...Array.from(hud.children)
+                  .filter((panel) => !panel.matches('.instruments'))
+                  .map((panel) => panel.textContent),
+              ]
+            : hud.textContent
         return {
           median: times[59],
           p95: times[113],
           overBudget: times.filter((t) => t > 1000 / 60).length,
-          output: [hud.textContent, document.querySelector<HTMLSelectElement>('#world')?.value],
+          output: [text, document.querySelector<HTMLSelectElement>('#world')?.value],
         }
       }, action)
       const digest = createHash('sha256').update(JSON.stringify(result.output)).digest('hex')
@@ -58,7 +68,11 @@ try {
     await page.selectOption('#world', 'meridian')
     await sample('ship')
     if (!mapOnly) {
-      await play('pad', ...assistedLaunch, ...Array<number>(46).fill(250))
+      await play('pad', 'flightPlan', 'pilot-assist', 'acceptPlan')
+      // Older standalone builds require three seconds of countdown before warp.
+      if (await page.locator('[data-do=launch]').count()) await play('launch', ...Array<number>(12).fill(250))
+      else await play('stage')
+      await play('warp', 'warp', 'warp', ...Array<number>(46).fill(250))
       await sample('flight')
       await play('map', 'pause', 'maneuver', 100)
       await sample('edit')

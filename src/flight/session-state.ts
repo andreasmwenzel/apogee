@@ -133,5 +133,6 @@ export function snapshot(state: SessionState): Checkpoint {
       transfer: transfer ? { ...transfer, target: transfer.target.id } : null,
     }
   }
-  return structuredClone({ ...rest, version: 1, flight })
+  // Earlier version 1 readers require a countdown even for flights already in progress.
+  return structuredClone({ ...rest, version: 1, count: 0, flight })
 }
