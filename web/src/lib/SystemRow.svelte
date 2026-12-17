@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Rocket } from 'lucide'
+  import { Check } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
   import type { Catalog } from '../../../src/hosted/api.ts'
   let {
@@ -23,13 +23,11 @@
   }}
 >
   <span
-    class="trim"
+    class="orb"
     data-color={primaryColor ?? 'neutral'}
     role="img"
     aria-label={primaryColor ? primaryColor + ' rocket trim' : 'Unpainted rocket'}
-  >
-    <Icon i={Rocket} size={23} />
-  </span>
+  ></span>
   <span class="label">
     {name}<small>
       {mode} · {scale === 'full'
@@ -61,15 +59,21 @@
     background: linear-gradient(105deg, var(--ap-selected), #0b192ee8);
     box-shadow: inset 3px 0 var(--accent);
   }
-  .trim {
-    display: grid;
-    place-items: center;
+  .orb {
     width: 2.3rem;
     aspect-ratio: 1;
-    border-radius: 0.55rem;
+    border-radius: 50%;
     flex: none;
-    background: color-mix(in srgb, var(--paint) 16%, #091527);
-    border-bottom: 3px solid var(--paint);
+    background:
+      radial-gradient(ellipse at 28% 21%, #ffffffe0, transparent 28%),
+      repeating-linear-gradient(160deg, transparent 2px, #ffffff18 4px, transparent 6px),
+      radial-gradient(
+        circle at 32% 25%,
+        var(--paint) 14%,
+        color-mix(in srgb, var(--paint) 50%, #0c1840) 51%,
+        #030a1a 78%
+      );
+    box-shadow: inset 0 0 0 1px #fff2;
   }
   .label {
     flex: 1;
