@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { finite, record } from '../validation.ts'
+import { report, startReports } from './browser-reports.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Runtime } from '../app/controllers.ts'
 import type { Registry } from '../fleet/registry.ts'
@@ -7,10 +8,12 @@ import type { Registry } from '../fleet/registry.ts'
 export async function openPlay(id: string) {
   const session: unknown = await (await fetch('/session')).json()
   if (!record(session) || typeof session.view !== 'string' || !id) return null
+  startReports(session.reports)
   const headers = { 'X-Apogee-View': session.view }
   const response = await fetch('/system/open?' + new URLSearchParams({ id }), { method: 'POST', headers })
+  // The server has already reported its own failure.
   if (!response.ok) return null
-  const { system, run } = v.parse(
+  const result = v.safeParse(
     v.object({
       run: v.string(),
       system: v.object({
@@ -24,6 +27,11 @@ export async function openPlay(id: string) {
     }),
     await response.json(),
   )
+  if (!result.success) {
+    report('browser', 'play.open', new Error('Unexpected solar system'))
+    return null
+  }
+  const { system, run } = result.output
   return { system, headers: { ...headers, 'X-Apogee-Run': run } }
 }
 

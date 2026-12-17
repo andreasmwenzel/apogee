@@ -3,9 +3,13 @@
   import { page } from '$app/state'
   import type { Snippet } from 'svelte'
   import { current } from '../../../src/hosted/api.ts'
+  import { report } from '../../../src/hosted/browser-reports.ts'
 
   let { children }: { children: Snippet } = $props()
   const pilot = useQuery(current, {})
+  $effect(() => {
+    if (pilot.error) report('convex', 'players:current', pilot.error)
+  })
 </script>
 
 {#if pilot.data}

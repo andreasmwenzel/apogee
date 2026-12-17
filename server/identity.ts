@@ -1,6 +1,6 @@
 import { WorkOS } from '@workos-inc/node'
-import { ConvexHttpClient } from 'convex/browser'
 import { current, signIn, signOut } from '../src/hosted/api.ts'
+import { connection, named } from './convex.ts'
 
 export type Identity = {
   subject: string
@@ -40,19 +40,15 @@ export function accounts(origin: string, clientId: string, convexUrl: string): A
       refreshToken,
     }
   }
-  function db(identity: Identity) {
-    const connection = new ConvexHttpClient(convexUrl)
-    connection.setAuth(identity.token)
-    return connection
-  }
+  const db = (identity: Identity) => connection(convexUrl, identity)
   return {
     begin: () => auth.getAuthorizationUrlWithPKCE({ provider: 'authkit', redirectUri: origin + '/callback' }),
     finish: async (code, codeVerifier) => verify(await auth.authenticateWithCode({ code, codeVerifier })),
     refresh: async ({ refreshToken }) => verify(await auth.authenticateWithRefreshToken({ refreshToken })),
-    signIn: async (identity) => !!(await db(identity).action(signIn, {})),
-    current: async (identity) => !!(await db(identity).query(current, {})),
+    signIn: async (identity) => !!(await named(signIn, db(identity).action(signIn, {}))),
+    current: async (identity) => !!(await named(current, db(identity).query(current, {}))),
     revoke: async (identity) => {
-      await db(identity).mutation(signOut, {})
+      await named(signOut, db(identity).mutation(signOut, {}))
     },
     logout: ({ sessionId }) => auth.getLogoutUrl({ sessionId, returnTo: origin }),
   }

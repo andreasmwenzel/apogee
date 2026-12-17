@@ -3,9 +3,14 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { hostedServer } from '../server/hosted.ts'
 import type { Accounts, Identity } from '../server/identity.ts'
+import type { ServerReports } from '../server/reports.ts'
 import { localServerURL } from './browser-helpers.ts'
 
-export async function accountFixture(url = 'https://example.convex.cloud', overrides?: Partial<Accounts>) {
+export async function accountFixture(
+  url = 'https://example.convex.cloud',
+  overrides?: Partial<Accounts>,
+  reports?: ServerReports,
+) {
   const credentials: Identity = {
     subject: 'owner',
     sessionId: 'sid',
@@ -35,7 +40,10 @@ export async function accountFixture(url = 'https://example.convex.cloud', overr
   const origin = localServerURL(listener)
   listener.close()
   await once(listener, 'close')
-  const server = hostedServer(origin, provider, url).listen(Number(new URL(origin).port), '127.0.0.1')
+  const server = hostedServer(origin, provider, url, reports).listen(
+    Number(new URL(origin).port),
+    '127.0.0.1',
+  )
   await once(server, 'listening')
   return { server, origin }
 }

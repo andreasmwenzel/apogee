@@ -30,6 +30,7 @@ interface UpgradeServer {
 export function serveFleet(
   server: UpgradeServer,
   authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
+  failed?: (error: Error) => void,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
@@ -73,7 +74,11 @@ export function serveFleet(
       }
       alive.add(ws)
       ws.on('pong', () => alive.add(ws))
-      ws.on('error', () => ws.terminate())
+      ws.on('error', (error) => {
+        // Losing a connection is routine. A malformed frame means one side has a bug.
+        if (!('code' in error) || (error.code !== 'ECONNRESET' && error.code !== 'EPIPE')) failed?.(error)
+        ws.terminate()
+      })
       ws.on('close', () => {
         session?.removeEventListener('abort', disconnect)
         room.delete(ws)

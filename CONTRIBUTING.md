@@ -43,6 +43,7 @@ If a pull request or push changes only `.md` files, CI checks Markdown formattin
 | `npm run test:svelte`  | Component tests in headless Chrome.                                                                                    |
 | `npm run test:backend` | Node session handling and in-memory Convex tests.                                                                      |
 | `npm run coverage`     | Both focused suites and their coverage thresholds.                                                                     |
+| `npm run test:reports` | [Failure reports](docs/failure-reports.md) from the last build in Chrome, sent to a local stand-in for Sentry.         |
 | `npm run test:hosted`  | Account switching, token renewal and live updates in Chrome against the last build and a disposable Convex deployment. |
 | `npm run ci`           | All pull request checks in order, including a fresh build.                                                             |
 | `npm run ci:release`   | CI plus the full game browser suite and [release rehearsal](docs/releases.md).                                         |

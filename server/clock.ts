@@ -1,12 +1,6 @@
-import { ConvexHttpClient } from 'convex/browser'
 import { checkpoint, openSystem, type SolarSystem } from '../src/hosted/api.ts'
+import { connection, named } from './convex.ts'
 import type { Identity } from './identity.ts'
-
-function connection(url: string, identity: Identity) {
-  const client = new ConvexHttpClient(url)
-  client.setAuth(identity.token)
-  return client
-}
 
 // Only foreground play advances time. Bound a missed heartbeat so a suspended
 // tab or a lost connection cannot advance the system for the whole absence.
@@ -48,7 +42,7 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
 
 export async function startPlay(url: string, identity: Identity, id: string) {
   const run = crypto.randomUUID()
-  const system = await connection(url, identity).mutation(openSystem, { id, run })
+  const system = await named(openSystem, connection(url, identity).mutation(openSystem, { id, run }))
   if (!system) return null
   const sample = systemClock(system)
   return {
@@ -56,7 +50,9 @@ export async function startPlay(url: string, identity: Identity, id: string) {
     run,
     async save(identity: Identity, params: URLSearchParams) {
       const next = sample(params)
-      if (!next || !(await connection(url, identity).mutation(checkpoint, { ...next, run }))) return null
+      if (!next) return null
+      const saved = connection(url, identity).mutation(checkpoint, { ...next, run })
+      if (!(await named(checkpoint, saved))) return null
       return next.systemTime
     },
   }

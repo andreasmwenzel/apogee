@@ -14,7 +14,9 @@ const mock = vi.hoisted(() => ({
   connection: vi.fn(),
   auth: vi.fn(),
   setup: vi.fn(),
+  report: vi.fn(),
 }))
+vi.mock('../../src/hosted/browser-reports.ts', () => ({ report: mock.report }))
 vi.mock('convex-svelte', () => ({
   useQuery: mock.query,
   useConvexClient: () => ({
@@ -55,6 +57,7 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
   await expect.element(field).toHaveValue(' Ares ')
   await submit.click()
   expect(mock.mutation).toHaveBeenLastCalledWith(create, { name: 'Ares', mode: 'sandbox' })
+  expect(mock.report.mock.calls).toEqual([['convex', 'systems:create', expect.any(Error)]])
   await expect.element(field).toHaveValue('')
   await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
 })
@@ -84,6 +87,7 @@ test('selection waits for Convex and disconnected controls cannot write', async 
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('Could not confirm')
   await next.click()
   expect(mock.mutation).toHaveBeenLastCalledWith(select, { id: '2' })
+  expect(mock.report.mock.calls).toEqual([['convex', 'systems:select', expect.any(Error)]])
   await expect.element(old).toHaveAttribute('aria-pressed', 'true')
   status(false)
   await expect.element(next).toBeDisabled()
@@ -101,16 +105,21 @@ test.each([
   instance = mount(Picker, { target: document.body })
   await expect.element(page.getByText(text)).toBeVisible()
   expect(document.querySelector('.workspace')).toBeNull()
+  expect(mock.report).toHaveBeenCalledTimes('error' in result ? 1 : 0)
 })
 
 test('a profile edit survives a failed save', async () => {
   mock.query.mockReturnValue({ data: pilot })
-  mock.mutation.mockResolvedValueOnce(null).mockResolvedValueOnce(pilot)
+  mock.mutation.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(pilot)
   instance = mount(Account, { target: document.body })
   const input = page.getByLabelText('Display name')
   await expect.element(input).toHaveValue('Jo')
   await input.fill(' Kit ')
   await page.getByRole('button', { name: 'Save' }).click()
+  await expect.element(input).toHaveValue(' Kit ')
+  expect(mock.report).not.toHaveBeenCalled()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => mock.report.mock.calls).toEqual([['convex', 'players:rename', expect.any(Error)]])
   await expect.element(input).toHaveValue(' Kit ')
   await page.getByRole('button', { name: 'Save' }).click()
   expect(mock.mutation).toHaveBeenLastCalledWith(rename, { displayName: 'Kit' })
@@ -163,6 +172,7 @@ test.each([
   mock.query.mockReturnValue(result)
   openSession()
   await expect.element(page.getByText(message)).toBeVisible()
+  expect(mock.report).toHaveBeenCalledTimes('error' in result ? 1 : 0)
 })
 test('private layout waits for authentication', async () => {
   mock.auth.mockReturnValue({ isLoading: true, isAuthenticated: false })

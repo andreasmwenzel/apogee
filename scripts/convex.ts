@@ -17,7 +17,8 @@ function mainEnv() {
 }
 
 const envFile = file ?? mainEnv()
-const key = parseEnv(readFileSync(envFile, 'utf8')).CONVEX_DEPLOY_KEY
+const local = parseEnv(readFileSync(envFile, 'utf8'))
+const key = local.CONVEX_DEPLOY_KEY
 if (!key?.startsWith('dev:')) throw new Error('Expected a Convex development deploy key in ' + envFile)
 const root = resolve(import.meta.dirname, '..')
 const cli = join(root, 'node_modules/convex/bin/main.js')
@@ -92,9 +93,18 @@ else if (mode === 'play') {
   // Only pass public configuration to the game. The deploy key stays in the launcher.
   const clientId = await inspect('env', 'get', 'WORKOS_CLIENT_ID')
   const { url } = z.object({ url: z.url() }).parse(JSON.parse(await inspect('function-spec')))
+  // Failure reports stay off unless .env.local names the Sentry projects.
+  const { SENTRY_BROWSER_DSN, SENTRY_SERVER_DSN, SENTRY_CONVEX_DSN } = local
+  const reports = {
+    SENTRY_BROWSER_DSN,
+    SENTRY_SERVER_DSN,
+    SENTRY_CONVEX_DSN,
+    APOGEE_RELEASE: execFileSync('git', ['describe', '--always', '--dirty'], { encoding: 'utf8' }).trim(),
+    APOGEE_ENVIRONMENT: 'development',
+  }
   execFileSync(process.execPath, ['server/start.ts'], {
     cwd: root,
-    env: { PATH: process.env.PATH, WORKOS_CLIENT_ID: clientId, CONVEX_URL: url },
+    env: { ...reports, PATH: process.env.PATH, WORKOS_CLIENT_ID: clientId, CONVEX_URL: url },
     stdio: 'inherit',
   })
 } else throw new Error('Expected mcp, status, dev or play')

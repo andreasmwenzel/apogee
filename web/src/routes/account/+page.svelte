@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useQuery, useConvexClient } from 'convex-svelte'
   import { current, list, rename } from '../../../../src/hosted/api.ts'
+  import { report } from '../../../../src/hosted/browser-reports.ts'
   import Profile from '../../lib/Profile.svelte'
   import Orbit from '../../lib/Orbit.svelte'
 
@@ -8,6 +9,17 @@
   const catalog = useQuery(list, {})
   const selected = $derived(catalog.data?.systems?.find((system) => system.selected))
   const client = useConvexClient()
+  $effect(() => {
+    if (catalog.error) report('convex', 'systems:list', catalog.error)
+  })
+  async function save(displayName: string) {
+    try {
+      return !!(await client.mutation(rename, { displayName }))
+    } catch (failure) {
+      report('convex', 'players:rename', failure)
+      return false
+    }
+  }
 </script>
 
 <svelte:head><title>Pilot account · Apogee</title></svelte:head>
@@ -18,10 +30,7 @@
     <small>{pilot.data.role}</small>
   </div>
   <div class="workspace">
-    <Profile
-      displayName={pilot.data.displayName}
-      save={async (displayName) => !!(await client.mutation(rename, { displayName }))}
-    />
+    <Profile displayName={pilot.data.displayName} {save} />
     <section class="detail">
       <Orbit />
       <div class="content">

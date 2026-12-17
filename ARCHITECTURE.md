@@ -12,6 +12,8 @@ Use Svelte 5 for the pilot interface and game controls. There are two browser en
 
 On **Play**, [Convex](convex/systems.ts) checks ownership and selection and grants one active session per pilot. The [game server](server/clock.ts) measures foreground time between check-ins in the workshop and on the pad. During flight the browser supplies elapsed simulation time including warp. A checkpoint carries a session identifier and sequence so a delayed write cannot undo a later one. Reopening starts from the last confirmed checkpoint with no offline catch-up. The map preview stays local.
 
+[Failure reports](docs/failure-reports.md) exist only in hosted play. The server passes their configuration to signed-in pages. One [shared module](src/hosted/report.ts) decides what a report may contain and how many leave each day. Report a failure where the app handles it. Never call the reporter from the simulation.
+
 [Local save keys](src/app/storage.ts) include the confirmed system ID during hosted play. The standalone game and **Open local saves** retain their original keys. Authoritative flight physics and cross-device ship storage are [planned separately](docs/solar-systems.md).
 
 ## Where a new feature belongs
