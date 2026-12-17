@@ -2,10 +2,12 @@
 # CodeRabbit also reads AGENTS.md and CLAUDE.md as review guidelines by default.
 reviews:
   profile: chill
+  # The repository has too few stars for automatic reviews.
+  # Comment "@coderabbitai review" to request one.
+  # Both settings are off to hide the notice about it on every PR.
+  review_status: false
   auto_review:
-    # Every push counts against the hourly open-source limit.
-    # Comment "@coderabbitai review" to review later commits.
-    auto_incremental_review: false
+    enabled: false
   path_filters:
     - '!docs/screenshots/**'
     - '!docs/design/**'
