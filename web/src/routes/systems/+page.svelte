@@ -4,14 +4,20 @@
   import Icon from '../../../../src/ui/components/Icon.svelte'
   import SystemMap from '../../lib/SystemMap.svelte'
   import { onMount } from 'svelte'
-  import { list, select } from '../../../../src/hosted/api.ts'
+  import { list, select, type SolarSystem, type SystemColor } from '../../../../src/hosted/api.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
   import CreateSystem from '../../lib/CreateSystem.svelte'
   import SystemRow from '../../lib/SystemRow.svelte'
 
+  const systemThemes: Record<SystemColor, SolarSystem['theme']> = {
+    red: 'coral',
+    green: 'mint',
+    blue: 'cobalt',
+  }
   const client = useConvexClient()
   const catalog = useQuery(list, {})
   const selected = $derived(catalog.data?.systems.find((system) => system.selected))
+  const selectionTheme = $derived(selected?.primaryColor ? systemThemes[selected.primaryColor] : undefined)
   let creating = $state(false)
   const timestamp = $derived(selected && new Date(selected.systemTime * 1000).toISOString())
   let connected = $state(client.connectionState().isWebSocketConnected)
@@ -52,7 +58,7 @@
       </div>
       <div class="systems">
         {#each catalog.data.systems as system (system.id)}
-          <SystemRow {system} {connected} {choose} />
+          <SystemRow {system} {connected} {choose} {selectionTheme} />
         {:else}
           <p>Create your first solar system to get started.</p>
         {/each}
@@ -71,16 +77,18 @@
     <section class="selection" aria-label="Selected system">
       <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
-        <small>{selected.mode} / Private</small>
-        <h2 title={selected.name}>{selected.name}</h2>
-        {#if connected}
-          <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
-            <span>Play {selected.name}</span><Icon i={ArrowRight} />
-          </a>
-        {/if}
-        <footer>
-          System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time>
-        </footer>
+        <div class="details" data-theme={selectionTheme}>
+          <small>{selected.mode} / Private</small>
+          <h2 title={selected.name}>{selected.name}</h2>
+          {#if connected}
+            <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
+              <span>Play {selected.name}</span><Icon i={ArrowRight} />
+            </a>
+          {/if}
+          <footer>
+            System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time>
+          </footer>
+        </div>
       {/if}
     </section>
   </div>
@@ -119,7 +127,10 @@
     background: #0b1b30cc;
     border: 1px solid var(--line);
   }
-  .selection {
+  .details {
+    display: flex;
+    flex-direction: column;
+    --accent: var(--ap-accent);
     text-shadow: 0 2px 8px #000;
   }
   h2 {

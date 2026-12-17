@@ -1,13 +1,15 @@
 <script lang="ts">
   import { Check } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
-  import type { Catalog } from '../../../src/hosted/api.ts'
+  import type { Catalog, SolarSystem } from '../../../src/hosted/api.ts'
   let {
     system,
+    selectionTheme,
     connected,
     choose,
   }: {
     system: Catalog['systems'][number]
+    selectionTheme: SolarSystem['theme'] | undefined
     connected: boolean
     choose: (id: string) => void
   } = $props()
@@ -17,6 +19,7 @@
 <button
   class="system"
   aria-pressed={selected}
+  data-theme={selected ? selectionTheme : undefined}
   disabled={!connected}
   onclick={() => {
     if (!selected) choose(system.id)
@@ -47,6 +50,7 @@
     font-size: 1.17rem;
   }
   .system[aria-pressed='true'] {
+    --accent: var(--ap-accent);
     border-color: var(--accent);
     background: linear-gradient(105deg, var(--ap-selected), #0b192ee8);
     box-shadow: inset 3px 0 var(--accent);

@@ -113,6 +113,37 @@ test('map follows the system clock and shows the same worlds for different rocke
   expect(later[2]).not.toEqual(first[2])
 })
 
+test('switching systems matches the selected outline, mode and Play button to the system color', async () => {
+  const systems = $state(
+    ['red', 'green', 'blue', null].map((primaryColor, i) => ({
+      ...system,
+      id: String(i),
+      name: 'System ' + i,
+      primaryColor,
+      selected: false,
+    })),
+  )
+  mock.query.mockReturnValue({ data: { systems } })
+  instance = mount(Picker, { target: document.body })
+  const map = page.getByRole('img', { name: /System map/ }).element()
+  const rows = systems.map(({ name }) => page.getByRole('button', { name: new RegExp(name) }).element())
+  const inactive = getComputedStyle(rows[0]).borderColor
+  for (const [index, theme] of ['coral', 'mint', 'cobalt', null].entries()) {
+    systems.forEach((row, i) => (row.selected = i === index))
+    await tick()
+    const play = page.getByRole('link', { name: 'Play ' + systems[index].name }).element()
+    const accent = getComputedStyle(play).backgroundColor
+    expect(play.closest('[data-theme]')?.getAttribute('data-theme') ?? null).toBe(theme)
+    expect(getComputedStyle(page.getByText('career / Private').element()).color).toBe(accent)
+    expect(getComputedStyle(rows[index]).boxShadow).toContain(accent)
+    rows.forEach((row, i) => {
+      expect(row.getAttribute('data-theme')).toBe(i === index ? theme : null)
+      expect(getComputedStyle(row).borderColor).toBe(i === index ? accent : inactive)
+    })
+    expect(map.closest('[data-theme]')).toBeNull()
+  }
+})
+
 test('selection waits for Convex and disconnected controls cannot write', async () => {
   mock.query.mockReturnValue({
     data: {
