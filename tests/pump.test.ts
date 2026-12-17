@@ -5,13 +5,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
 import { parseCheckpoint } from '../src/flight/checkpoint.ts'
-import { stage, start, stats, step, system, spendDeltaV, G0 } from '../src/flight/sim.ts'
+import { stage, start, stats, step, system, spendDeltaV, G0, measure } from '../src/flight/sim.ts'
 import { engines } from '../src/flight/propulsion.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
 import { handoff } from '../src/campaign/handoff.ts'
-import { pipeSeconds } from '../src/flight/pipe-flow.ts'
 import { anchors, exceedsReach, pumpSpan, withinReach } from '../src/vehicle/assembly.ts'
+import { advancePipes, pipeFlow, pipeSeconds } from '../src/flight/pipe-flow.ts'
 import { fit, mount } from './assembly-helpers.ts'
 
 const motor = parts.engine[1]
@@ -199,6 +199,66 @@ await test('An upper tank feeds the lower core until separation. Inserting anoth
   stage(f)
   step(f, 0.25)
   close(upper.fuel, upper.full - 100)
+})
+
+await test('A branched loop settles without cycling tiny amounts between empty tanks', () => {
+  const core = fit(fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[0]), parts.tank[0]), motor)
+  const tanks = mount(core, parts.tank[3], { host: 1, at: 0.5, angle: 0 }, 4)
+  let c = fit(mount(tanks, motor, { host: 1, branch: 0 }), parts.separator[1])
+  for (const [from, to] of [
+    [4, 1],
+    [3, 0],
+    [1, 2],
+    [5, 4],
+    [1, 5],
+    [2, 3],
+    [3, 4],
+    [3, 5],
+  ]) {
+    const linked = connect(c, c.nodes, from, to, false)
+    assert.ok(linked)
+    c = linked
+  }
+  const f = start(system(), 2, { ...c, fill: 50 }, false)
+  f.throttle = 0
+  f.y += 95000
+  f.vx = measure(f).circular
+  const copy = structuredClone(f.stages)
+  // Fail quickly on stalled time before exercising the full flight loop.
+  let elapsed = 0
+  for (let n = 0; n < 100 && elapsed < 200; n++) {
+    const rates = pipeFlow(copy, 0)
+    const dt = Math.min(200 - elapsed, rates.limit)
+    advancePipes(copy, rates, dt)
+    elapsed += dt
+  }
+  close(elapsed, 200)
+  for (let i = 0; i < 12000; i++) step(f, 1 / 60)
+  close(f.stages[0].fuel, 12000)
+  close(f.stages[1].fuel, 72000)
+})
+
+await test('A full relay can take the share left unused by a dry donor', () => {
+  let c = craft()
+  c.nodes[1].sides[0].copies = 4
+  for (const [from, to] of [
+    [0, 2],
+    [4, 0],
+    [3, 4],
+    [3, 1],
+    [1, 0],
+    [4, 1],
+    [3, 0],
+  ]) {
+    const linked = connect(c, c.nodes, from, to, false)
+    assert.ok(linked)
+    c = linked
+  }
+  const f = start(system(), 2, { ...c, fill: 50 }, false)
+  const first = pipeFlow(f.stages, 0)
+  advancePipes(f.stages, first, 24)
+  advancePipes(f.stages, pipeFlow(f.stages, 0), 6)
+  close(f.stages[0].tanks?.[0].fuel ?? 0, 12000)
 })
 
 await test('Campaign handoff scales individual fuel balances before the next tick', () => {
