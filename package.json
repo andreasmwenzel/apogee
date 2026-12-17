@@ -49,7 +49,10 @@
     "test:game": "npm run test:assembly && npm run test:progress && npm run test:fleet && npm run test:map && npm run test:flight && npm run test:mission",
     "release:pack": "node scripts/release.ts",
     "ci:release": "npm run ci && npm run test:game && npm run release:pack && npm run test:release",
-    "test:release": "node tests/release.ts"
+    "test:release": "node tests/release.ts",
+    "harness:replay": "node tests/harness/replay.ts",
+    "harness:saves": "node tests/harness/saves.ts",
+    "harness:staging": "node tests/harness/staging.ts"
   },
   "dependencies": {
     "@workos-inc/node": "12.6.0",

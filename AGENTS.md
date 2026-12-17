@@ -10,5 +10,6 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 - For Convex changes, read the [development guide](docs/convex.md) and run `npm run test:convex`. Use the project MCP server for hosted dev inspection. Coordinate pushes to shared dev.
 - Before modeling a spacecraft or launch site, check the [art guide](art/README.md).
 - Run `npm run check` before handoff. Chrome suites read the last build in `dist/`. Run the relevant `test:*` suites after building. Cover WebGL and Canvas for rendering changes.
+- Use the [test harnesses](CONTRIBUTING.md#test-harnesses) when you touch flight, saves or staging. Extend or replace them as you see fit. If you build a useful test bed for a task, add it to `tests/harness` instead of discarding it.
 - Use `npm run ci` for the complete PR checks, including hosted coverage and isolated integration tests. See the [release guide](docs/releases.md) for local packaging.
 - Fetch first. Keep the assigned worktree branch or branch from `origin/main`. Preserve unrelated edits, rebase on `origin/main` and open a focused PR.

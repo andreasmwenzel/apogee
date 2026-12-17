@@ -49,6 +49,20 @@ Open `coverage/index.html` or download the **hosted-coverage** artifact from the
 
 For browser changes, install Google Chrome and run the relevant suite after building, for example `npm run test:map`. Playwright uses the Chrome channel. Check both WebGL and the Canvas fallback for rendering changes. The full `npm run test:browser` command rebuilds first. For documentation alone, check the links and examples you changed.
 
+## Test harnesses
+
+Harnesses in `tests/harness` look for problems that single test cases miss. Run them when a change touches their area. CI formats, lints and typechecks them with the rest of the code but never runs them.
+
+| Run                       | Use it to answer                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run harness:replay`  | Did this change alter how ships fly? Flies the same missions with your working tree and its merge base on `main`, then reports the first difference. Pass another ref to compare it. |
+| `npm run harness:saves`   | Can players keep their saves? Older revisions write checkpoints, fleets and workshops, and the current code opens them. Pass refs to choose the revisions.                           |
+| `npm run harness:staging` | Does Space do what the staging panel shows? Tries every single move, then random sessions. Pass `-- --seed 2 --flights 10000` to search further.                                     |
+
+A difference in `harness:replay` is a question, not always a bug. Explain intended physics changes in the pull request. The missions live in [flights.ts](tests/harness/flights.ts). It also runs inside older revisions, so import only modules they have.
+
+Agents and contributors should use these harnesses and improve them freely. Add missions and vehicles, tighten the rules, replace a weak harness or add a new one with its own `harness:` script. Break the game on purpose to check that a new harness notices. Keep harnesses typed and independent of CI. When one finds a bug, add a small regression test to `tests/*.test.ts`, which CI does run.
+
 ## Open a pull request
 
 Pull requests to `main` must be up to date and pass all five checks. The [hosted solar systems plan](docs/solar-systems.md) links the Phase 1 issues.
