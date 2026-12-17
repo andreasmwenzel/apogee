@@ -222,6 +222,7 @@ Work in short-lived branches from `main` and open small pull requests back to it
 - `npm run demo` starts the [local hosted demo](docs/convex.md#try-the-hosted-app-locally) with a temporary pilot.
 - `npm run dev` starts Vite with the multiplayer relay.
 - `npm test` runs the headless simulation, map camera and framework tests.
+- `npm run harness:replay`, `npm run harness:saves` and `npm run harness:staging` are [on-demand harnesses](CONTRIBUTING.md#test-harnesses) for changes to flight, saves and staging. CI does not run them.
 - `npm run build` creates the static application in `dist` and its standalone HTML edition.
 - `npm run test:world` flies two ships through switching, replanning, fuel transfer, reloading and revisiting a launch against the current build.
 - `npm run test:browser` builds and checks two live pilots, room invites, orbit matching, rotation beneath orbits, sunlight and eclipse contrast, camera rotation and reset, 3D drag-and-drop, mouse and two-finger map gestures, offline play, maneuver planning and execution, flight controls, persistence and the expedition scenarios using Playwright with installed Google Chrome.
