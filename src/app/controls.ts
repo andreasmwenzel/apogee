@@ -99,12 +99,20 @@ export function bindControls({
     }
     action(a)
   })
+  // Capture the committed value before the range preview clears on change.
+  document.addEventListener(
+    'change',
+    (e) => {
+      if (e.target instanceof HTMLInputElement && e.target.id === 'partFill')
+        return action('tankFill-' + e.target.value + '-' + e.target.dataset.scope)
+    },
+    true,
+  )
   document.addEventListener('change', (e) => {
-    if (e.target instanceof HTMLInputElement && e.target.id === 'partFill')
-      return action('tankFill-' + e.target.value + '-' + e.target.dataset.scope)
     if (!(e.target instanceof HTMLSelectElement)) return
     if (e.target.id === 'installedPart') {
       s.partMenu = e.target.value
+      if (s.view !== 'build') e.target.blur()
       return paint()
     }
     if (e.target.id === 'world') {
@@ -151,9 +159,9 @@ export function bindControls({
       }
       return
     }
-    if (k === 'o' && !e.ctrlKey && !e.metaKey && !e.repeat) {
+    if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.repeat) {
       inspect()
-      document.getElementById('installedPart')?.focus()
+      if (s.view === 'build') document.getElementById('installedPart')?.focus()
       return
     }
     if (k === ' ' && e.target.matches('button:focus-visible')) return
@@ -327,7 +335,7 @@ export function bindControls({
       delete s.partMenu
       paint()
     }
-    if (!routing && !(s.partMenu && e.target === canvas) && drag.begin(e, btn, p)) return
+    if (!routing && drag.begin(e, btn, p)) return
     if (e.target !== canvas) {
       lastTap = null
       return
@@ -424,7 +432,8 @@ export function bindControls({
       pointers.delete(e.pointerId)
       if (drag.pointerId === e.pointerId) {
         if (drag.finish(e, point(e))) skipClick = true
-        else if (name === 'pointerup' && e.pointerType !== 'mouse' && e.target === canvas) inspect(point(e))
+        else if (name === 'pointerup' && (e.pointerType !== 'mouse' || s.partMenu) && e.target === canvas)
+          inspect(point(e))
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.view === 'build' && e.button === 0 && document.getElementById('pipeTool')) {
           const i = s.bay?.pickPort?.(old.x, old.y)

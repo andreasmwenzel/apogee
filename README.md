@@ -108,7 +108,7 @@ The gear menu contains the guide, sound settings and live **Debug** panel. In fl
 
 ### Inspecting parts
 
-In Assembly, right-click a part or tap it on a touchscreen. Press **O** or use the info button beside Undo to choose from all installed parts. Drag a tank’s propellant slider from empty to full. The chain and count show which tanks will change. Unlink to edit just one copy. The main stack preset in Flight plan replaces individual loads on that stack.
+In Assembly, right-click a part or tap it on a touchscreen. Press **G** or use the info button beside Undo to choose from all installed parts. Drag a tank’s propellant slider from empty to full. The chain and count show which tanks will change. Unlink to edit just one copy. The main stack preset in Flight plan replaces individual loads on that stack.
 
 On the pad and in flight, click or tap a part for read-only instruments. The header switches parts. Use the icons to show all readings, fuel or specifications. Press **Esc** to close.
 

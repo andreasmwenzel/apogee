@@ -97,6 +97,7 @@ export function createPartDrag({
     if (!d.moving) {
       if (!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) return
       d.moving = true
+      delete s.partMenu
       d.targets = sockets(s, part, view, source)
       const node = looseNode(part, source, s.symmetry)
       d.section = node && { node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
@@ -264,6 +265,10 @@ export function createPartDrag({
   function finish(e: PointerEvent, p: Point) {
     const d = required(partDrag)
     if (e.type === 'pointercancel') {
+      endDrag()
+      return false
+    }
+    if (s.partMenu && !d.moving && e.target === canvas) {
       endDrag()
       return false
     }

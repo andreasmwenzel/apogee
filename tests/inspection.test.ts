@@ -1,3 +1,4 @@
+import { assembleAt } from '../src/vehicle/attachment.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fit, mount } from './assembly-helpers.ts'
@@ -88,4 +89,14 @@ await test('A fin that survives losing its sibling still reports its own tempera
       ([key, value]) => key === 'Temperature' && value === '420 K',
     ),
   )
+})
+await test('A tank moved between centerline and symmetry keeps its load through a reload', () => {
+  const source = required(setTankFill(core, '1', 40, false))
+  const side = required(
+    assembleAt(core, parts.tank[0], { host: 1, at: 0.5, angle: 1 }, 2, { part: source.nodes[1] }),
+  )
+  const pair = required(design(side).nodes)[1].sides[0]
+  assert.deepEqual(pair.fills, [40, 40])
+  const promoted = required(assembleAt(core, parts.tank[0], { insert: 3 }, 1, { part: pair }))
+  assert.deepEqual(required(design(promoted).nodes)[3].fills, [40])
 })

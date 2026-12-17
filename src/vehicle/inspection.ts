@@ -19,6 +19,7 @@ export interface Installed {
   copies: number
   part: Part
   rank: number
+  tankNumber?: number
   port?: number
   fill?: number
   x: number
@@ -79,6 +80,8 @@ export function installedParts(config: Design, count = Infinity) {
       }
     }
   }
+  for (const part of result)
+    if (part.port != null) part.tankNumber = pins.findIndex((t) => t.id === part.port) + 1
   return result
 }
 

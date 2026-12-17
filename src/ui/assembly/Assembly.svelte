@@ -209,7 +209,7 @@
     <ActionButton a="redo" i={Redo2} disabled={!s.future.length} label="Redo" />
     {#if nodes.length && !s.dragPart}<ActionButton
         a="inspectParts"
-        label="Inspect parts · O"
+        label="Inspect parts · G"
         i={Info}
         size={15}
       />{/if}

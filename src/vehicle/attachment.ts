@@ -189,6 +189,7 @@ export function assembleAt(
     if (moving?.slot === 'tank' && point.insert != null && !moving.sides) {
       // Promote a mirrored side tank to the centreline, preserving its engine.
       const next = place(c, p, point, mode)
+      if (next && moving.fills) next.nodes[point.insert].fills = [moving.fills[0]]
       if (next && moving.engine != null)
         return place(next, parts.engine[moving.engine], { insert: point.insert + 1 })
       return next

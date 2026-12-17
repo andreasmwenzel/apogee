@@ -20,5 +20,5 @@
   <Pad {s} {moveStage} />
 {/if}
 {#if s.partMenu && !s.clean && s.view !== 'map' && !s.f?.eva && !s.dragPart}
-  {#key s.partMenu}<PartInspector {s} />{/key}
+  <PartInspector {s} />
 {/if}

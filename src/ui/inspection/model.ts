@@ -5,6 +5,7 @@ import type { Installed } from '../../vehicle/inspection.ts'
 import type { Design } from '../../vehicle/parts.ts'
 
 export function label(item: Installed) {
+  if (item.tankNumber) return item.part.name + ' · T' + item.tankNumber
   return item.part.name + (item.copies > 1 ? ' · ' + (item.copy + 1) + '/' + item.copies : '')
 }
 export const kg = (n: number) => Math.round(n).toLocaleString('en-US') + ' kg'
@@ -86,7 +87,7 @@ export function readings(item: Installed, items: Installed[], config: Design, f?
     if (p.shape === 'rcs')
       specs.push([
         'RCS fuel',
-        kg(stage?.rcs?.find((j) => j.id === item.key)?.fuel ?? p.capacity),
+        kg(f ? (stage?.rcs?.find((j) => j.id === item.key)?.fuel ?? 0) : p.capacity),
         'Dedicated maneuvering propellant',
       ])
     if (p.generation) specs.push(['Generation', p.generation + ' EC/s', 'Reference output at Terra'])

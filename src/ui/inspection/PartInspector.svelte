@@ -10,7 +10,7 @@
     height = $state(0),
     w = $state(212),
     h = $state(160)
-  let mirror = $state(true),
+  let linked = $state<boolean>(),
     preview = $state<number>()
   const groups = [
     [Rows3, 'All'],
@@ -21,6 +21,9 @@
   const config = $derived(s.f?.hull ?? s.f?.config ?? s.config)
   const items = $derived(installedParts(config, s.f?.capsule ? 0 : s.f?.stages.length))
   const item = $derived(items.find((t) => t.key === s.partMenu))
+  const mirror = $derived(
+    linked ?? !items.some((t) => t.port != null && t.i === item?.i && t.j === item.j && t.fill !== item.fill),
+  )
   const data = $derived(item && readings(item, items, config, s.f ?? undefined))
   const edit = $derived(s.view === 'build' && item?.port != null)
   const anchor = $derived(item && projectPart(item))
@@ -36,7 +39,10 @@
   const left = $derived(clamp(side ? (x + w + 38 < width ? x + 32 : x - w - 32) : x - w / 2, width - w))
   const top = $derived(clamp(side ? y - h / 2 : y + h + 38 < height ? y + 32 : y - h - 32, height - h))
   const tab = $derived(
-    group ?? (data && data.full && (data.routes.length > 4 || height < 340 || w > 260) ? 'Fuel' : 'All'),
+    !data?.full
+      ? 'All'
+      : (group ??
+          (data && data.full && (data.routes.length > 4 || height < 340 || w > 260) ? 'Fuel' : 'All')),
   )
 </script>
 
@@ -59,7 +65,7 @@
       <div class="partTitle">
         <select id="installedPart" aria-label="Installed part" title={item.part.info}>
           {#each items as t, k}<option value={t.key} selected={t === item}>
-              {label(t)} · #{k + 1}
+              {label(t)}{t.port == null ? ' · #' + (k + 1) : ''}
             </option>{/each}
         </select>
         {#if edit && item.copies > 1}
@@ -68,7 +74,7 @@
             aria-pressed={mirror}
             title={mirror ? 'Edit all matching tanks' : 'Edit only this tank'}
             aria-label="Apply to symmetry copies"
-            onclick={() => (mirror = !mirror)}
+            onclick={() => (linked = !mirror)}
           >
             <Icon i={mirror ? Link2 : Unlink} size={14} />×{mirror ? item.copies : 1}
           </button>
