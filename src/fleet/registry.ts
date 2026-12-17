@@ -1,3 +1,5 @@
+import { coastPumps } from '../flight/pump.ts'
+import { cloneSupply, plumbed } from '../flight/pipe-flow.ts'
 import { localKey } from '../app/storage.ts'
 import type { FlightEvent, Session } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
@@ -129,6 +131,7 @@ function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   if (mode === 'docked') dockedTick(f, elapsed)
   else {
     if (mode === 'coast') {
+      coastPumps(f.stages, elapsed)
       const lap = period(f)
       Object.assign(f, coast(f, elapsed % lap))
       if (f.node && f.node.at <= f.t + elapsed) {
@@ -182,11 +185,11 @@ export function replaySnapshot(checkpoint: Checkpoint, clock: number) {
 }
 export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number): OwnedTraffic | undefined {
   if (isArchived(entry.mode)) return
-  const { flight } = entry.checkpoint
+  let { flight } = entry.checkpoint
   const b = bodies[flight.body]
   // Propagate a fresh position for each sample. Keep the tank references so
   // that fuel exchange updates the map immediately, even while paused.
-  const seed = restoreFlight(flight, bodies)
+  let seed = restoreFlight(flight, bodies)
   const curve = ['surface', 'impact', 'suspended'].includes(entry.mode) ? null : orbitGeometry(seed)
   return {
     id: entry.id,
@@ -198,9 +201,16 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
     b,
     vertices: curve ? Array.from({ length: 193 }, (_, i) => curve.point((tau * i) / 192)) : [],
     at(time: number) {
+      if (flight !== entry.checkpoint.flight) {
+        flight = entry.checkpoint.flight
+        seed = restoreFlight(flight, bodies)
+      }
       if (!moving.has(entry.mode)) return { ...seed }
       const elapsed = Math.max(0, worldStart + time - entry.savedAt)
       const f = { ...seed }
+      // Map samples share a seed and can be requested out of time order.
+      if (entry.mode === 'coast' && (plumbed(seed.stages) || seed.stages[0]?.pump))
+        f.stages = cloneSupply(seed.stages)
       if (entry.mode === 'docked') {
         // Meridian uses the current flight's epoch on the map.
         f.t = time - elapsed
@@ -403,9 +413,21 @@ export function registry(
       return 0
     const target = vesselObject(other, f.bodies, base)
     if (!target || !canExchange(f, target)) return 0
-    const parked = other.checkpoint.flight
+    // Exchange against today's balances. Replaying the coast after filling
+    // a parked vessel would put fuel into the wrong tank.
+    const now = base + f.t
+    const stack = other.checkpoint.flight.stages
+    const advanced =
+      other.mode === 'coast' && now > other.savedAt && (stack[0]?.pump || stack.some((s) => s.tanks))
+        ? vesselSnapshot(other, now)
+        : undefined
+    const parked = advanced?.flight ?? other.checkpoint.flight
     const kg = send ? pump(f, parked, amount) : pump(parked, f, amount)
     if (!kg) return 0
+    if (advanced) {
+      other.checkpoint = advanced
+      other.savedAt = now
+    }
     const label = Math.round(kg) + ' kg fuel'
     active.history.push({ body: f.b.id, t: f.t, text: label + (send ? ' to ' : ' from ') + other.name })
     other.history.push({

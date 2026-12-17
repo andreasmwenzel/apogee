@@ -1,3 +1,4 @@
+import { coastPumps } from './pump.ts'
 import type { Body } from '../world/system.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
@@ -112,6 +113,7 @@ export function routeStep(f: Flight, dt: number) {
   }
   if (x.leg === 'Window') {
     // Low parking orbits are clear of the atmosphere and satellite orbits.
+    coastPumps(f.stages, dt)
     Object.assign(f, coast(f, dt))
     f.t += dt
     if (f.t >= required(x.depart) - 1e-6) {
