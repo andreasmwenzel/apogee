@@ -35,7 +35,7 @@
       let offset = 0
       while (points.some((q) => Math.hypot(q.x - p.x, q.y - y) < gap - 1)) {
         offset++
-        y = p.y + (offset % 2 ? 1 : -1) * Math.ceil(offset / 2) * gap
+        y = p.y + (offset % 2 ? -1 : 1) * Math.ceil(offset / 2) * gap
       }
       points.push({ x: p.x, y })
     }
