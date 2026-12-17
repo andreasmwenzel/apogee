@@ -22,7 +22,7 @@ Review the same flight with the HUD hidden and visible on a phone and desktop, a
 
 [![Nine queued stages with three individual parachutes expanded and five active engines locked below](design/staging.png)](design/staging.png)
 
-Keep the sequence vertical. Mark the next stage in orange. Show firing engines separately, each with a local fuel gauge and a distinct firing indicator. An empty local tank can still have a running engine when crossfeed is open.
+Keep the sequence vertical. Mark the next stage in orange. Show firing engines separately, each with a local fuel gauge and a distinct firing indicator. An empty local tank can still have a running engine while a pump delivers fuel.
 
 Open a stage to see its actions. Expand a group such as three parachutes to move individual copies. Highlight the corresponding hardware on the craft. Keep active hardware locked and inspectable. A pending decoupler can still move while its booster is firing.
 
@@ -47,7 +47,7 @@ Anchor the popover to the selected part with a short line. Keep the part visible
 
 Use short labels, aligned values and compact rows. The reference shows a 212 CSS pixel wide menu with roughly 17 pixel rows at desktop scale, captured at twice that resolution. Keep the larger touch targets described above. Explain individual controls on hover, keyboard focus or long press.
 
-Keep related readings together. For example, the tank shows loaded fuel, the striped reserve and how much the engines can use. Hovering or focusing priority should reveal drain order on the craft.
+Keep related readings together. Use the tank example for spacing and fuel breakdown. The crossfeed, priority and reserve controls in the prototype are retired. Show the direction and rate of installed pumps instead.
 
 When larger text or a long list would force scrolling, group related rows under an icon strip. The camera groups capture, pointing and data settings. Let pilots switch layouts without changing their settings.
 

@@ -10,12 +10,12 @@ Possible sessions include adding a part, trying assembly without camera panning 
 
 ## Next · Manage fuel across attached tanks
 
-[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. Attached parts share compatible fuel by default. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
+[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. A one-way pump moves fuel from its source tank to its destination until the source runs dry or the destination fills. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
 
-- **In the VAB**, set drain priorities, crossfeed at decouplers and protected reserves. Save them with the design. Show which engines can draw from each tank, which tanks drain first and what each stage keeps.
-- **In flight**, inspect fuel levels and transfer a chosen amount between tanks. Show how much moved and explain any blocked transfer.
+- **In the VAB**, select a source tank, preview the route and select a destination. Connect individual tanks or mirror the pumps across a symmetry group. Save the connections with the design.
+- **In flight**, inspect tank levels and pump flow. Show which engines are firing and explain any blocked transfer.
 
-**Acceptance flight.** Light all three engines and drain the two outer tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments.
+**Acceptance flight.** Pump inward from two T-12 side tanks to a T-36 core. Run three Vector engines at 75% throttle and drain the side tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat without pumps. A pilot should be able to explain the difference from the instruments.
 
 ## After fuel management · Dock two ships in orbit
 
