@@ -354,7 +354,7 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
       if (slot === 'tank') {
         m.engine = moving?.engine ?? null
         if (moving?.copies && moving.tankId) m.tankId = moving.tankId
-        if (moving?.fills) m.fills = moving.fills
+        if (moving?.fills) m.fills = Array.from({ length: copies }, (_, k) => moving.fills?.[k] ?? 100)
       }
       if (
         radial(m) &&

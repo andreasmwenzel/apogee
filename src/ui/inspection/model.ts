@@ -98,7 +98,7 @@ export function readings(item: Installed, items: Installed[], config: Design, f?
   if ('torque' in p && p.torque)
     specs.push(['Torque', p.torque / 1000 + ' kN·m', 'Maximum attitude control torque'])
   if (p.slot === 'fins') {
-    const fin = f?.finState?.[config.nodes?.[item.i]?.sides[item.j]?.ids?.[item.copy] ?? item.key]
+    const fin = f?.finState?.[item.key]
     if (fin)
       specs.push(
         ['Temperature', Math.round(fin.temperature) + ' K', 'Fin temperature'],

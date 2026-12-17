@@ -72,3 +72,20 @@ await test('A disconnected outlet stays visible on a surviving source', () => {
   assert.equal(data.routes[0][1], 'Disconnected')
   assert.equal(data.specs[0][1], '25 kg')
 })
+
+await test('A fin that survives losing its sibling still reports its own temperature', () => {
+  const config = mount(core, parts.fins[1], { host: 1, at: 0, angle: 0 }, 2)
+  const f = start(system(), 2, config, false)
+  const fin = config.nodes[1].sides[0]
+  fin.copies = 1
+  fin.ids = ['1-0-1']
+  required(f.finState)['1-0-1'].temperature = 420
+  const items = installedParts(config)
+  const survivor = required(items.find((i) => i.part.slot === 'fins'))
+  assert.equal(survivor.key, '1-0-1')
+  assert.ok(
+    readings(survivor, items, config, f).specs.some(
+      ([key, value]) => key === 'Temperature' && value === '420 K',
+    ),
+  )
+})

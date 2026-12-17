@@ -1,4 +1,14 @@
-import { anchors, compose, geometry, mountHeight, partOf, radial, separatorOf, spine } from './assembly.ts'
+import {
+  anchors,
+  compose,
+  geometry,
+  mountId,
+  mountHeight,
+  partOf,
+  radial,
+  separatorOf,
+  spine,
+} from './assembly.ts'
 import { parts, type Part, type Design } from './parts.ts'
 
 export interface Installed {
@@ -40,7 +50,7 @@ export function installedParts(config: Design, count = Infinity) {
         const a = (m.slot === 'chute' ? Math.PI / 2 : m.angle) + (2 * Math.PI * copy) / m.copies
         const r = radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
         const pin = pins.find((t) => t.i === i && t.j === j && t.copy === copy)
-        const key = i + '-' + j + '-' + copy
+        const key = m.ids?.[copy] ?? mountId(i, j, copy)
         const y =
           pin?.y ??
           (m.slot === 'chute'
