@@ -123,7 +123,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   touchdown?: Touchdown
   gearBroken?: boolean
   hull?: Design
-  finState?: Record<string,FinState>
+  finState?: Record<string, FinState>
   finLosses?: FinLoss[]
   stageLocked?: boolean
   chuteOffset?: number
@@ -156,8 +156,8 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   fieldTrip?: boolean
 }
 export function start(bodies: Body[], id: number, config: Design, auto = true, onFoot = false): Flight {
-  const f=initialFlight(bodies,id,config,auto,onFoot)
-  if(!onFoot)bindStructure(f)
+  const f = initialFlight(bodies, id, config, auto, onFoot)
+  if (!onFoot) bindStructure(f)
   return f
 }
 
@@ -167,7 +167,8 @@ export function trialFlight(f: Flight): Flight {
   return {
     ...f,
     testFlight: undefined,
-    finState:structuredClone(f.finState), finLosses:structuredClone(f.finLosses),
+    finState: structuredClone(f.finState),
+    finLosses: structuredClone(f.finLosses),
     chutes: structuredClone(f.chutes),
     stages: structuredClone(f.stages),
   }
@@ -308,8 +309,10 @@ function changeBody(f: Flight, b: Body, dir: number) {
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
 }
-function dragCoefficient(mach:number,dot:number){
-  return 0.23 + 0.27 * Math.exp(-(((mach - 1.05) / 0.31) ** 2)) + 0.11 * clamp(mach - 1) + 1.15 * (1 - dot * dot)
+function dragCoefficient(mach: number, dot: number) {
+  return (
+    0.23 + 0.27 * Math.exp(-(((mach - 1.05) / 0.31) ** 2)) + 0.11 * clamp(mach - 1) + 1.15 * (1 - dot * dot)
+  )
 }
 export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, controls?: Translation) {
   if (f.end) return
@@ -351,11 +354,11 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     if (f.jets) jets = inertialForce(f, m, rcs)
     if (steer || yaw || f.throttle) f.align = false
     const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
-    if(f.finLosses?.length && q && fins){
-      const offset=finMoment(f,f.stages.length-Number(lateral))
-      const pressure=q*0.65*dragCoefficient(mach,Math.cos(alpha))*Math.cos(alpha)
-      f.rate+=offset.x*pressure*dt/center.pitch
-      f.yawRate=(f.yawRate??0)-offset.z*pressure*dt/center.yaw
+    if (f.finLosses?.length && q && fins) {
+      const offset = finMoment(f, f.stages.length - Number(lateral))
+      const pressure = q * 0.65 * dragCoefficient(mach, Math.cos(alpha)) * Math.cos(alpha)
+      f.rate += (offset.x * pressure * dt) / center.pitch
+      f.yawRate = (f.yawRate ?? 0) - (offset.z * pressure * dt) / center.yaw
     }
     const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
     f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch
@@ -385,7 +388,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     dy = flow.y / (flow.v || 1),
     dz = flow.z / (flow.v || 1)
   const dot = clamp(tx * dx + ty * dy + tz * dz, -1, 1)
-  const cd = dragCoefficient(mach,dot)
+  const cd = dragCoefficient(mach, dot)
   const bodyDrag = f.capsule ? 6.2 + 2 * (1 - dot * dot) : (area + fins * 0.65) * cd
   const drag = q * (bodyDrag + canopy)
   // Project the vehicle axis onto the plane perpendicular to the airflow.
@@ -439,11 +442,11 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   f.drag = drag
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
+  loads(f, rho, flow.v, dt, dot)
+  advanceStructure(f, alpha, dt)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)
-  loads(f, rho, flow.v, dt, dot)
-  advanceStructure(f,alpha,dt)
   recharge(f, dt)
   if (f.end) return
   const ground = terrainAt(b, n, f.t)

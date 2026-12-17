@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { compileStructure } from './structure.ts'
 import type { Checkpoint } from './session-state.ts'
 import type { Maneuver } from './sim.ts'
 import { planets } from '../world/system.ts'
@@ -15,9 +16,12 @@ const body = v.pipe(integer, v.minValue(0), v.maxValue(planets.length - 1))
 const vector = { x: number, y: number, z: number }
 const order = v.optional(v.array(v.array(text)))
 const mount = { index: integer, angle: number, at: number }
+const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
+const nonnegative = v.pipe(number, v.minValue(0))
 const fitting = {
+  ids: v.optional(v.array(partKey)),
   index: integer,
-  copies: integer,
+  copies: v.pipe(integer, v.minValue(1), v.maxValue(4)),
   separator: maybeNumber,
   engine: v.optional(v.nullable(integer)),
 }
@@ -208,6 +212,31 @@ const flight = v.object({
   touchdown: v.optional(impact),
   gearBroken: maybeFlag,
   hull: v.optional(design),
+  finState: v.optional(
+    v.record(
+      partKey,
+      v.object({
+        temperature: nonnegative,
+        bend: v.pipe(number, v.minValue(0), v.maxValue(0.65)),
+        rate: number,
+        damage: v.pipe(number, v.minValue(0), v.ltValue(1)),
+      }),
+    ),
+  ),
+  finLosses: v.optional(
+    v.array(
+      v.object({
+        id: partKey,
+        time: nonnegative,
+        temperature: nonnegative,
+        mass: nonnegative,
+        ...vector,
+        vx: number,
+        vy: number,
+        vz: number,
+      }),
+    ),
+  ),
   stageLocked: maybeFlag,
   chuteOffset: maybeNumber,
   chuteTorn: maybeFlag,
@@ -269,7 +298,44 @@ const checkpoint = v.object({
 }) satisfies v.GenericSchema<unknown, Checkpoint>
 
 export function isCheckpoint(input: unknown): input is Checkpoint {
-  return v.is(checkpoint, input)
+  if (!v.is(checkpoint, input)) return false
+  const f = input.flight
+  if (!f) return true
+  if (
+    f.stages.some(
+      (s) =>
+        s.fuel < 0 ||
+        s.fuel > s.full ||
+        s.dry < 0 ||
+        s.rcs?.some((b) => {
+          const block = parts.utility[b.index]
+          return block.shape !== 'rcs' || b.fuel < 0 || b.fuel > block.capacity
+        }),
+    )
+  )
+    return false
+  if (f.config.nodes?.some((n) => n.sides.some((m) => m.ids))) return false
+  if (!f.finState && !f.finLosses && !f.hull?.nodes?.some((n) => n.sides.some((m) => m.ids))) return true
+  try {
+    const current = compileStructure(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
+    const active = new Set(current.fins.map((p) => p.id))
+    if (
+      Object.keys(f.finState ?? {}).length !== active.size ||
+      Object.keys(f.finState ?? {}).some((id) => !active.has(id))
+    )
+      return false
+    const original = new Set(compileStructure(f.config, Infinity).fins.map((p) => p.id))
+    for (const id of active) if (!original.has(id)) return false
+    const lost = new Set<string>()
+    for (const item of f.finLosses ?? []) {
+      if (!original.has(item.id) || current.ids.has(item.id) || lost.has(item.id) || item.time > f.t)
+        return false
+      lost.add(item.id)
+    }
+    return true
+  } catch {
+    return false
+  }
 }
 export function parseCheckpoint(input: unknown) {
   return isCheckpoint(input) ? input : undefined

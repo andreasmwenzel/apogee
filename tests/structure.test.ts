@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createSession, type FlightEvent } from '../src/flight/session.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { start, step, system, stage, trialFlight } from '../src/flight/sim.ts'
+import { impact } from '../src/flight/impact.ts'
+import { massProperties } from '../src/flight/rcs.ts'
+import {
+  advanceFin,
+  advanceStructure,
+  structure,
+  compileStructure,
+  finMoment,
+  type FinState,
+} from '../src/flight/structure.ts'
+import { design } from '../src/vehicle/parts.ts'
+import { compose, spine, compile } from '../src/vehicle/assembly.ts'
+import { rig, type cases } from '../src/ui/preview/rig.ts'
+import { required } from '../src/required.ts'
+
+const dt = 1 / 60
+function run(name: keyof typeof cases, ticks = 95) {
+  const trial = rig(name)
+  for (let i = 0; i < ticks; i++) trial.tick()
+  return trial
+}
+const near = (a: number, b: number, tolerance = 1e-6) =>
+  assert.ok(Math.abs(a - b) < tolerance, a + ' vs ' + b)
+
+await test('off-axis flow breaks the exposed root and the alternate feed isolates the motor', () => {
+  const straight = run('coast')
+  const single = run('load')
+  const mirror = run('mirror')
+  const backed = run('backup')
+  assert.equal(straight.f.finLosses, undefined)
+  assert.equal(single.sample().volts, 0)
+  assert.equal(single.sample().thrust, 0)
+  assert.ok(backed.sample().thrust > 400000 && mirror.sample().volts === 28)
+  assert.ok(single.sample().used < backed.sample().used)
+  assert.ok(single.f.vx < backed.f.vx)
+  const event = required(single.f.finLosses?.[0])
+  assert.equal(event.id, '2-0-0')
+  assert.equal(mirror.f.finLosses?.[0].id, '2-0-1')
+  assert.equal(backed.f.finLosses?.[0].time, event.time)
+  assert.equal(single.f.finLosses?.length, 1)
+  near(finMoment(single.f, 2).x, -finMoment(mirror.f, 2).x)
+  assert.ok(backed.f.rate * mirror.f.rate < 0)
+  assert.deepEqual(single.f.config, design({ boost: 0 }))
+  assert.equal(structure(single.f).fins.length, 1)
+  assert.deepEqual(structure(single.f), compileStructure(required(single.f.hull), 2))
+  assert.equal(single.f.stages[0].dry, compile(required(single.f.hull))[0].dry)
+  assert.equal(single.f.stages[0].lift, compile(required(single.f.hull))[0].lift)
+  assert.equal(structure(rig('load').f).fins.length, 2)
+})
+
+await test('temperature, exposure duration, stiffness, fuel and bus power can vary independently', () => {
+  function sample(flux: number, steps: number, stiffness = 1) {
+    const s: FinState = { temperature: 285, damage: 0, rate: 0, bend: 0 }
+    for (let i = 0; i < steps; i++) advanceFin(s, 0.5, 110000, 300000 * flux, 300, dt, stiffness)
+    return s
+  }
+  const cold = sample(0, 120),
+    short = sample(1, 8),
+    hot = sample(1, 120),
+    stiff = sample(1, 120, 2)
+  assert.equal(cold.damage, 0)
+  assert.equal(short.damage, 0)
+  assert.equal(hot.damage, 1)
+  assert.ok(stiff.bend < hot.bend && stiff.temperature > hot.temperature)
+  const temp = hot.temperature
+  advanceFin(hot, 0, 0, 0, 300, dt)
+  assert.ok(hot.temperature < temp)
+  const dry = rig('load')
+  dry.f.stages[0].fuel = 0
+  dry.tick()
+  assert.equal(dry.f.thrust, 0)
+  const empty = rig('load', design({ boost: 0 }), 0)
+  empty.tick()
+  assert.equal(empty.sample().used, 0)
+})
+
+await test('a spinning vehicle splits without an impulse or a change in angular momentum', () => {
+  const f = start(system(), 2, design({ boost: 0 }), false)
+  f.rate = 0.6
+  f.vx = 125
+  f.vy = -50
+  const before = massProperties(f)
+  const x = f.x,
+    y = f.y,
+    vx = f.vx,
+    vy = f.vy
+  const states = required(f.finState)
+  states['2-0-0'].temperature = 850
+  states['2-0-0'].damage = 0.999
+  f.q = 130000
+  advanceStructure(f, 0.5, dt)
+  const after = massProperties(f)
+  const fragment = required(f.finLosses?.[0])
+  near(after.mass + fragment.mass, before.mass)
+  near(f.vx * after.mass + fragment.vx * fragment.mass, vx * before.mass)
+  near(f.vy * after.mass + fragment.vy * fragment.mass, vy * before.mass)
+  function angular(body: typeof fragment | typeof f) {
+    return (body.y - y) * (body.vx - vx) - (body.x - x) * (body.vy - vy)
+  }
+  near(
+    f.rate * before.pitch,
+    f.rate * after.pitch + angular(f) * after.mass + angular(fragment) * fragment.mass,
+    1e-4,
+  )
+})
+
+await test('multiple failures commit once, preserve the remaining IDs and never revive spent hardware', () => {
+  const c = design()
+  const nodes = spine(c)
+  const mount = required(nodes[2].sides.find((m) => m.slot === 'fins'))
+  mount.copies = 4
+  const f = start(system(), 2, compose(c, nodes), false)
+  const original = structure(f)
+  const states = required(f.finState)
+  const keys = Object.keys(states)
+  states[keys[2]].temperature = 425
+  const twin = start(f.bodies, 2, f.config, false)
+  assert.notEqual(twin.finState?.[keys[2]], states[keys[2]])
+  stage(f)
+  assert.notEqual(structure(f), original)
+  assert.equal(f.finState?.[keys[2]], states[keys[2]])
+  for (const i of [0, 1]) Object.assign(states[keys[i]], { damage: 0.999, temperature: 800 })
+  f.q = 120000
+  const fuel = f.stages[0].fuel
+  advanceStructure(f, 0, dt)
+  assert.deepEqual(
+    f.finLosses?.map((e) => e.id),
+    keys.slice(0, 2),
+  )
+  assert.deepEqual(Object.keys(required(f.finState)), keys.slice(2))
+  assert.equal(f.stages[0].fuel, fuel)
+  assert.equal(f.hull?.boost, 0)
+  const model = structure(f)
+  advanceStructure(f, 0, dt)
+  assert.equal(structure(f), model)
+  assert.equal(f.finLosses?.length, 2)
+  stage(f)
+  assert.equal(f.finState, undefined)
+  assert.equal(structure(f).fins.length, 0)
+})
+
+await test('checkpoints around failure replay the same events and reject corrupted state', () => {
+  const s = createSession()
+  const trial = run('load', 42)
+  s.state.f = trial.f
+  const before = s.snapshot()
+  const prediction = trialFlight(trial.f)
+  for (let i = 0; i < 10; i++) step(prediction, dt)
+  assert.deepEqual(s.snapshot(), before)
+  assert.ok(isCheckpoint(before))
+  function replay(reads: number) {
+    const copy = createSession({ checkpoint: before })
+    const events: FlightEvent[] = []
+    copy.subscribe((event) => events.push(event))
+    for (let i = 0; i < 10; i++) {
+      copy.tick()
+      for (let k = 0; k < reads; k++) structure(required(copy.state.f))
+    }
+    return { events, after: copy.snapshot() }
+  }
+  const result = replay(0)
+  assert.deepEqual(result, replay(3))
+  assert.equal(result.events.filter((e) => e.type === 'finLost').length, 1)
+  const saved: unknown = JSON.parse(JSON.stringify(result.after))
+  assert.ok(isCheckpoint(saved))
+  const restored = createSession({ checkpoint: saved })
+  assert.deepEqual(restored.snapshot(), result.after)
+  const bad = required(saved.flight)
+  const live = required(bad.finState)
+  live['99-0-0'] = live['2-0-1']
+  assert.ok(!isCheckpoint(saved))
+  delete live['99-0-0']
+  live['2-0-1'].temperature = NaN
+  assert.ok(!isCheckpoint(saved))
+  live['2-0-1'].temperature = 300
+  bad.stages[0].fuel = bad.stages[0].full + 1
+  assert.ok(!isCheckpoint(saved))
+  const old = required(before.flight)
+  delete old.finState
+  assert.ok(isCheckpoint(before))
+  const legacy = required(createSession({ checkpoint: before }).state.f)
+  assert.equal(legacy.finState?.['2-0-0'].temperature, legacy.temperature)
+  legacy.pitch = 0
+  assert.ok(impact(legacy, 15, -15))
+  assert.equal(legacy.finState, undefined)
+})

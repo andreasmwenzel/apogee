@@ -5,4 +5,4 @@ import { mount } from 'svelte'
 import { required } from '../../required.ts'
 import Structure from './Structure.svelte'
 
-mount(Structure,{target:required(document.getElementById('instruments'))})
+mount(Structure, { target: required(document.getElementById('instruments')) })

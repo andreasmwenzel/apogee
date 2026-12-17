@@ -1,5 +1,5 @@
 import type { Design } from '../vehicle/parts.ts'
-import {bindStructure} from './structure.ts'
+import { bindStructure } from './structure.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { system, type Body, type Scale } from '../world/system.ts'
 import { packFuel, type Walk } from './eva.ts'
@@ -70,7 +70,7 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
   }
   // Older guidance used an automatic entry phase. Resume on the same trajectory.
   if (values.guidance && ['Entry', 'Parachute'].includes(values.guidance)) delete values.guidance
-  const restored:Flight = {
+  const restored: Flight = {
     // Flights launched before recovery packs were introduced carried a built-in canopy.
     ...hardware,
     ...values,
@@ -82,7 +82,7 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
     b: bodies[body],
     transfer: transfer ? { ...transfer, target: bodies[transfer.target] } : null,
   }
-  if(!restored.fieldTrip) bindStructure(restored)
+  if (!restored.fieldTrip) bindStructure(restored)
   return restored
 }
 
