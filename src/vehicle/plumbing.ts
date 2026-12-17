@@ -109,25 +109,10 @@ export function connect(config: Design, nodes: StackNode[], from: number, to: nu
   return { ...config, joints: true, nodes: next, pipes }
 }
 
-// Preview a previous grouped mount as individual links. Opening the tool
-// must not modify the blueprint or push an undo entry.
-export function routingDesign(config: Design, nodes: StackNode[]) {
-  if (!nodes.some((n) => n.sides.some((m) => m.pump))) return config
-  const next = structuredClone(nodes)
-  const ports = tankPorts(next)
-  const side = ports.findIndex((p) => p.j >= 0)
-  if (side < 0) return config
-  const { i, j } = ports[side]
-  const mount = next[i].sides[j]
-  const core = ports.findIndex((p) => p.i === i && p.j < 0)
-  const inward = mount.pump === 'inward'
-  delete mount.pump
-  return connect(config, next, inward ? side : core, inward ? core : side, true) ?? config
-}
-
 export function attachPipes(config: Design, nodes: StackNode[], stack: Stage[], ranks: number[]) {
-  const pipes = restorePipes(nodes, config.pipes)
-  if (!pipes.length) return
+  // The VAB validates both endpoints. In flight a destination can be
+  // lost while its source still carries the disconnected pump.
+  const pipes = config.pipes ?? []
   for (const port of tankPorts(nodes)) {
     const stage = port.j < 0 ? stack[stack.length - ranks[port.i]] : stack[0]
     if (!stage) continue

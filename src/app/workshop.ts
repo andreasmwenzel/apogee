@@ -21,7 +21,7 @@ import { displayState } from '../ui/surface.svelte.ts'
 import FlightPlan from '../ui/plan/FlightPlan.svelte'
 import { rehearse } from '../vehicle/rehearsal.ts'
 import { tier, unlocked } from '../progress/program.ts'
-import { connect, matchingPipes, restorePipes, tankPorts, routingDesign } from '../vehicle/plumbing.ts'
+import { connect, matchingPipes, restorePipes, tankPorts } from '../vehicle/plumbing.ts'
 import { design, emptyDesign, complete } from '../vehicle/parts.ts'
 import Rename from '../ui/dialogs/Rename.svelte'
 import { modal, dialog } from './markup.ts'
@@ -165,7 +165,7 @@ export function createWorkshop({
   }
   function editAssembly(a: string) {
     if (a.startsWith('pipe-')) {
-      const draft = routingDesign(s.config, spine(s.config))
+      const draft = s.config
       const [, mode, i, j, scope] = a.split('-')
       if (mode === 'connect') {
         const config = connect(draft, spine(draft), +i, +j, scope === 'all')
@@ -183,17 +183,6 @@ export function createWorkshop({
         } else return
         edit(config)
       }
-      s.trial = null
-    }
-    if (a.startsWith('pump-')) {
-      const [, action, i, j] = a.split('-')
-      const config = design(s.config)
-      const tank = spine(config)[+i]?.sides[+j]
-      if (tank?.slot !== 'tank') return
-      if (action === 'remove') delete tank.pump
-      else if (action === 'reverse' && tank.pump) tank.pump = tank.pump === 'inward' ? 'outward' : 'inward'
-      else return
-      edit(config)
       s.trial = null
     }
     if (a === 'addPack') return fit(parts.chute[0])

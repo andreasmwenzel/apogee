@@ -3,7 +3,7 @@
   import type { MoveStage } from '../../app/controllers.ts'
   import Progress from '../research/Progress.svelte'
   import PipeTool from './PipeTool.svelte'
-  import { matchingPipes, tankPorts, routingDesign } from '../../vehicle/plumbing.ts'
+  import { matchingPipes, tankPorts } from '../../vehicle/plumbing.ts'
   import { fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
   import StageToggle from '../staging/StageToggle.svelte'
   import { canopyIcon } from '../staging/model.ts'
@@ -42,8 +42,7 @@
   const nodes = $derived(spine(config))
   let routing = $state(false)
   let mirror = $state(true)
-  const draft = $derived(routing ? routingDesign(config, nodes) : config)
-  const ports = $derived(tankPorts(spine(draft)))
+  const ports = $derived(tankPorts(nodes))
   const editing = $derived(routing && ports.length > 1 && !s.dragPart)
   function tankNumbers(ids: number[]) {
     return [...new Set(ids.map((id) => ports.findIndex((p) => p.id === id) + 1))]
@@ -60,10 +59,7 @@
           n.sides.reduce(
             (count, m) =>
               count +
-              m.copies *
-                ((m.engine == null ? 1 : 2) +
-                  Number(!!m.pump) +
-                  Number(m.separator != null && m.separator >= 0)),
+              m.copies * ((m.engine == null ? 1 : 2) + Number(m.separator != null && m.separator >= 0)),
             0,
           ),
         0,
@@ -73,11 +69,11 @@
 </script>
 
 {#snippet pipeList()}
-  {#if draft.pipes?.length}
-    <h3>Fuel pumps · {draft.pipes.length}</h3>
+  {#if config.pipes?.length}
+    <h3>Fuel pumps · {config.pipes.length}</h3>
     <div class="stackParts">
-      {#each draft.pipes as link, i}
-        {@const peers = routing && mirror ? matchingPipes(ports, draft.pipes, i) : [link]}
+      {#each config.pipes as link, i}
+        {@const peers = routing && mirror ? matchingPipes(ports, config.pipes, i) : [link]}
         {@const suffix = peers.length > 1 ? '-all' : ''}
         {#if peers[0] === link}
           <div class="branch">
@@ -137,27 +133,6 @@
         </div>
         <JointRow target={m} {i} {j} />
         {#if m.slot === 'tank'}
-          {@const id = i + '-' + j}
-          {@const spec =
-            m.copies +
-            '× fuel pump · ' +
-            m.copies * fuelPump.dry +
-            ' kg · ' +
-            m.copies * fuelPump.rate +
-            ' kg/s'}
-          {#if m.pump && !editing}<div class="branch">
-              <ActionButton
-                a={'pump-reverse-' + id}
-                i={ArrowLeftRight}
-                label={spec +
-                  ' · ' +
-                  (m.pump === 'inward' ? 'Side → Core' : 'Core → Side') +
-                  ' · Reverse flow'}
-              >
-                {m.copies}× {m.pump === 'inward' ? 'Side → Core' : 'Core → Side'}
-              </ActionButton>
-              <ActionButton a={'pump-remove-' + id} i={X} size={14} label="Remove fuel pumps" />
-            </div>{/if}
           <div class="branch">
             <ActionButton
               data-source={m.engine != null ? i + '-' + j + '-engine' : undefined}
@@ -192,7 +167,7 @@
   </div>{/if}
 {#if !s.dragPart}<StageToggle {s} {moveStage} {stats} />{/if}
 {#if editing}
-  <PipeTool {s} {ports} pipes={draft.pipes ?? []} {pipeList} bind:mirror close={() => (routing = false)} />
+  <PipeTool {s} {ports} pipes={config.pipes ?? []} {pipeList} bind:mirror close={() => (routing = false)} />
 {:else}
   <div class="buildTools group">
     {#if ports.length > 1 && !s.dragPart}<ActionButton
