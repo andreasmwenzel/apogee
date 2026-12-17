@@ -21,3 +21,4 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 - Use `npm run ci` for the complete PR checks, including hosted coverage and isolated integration tests. See the [release guide](docs/releases.md) for local packaging.
 - Fetch first. Keep the assigned worktree branch or branch from `origin/main`. Preserve unrelated edits, rebase on `origin/main` and open a focused PR.
 - For large changes, comment `@coderabbitai review` once the PR is ready. If CodeRabbit reports a review limit, comment `@greptileai` instead and cancel the CodeRabbit review: drop any scheduled retry and don't request it again for the same commits. Skip both for small changes.
+- When you mention a GitHub issue or PR, link it inline, such as [#23](https://github.com/andreasmwenzel/apogee/issues/23).
