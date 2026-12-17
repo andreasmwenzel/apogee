@@ -120,6 +120,7 @@ export function systemScene(renderer: T.WebGLRenderer, terra: HTMLImageElement):
     }
     current(trajectory)
     planned(preview)
+    field.visible = s.showStars !== false
     field.position.copy(camera.position)
     renderer.render(scene, camera)
     g.drawImage(renderer.domElement, 0, 0, w, h)

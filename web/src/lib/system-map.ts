@@ -90,7 +90,8 @@ export function systemMap(canvas: HTMLCanvasElement) {
       for (const { body, x, y, r } of nodes) {
         if (renderer && (!body.id || body.H)) halo(g, body, x, y, r)
       }
-      render(g, camera, nodes, orbits, [], [], w, h, time, { bodies, selected: -1 }, points)
+      // The page's sky already has stars above the planetary horizon.
+      render(g, camera, nodes, orbits, [], [], w, h, time, { bodies, selected: -1, showStars: false }, points)
     },
     dispose() {
       renderer?.dispose()

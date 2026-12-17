@@ -53,6 +53,7 @@ export interface MapState {
   name?: string
   previewTime?: number
   grid?: boolean
+  showStars?: boolean
   objectId?: string | null
   showTraffic?: boolean
   editingNode?: boolean

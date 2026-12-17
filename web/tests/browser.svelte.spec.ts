@@ -145,6 +145,11 @@ test('the unlabeled map redraws for system time and ignores rocket trim', async 
   map.style.width = '480px'
   map.style.height = '240px'
   await expect.poll(() => map.width).toBe(Math.round(480 * Math.min(devicePixelRatio, 2)))
+  // Below the outer orbit the page's planet should show through without a second star field.
+  const strip = map
+    .getContext('2d')
+    ?.getImageData(0, Math.floor(map.height * 0.9), map.width, Math.floor(map.height * 0.1))
+  expect(strip?.data.some((value) => value !== 0)).toBe(false)
   const first = map.toDataURL()
   selected.primaryColor = 'blue'
   await tick()

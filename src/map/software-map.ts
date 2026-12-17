@@ -110,18 +110,20 @@ export const softwareMap: MapRenderer = (
   w,
   h,
   t,
-  _s,
+  s,
   points,
 ) => {
-  stars ??= Array.from({ length: 6400 }, () =>
-    new Vector3().setFromSphericalCoords(100, Math.acos(2 * rng() - 1), rng() * tau),
-  )
-  const v = new Vector3()
-  g.fillStyle = '#b0d5ffad'
-  for (const star of stars) {
-    v.copy(star).add(camera.position).project(camera)
-    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1)
-      g.fillRect(((1 + v.x) * w) / 2, ((1 - v.y) * h) / 2, 1.3, 1.3)
+  if (s.showStars !== false) {
+    stars ??= Array.from({ length: 6400 }, () =>
+      new Vector3().setFromSphericalCoords(100, Math.acos(2 * rng() - 1), rng() * tau),
+    )
+    const v = new Vector3()
+    g.fillStyle = '#b0d5ffad'
+    for (const star of stars) {
+      v.copy(star).add(camera.position).project(camera)
+      if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1)
+        g.fillRect(((1 + v.x) * w) / 2, ((1 - v.y) * h) / 2, 1.3, 1.3)
+    }
   }
   function stroke(vertices: (Vector3 | null)[], color: string) {
     g.strokeStyle = color
