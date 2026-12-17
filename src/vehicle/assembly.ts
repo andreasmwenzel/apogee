@@ -582,6 +582,8 @@ export function pumpSpan(points: Anchor[], links: { from: number; to: number }[]
   )
 }
 
+export const withinReach = (length: number) => length <= fuelPump.reach + 1e-9
+
 // Keep older blueprints editable, but don't let a stack edit stretch a line beyond its reach.
 export function exceedsReach(before: Design, after: Design) {
   if (!after.pipes?.length) return false
@@ -594,7 +596,7 @@ export function exceedsReach(before: Design, after: Design) {
       return i < 0 || j < 0 ? 0 : pumpSpan(pins, [{ from: i, to: j }])
     }
     const length = span(points)
-    if (length <= fuelPump.reach) continue
+    if (withinReach(length)) continue
     const existing = before.pipes?.some(
       (p) => (p.from === from && p.to === to) || (p.to === from && p.from === to),
     )

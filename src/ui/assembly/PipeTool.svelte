@@ -4,7 +4,7 @@
   import { X, Copy, CircleDot } from 'lucide'
   import type { AppState } from '../../app/profile.ts'
   import { routes, type Pipe, type Port, fuelPump } from '../../vehicle/plumbing.ts'
-  import { anchors, pumpSpan } from '../../vehicle/assembly.ts'
+  import { anchors, pumpSpan, withinReach } from '../../vehicle/assembly.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
     s,
@@ -114,8 +114,9 @@
   <small aria-live="polite">
     {#if source < 0}Select source tank · {fuelPump.reach} m reach
     {:else if conflict}Choose Single for side to side
-    {:else if spans[hover] > fuelPump.reach}Out of reach · {spans[hover].toFixed(1)} / {fuelPump.reach} m
     {:else if duplicate(hover)}Already connected
+    {:else if proposed.length && !withinReach(spans[hover])}Out of reach · {Math.ceil(spans[hover] * 100) /
+        100} / {fuelPump.reach} m
     {:else if proposed.length}
       {spans[hover].toFixed(1)} m · {proposed.length}× pump · {proposed.length * fuelPump.rate} kg/s · {proposed.length *
         fuelPump.dry} kg
@@ -133,7 +134,7 @@
         type="button"
         data-port={i}
         class:chosen={sources.includes(i)}
-        class:far={spans[i] > fuelPump.reach}
+        class:far={!withinReach(spans[i])}
         onfocus={() => (hover = i)}
         onclick={() => overlay.querySelector<HTMLButtonElement>('[data-port="' + i + '"]')?.click()}
       >
@@ -179,7 +180,7 @@
         <path
           d={path}
           class:pending={i >= installed.length}
-          class:far={pumpSpan(points, [link]) > fuelPump.reach}
+          class:far={!withinReach(pumpSpan(points, [link]))}
           stroke="#8ff6de"
           stroke-width="3"
           marker-mid="url(#pipeArrow)"
@@ -202,7 +203,7 @@
   {#each positions as p, i}
     {@const port = ports[i]}
     {@const canJoin =
-      source >= 0 && routes(ports, source, i, mirror).length && !duplicate(i) && spans[i] <= fuelPump.reach}
+      source >= 0 && routes(ports, source, i, mirror).length && !duplicate(i) && withinReach(spans[i])}
     <button
       type="button"
       data-port={i}
@@ -212,7 +213,7 @@
       title={port.name + ' · Tank ' + (i + 1)}
       aria-label={'Tank ' + (i + 1) + ' · ' + port.name}
       class:origin={proposed.length ? proposed.some((link) => link.from === i) : sources.includes(i)}
-      class:far={spans[i] > fuelPump.reach}
+      class:far={!withinReach(spans[i])}
       class:target={proposed.some((link) => link.to === i)}
       onclick={() => {
         if (source < 0) source = i

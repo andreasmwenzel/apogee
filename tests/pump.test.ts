@@ -1,6 +1,6 @@
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
 import { secondsToSideEmpty } from '../src/flight/pump.ts'
-import { anchors, exceedsReach, pumpSpan, type PumpDirection } from '../src/vehicle/assembly.ts'
+import type { PumpDirection } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
@@ -11,6 +11,7 @@ import { massProperties } from '../src/flight/rcs.ts'
 import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import { pipeSeconds } from '../src/flight/pipe-flow.ts'
+import { anchors, exceedsReach, pumpSpan, withinReach } from '../src/vehicle/assembly.ts'
 import { fit, mount } from './assembly-helpers.ts'
 
 const motor = parts.engine[1]
@@ -280,13 +281,15 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
 
 await test('Pump reach uses 3D centers and protects the entire mirrored edit and existing lines', () => {
   const c = fit(craft(), parts.upper[0])
-  const points = anchors(c)
-  const link = [{ from: 0, to: 1 }]
-  const exact = [
-    { ...points[0], x: 0, y: 0, z: 0 },
-    { ...points[1], x: 2, y: 4, z: 4 },
-  ]
-  assert.equal(pumpSpan(exact, link), 6)
+  const core = fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[1]), motor)
+  const pair = mount(mount(core, parts.tank[8], { insert: 1 }), parts.tank[5], { insert: 1 })
+  const exact = connect(pair, pair.nodes, 0, 1, false)
+  assert.ok(exact)
+  const length = pumpSpan(anchors(pair), [{ from: 0, to: 1 }])
+  close(length, 6)
+  assert.ok(withinReach(length))
+  assert.equal(exceedsReach(pair, exact), false)
+  assert.equal(withinReach(6.025), false)
   const near = connect(c, c.nodes, 0, 1, false)
   const far = connect(c, c.nodes, 0, 2, true)
   assert.ok(near && far)
