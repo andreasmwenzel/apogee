@@ -177,7 +177,7 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         deadline: Date.now() + lifetime * 1000,
       })
       res.setHeader('Set-Cookie', [setCookie(loginKey, '', 0), setCookie(sessionKey, key, lifetime)])
-      return redirect(res, '/account')
+      return redirect(res, '/systems')
     }
     if (pathname.startsWith('/_app/')) return (web ??= sirv('dist/web'))(req, res)
     const session = await active(id)
@@ -187,7 +187,7 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         JSON.stringify(session ? { view: session.viewId, url: convexUrl, reports: reports?.page } : null),
       )
     }
-    if (pathname === '/' && session) return redirect(res, '/account')
+    if (pathname === '/' && session) return redirect(res, '/systems')
     if (pathname !== '/' && pathname !== '/mark.svg' && !session)
       return failure(res, 401, 'Sign in to Apogee at /')
     if (['/', '/account', '/systems'].includes(pathname)) {

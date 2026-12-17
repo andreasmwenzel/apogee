@@ -67,6 +67,7 @@ if (hosted && !play) {
   throw new Error('Solar system unavailable')
 }
 if (hosted) watchErrors()
+if (play && play.system.theme !== 'cobalt') document.documentElement.dataset.theme = play.system.theme
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
@@ -84,7 +85,7 @@ function audio() {
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
 const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet })
-const { program, settings, guide, finish } = createDialogs({ s, vessels })
+const { program, settings, guide, finish, leaveSystem } = createDialogs({ s, vessels })
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,
   send,
@@ -264,6 +265,7 @@ function action(a: string): void {
   const programAction = Object.entries(programActions).find(([key]) => key === a)
   if (programAction) return programAction[1]()
   if (a === 'help') return guide()
+  if (a === 'leaveSystem' || a === 'pilotAccount') return leaveSystem(a === 'pilotAccount')
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()

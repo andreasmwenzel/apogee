@@ -1,6 +1,6 @@
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { scale } from './schema'
+import { color, scale } from './schema'
 import { admitted, type Reader, type Writer } from './players'
 
 export const list = queryGeneric({
@@ -15,11 +15,14 @@ export const list = queryGeneric({
       .collect()
     return {
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, scale, rotation }) => ({
         id: _id,
         name,
         mode,
         systemTime,
+        primaryColor: primaryColor ?? null,
+        scale: scale ?? 1,
+        rotation: rotation ?? true,
         selected: _id === player.selectedSystem,
       })),
     }
@@ -27,7 +30,11 @@ export const list = queryGeneric({
 })
 
 export const create = mutationGeneric({
-  args: { name: v.string(), mode: v.union(v.literal('career'), v.literal('sandbox')) },
+  args: {
+    name: v.string(),
+    mode: v.union(v.literal('career'), v.literal('sandbox')),
+    primaryColor: color,
+  },
   handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
     const name = args.name.trim()
@@ -37,6 +44,7 @@ export const create = mutationGeneric({
       name,
       mode: args.mode,
       systemTime: Date.now() / 1000,
+      primaryColor: args.primaryColor,
       scale: 1,
       rotation: true,
       revision: 0,
@@ -72,6 +80,9 @@ export const open = mutationGeneric({
     return {
       id: key,
       name: system.name,
+      primaryColor: system.primaryColor ?? null,
+      theme: player.theme ?? 'cobalt',
+      pilot: player.displayName,
       mode: system.mode,
       systemTime: system.systemTime,
       scale: system.scale ?? 1,

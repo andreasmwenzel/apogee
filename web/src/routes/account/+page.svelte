@@ -2,6 +2,7 @@
   import { useQuery, useConvexClient } from 'convex-svelte'
   import { current, list, rename } from '../../../../src/hosted/api.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
+  import Preferences from '../../lib/Preferences.svelte'
   import Profile from '../../lib/Profile.svelte'
   import Orbit from '../../lib/Orbit.svelte'
 
@@ -30,7 +31,10 @@
     <small>{pilot.data.role}</small>
   </div>
   <div class="workspace">
-    <Profile displayName={pilot.data.displayName} {save} />
+    <div>
+      <Profile displayName={pilot.data.displayName} {save} />
+      <Preferences theme={pilot.data.theme} />
+    </div>
     <section class="detail">
       <Orbit />
       <div class="content">

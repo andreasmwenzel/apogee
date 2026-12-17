@@ -1,5 +1,8 @@
 <script lang="ts">
   import { useConvexClient, useQuery } from 'convex-svelte'
+  import { ArrowRight, Plus } from 'lucide'
+  import Icon from '../../../../src/ui/components/Icon.svelte'
+  import SystemArt from '../../lib/SystemArt.svelte'
   import { onMount } from 'svelte'
   import { list, select } from '../../../../src/hosted/api.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
@@ -9,7 +12,8 @@
   const client = useConvexClient()
   const catalog = useQuery(list, {})
   const selected = $derived(catalog.data?.systems.find((system) => system.selected))
-  const pilot = $derived(catalog.data?.pilot)
+  let creating = $state(false)
+  const timestamp = $derived(selected && new Date(selected.systemTime * 1000).toISOString())
   let connected = $state(client.connectionState().isWebSocketConnected)
   const live = $derived(connected && !!catalog.data)
   onMount(() => client.subscribeToConnectionState((state) => (connected = state.isWebSocketConnected)))
@@ -30,33 +34,114 @@
   }
 </script>
 
-<svelte:head><title>Solar systems · Apogee</title></svelte:head>
-<div class="title">
-  <h1>Solar systems</h1>
-  <span role="status" class:live>
-    {#if !connected}Reconnecting…{:else if catalog.isLoading}Loading…{:else if catalog.data}Live{/if}
-  </span>
-</div>
+<svelte:head><title>{creating ? 'New solar system' : 'Solar systems'} · Apogee</title></svelte:head>
 {#if catalog.error}
   <p role="alert">Could not load your solar systems.</p>
 {:else if catalog.data === null}
   <p>This account has no access.</p>
-{:else if catalog.data}
+{:else if !catalog.data}
+  <p role="status">Loading…</p>
+{:else if creating}
+  <CreateSystem {connected} back={() => (creating = false)} />
+{:else}
   <div class="workspace">
     <section aria-label="Your solar systems">
-      <small>Pilot</small>
-      <h2>{pilot}</h2>
-      {#each catalog.data.systems as system (system.id)}
-        <SystemRow {system} {connected} {choose} />
-      {:else}
-        <p>Create your first solar system to get started.</p>
-      {/each}
-      {#if selected && connected}
-        <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>Play {selected.name}</a>
-        <footer>Ships and designs stay on this device.</footer>
-      {/if}
+      <div class="title">
+        <h1>Solar systems</h1>
+        <span role="status" class:live>{live ? 'Live' : 'Reconnecting…'}</span>
+      </div>
+      <div class="systems">
+        {#each catalog.data.systems as system (system.id)}
+          <SystemRow {system} {connected} {choose} />
+        {:else}
+          <p>Create your first solar system to get started.</p>
+        {/each}
+      </div>
+      <button
+        class="new"
+        onclick={() => {
+          creating = true
+          error = ''
+        }}
+      >
+        <Icon i={Plus} />New solar system
+      </button>
       {#if error}<p role="alert">{error}</p>{/if}
     </section>
-    <CreateSystem {connected} />
+    <section class="selection" data-color={selected?.primaryColor ?? 'neutral'} aria-label="Selected system">
+      <SystemArt />
+      {#if selected && timestamp}
+        <small>{selected.mode} / Private</small>
+        <h2>{selected.name}</h2>
+        <p>
+          {selected.scale === 'full' ? 'Full size' : selected.scale + '×'} planets · {selected.rotation
+            ? 'Rotating'
+            : 'Static'}
+        </p>
+        <p>System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time></p>
+        {#if connected}
+          <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
+            <span>Play {selected.name}</span><Icon i={ArrowRight} />
+          </a>
+        {/if}
+        <footer>Ships and designs stay on this device.</footer>
+      {/if}
+    </section>
   </div>
 {/if}
+
+<style>
+  .systems {
+    display: grid;
+    gap: 0.55rem;
+    max-height: 45dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 4px;
+    margin: -4px;
+  }
+  .new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    margin-top: 0.85rem;
+    width: 100%;
+    background: #0b1b30cc;
+    border: 1px solid var(--line);
+  }
+  .selection {
+    align-self: center;
+    text-shadow: 0 2px 8px #000;
+  }
+  h2 {
+    font-size: clamp(2rem, 4vw, 3.1rem);
+  }
+  .selection p {
+    color: #edf5ff;
+  }
+  footer {
+    font-size: 0.85rem;
+    color: #d0dbe9;
+    margin-top: 0.65rem;
+  }
+  .selection a {
+    text-shadow: none;
+  }
+  .selection a span {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  @media (max-width: 700px) {
+    .systems {
+      max-height: 32dvh;
+    }
+    .selection {
+      position: relative;
+      margin-top: 1rem;
+    }
+    .selection h2 {
+      max-width: 65%;
+    }
+  }
+</style>

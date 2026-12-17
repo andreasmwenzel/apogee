@@ -14,6 +14,7 @@ try {
   await run(2)
   assert.equal(await page.locator('.emptyBay').count(), 1)
   assert.equal(await page.locator('.installed').count(), 0)
+  assert.ok(await page.locator('[data-do=paint-2]').isDisabled())
   await run('pad')
   assert.ok(await page.locator('[data-do=stage]').isDisabled())
   await page.keyboard.press('Space')
@@ -90,6 +91,7 @@ try {
     'tracking',
     'spaceCenter',
     'build',
+    'paint-2',
     'category-upper',
     'fit-upper-wisp',
     'category-chute',
@@ -112,6 +114,8 @@ try {
   assert.equal((await lab()).balance, 15)
   await run('restart', 'build', 'category-tank')
   assert.equal((await lab()).level, 2)
+  assert.equal((await profile(page)).config.paint, 2)
+  assert.ok(await page.locator('[data-do=paint-2]').isEnabled())
   await run(
     'fit-tank-t-12',
     'category-utility',

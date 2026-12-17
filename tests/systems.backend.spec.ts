@@ -46,12 +46,18 @@ test('selection keeps both clocks intact and never crosses a player boundary', a
       systemTime: 21,
     })
   })
-  expect(await jo.mutation(api.systems.create, { name: '  ', mode: 'career' })).toBe(false)
-  expect(await jo.mutation(api.systems.create, { name: ' Ares ', mode: 'career' })).toBe(true)
+  expect(await jo.mutation(api.systems.create, { name: '  ', mode: 'career', primaryColor: 'red' })).toBe(
+    false,
+  )
+  expect(await jo.mutation(api.systems.create, { name: ' Ares ', mode: 'career', primaryColor: 'red' })).toBe(
+    true,
+  )
   const first = (await jo.query(api.systems.list))?.systems[0]
   expect(first).toMatchObject({ name: 'Ares', selected: true })
   if (!first) throw Error('Missing system')
-  expect(await jo.mutation(api.systems.create, { name: 'Selene', mode: 'sandbox' })).toBe(true)
+  expect(
+    await jo.mutation(api.systems.create, { name: 'Selene', mode: 'sandbox', primaryColor: 'green' }),
+  ).toBe(true)
   expect(await jo.mutation(api.systems.select, { id: first.id })).toBe(true)
   for (const id of ['invalid', hidden]) expect(await jo.mutation(api.systems.select, { id })).toBe(false)
   const list = await jo.query(api.systems.list)
@@ -60,7 +66,9 @@ test('selection keeps both clocks intact and never crosses a player boundary', a
   const other = db.withIdentity({ ...owner, subject: 'user_kit' })
   expect(await other.query(api.systems.list)).toBeNull()
   expect(await other.mutation(api.systems.select, { id: first.id })).toBe(false)
-  expect(await other.mutation(api.systems.create, { name: 'Attempt', mode: 'sandbox' })).toBe(false)
+  expect(
+    await other.mutation(api.systems.create, { name: 'Attempt', mode: 'sandbox', primaryColor: 'green' }),
+  ).toBe(false)
 })
 
 test('logout invalidates only the caller’s session, including its existing access token', async () => {
@@ -90,7 +98,7 @@ test('a system opens at creation time and restores its own confirmed settings an
   const jo = db.withIdentity(owner)
   const phone = db.withIdentity({ ...owner, sid: 'phone' })
   const other = db.withIdentity({ ...owner, subject: 'user_kit' })
-  await jo.mutation(api.systems.create, { name: 'A', mode: 'career' })
+  await jo.mutation(api.systems.create, { name: 'A', mode: 'career', primaryColor: 'red' })
   const a = (await jo.query(api.systems.list))?.systems[0]
   if (!a) throw Error('Missing Career system')
   expect(a.systemTime).toBe(created / 1000)
@@ -120,7 +128,7 @@ test('a system opens at creation time and restores its own confirmed settings an
   ])
     expect(await jo.mutation(api.systems.checkpoint, { ...change, ...invalid })).toBe(false)
   vi.setSystemTime(created + 86400000)
-  await phone.mutation(api.systems.create, { name: 'B', mode: 'sandbox' })
+  await phone.mutation(api.systems.create, { name: 'B', mode: 'sandbox', primaryColor: 'green' })
   const b = (await phone.query(api.systems.list))?.systems[0]
   if (!b) throw Error('Missing Sandbox system')
   expect(await jo.mutation(api.systems.open, open)).toBeNull()
@@ -139,4 +147,23 @@ test('a system opens at creation time and restores its own confirmed settings an
     systemTime: change.systemTime,
   })
   expect((await jo.query(api.systems.list))?.systems[0].systemTime).toBe(b.systemTime)
+})
+
+test('theme follows the pilot and leaves system colors alone', async () => {
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const jo = db.withIdentity(owner)
+  const phone = db.withIdentity({ ...owner, sid: 'phone' })
+  expect((await jo.query(api.players.current))?.theme).toBe('cobalt')
+  await jo.mutation(api.systems.create, { name: 'Kepler', mode: 'career', primaryColor: 'red' })
+  const system = (await phone.query(api.systems.list))?.systems[0]
+  if (!system) throw Error('Missing system')
+  expect(await db.mutation(api.players.setTheme, { theme: 'mint' })).toBe(false)
+  expect(await jo.mutation(api.players.setTheme, { theme: 'violet' })).toBe(true)
+  expect((await phone.query(api.players.current))?.theme).toBe('violet')
+  expect(await phone.mutation(api.systems.open, { id: system.id, run: 'play' })).toMatchObject({
+    theme: 'violet',
+    primaryColor: 'red',
+  })
+  expect((await phone.query(api.systems.list))?.systems[0]).toEqual(system)
 })

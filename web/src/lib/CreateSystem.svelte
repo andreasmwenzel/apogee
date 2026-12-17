@@ -1,24 +1,40 @@
 <script lang="ts">
   import { useConvexClient } from 'convex-svelte'
-  import { create, type Create } from '../../../src/hosted/api.ts'
   import { report } from '../../../src/hosted/browser-reports.ts'
-  import Orbit from './Orbit.svelte'
+  import { ArrowLeft, ArrowRight } from 'lucide'
+  import { create, type SystemColor } from '../../../src/hosted/api.ts'
+  import Icon from '../../../src/ui/components/Icon.svelte'
+  import Choice from '../../../src/ui/kit/Choice.svelte'
+  import RocketPreview from './RocketPreview.svelte'
 
-  let { connected }: { connected: boolean } = $props()
+  let { connected, back }: { connected: boolean; back: () => void } = $props()
   const client = useConvexClient()
+  const colors: SystemColor[] = ['red', 'blue', 'green']
+  for (let i = colors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[colors[i], colors[j]] = [colors[j], colors[i]]
+  }
   let name = $state('')
-  let mode = $state<Create['mode']>('career')
+  let mode = $state<'Career' | 'Sandbox'>('Career')
+  let color = $state<SystemColor | null>(null)
   let busy = $state(false)
   let error = $state('')
-  const canSubmit = $derived(connected && !busy && !!name.trim())
+  const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
-    if (!canSubmit) return
+    if (!canSubmit || !color) return
     busy = true
     error = ''
     try {
-      if (await client.mutation(create, { name: name.trim(), mode })) name = ''
+      if (
+        await client.mutation(create, {
+          name: name.trim(),
+          mode: mode === 'Career' ? 'career' : 'sandbox',
+          primaryColor: color,
+        })
+      )
+        back()
       else error = 'Change declined. Check the name or your access.'
     } catch (failure) {
       report('convex', 'systems:create', failure)
@@ -29,17 +45,124 @@
   }
 </script>
 
-<section class="detail" aria-label="New solar system">
-  <Orbit />
-  <form class="content" onsubmit={submit}>
+<form class="workspace creation" onsubmit={submit}>
+  <div class="intro">
+    <button type="button" class="quiet" onclick={back} disabled={busy}>
+      <Icon i={ArrowLeft} /> Solar systems
+    </button>
+    <h1>New solar system</h1>
     <label for="name">Solar system name</label>
-    <input id="name" bind:value={name} required maxlength="40" placeholder="e.g. Kepler" disabled={busy} />
+    <input id="name" bind:value={name} required maxlength="40" placeholder="e.g. Altair" disabled={busy} />
+  </div>
+  <div class="fields">
     <fieldset disabled={busy}>
       <legend>Game mode</legend>
-      <label><input type="radio" value="career" bind:group={mode} /> Career</label>
-      <label><input type="radio" value="sandbox" bind:group={mode} /> Sandbox</label>
+      <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
+      <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
-    <button class="primary" disabled={!canSubmit}>Create solar system</button>
+    <fieldset disabled={busy}>
+      <legend>System color</legend>
+      <div class="swatches">
+        {#each colors as shade (shade)}
+          <label data-color={shade}>
+            <input type="radio" name="color" required value={shade} bind:group={color} />
+            <span>{shade}</span>
+          </label>
+        {/each}
+      </div>
+    </fieldset>
+    <button class="primary" disabled={!canSubmit}>Create solar system <Icon i={ArrowRight} /></button>
+    {#if !connected}<p role="status">Reconnecting…</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
-  </form>
-</section>
+  </div>
+  <RocketPreview {color} />
+</form>
+
+<style>
+  .creation {
+    grid-template-areas: 'intro preview' 'fields preview';
+    row-gap: 0;
+  }
+  .intro {
+    grid-area: intro;
+  }
+  .fields {
+    grid-area: fields;
+  }
+  .creation :global(section) {
+    grid-area: preview;
+  }
+  .quiet {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-left: 0;
+    margin-bottom: 0.5rem;
+  }
+  h1 {
+    margin-bottom: 1.3rem;
+  }
+  p {
+    font-size: 0.88rem;
+    margin-top: 0.5rem;
+  }
+  .swatches {
+    display: flex;
+    gap: 0.45rem;
+  }
+  .swatches label {
+    position: relative;
+    flex: 1;
+    cursor: pointer;
+  }
+  .swatches span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    justify-content: center;
+    min-height: 44px;
+    background: #091527eb;
+    flex: 1;
+    text-transform: capitalize;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    font-size: 0.95rem;
+  }
+  .swatches span::before {
+    content: '';
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+    background: var(--paint);
+  }
+  .swatches input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: inherit;
+  }
+  input:checked + span {
+    border-color: var(--paint);
+    box-shadow: inset 0 0 0 1px var(--paint);
+    color: var(--paint);
+  }
+  input:focus-visible + span {
+    outline: 2px solid white;
+    outline-offset: 3px;
+  }
+  @media (max-width: 700px) {
+    .creation {
+      grid-template-columns: minmax(0, 1fr) minmax(125px, 35%);
+      grid-template-areas: 'intro preview' 'fields fields';
+      gap: 1rem 0.5rem;
+    }
+    .intro h1 {
+      font-size: clamp(1.65rem, 7vw, 2.5rem);
+    }
+    .intro .quiet {
+      font-size: 0.9rem;
+    }
+  }
+</style>

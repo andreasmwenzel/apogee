@@ -21,6 +21,9 @@ export async function openPlay(id: string) {
       system: v.object({
         id: v.literal(id),
         name: v.string(),
+        pilot: v.string(),
+        primaryColor: v.nullable(v.picklist(['red', 'blue', 'green'])),
+        theme: v.picklist(['cobalt', 'mint', 'coral', 'violet']),
         mode: v.picklist(['career', 'sandbox']),
         systemTime: v.pipe(v.number(), v.finite()),
         scale: v.picklist([0.65, 1, 1.25, 'full']),

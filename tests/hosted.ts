@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { ConvexHttpClient } from 'convex/browser'
 import type { Page, WebSocketRoute } from 'playwright'
 import { record } from '../src/validation.ts'
-import { list, select, rename } from '../src/hosted/api.ts'
+import { list, select, rename, setTheme } from '../src/hosted/api.ts'
 import { collectErrors, launchChrome } from './browser-helpers.ts'
 import { origin, server, issued, renewed } from './hosted-fixture.ts'
 import { issue, url } from './isolated-identity.ts'
@@ -17,7 +17,26 @@ function selected(page: Page, name: string) {
   return page.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
 }
 
-async function create(page: Page, name: string) {
+async function pilotMenu(page: Page) {
+  await page.getByRole('button', { name: /Pilot menu/ }).click()
+}
+async function leave(page: Page, account = false) {
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await pilotMenu(page)
+  if (account) {
+    await page.keyboard.press('Escape')
+    await page.locator('#pilot-menu').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
+    await pilotMenu(page)
+  }
+  await page.getByRole('button', { name: account ? 'Account & preferences' : 'Leave solar system' }).click()
+  await page.getByRole('link', { name: 'Leave system' }).click()
+}
+
+async function create(page: Page, name: string, sandbox = false) {
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  if (sandbox) await page.getByRole('radio', { name: 'Sandbox' }).check()
+  await page.getByRole('radio', { name: sandbox ? 'Green' : 'Red' }).check()
   await page.getByLabel('Solar system name').fill(name)
   await page.getByRole('button', { name: 'Create solar system' }).click()
   await selected(page, name)
@@ -26,7 +45,9 @@ async function create(page: Page, name: string) {
 // Track DOM writes by region, including replacements of previously mounted nodes.
 function observePicker(page: Page) {
   return page.evaluateHandle(() => {
-    const regions = Array.from(document.querySelectorAll('h2, .system, .detail, [role=status]'))
+    const regions = Array.from(
+      document.querySelectorAll('.pilot, .system, .creation .intro, .creation .fields, [role=status]'),
+    )
     const changed = new Set<string>()
     for (const region of regions) {
       const key = region.querySelector('.label')?.firstChild?.textContent?.trim() || region.tagName
@@ -62,16 +83,14 @@ try {
     page.setDefaultTimeout(8000)
     await page.goto(origin)
     await page.getByRole('link', { name: 'Sign in' }).click()
-    await page.getByLabel('Display name').waitFor()
-    await page.getByRole('link', { name: 'Solar systems', exact: true }).click()
-    await page.getByLabel('Solar system name').waitFor()
+    await page.getByRole('button', { name: 'New solar system' }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/systems')
   }
   await create(laptop, 'Io')
   await selected(phone, 'Io')
   await create(laptop, 'Ares')
   await selected(phone, 'Ares')
-  await phone.getByLabel('Sandbox').check()
-  await create(phone, 'Selene')
+  await create(phone, 'Selene', true)
   await selected(laptop, 'Selene')
   const changes = await observePicker(laptop)
   await laptop.getByRole('button', { name: /Ares/ }).click()
@@ -89,16 +108,19 @@ try {
   )
   assert.ok(catalog)
   // Wait for a scheduled renewal after sign-in, then ensure the subscription and draft survive.
+  await laptop.getByRole('button', { name: 'New solar system' }).click()
+  await laptop.getByRole('button', { name: 'Zoom in' }).waitFor()
+  const creation = await observePicker(laptop)
   const draft = laptop.getByLabel('Solar system name')
   await draft.fill('In progress')
-  assert.deepEqual(await changes.evaluate((read) => read()), ['SECTION'])
+  assert.deepEqual(await creation.evaluate((read) => read()), [])
   const refresh = await laptop.waitForResponse(origin + '/token')
   assert.equal(refresh.status(), 200)
   assert.ok(renewed > 0)
-  assert.deepEqual(await changes.evaluate((read) => read()), [])
+  assert.deepEqual(await creation.evaluate((read) => read()), [])
   await db.mutation(rename, { displayName: 'Nova' })
-  for (const page of pages) await page.getByRole('heading', { name: 'Nova' }).waitFor()
-  assert.deepEqual(await changes.evaluate((read) => read()), ['H2'])
+  for (const page of pages) await page.getByRole('button', { name: /Pilot menu · Nova/ }).waitFor()
+  assert.deepEqual(await creation.evaluate((read) => read()), ['BUTTON'])
   console.log('Both browsers and an independent Convex client agree on pilot, creation and selection.')
 
   assert.equal(sockets.length, 1)
@@ -106,13 +128,14 @@ try {
   await phone.getByText('Reconnecting…').waitFor()
   assert.ok(await phone.getByRole('button', { name: /Selene/ }).isDisabled())
   await db.mutation(select, { id: catalog.systems[0].id })
-  await selected(laptop, 'Selene')
   await selected(phone, 'Ares')
-  assert.deepEqual(await changes.evaluate((read) => read()), ['Ares', 'Selene'])
-  assert.equal(await laptop.getByRole('button', { pressed: true }).count(), 1)
+  assert.deepEqual(await creation.evaluate((read) => read()), [])
   assert.equal(await draft.inputValue(), 'In progress')
   assert.ok(await draft.evaluate((field) => field === document.activeElement))
-  console.log('Only the pilot heading and the two affected selection rows changed. Draft retained focus.')
+  await laptop.getByRole('button', { name: 'Solar systems', exact: true }).click()
+  await selected(laptop, 'Selene')
+  assert.equal(await laptop.getByRole('button', { pressed: true }).count(), 1)
+  console.log('Remote selection and renewal preserved the draft and focus.')
   resume.resolve()
   await selected(phone, 'Selene')
   await phone.getByText('Live', { exact: true }).waitFor()
@@ -126,6 +149,7 @@ try {
   const old = new ConvexHttpClient(url)
   old.setAuth(issue(issued[0].sessionId).token)
   assert.ok(await old.query(list, {}))
+  await pilotMenu(laptop)
   await laptop.getByRole('button', { name: 'Sign out' }).click()
   await laptop.getByRole('link', { name: 'Sign in' }).waitFor()
   await tab.getByText('Session ended').waitFor({ timeout: 6000 })
@@ -134,18 +158,34 @@ try {
   assert.equal(await old.mutation(select, { id: catalog.systems[1].id }), false)
   await create(phone, 'Terra')
   await laptop.getByRole('link', { name: 'Sign in' }).click()
-  await laptop.getByRole('link', { name: 'Solar systems', exact: true }).click()
   await selected(laptop, 'Terra')
   await laptop.reload()
   await selected(laptop, 'Terra')
   console.log('Logout cleared a sibling tab and revoked its old token. Another device stayed live.')
-  await laptop.getByRole('link', { name: 'Account' }).click()
+  await pilotMenu(laptop)
+  await laptop.getByRole('link', { name: 'Account & preferences' }).click()
   const name = laptop.getByLabel('Display name')
   assert.equal(await name.inputValue(), 'Nova')
   await name.fill('Vega')
   await laptop.getByRole('button', { name: 'Save' }).click()
   await laptop.getByText('Display name saved.').waitFor()
-  await phone.getByRole('heading', { name: 'Vega' }).waitFor()
+  await phone.getByRole('button', { name: /Pilot menu · Vega/ }).waitFor()
+  await laptop.getByRole('button', { name: 'Mint' }).click()
+  await phone.locator('[data-theme=mint]').waitFor()
+  await phone.getByRole('button', { name: 'New solar system' }).click()
+  const turntable = phone.getByRole('button', { name: /Rotate rocket/ })
+  await phone.getByRole('button', { name: 'Zoom in' }).waitFor()
+  await phone.getByLabel('Solar system name').fill('Untitled')
+  assert.ok(await phone.getByRole('button', { name: 'Create solar system' }).isDisabled())
+  await phone.getByRole('radio', { name: 'Red' }).check()
+  const rocket = phone.locator('canvas')
+  const red = await rocket.screenshot()
+  await db.mutation(setTheme, { theme: 'violet' })
+  await phone.locator('.hosted[data-theme=violet]').waitFor()
+  assert.ok(red.equals(await rocket.screenshot()))
+  await turntable.press('ArrowRight')
+  assert.ok(!red.equals(await rocket.screenshot()))
+  await phone.getByRole('button', { name: 'Solar systems', exact: true }).click()
   const initial = (await db.query(list, {}))?.systems
   assert.ok(initial)
   const [terra, selene] = initial
@@ -159,6 +199,8 @@ try {
   await laptop.getByRole('link', { name: 'Play Apogee' }).click()
   await showSettings(laptop, 'Terra')
   assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
+  assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Crimson')
+  assert.equal(await laptop.locator('html').getAttribute('data-theme'), 'violet')
   assert.ok(await laptop.locator('dialog [data-do=manual].on').count())
   await laptop.getByRole('button', { name: 'Scale 0.65' }).click()
   const change = laptop.waitForResponse(
@@ -166,17 +208,19 @@ try {
   )
   await laptop.getByRole('button', { name: 'Static' }).click()
   assert.ok((await change).ok())
-  await laptop.getByText('Switch solar system').click()
+  await leave(laptop)
   await selected(laptop, 'Terra')
   await laptop.getByRole('button', { name: /Selene/ }).click()
   await laptop.getByRole('link', { name: 'Play Selene' }).click()
   await showSettings(laptop, 'Selene')
+  assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Mint')
+  assert.equal(await laptop.locator('.paints button:disabled').count(), 0)
   assert.ok(await laptop.locator('dialog [data-do="scale-1"].on').count())
   assert.ok(await laptop.locator('dialog [data-do=rotateOn].on').count())
   const changed = (await db.query(list, {}))?.systems
   assert.ok(changed && changed[0].systemTime > terra.systemTime)
   assert.equal(changed[1].systemTime, selene.systemTime)
-  await laptop.getByText('Switch solar system').click()
+  await leave(laptop)
   await laptop.getByRole('button', { name: /Terra/ }).click()
   await selected(phone, 'Terra')
   const opened = phone.waitForResponse((r) => r.url().includes('/system/open?'))
@@ -185,18 +229,23 @@ try {
   const data: unknown = await (await opened).json()
   assert.ok(record(data) && record(data.system))
   assert.equal(data.system.systemTime, changed[0].systemTime)
+  assert.equal(data.system.theme, 'violet')
+  assert.equal(changed[0].primaryColor, 'red')
+  assert.equal(changed[1].primaryColor, 'green')
   assert.ok(await phone.locator('dialog [data-do="scale-0.65"].on').count())
   assert.ok(await phone.locator('dialog [data-do=rotateOff].on').count())
   assert.equal(
     await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
     JSON.stringify({ pilot: 'assist', scale: 'full' }),
   )
+  await leave(phone)
+  await selected(phone, 'Terra')
   console.log('Switching systems kept their clocks, settings and local progress separate across devices.')
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
   // The phone learns that the laptop took over when its next save is refused.
   await phone.waitForURL(origin + '/systems')
-  await laptop.getByText('Pilot account and sign out').click()
+  await leave(laptop, true)
   assert.equal(await name.inputValue(), 'Vega')
   const refused = 'Failed to load resource: the server responded with a status of 409 (Conflict)'
   assert.deepEqual(errors, [[], [refused]])

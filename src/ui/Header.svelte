@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Users, Satellite, ClipboardList, Rocket, Orbit, Boxes, Settings } from 'lucide'
+  import PilotMenu from './PilotMenu.svelte'
   import ActionButton from './components/ActionButton.svelte'
   import type { AppState } from '../app/profile.ts'
   let {
@@ -7,7 +8,9 @@
     flying,
     status,
     label,
-  }: { view: AppState['view']; flying: boolean; status: string; label: string } = $props()
+    system,
+  }: { system: AppState['system']; view: AppState['view']; flying: boolean; status: string; label: string } =
+    $props()
   const tabs = $derived([
     ['pad', Rocket, flying ? 'Flight' : 'Launchpad'],
     ['build', Boxes, 'Assembly'],
@@ -45,4 +48,5 @@
     </ActionButton>{/if}
   <ActionButton a="program" i={ClipboardList} label="Mission control" size={20} />
   <ActionButton a="settings" i={Settings} label="Settings" size={20} />
+  {#if system}<PilotMenu {system} />{/if}
 </aside>

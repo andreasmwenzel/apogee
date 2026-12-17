@@ -10,7 +10,7 @@ import {
   type GenericMutationCtx,
 } from 'convex/server'
 import { v } from 'convex/values'
-import type schema from './schema'
+import { theme, type default as schema } from './schema'
 
 type Model = DataModelFromSchemaDefinition<typeof schema>
 export type Reader = GenericQueryCtx<Model>
@@ -55,7 +55,7 @@ export const signOut = mutationGeneric({
 })
 
 function profile(row: Model['players']['document']) {
-  return { id: row._id, displayName: row.displayName, role: row.role }
+  return { id: row._id, displayName: row.displayName, role: row.role, theme: row.theme ?? 'cobalt' }
 }
 
 export const current = queryGeneric({
@@ -76,7 +76,7 @@ export const migrateOwner = internalMutationGeneric({
     if (existing) return profile(existing)
     const fields = { workosId, displayName: 'Pilot', role: 'admin' as const }
     const id = await ctx.db.insert('players', fields)
-    return { id, role: fields.role, displayName: fields.displayName }
+    return { id, role: fields.role, displayName: fields.displayName, theme: 'cobalt' as const }
   },
 })
 
@@ -115,5 +115,15 @@ export const rename = mutationGeneric({
     if (!name || name.length > 32 || /\p{Cc}/u.test(name)) throw new Error('Invalid display name')
     await ctx.db.patch(row._id, { displayName: name })
     return profile({ ...row, displayName: name })
+  },
+})
+
+export const setTheme = mutationGeneric({
+  args: { theme },
+  handler: async (ctx: Writer, { theme }) => {
+    const row = await admitted(ctx)
+    if (!row) return false
+    await ctx.db.patch(row._id, { theme })
+    return true
   },
 })

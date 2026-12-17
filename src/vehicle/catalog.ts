@@ -30,6 +30,18 @@ export const paintNames = [
   'Polar',
 ]
 export const paints = ['#ff6224', '#198dff', '#e93147', '#29354b', '#0fb894', '#8c67ef', '#ffa916', '#e1eaf6']
+// Paint indexes are part of a design. Unlock order can vary without reindexing saves.
+export const systemPaint = { blue: 1, red: 2, green: 4 }
+type Primary = keyof typeof systemPaint
+const unlockOrder = [systemPaint.blue, systemPaint.red, systemPaint.green, 3, 7, 5, 6]
+export function paintTier(index: number, primary?: Primary | null) {
+  const first = systemPaint[primary ?? 'blue']
+  if (index === 0 || index === first) return 1
+  const position = unlockOrder.indexOf(index)
+  if (position < 0) return Infinity
+  return position + (position < unlockOrder.indexOf(first) ? 2 : 1)
+}
+
 export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
 // Ground-relative contact speed in m/s, before any suspension travel.
 const impactSpeed = {

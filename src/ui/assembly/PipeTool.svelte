@@ -266,11 +266,15 @@
     background: #2e645d;
     color: white;
   }
+  @media (max-width: 510px) {
+    #pipeTool small {
+      left: 50%;
+      translate: -50%;
+    }
+  }
   #pipeTool small {
     position: absolute;
     top: calc(100% + 6px);
-    left: 50%;
-    translate: -50%;
     width: max-content;
     border: none;
     padding: 5px 9px;

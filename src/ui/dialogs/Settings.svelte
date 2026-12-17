@@ -10,8 +10,7 @@
 
 {#if s.system}
   <p>
-    <strong>{s.system.name}</strong> · {s.career ? 'Career' : 'Sandbox'} ·
-    <a href="/systems" style="color:inherit">Switch solar system</a>
+    <strong>{s.system.name}</strong> · {s.career ? 'Career' : 'Sandbox'}
   </p>
 {/if}
 <div class="choices preferences">
@@ -51,7 +50,7 @@
 </ActionButton>
 {#if locked}<p>Return to the launchpad to change scale.</p>{/if}
 <ActionButton a="room" class="soft wide">Multiplayer</ActionButton>
-{#if location.pathname === '/play' || location.pathname === '/index.html'}<p>
+{#if location.pathname === '/index.html'}<p>
     <a href="/account" style="color:inherit">Pilot account and sign out</a>
   </p>{/if}
 <h3>Planet rotation</h3>

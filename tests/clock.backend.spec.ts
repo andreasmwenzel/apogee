@@ -8,6 +8,9 @@ const system: SolarSystem = {
   mode: 'career',
   scale: 1,
   rotation: true,
+  pilot: 'Nova',
+  theme: 'cobalt',
+  primaryColor: 'red',
   systemTime: 100,
 }
 

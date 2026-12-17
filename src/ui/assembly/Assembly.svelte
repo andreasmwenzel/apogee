@@ -178,7 +178,7 @@
         size={15}
         onclick={() => (routing = true)}
       >
-        Pumps
+        <span>Pumps</span>
       </ActionButton>{/if}
     <ActionButton
       a="symmetry"
@@ -189,8 +189,13 @@
       <span>Symmetry</span>
       {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
     </ActionButton>
-    {#if nodes.length > 0 && !s.dragPart}<ActionButton a="staging" i={SlidersHorizontal} size={15}>
-        Staging
+    {#if nodes.length > 0 && !s.dragPart}<ActionButton
+        a="staging"
+        label="Staging"
+        i={SlidersHorizontal}
+        size={15}
+      >
+        <span>Staging</span>
       </ActionButton>{/if}
     {#if nodes.length > 0}<small>
         {s.dragPart && s.dragSource
@@ -215,7 +220,12 @@
       />{/if}
   </div>
   <Zoom {s} />
-  <ActionButton a="flightPlan" i={ClipboardList} class="soft planBuild" label="Flight plan">
+  <ActionButton
+    a="flightPlan"
+    i={ClipboardList}
+    class="soft planBuild"
+    label={stats ? 'Flight plan' : 'Blueprints'}
+  >
     {stats ? 'Flight plan' : 'Blueprints'}
   </ActionButton>
   <span>

@@ -71,7 +71,12 @@ export function createFleetActions({
   function returnToPort(designSource: Vessel | null, build: boolean) {
     park()
     if (build && !designSource)
-      Object.assign(s, { config: emptyDesign(), name: 'Untitled', category: 'pod', search: '' })
+      Object.assign(s, {
+        config: emptyDesign(s.system?.primaryColor),
+        name: 'Untitled',
+        category: 'pod',
+        search: '',
+      })
     if (designSource) {
       const { name, checkpoint } = designSource
       const { config, origin } = checkpoint.flight

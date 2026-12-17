@@ -37,11 +37,11 @@ These flights describe what players should eventually be able to do. Choose the 
 
 ## Solar system colors
 
-Present red, blue and green in random order each time the creation form opens. Start with no selection and require an explicit choice before creation. Keep the order stable while the player tries colors. Apply each selection to the interface immediately and show matching accents on a preview rocket.
+Present red, blue and green in random order each time the creation form opens. Keep the order stable while the player tries colors. Require an explicit choice and preview it on a rotatable rocket. The chosen primary color stays with the system and sets the default trim for new vehicles.
 
-When the player creates the solar system, store the chosen primary color permanently on that system. Use it for the initial interface theme. Save later theme changes separately in Preferences.
+Career starts with Solar orange and the system color. Each research tier adds a trim through tier 7. Sandbox has the full palette. Save the interface theme on the pilot account, starting with Cobalt.
 
-**Acceptance check.** Verify that creation is blocked until a color is selected. Try green, then red. The interface and rocket should update with each choice. Create the system, choose a blue theme in Preferences and reopen it. The interface stays blue and the system's primary color stays red.
+**Acceptance check.** Try green, then red. Only the preview rocket changes trim. Create the system, pick Mint in Account & preferences and enter Assembly. Check for a red trim on a new craft. Repaint it, reopen it and confirm the chosen trim survives. Start another craft and check that it defaults to red.
 
 ## Hosted solar systems
 

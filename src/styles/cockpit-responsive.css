@@ -18,6 +18,24 @@
     font-size: 14px;
   }
 }
+/* Keep the outer paint swatches and the summary clear of the bottom controls. */
+@media (min-width: 1000px) and (max-width: 1250px) {
+  .buildBottom {
+    gap: 5px;
+  }
+  .buildBottom button {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .buildBottom .camera button {
+    min-width: 31px;
+  }
+  .buildBottom .planBuild {
+    font-size: 0;
+    gap: 0;
+    padding: 0 9px;
+  }
+}
 @media (max-width: 999px) {
   .buildBottom {
     left: 312px;
@@ -115,7 +133,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 5px;
-    grid-auto-rows: 50px;
+    grid-auto-rows: minmax(50px, max-content);
   }
   .inventory button {
     margin: 0;

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { mount, unmount, createRawSnippet, tick } from 'svelte'
 import Picker from '../src/routes/systems/+page.svelte'
 import Account from '../src/routes/account/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
-import { select, create, rename } from '../../src/hosted/api.ts'
+import { select, create, rename, setTheme } from '../../src/hosted/api.ts'
 
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock('convex-svelte', () => ({
   setupAuth: mock.setup,
 }))
 const system = { id: '1', name: 'Ares', mode: 'career', selected: true, systemTime: 1 }
-const pilot = { id: 'jo', displayName: 'Jo', role: 'admin' }
+const pilot = { id: 'jo', displayName: 'Jo', role: 'admin', theme: 'cobalt' }
 let instance: ReturnType<typeof mount>
 beforeEach(() => {
   vi.resetAllMocks()
@@ -45,10 +45,17 @@ afterEach(async () => {
 test('a declined or unconfirmed creation preserves the draft and a successful retry clears it', async () => {
   mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
   instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
   const field = page.getByLabelText('Solar system name')
   const submit = page.getByRole('button', { name: 'Create solar system' })
   await expect.element(submit).toBeDisabled()
   await field.fill(' Ares ')
+  await expect.element(submit).toBeDisabled()
+  const colors = page.getByRole('group', { name: 'System color' })
+  const order = colors.element().textContent
+  await page.getByRole('radio', { name: 'green' }).click()
+  await page.getByRole('radio', { name: 'red' }).click()
+  expect(colors.element().textContent).toBe(order)
   await page.getByLabelText('Sandbox').click()
   await submit.click()
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('declined')
@@ -56,9 +63,13 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('Could not confirm')
   await expect.element(field).toHaveValue(' Ares ')
   await submit.click()
-  expect(mock.mutation).toHaveBeenLastCalledWith(create, { name: 'Ares', mode: 'sandbox' })
+  expect(mock.mutation).toHaveBeenLastCalledWith(create, {
+    name: 'Ares',
+    mode: 'sandbox',
+    primaryColor: 'red',
+  })
   expect(mock.report.mock.calls).toEqual([['convex', 'systems:create', expect.any(Error)]])
-  await expect.element(field).toHaveValue('')
+  await expect.element(field).not.toBeInTheDocument()
   await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
 })
 
@@ -78,7 +89,7 @@ test('selection waits for Convex and disconnected controls cannot write', async 
   instance = mount(Picker, { target: document.body })
   const old = page.getByRole('button', { name: /Ares/ })
   const next = page.getByRole('button', { name: /Selene/ })
-  await expect.poll(() => old.element().textContent).toContain('1970-01-01 00:00:01 UTC')
+  await expect.poll(() => document.querySelector('time')?.textContent).toContain('1970-01-01 00:00:01 UTC')
   await old.click()
   expect(mock.mutation).not.toHaveBeenCalled()
   await next.click()
@@ -106,6 +117,59 @@ test.each([
   await expect.element(page.getByText(text)).toBeVisible()
   expect(document.querySelector('.workspace')).toBeNull()
   expect(mock.report).toHaveBeenCalledTimes('error' in result ? 1 : 0)
+})
+
+test('the pilot can change the interface theme or retry a failed update', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
+  instance = mount(Account, { target: document.body })
+  await expect.element(page.getByRole('button', { name: 'cobalt' })).toHaveAttribute('aria-pressed', 'true')
+  const choose = page.getByRole('button', { name: 'mint' })
+  await choose.click()
+  await expect.element(page.getByRole('alert')).toBeVisible()
+  await choose.click()
+  await expect.element(page.getByRole('alert')).toBeVisible()
+  await choose.click()
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+  expect(mock.mutation).toHaveBeenLastCalledWith(setTheme, { theme: 'mint' })
+})
+
+test('the preview rotates and resets without setting a system color', async () => {
+  instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  const rocket = page.getByRole('button', { name: /Rotate rocket/ })
+  await expect.element(rocket).toBeEnabled()
+  const image = () => rocket.element().querySelector('canvas')?.toDataURL()
+  const start = image()
+  await rocket.click()
+  await userEvent.keyboard('{ArrowLeft}{ArrowUp}{ArrowDown}{ArrowRight}{Home}a')
+  const button = rocket.element()
+  const capture = vi.spyOn(button, 'setPointerCapture').mockImplementation(() => {})
+  const drag = (type: string, pointerId: number, x: number) =>
+    button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: x }))
+  drag('pointerdown', 1, 20)
+  drag('pointerdown', 2, 30)
+  drag('pointermove', 2, 40)
+  drag('pointermove', 1, 50)
+  drag('lostpointercapture', 1, 50)
+  expect(capture).toHaveBeenCalledOnce()
+  capture.mockRestore()
+  await tick()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await page.getByRole('button', { name: 'Zoom out' }).click()
+  await page.getByRole('button', { name: 'Reset view' }).click()
+  expect(image()).toBe(start)
+  await expect.element(page.getByRole('button', { name: 'Create solar system' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Solar systems', exact: true }).click()
+  await expect.element(rocket).not.toBeInTheDocument()
+})
+
+test('a pilot can resume the selected system from the account', async () => {
+  mock.query.mockReturnValueOnce({ data: pilot }).mockReturnValueOnce({ data: { systems: [system] } })
+  instance = mount(Account, { target: document.body })
+  await expect
+    .element(page.getByRole('link', { name: 'Play Apogee' }))
+    .toHaveAttribute('href', '/play?system=1')
 })
 
 test('a profile edit survives a failed save', async () => {
@@ -155,6 +219,8 @@ test('token refresh is bound to this page and a stale login removes the private 
   mock.query.mockReturnValue({ data: pilot })
   openSession()
   await expect.element(page.getByText('Private content')).toBeVisible()
+  await page.getByRole('button', { name: /Pilot menu/ }).click()
+  await expect.element(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   expect(await token({ forceRefreshToken: true })).toBe('token')
   expect(request).toHaveBeenCalledWith('/token', {
     method: 'POST',

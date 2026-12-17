@@ -4,7 +4,7 @@ body {
   --head: 0px;
   --gutter: clamp(8px, 1.5vw, 18px);
 }
-body:not(.cockpit) header {
+body[data-view='map'] header {
   position: absolute;
   inset: var(--gutter) var(--gutter) auto;
   height: auto;
@@ -13,7 +13,7 @@ body:not(.cockpit) header {
   background: none;
   border: 0;
 }
-body:not(.cockpit) header :is(nav, aside) {
+body[data-view='map'] header :is(nav, aside) {
   position: static;
   transform: none;
   width: auto;
@@ -25,7 +25,7 @@ body:not(.cockpit) header :is(nav, aside) {
   border-radius: 6px;
   background: #0a1524df;
 }
-body:not(.cockpit) header button {
+body[data-view='map'] header button {
   color: #d3e4f2;
   min-height: 31px;
   height: 31px;
@@ -34,14 +34,13 @@ body:not(.cockpit) header button {
   flex: none;
   border-radius: 4px;
 }
-body:not(.cockpit) header svg {
+body[data-view='map'] header svg {
   width: 17px;
 }
 body:not(.cockpit) nav :is(.selected, button:disabled) {
   display: none;
 }
-body:not(.cockpit) header button:hover,
-.cockpit header button:hover {
+body header button:hover {
   color: #ffc28e;
   background: #ffffff23;
 }
@@ -131,7 +130,7 @@ body:not(.cockpit) header button:hover,
   display: none;
 }
 @media (max-width: 759px) {
-  body:not(.cockpit) header button {
+  body[data-view='map'] header button {
     width: 29px;
   }
   [data-view='map'] .mapTools button {
@@ -179,7 +178,7 @@ body:not(.cockpit) header button:hover,
   [data-view='map'] .mapInfo:not(.planner) .moons button {
     min-height: 27px;
   }
-  .cockpit header nav {
+  :is(.cockpit, [data-view='build']) header nav {
     background: transparent;
     width: auto;
   }
@@ -347,4 +346,19 @@ dialog .preferences button {
     min-height: 26px;
     font-size: 12px;
   }
+}
+
+:root[data-theme] {
+  --gold: var(--ap-accent);
+}
+:root[data-theme] :is(.buildBottom, dialog) .primary {
+  color: var(--ap-space);
+  background: var(--ap-accent);
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-theme] .choices .on {
+  color: var(--ap-accent);
+  background: var(--ap-selected);
+  border-color: var(--ap-accent);
 }

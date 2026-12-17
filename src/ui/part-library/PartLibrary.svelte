@@ -2,7 +2,8 @@
   import type { AppState } from '../../app/profile.ts'
   import { isSlot, parts, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
   import { surfaceHost, hardware, quickPoint, place } from '../../vehicle/assembly.ts'
-  import { Check, RotateCcw, GripVertical, Search } from 'lucide'
+  import { paintTier } from '../../vehicle/catalog.ts'
+  import { Check, Lock, RotateCcw, GripVertical, Search } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { tier } from '../../progress/program.ts'
@@ -19,7 +20,7 @@
   const list = $derived(s.career ? filtered.toSorted((a, b) => a.tier - b.tier) : filtered)
 </script>
 
-<div class="panel library">
+<div class="panel library" style:--trim-color={paints[s.config.paint]}>
   <div class="title">
     <h2>
       Parts{' '}
@@ -95,9 +96,20 @@
   </div>
   <div class="paints">
     {#each paints as p, i}
-      <ActionButton a={'paint-' + i} class={s.config.paint === i ? 'on' : ''} label={paintNames[i]}>
-        <i style:background={p}>
-          {#if i === s.config.paint}<Icon i={Check} size={14} />{/if}
+      {@const level = paintTier(i, s.system?.primaryColor)}
+      {@const locked = level > tier(s)}
+      <ActionButton
+        a={'paint-' + i}
+        class={s.config.paint === i ? 'on' : ''}
+        disabled={locked}
+        aria-pressed={s.config.paint === i}
+        label={paintNames[i] + (locked ? ' · Research tier ' + level : '')}
+      >
+        <i style:background={p} style:color={i === 7 ? '#152238' : 'white'}>
+          {#if i === s.config.paint}<Icon i={Check} size={14} />{:else if locked}<Icon
+              i={Lock}
+              size={13}
+            />{/if}
         </i>
       </ActionButton>
     {/each}

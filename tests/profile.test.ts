@@ -187,6 +187,9 @@ await test('hosted settings override room links and each system keeps its draft 
     id: 'one',
     name: 'One',
     mode: 'career',
+    pilot: 'Nova',
+    theme: 'cobalt',
+    primaryColor: 'red',
     systemTime: 100,
     scale: 1,
     rotation: true,
@@ -196,11 +199,12 @@ await test('hosted settings override room links and each system keeps its draft 
   assert.equal(first.state.career, true)
   assert.equal(first.state.pilot, 'manual')
   assert.equal(first.state.scale, 1)
-  assert.deepEqual(first.state.config, emptyDesign())
+  assert.deepEqual(first.state.config, { ...emptyDesign(), paint: 2 })
   first.state.config = { ...emptyDesign(), pod: 0 }
   first.save()
-  const next = loadProfile(storage, params, { ...system, id: 'two' })
-  assert.deepEqual(next.state.config, emptyDesign())
+  const next = loadProfile(storage, params, { ...system, id: 'two', primaryColor: 'green' })
+  assert.deepEqual(next.state.config, { ...emptyDesign(), paint: 4 })
+  assert.equal(loadProfile(storage, params, { ...system, theme: 'mint' }).state.config.paint, 0)
   assert.equal(loadProfile(storage, params, system).state.config.pod, 0)
   assert.equal(loadProfile(storage).state.pilot, 'assist')
 })

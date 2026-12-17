@@ -7,7 +7,7 @@ import type { Point } from '../vehicle/assembly.ts'
 import type { Draft } from './profile.ts'
 import Staging from '../ui/staging/Staging.svelte'
 import { editStaging } from '../vehicle/staging.ts'
-import { parts, partById } from '../vehicle/catalog.ts'
+import { parts, partById, paints, paintTier } from '../vehicle/catalog.ts'
 import {
   exceedsReach,
   fuelPump,
@@ -223,9 +223,12 @@ export function createWorkshop({
       const target = a === 'removeLast' ? entries.at(-1) : entries[Number(a.slice(7))]
       if (target) edit(drop(s.config, target.i, target.j))
     }
-    if (a.startsWith('paint-')) edit({ ...s.config, paint: Number(a.slice(6)) })
+    if (a.startsWith('paint-')) {
+      const paint = Number(a.slice(6))
+      if (paints[paint] && paintTier(paint, s.system?.primaryColor) <= tier(s)) edit({ ...s.config, paint })
+    }
     if (a === 'defaults') {
-      edit(emptyDesign(), [], null)
+      edit(emptyDesign(s.system?.primaryColor), [], null)
       s.search = ''
       s.category = 'pod'
       resetCamera()

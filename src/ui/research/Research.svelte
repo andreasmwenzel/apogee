@@ -4,7 +4,7 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { dist } from '../components/model.ts'
-  import { partsAtTier } from '../../vehicle/catalog.ts'
+  import { paintTier, paintNames, partsAtTier } from '../../vehicle/catalog.ts'
   import { ranks, projects, research } from '../../progress/career.ts'
   import { untrack } from 'svelte'
   let { s }: { s: AppState } = $props()
@@ -84,6 +84,11 @@
         {level <= lab.level ? 'Available' : 'Unlocks'} · {parts.length}
       </b>{' '}
       {parts.map((p) => p.name).join(' · ')}
+      <div>
+        Rocket trim · {paintNames
+          .filter((_, i) => paintTier(i, s.system?.primaryColor) === level)
+          .join(' · ')}
+      </div>
     </div>{/if}
   {#if field && !s.f}<ActionButton a="fieldTrip" i={Mountain} class="soft wide">
       Explore Terra

@@ -23,6 +23,8 @@ New contributors can start with the [setup and PR guide](CONTRIBUTING.md) and th
 
 ## Start a space program
 
+In hosted play, sign in to select a solar system or choose **New solar system**. Drag the rocket to preview your system color. New vehicles start with that trim. Use the swatches below the parts list to repaint a craft. Career adds a color at each research tier, and Sandbox opens all eight. The pilot menu in the upper right lets you leave the system or change your interface theme in **Account & preferences**.
+
 New pilots start in **Career** with an empty assembly bay and nine catalog entries. Drag a part from the catalog to the center marker to start a vehicle. Snap parts onto the ends or between sections, or drop onto a matching part to replace it. Drag a section or click once to pick it up and again to place it. Everything below the selected joint travels with it. Move the top part to reposition the whole vehicle. Line up the orange and green connectors to attach a section, or hold Shift to keep it loose. Loose sections stay in the bay when you launch. Drag a section back to the catalog to remove it, or press Esc to cancel. Drag empty space to rotate the view.
 
 Build one central stack with a command module at the nose. Consecutive tanks share fuel with the engine below them. Each new tank and engine section adds a stage, fired from the bottom up. A self-contained upper stage is optional. Mount fins and equipment on individual tanks. The lowest stage can carry one set of boosters or side tanks with their own engines. Press **X** to cycle between Auto (paired side propulsion and fins, single equipment), two-way and four-way symmetry.

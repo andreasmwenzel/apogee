@@ -83,7 +83,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
-  system?: Pick<SolarSystem, 'id' | 'name'>
+  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor'>
   showStages?: boolean
   clean?: boolean
   details?: boolean
@@ -171,7 +171,8 @@ export function loadProfile(
       JSON.stringify(config) === JSON.stringify(design(career ? starter : {}))
     )
       config = null
-    const vehicle = config && (!career || unlocked(config, lab.level)) ? config : emptyDesign()
+    const vehicle =
+      config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(system?.primaryColor)
     const workshopView: WorkshopView =
       draft.location === 'build' || draft.location === 'pad'
         ? draft.location
