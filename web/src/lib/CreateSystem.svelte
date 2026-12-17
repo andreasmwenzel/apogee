@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useConvexClient } from 'convex-svelte'
   import { create, type Create } from '../../../src/hosted/api.ts'
+  import { report } from '../../../src/hosted/browser-reports.ts'
   import Orbit from './Orbit.svelte'
 
   let { connected }: { connected: boolean } = $props()
@@ -19,7 +20,8 @@
     try {
       if (await client.mutation(create, { name: name.trim(), mode })) name = ''
       else error = 'Change declined. Check the name or your access.'
-    } catch {
+    } catch (failure) {
+      report('convex', 'systems:create', failure)
       error = 'Could not confirm the change. Check your list before retrying.'
     } finally {
       busy = false

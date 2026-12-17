@@ -114,4 +114,5 @@ jobs:
       - *install
       - *chrome
       - run: npm run build
+      - run: npm run test:reports
       - run: npm run test:hosted

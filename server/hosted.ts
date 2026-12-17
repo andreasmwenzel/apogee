@@ -4,6 +4,7 @@ import sirv from 'sirv'
 import { startPlay } from './clock.ts'
 import { serveFleet } from './fleet.ts'
 import type { Accounts, Identity } from './identity.ts'
+import type { ServerReports } from './reports.ts'
 
 type Session = {
   play?: Awaited<ReturnType<typeof startPlay>>
@@ -32,7 +33,14 @@ function failure(res: ServerResponse, status: number, message: string) {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message)
 }
 
-export function hostedServer(origin: string, accounts: Accounts, convexUrl: string) {
+// Name a request without its query, which can carry sign-in codes and flight state.
+function route({ method, url = '/' }: IncomingMessage) {
+  const path = url.split('?')[0]
+  const known = ['/', '/login', '/callback', '/logout', '/session', '/token', '/play', '/account', '/systems']
+  return method + ' ' + ([...known, '/system/open', '/system/save'].includes(path) ? path : 'asset')
+}
+
+export function hostedServer(origin: string, accounts: Accounts, convexUrl: string, reports?: ServerReports) {
   const url = new URL(origin)
   if (
     origin !== url.origin ||
@@ -59,7 +67,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
     if (session && session.identity.sessionId !== replacement?.sessionId) {
       try {
         await accounts.revoke(session.identity)
-      } catch {
+      } catch (error) {
+        reports?.report('session.revoke', error)
         console.warn('Session ended locally. Could not revoke its remaining access token.')
       }
     }
@@ -85,7 +94,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       )
         return end(id)
       session.identity = next
-    } catch {
+    } catch (error) {
+      reports?.report('session.refresh', error)
       await end(id)
     } finally {
       session.refreshing = undefined
@@ -173,7 +183,9 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
     const session = await active(id)
     if (pathname === '/session') {
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      return res.end(JSON.stringify(session ? { view: session.viewId, url: convexUrl } : null))
+      return res.end(
+        JSON.stringify(session ? { view: session.viewId, url: convexUrl, reports: reports?.page } : null),
+      )
     }
     if (pathname === '/' && session) return redirect(res, '/account')
     if (pathname !== '/' && pathname !== '/mark.svg' && !session)
@@ -187,16 +199,22 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
     game(req, res)
   }
   const server = createServer((req, res) => {
-    void handle(req, res).catch(() => {
+    const operation = route(req)
+    void handle(req, res).catch((error: unknown) => {
+      reports?.report(operation, error)
       if (!res.headersSent) failure(res, 503, 'Account service unavailable. Please try again.')
       else res.destroy()
     })
   })
-  serveFleet(server, (req) => {
-    const session = find(cookie(req, sessionKey))
-    if (req.headers.origin === origin && session && session.identity.expires > Date.now())
-      return session.close.signal
-  })
+  serveFleet(
+    server,
+    (req) => {
+      const session = find(cookie(req, sessionKey))
+      if (req.headers.origin === origin && session && session.identity.expires > Date.now())
+        return session.close.signal
+    },
+    (error) => reports?.report('fleet.socket', error),
+  )
   server.once('close', () => clearInterval(sweep))
   return server
 }

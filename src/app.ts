@@ -29,6 +29,7 @@ import { createFleetActions, isFleetAction } from './app/fleet-actions.ts'
 import { createFlightEvents } from './app/flight-events.ts'
 import { createFrame } from './app/frame.ts'
 import { openPlay, followSystem } from './hosted/play.ts'
+import { watchErrors } from './hosted/browser-reports.ts'
 import { flightAction } from './app/flight-actions.ts'
 
 const cockpitView = surface(Hud)
@@ -65,6 +66,7 @@ if (hosted && !play) {
   location.replace('/systems')
   throw new Error('Solar system unavailable')
 }
+if (hosted) watchErrors()
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)

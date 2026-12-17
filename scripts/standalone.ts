@@ -8,10 +8,14 @@ const css = (path: string) =>
     /url\(\/?(assets\/[^)]+\.(woff2?))\)/g,
     (_, font: string, type: string) => 'url(' + data(font, 'font/' + type) + ')',
   )
-const script = (path: string) =>
-  read(path)
+const script = (path: string) => {
+  const source = read(path)
+  // A separate chunk cannot load from a single file.
+  if (/^import\b(?!\()/.test(source)) throw Error('The game entry must not import other chunks')
+  return source
     .replace(/\/(pad|sky|orbit|terrain|terra)\.png/g, (_, file: string) => data(file + '.png', 'image/png'))
     .replace(/<\/script/gi, '<\\/script')
+}
 // Keep the notices with both the web distribution and the single-file game.
 const licenses = [
   'Apogee — Copyright © 2026 Andreas Wenzel and Apogee contributors',
@@ -30,6 +34,7 @@ const licenses = [
 const hosted = [
   licenses,
   'convex\n' + readFileSync('node_modules/convex/LICENSE', 'utf8'),
+  '@sentry/browser\n' + readFileSync('node_modules/@sentry/browser/LICENSE', 'utf8'),
   ...['@sveltejs/kit', 'convex-svelte'].map(
     (name) => name + '\n' + readFileSync('web/node_modules/' + name + '/LICENSE', 'utf8'),
   ),

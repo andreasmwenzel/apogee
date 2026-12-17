@@ -30,6 +30,7 @@ interface UpgradeServer {
 export function serveFleet(
   server: UpgradeServer,
   authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
+  failed?: (error: Error) => void,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
@@ -73,7 +74,11 @@ export function serveFleet(
       }
       alive.add(ws)
       ws.on('pong', () => alive.add(ws))
-      ws.on('error', () => ws.terminate())
+      ws.on('error', (error) => {
+        // Losing a connection is routine. A malformed frame means one side has a bug.
+        if (!('code' in error) || (error.code !== 'ECONNRESET' && error.code !== 'EPIPE')) failed?.(error)
+        ws.terminate()
+      })
       ws.on('close', () => {
         session?.removeEventListener('abort', disconnect)
         room.delete(ws)
@@ -91,6 +96,13 @@ export function serveFleet(
       }
       broadcast({ count: room.size })
 
+      // Name the kind of rejection. The message itself stays out of the report.
+      function reject(code: number, name: string) {
+        const error = new Error()
+        error.name = name
+        failed?.(error)
+        ws.close(code)
+      }
       let since = Date.now(),
         updates = 0
       ws.on('message', (data, binary) => {
@@ -98,13 +110,13 @@ export function serveFleet(
           updates = 0
           since = Date.now()
         }
-        if (binary || ++updates > 16) return ws.close(1008)
+        if (binary || ++updates > 16) return reject(1008, 'UnexpectedFleetMessage')
         let orbit: unknown
         try {
           const bytes = Array.isArray(data) ? Buffer.concat(data) : data
           orbit = JSON.parse(decoder.decode(bytes))
         } catch {
-          return ws.close(1007)
+          return reject(1007, 'InvalidFleetJson')
         }
         if (
           typeof orbit === 'object' &&
@@ -125,14 +137,14 @@ export function serveFleet(
             points < 1 ||
             points > 100
           )
-            return ws.close(1008)
+            return reject(1008, 'InvalidFleetScore')
           if (points > scores[course]) {
             scores[course] = points
             broadcast({ score: { name: pilot.name, scores } })
           }
           return
         }
-        if (orbit !== null && !validOrbit(orbit, bodies)) return ws.close(1008)
+        if (orbit !== null && !validOrbit(orbit, bodies)) return reject(1008, 'InvalidFleetOrbit')
         pilot.orbit = orbit
         pilot.received = performance.now()
         broadcast({ pilot })

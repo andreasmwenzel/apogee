@@ -2,6 +2,7 @@
   import { useConvexClient, useQuery } from 'convex-svelte'
   import { onMount } from 'svelte'
   import { list, select } from '../../../../src/hosted/api.ts'
+  import { report } from '../../../../src/hosted/browser-reports.ts'
   import CreateSystem from '../../lib/CreateSystem.svelte'
   import SystemRow from '../../lib/SystemRow.svelte'
 
@@ -13,12 +14,17 @@
   const live = $derived(connected && !!catalog.data)
   onMount(() => client.subscribeToConnectionState((state) => (connected = state.isWebSocketConnected)))
 
+  $effect(() => {
+    if (catalog.error) report('convex', 'systems:list', catalog.error)
+  })
+
   let error = $state('')
   async function choose(id: string) {
     error = ''
     try {
       if (!(await client.mutation(select, { id }))) error = 'That solar system is unavailable.'
-    } catch {
+    } catch (failure) {
+      report('convex', 'systems:select', failure)
       error = 'Could not confirm the selection. Check your list before retrying.'
     }
   }

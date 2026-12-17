@@ -194,9 +194,12 @@ try {
   console.log('Switching systems kept their clocks, settings and local progress separate across devices.')
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
+  // The phone learns that the laptop took over when its next save is refused.
+  await phone.waitForURL(origin + '/systems')
   await laptop.getByText('Pilot account and sign out').click()
   assert.equal(await name.inputValue(), 'Vega')
-  assert.deepEqual(errors.flat(), [])
+  const refused = 'Failed to load resource: the server responded with a status of 409 (Conflict)'
+  assert.deepEqual(errors, [[], [refused]])
   console.log('Account edits and solar systems share live pilot data.')
 } finally {
   resume.resolve()
