@@ -1,5 +1,7 @@
+import { registry, vesselSnapshot } from '../src/fleet/registry.ts'
+import { routeStep } from '../src/flight/routes.ts'
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
-import { secondsToSideEmpty } from '../src/flight/pump.ts'
+import { coastPumps, secondsToSideEmpty } from '../src/flight/pump.ts'
 import type { PumpDirection } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -232,9 +234,14 @@ await test('A branched loop settles without cycling tiny amounts between empty t
     elapsed += dt
   }
   close(elapsed, 200)
+  const parked = structuredClone(f.stages)
+  coastPumps(parked, 200)
   for (let i = 0; i < 12000; i++) step(f, 1 / 60)
   close(f.stages[0].fuel, 12000)
   close(f.stages[1].fuel, 72000)
+  for (const [i, stage] of parked.entries()) {
+    for (const [j, tank] of (stage.tanks ?? []).entries()) close(tank.fuel, f.stages[i].tanks?.[j].fuel ?? -1)
+  }
 })
 
 await test('A full relay can take the share left unused by a dry donor', () => {
@@ -321,6 +328,167 @@ await test('Mirrored routes persist through a checkpoint and consume the predict
   assert.deepEqual(f.stages, original)
   assert.ok(spendDeltaV(f, dv * 0.9))
   close(stats(f.stages).dv, dv * 0.1)
+})
+
+await test('Parked orbits and departure waits transfer exactly as much as a piloted coast', () => {
+  const base = craft()
+  const routed = connect(base, base.nodes, 1, 0, true)
+  assert.ok(routed)
+  for (const config of [craft('inward'), routed]) {
+    const session = createSession()
+    const f = start(session.state.bodies, 2, { ...config, fill: 50 }, false)
+    session.state.f = f
+    f.throttle = 0
+    f.y += 95000
+    f.vx = measure(f).circular
+    const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
+    world.begin('Pump trial', session)
+    world.park(session)
+    const entry = world.entries[0]
+    assert.equal(entry.mode, 'coast')
+    const seed = structuredClone(entry.checkpoint)
+    const marker = world.objects(session.state.bodies, 1)[0]
+    const late = marker.at(10)
+    const early = marker.at(2)
+    close(early.stages[1].fuel, 18800)
+    close(late.stages[1].fuel, 22000)
+    const snapshot = vesselSnapshot(entry, entry.savedAt + 10)
+    const window = createSession({ checkpoint: entry.checkpoint }).state.f
+    assert.ok(window)
+    window.transfer = { leg: 'Window', target: window.bodies[4], route: true, depart: window.t + 20, eta: 20 }
+    routeStep(window, 10)
+    for (let i = 0; i < 600; i++) step(f, 1 / 60)
+    for (const [i, stage] of f.stages.entries()) {
+      close(snapshot.flight.stages[i].fuel, stage.fuel)
+      close(window.stages[i].fuel, stage.fuel)
+    }
+    const later = vesselSnapshot(entry, entry.savedAt + 1e7)
+    close(later.flight.stages[1].fuel, 36000)
+    close(later.flight.stages[0].fuel, 6000)
+    assert.deepEqual(entry.checkpoint, seed)
+  }
+})
+
+await test('A coast through a full intermediate tank is independent of the orbital time step', () => {
+  const base = craft()
+  const first = connect(base, base.nodes, 1, 2, false)
+  assert.ok(first)
+  const linked = connect(first, first.nodes, 2, 0, false)
+  assert.ok(linked)
+  const f = start(system(), 2, { ...linked, fill: 50 }, false)
+  const background = structuredClone(f.stages)
+  f.throttle = 0
+  f.y += 150000
+  coastPumps(background, 5)
+  for (let i = 0; i < 300; i++) step(f, 1 / 60)
+  for (const [i, s] of background.entries()) close(s.fuel, f.stages[i].fuel)
+  close(background[1].fuel, 19000)
+  close(background[0].tanks?.[1].fuel ?? 0, 12000)
+})
+
+await test('A dry loop with a branch cannot stall an independent pump on the same craft', () => {
+  const stage = start(system(), 2, craft(), false).stages[1]
+  stage.tanks = [[1, 3], [2], [0], [], [5], []].map((outlets, id) => ({
+    id,
+    outlets,
+    full: 6000,
+    fuel: id === 4 ? 6000 : 0,
+  }))
+  stage.fuel = 6000
+  coastPumps([stage], 2)
+  assert.deepEqual(
+    stage.tanks.map((t) => t.fuel),
+    [0, 0, 0, 0, 5600, 400],
+  )
+  close(stage.fuel, 6000)
+})
+
+await test('Exchanging fuel after a parked coast fills the current tanks and refreshes existing markers', () => {
+  const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
+  const receiver = createSession()
+  const f = start(receiver.state.bodies, 2, { ...craft('inward'), fill: 50 }, false)
+  receiver.state.f = f
+  f.throttle = 0
+  f.y += 95000
+  f.vx = measure(f).circular
+  world.begin('Receiver', receiver)
+  world.park(receiver)
+  const donor = createSession()
+  donor.state.f = start(donor.state.bodies, 2, craft(), false)
+  donor.state.f.throttle = 0
+  donor.state.f.orbit = true
+  world.begin('Donor', donor)
+  const [marker] = world.objects(donor.state.bodies, 1)
+  const position = marker.at(10)
+  Object.assign(donor.state.f, { x: position.x, y: position.y, vx: position.vx, vy: position.vy, t: 10 })
+  assert.equal(world.transfer(donor, marker.id, true, 3000), 3000)
+  const after = marker.at(10)
+  close(after.stages[0].fuel, 23000)
+  close(after.stages[1].fuel, 22000)
+  close(marker.at(11).stages[1].fuel, 22400)
+})
+
+await test('Full and dry radial cycles leave separate pumps running', () => {
+  for (const dry of [false, true]) {
+    let c = craft()
+    c.nodes[1].sides[0].copies = 4
+    const links = dry
+      ? [
+          [0, 1],
+          [3, 1],
+          [3, 2],
+          [2, 4],
+          [4, 3],
+        ]
+      : [
+          [2, 0],
+          [0, 3],
+          [3, 1],
+          [1, 4],
+          [4, 3],
+        ]
+    for (const [from, to] of links) {
+      const next = connect(c, c.nodes, from, to, false)
+      assert.ok(next)
+      c = next
+    }
+    const f = start(system(), 2, { ...c, fill: 50 }, false)
+    if (dry) {
+      f.stages[0].fuel = 0
+      for (const t of f.stages[0].tanks ?? []) t.fuel = 0
+    }
+    coastPumps(f.stages, 30)
+    close(f.stages[1].fuel, dry ? 12000 : 24000)
+  }
+})
+
+await test('A long coast preserves the steady distribution in a circulating network', () => {
+  let c = craft()
+  c.nodes[1].sides[0].copies = 4
+  for (const [from, to] of [
+    [0, 1],
+    [2, 0],
+    [0, 3],
+    [1, 2],
+    [3, 1],
+    [4, 1],
+    [4, 2],
+  ]) {
+    const next = connect(c, c.nodes, from, to, false)
+    assert.ok(next)
+    c = next
+  }
+  const f = start(system(), 2, { ...c, fill: 50 }, false)
+  const parked = structuredClone(f.stages)
+  coastPumps(parked, 1e7)
+  f.throttle = 0
+  f.y += 95000
+  f.vx = measure(f).circular
+  for (let i = 0; i < 12000; i++) step(f, 1 / 60)
+  // Three full radial tanks circulate fuel. The fourth has no inlet.
+  close(parked[0].fuel, 36000)
+  close(parked[1].fuel, 30000)
+  for (const [i, stage] of parked.entries()) close(stage.fuel, f.stages[i].fuel)
 })
 
 await test('Adjacent four-way connections repeat in opposite pairs and reject a mirrored return pipe', () => {
