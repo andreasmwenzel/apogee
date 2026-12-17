@@ -4,9 +4,10 @@ import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
 // Patched-conic interplanetary guidance. Find an ejection that reaches the
 // edge of the departure planet's sphere at the correct synodic phase.
-import { measure, step, trialFlight } from './sim.ts'
+import { enterSphere, measure, step, trialFlight } from './sim.ts'
 import { clamp, tau, transferEllipse, wrap } from './orbital-math.ts'
 import { matchVelocity } from './propulsion.ts'
+import { conicAt, nextCoastEvent } from './trajectory.ts'
 import { coast, period } from './maneuvers.ts'
 import { canGuide } from './expedition.ts'
 
@@ -46,7 +47,11 @@ function ejection(f: Flight, dt: number, excess: number) {
   }
   const speed = Math.sqrt(excess ** 2 + 2 * f.b.mu * (1 / measure(p).r - 1 / f.b.soi))
   tangent(p, speed, false)
-  while (p.b === f.b && !p.end && p.t - f.t - dt < 4e6) step(p, escapeStep(p))
+  const exit = nextCoastEvent(p, p.t, 4e6)
+  if (exit.kind !== 'escape') return
+  Object.assign(p, conicAt(p, exit.wait))
+  p.t += exit.wait
+  enterSphere(p, exit)
   if (p.b.id !== 0) return
   const pos = f.b.phase + p.t * f.b.rate
   const error = wrap(
@@ -70,11 +75,27 @@ export function planRoute(f: Flight, target: Body) {
       relativeRate +
       synodic) %
     synodic
-  for (let i = 0; i < 24; i++) {
-    if (dt < 0) dt += synodic
+  // A moon can block one ejection. It will have moved by the next parking
+  // orbit, so look either side of the window before waiting for another one.
+  let window = dt,
+    detour = 0
+  const sidestep = () => {
+    detour++
+    if (detour > 8) {
+      window += synodic
+      detour = 0
+    }
+    dt = window + orbit * Math.ceil(detour / 2) * (detour % 2 ? 1 : -1)
+  }
+  for (let i = 0; i < 96; i++) {
+    if (dt < 0) {
+      dt += synodic
+      window = dt
+      detour = 0
+    }
     const attempt = ejection(f, dt, estimate.excess)
     if (!attempt) {
-      dt += orbit
+      sidestep()
       continue
     }
     const { p, speed, error } = attempt
@@ -89,7 +110,8 @@ export function planRoute(f: Flight, target: Body) {
       const correction = Math.hypot(leg.speed - m.vt, m.vr, m.vn)
       return { ...estimate, correction, speed, depart: f.t + dt, arrival: p.t + leg.time, escape: p.t }
     }
-    dt -= miss / relativeRate
+    if (detour) sidestep()
+    else window = dt -= miss / relativeRate
   }
 }
 
@@ -105,6 +127,16 @@ export function routeDt(f: Flight, remaining: number) {
   return Math.min(remaining, Math.max(0, required(x.eta) - f.t), escapeStep(f))
 }
 export function routeStep(f: Flight, dt: number) {
+  if (f.transfer?.leg === 'Window') {
+    // Low parking orbits are clear of the atmosphere and satellite orbits.
+    coastPumps(f.stages, dt)
+    Object.assign(f, coast(f, dt))
+    f.t += dt
+  } else if (dt > 0) step(f, dt)
+  directRoute(f)
+}
+// Decide whether the route acts at this instant, without moving the ship.
+export function directRoute(f: Flight) {
   const x = required(f.transfer),
     target = x.target
   function stop(reason: string) {
@@ -112,20 +144,13 @@ export function routeStep(f: Flight, dt: number) {
     f.event = reason
   }
   if (x.leg === 'Window') {
-    // Low parking orbits are clear of the atmosphere and satellite orbits.
-    coastPumps(f.stages, dt)
-    Object.assign(f, coast(f, dt))
-    f.t += dt
     if (f.t >= required(x.depart) - 1e-6) {
       if (!tangent(f, required(x.speed))) return stop('Insufficient fuel for departure')
       x.leg = 'Escape'
       x.eta = x.escape
       f.event = 'Departure burn complete'
     }
-    return
-  }
-  if (dt > 0) step(f, dt)
-  if (x.leg === 'Escape' && f.b.id !== x.origin) {
+  } else if (x.leg === 'Escape' && f.b.id !== x.origin) {
     if (f.b.id !== 0) return stop('Unexpected encounter')
     const leg = transferEllipse(f.b.mu, measure(f).r, target.D)
     if (!tangent(f, leg.speed)) return stop('Insufficient fuel for injection')
@@ -139,7 +164,7 @@ export function routeStep(f: Flight, dt: number) {
       x.leg = 'Insertion'
       x.eta = f.t + leg.time
       f.event = 'Capture burn · ' + target.name
-    } else if (f.b.id !== 0 || f.t > required(x.eta) + 86400) return stop('Destination encounter missed')
+    } else if (f.b.id !== 0 || f.t >= required(x.eta) + 86400) return stop('Destination encounter missed')
   } else if (x.leg === 'Insertion') {
     if (f.b !== target) return stop('Satellite encounter during insertion')
     if (f.t >= required(x.eta) - 1e-6) {

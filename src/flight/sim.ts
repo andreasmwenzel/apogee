@@ -7,7 +7,7 @@ import { impact } from './impact.ts'
 import { canopyArea } from './parachute.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { parallel, capsuleMass } from '../vehicle/assembly.ts'
-import { drift } from './kepler.ts'
+import { conicAt, nextCoastEvent, type CoastEvent } from './trajectory.ts'
 import { wind, relative, surfaceMotion } from './rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { attitudeTorque, recharge } from './wheels.ts'
@@ -302,8 +302,8 @@ function pilot(f: Flight, m: Measurement, force: number, mass: number, dt: numbe
   turn(Math.atan2(side, correction))
   f.throttle = clamp(Math.hypot(correction, side) / a)
 }
-function changeBody(f: Flight, b: Body, dir: number) {
-  const pos = position(dir === 1 ? f.b : b, f.t)
+function changeBody(f: Flight, b: Body, dir: number, t: number) {
+  const pos = position(dir === 1 ? f.b : b, t)
   for (const k of ['x', 'y', 'vx', 'vy'] as const) f[k] += dir * pos[k]
   f.b = b
   f.auto = false
@@ -317,8 +317,8 @@ function dragCoefficient(mach: number, dot: number) {
 }
 export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, controls?: Translation) {
   if (f.end) return
-  const b = f.b,
-    m = measure(f)
+  const m = measure(f)
+  let { b } = f
   // Respect a delayed booster start while the core is still powering ascent.
   if (f.auto && (f.stages[0].airStart !== false || !f.stages[1]?.fuel)) delete f.stages[0].waiting
   while (f.auto && f.stages[0].fuel <= 0 && f.stages.length > 1) stage(f)
@@ -434,18 +434,18 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       drag * dz +
       lift * ((tz - dot * dz) * bank + (dx * ty - dy * tx) * cross)) /
     mass
-  // Switch to exact two-body drift only when no force, terrain or sphere
-  // crossing can invalidate the conic. Keep the usual attitude/thermal tick.
-  if (
-    !thrust &&
-    !jets &&
-    !rho &&
-    m.pe > Math.max(b.H, 350) &&
-    Number.isFinite(m.ap) &&
-    (!b.soi || m.ap + b.R < b.soi) &&
-    b.children.every((child) => m.ap + b.R < child.D - child.soi)
-  ) {
-    drift(f, m, dt)
+  // With no force but gravity the path is an exact conic at any step length.
+  // Split the step at a sphere crossing so its timing is exact as well.
+  let left = dt
+  if (!thrust && !jets && !rho) {
+    while (left > 0) {
+      const event = nextCoastEvent(f, f.t + dt - left, left, 0)
+      const crosses = event.kind === 'escape' || event.kind === 'encounter'
+      const part = event.wait
+      Object.assign(f, conicAt(f, part))
+      left -= part
+      if (crosses) enterSphere(f, event, f.t + dt - left)
+    }
   } else {
     f.vx += ((ax - m.g * m.ux) * dt) / 2
     f.vy += ((ay - m.g * m.uy) * dt) / 2
@@ -459,6 +459,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     f.vz += ((az - k * f.z) * dt) / 2
   }
   f.t += dt
+  b = f.b
   f.q = q
   f.drag = drag
   f.gLoad = Math.hypot(ax, ay, az) / G0
@@ -515,12 +516,31 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     f.orbit = true
     f.achieved = true
   } else f.orbit = false
-  if (b.parent != null && b.soi && n.r > b.soi) changeBody(f, f.bodies[b.parent], 1)
+  crossSphere(f, f.t)
+}
+
+// Change the body a ship is measured from at a solved crossing.
+export function enterSphere(f: Flight, event: CoastEvent, t = f.t) {
+  if (event.kind === 'encounter' && event.body) changeBody(f, event.body, -1, t)
+  else if (event.kind === 'escape' && f.b.parent != null) changeBody(f, f.bodies[f.b.parent], 1, t)
+}
+
+// Powered and atmospheric flight can only notice a crossing after a step. A
+// ship that a solved crossing left on the boundary is already on its way
+// across, so leave it in the sphere it is moving through.
+function crossSphere(f: Flight, t: number) {
+  const { b } = f
+  const outward = f.x * f.vx + f.y * f.vy + f.z * f.vz > 0
+  if (b.parent != null && b.soi && outward && Math.hypot(f.x, f.y, f.z) > b.soi)
+    changeBody(f, f.bodies[b.parent], 1, t)
   else
     for (const child of b.children) {
-      const pos = position(child, f.t)
-      if (Math.hypot(f.x - pos.x, f.y - pos.y, f.z) < child.soi) {
-        changeBody(f, child, -1)
+      const pos = position(child, t)
+      const x = f.x - pos.x,
+        y = f.y - pos.y
+      const closing = x * (f.vx - pos.vx) + y * (f.vy - pos.vy) + f.z * f.vz < 0
+      if (closing && Math.hypot(x, y, f.z) < child.soi) {
+        changeBody(f, child, -1, t)
         break
       }
     }

@@ -3,13 +3,15 @@ import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { createDispatch } from './commands.ts'
-import { measure, step } from './sim.ts'
+import { enterSphere, measure, stableOrbit, step, type Flight } from './sim.ts'
 import { dockedTick, dockStep } from './docking.ts'
 import { stepEva } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
 import { guidanceStep } from './expedition.ts'
-import { transferStep } from './moon-transfer.ts'
-import { routeDt, routeStep } from './routes.ts'
+import { directTransfer, transferStep } from './moon-transfer.ts'
+import { past, type CoastEvent } from './trajectory.ts'
+import { coastFlight, nextEvent } from './events.ts'
+import { directRoute, routeDt, routeStep } from './routes.ts'
 import { burn, burnWarp, canPlan, cost, period } from './maneuvers.ts'
 
 export type Session = ReturnType<typeof createSession>
@@ -58,6 +60,54 @@ export function createSession(options: SessionOptions = {}) {
     state.slide = state.heave = state.surge = state.lift = 0
     if (state.f) delete state.f.jets
   }
+  const moment = (f: Flight) => ({
+    auto: f.auto,
+    b: f.b,
+    guide: f.guidance,
+    leg: f.transfer?.leg,
+    orbit: f.orbit,
+    stages: f.stages.length,
+    losses: f.finLosses?.length ?? 0,
+  })
+  // Tell observers what changed since that moment.
+  function announce(f: Flight, was: ReturnType<typeof moment>) {
+    if (!f.landed && !f.end && f.stages.length !== was.stages) emit('staged', { remaining: f.stages.length })
+    if (f.orbit && !was.orbit) emit('orbit', { altitude: measure(f).alt })
+    if (was.b !== f.b) emit('encounter', { previous: was.b.id })
+    if (was.leg !== f.transfer?.leg)
+      emit('transfer', { leg: f.transfer?.leg ?? null, target: f.transfer?.target.id })
+    for (let i = was.losses; i < (f.finLosses?.length ?? 0); i++) {
+      const partId = f.finLosses?.[i].id
+      emit('finLost', { partId, message: 'Fin lost · root overload · ' + partId })
+    }
+    if (f.event) {
+      emit('notice', { message: f.event })
+      f.event = ''
+    }
+  }
+  function legWarp({ transfer, t }: Flight) {
+    if (!transfer) return 1
+    const left = (at?: number) => required(at) - t
+    if (transfer.route)
+      return Math.max(1, Math.ceil(left(transfer.leg === 'Escape' ? transfer.escape : transfer.eta) / 9))
+    return transfer.leg === 'Cruise' ? Math.min(5000, Math.ceil(left(transfer.eta) / 1000) * 100) : 1000
+  }
+  // Bring a parked ship to its next event and act on it. Nothing happens to
+  // it in between, so there are no ticks to run.
+  function handleEvent(event: CoastEvent) {
+    const f = required(state.f)
+    const was = moment(f)
+    coastFlight(f, event.wait)
+    enterSphere(f, event)
+    if (f.b !== was.b) delete f.node
+    if (f.transfer?.route) directRoute(f)
+    else if (f.transfer) directTransfer(f)
+    f.orbit = stableOrbit(f.b, measure(f))
+    f.achieved ||= f.orbit
+    f.phase = f.orbit ? 'In orbit' : 'Coasting'
+    announce(f, was)
+    if (f.b !== was.b || f.transfer?.leg !== was.leg) state.warp = legWarp(f)
+  }
   function tick(limit = Infinity) {
     if (state.pause || state.f?.end) return
     state.tick++
@@ -76,13 +126,8 @@ export function createSession(options: SessionOptions = {}) {
     f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
     let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
-      const losses = f.finLosses?.length ?? 0
-      const auto = f.auto,
-        n = f.stages.length,
-        b = f.b,
-        guide = f.guidance,
-        leg = f.transfer?.leg,
-        orbit = f.orbit
+      const was = moment(f)
+      const { auto, b, guide, leg } = was
       const coast =
         !f.auto &&
         !f.throttle &&
@@ -98,16 +143,19 @@ export function createSession(options: SessionOptions = {}) {
         state.warp = 1
       }
       // Stop the integrator at the exact burn time, even at maximum warp.
+      const wake = f.transfer && coast ? Math.max(past, nextEvent(f, remaining).wait) : Infinity
       const dt = f.transfer?.route
-        ? routeDt(f, remaining)
+        ? Math.min(wake, routeDt(f, remaining))
         : Math.min(
             remaining,
             coast && state.warp >= 100 ? 0.5 : 1 / 60,
+            wake,
             f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
             f.dock && guide !== 'Approach'
               ? Math.max(0, required(guide === 'Phasing' ? f.dock.depart : f.dock.arrival) - f.t)
               : Infinity,
           )
+      // dt stops at the instant a guided transfer acts, as it does when parked.
       if (f.transfer?.route) routeStep(f, dt)
       else if (f.dock) dockStep(f, dt)
       else if (f.guidance) guidanceStep(f, dt)
@@ -140,19 +188,7 @@ export function createSession(options: SessionOptions = {}) {
           } else f.node.at += period(f)
         }
       }
-      if (!f.landed && !f.end && f.stages.length !== n) emit('staged', { remaining: f.stages.length })
-      if (f.orbit && !orbit) emit('orbit', { altitude: measure(f).alt })
-      if (b !== f.b) emit('encounter', { previous: b.id })
-      if (leg !== f.transfer?.leg)
-        emit('transfer', { leg: f.transfer?.leg ?? null, target: f.transfer?.target.id })
-      for (let i = losses; i < (f.finLosses?.length ?? 0); i++) {
-        const partId = f.finLosses?.[i].id
-        emit('finLost', { partId, message: 'Fin lost · root overload · ' + partId })
-      }
-      if (f.event) {
-        emit('notice', { message: f.event })
-        f.event = ''
-      }
+      announce(f, was)
       if (f.end) {
         emit('ended', { result: f.end })
         break
@@ -183,18 +219,7 @@ export function createSession(options: SessionOptions = {}) {
       }
       if (stop) break
       if (leg !== f.transfer?.leg || f.auto !== auto || b !== f.b) {
-        state.warp = f.transfer?.route
-          ? Math.max(
-              1,
-              Math.ceil(
-                (required(f.transfer.leg === 'Escape' ? f.transfer.escape : f.transfer.eta) - f.t) / 9,
-              ),
-            )
-          : f.transfer?.leg === 'Cruise'
-            ? Math.min(5000, Math.ceil((required(f.transfer.eta) - f.t) / 1000) * 100)
-            : f.transfer
-              ? 1000
-              : 1
+        state.warp = legWarp(f)
         break
       }
     }
@@ -203,6 +228,7 @@ export function createSession(options: SessionOptions = {}) {
     state,
     dispatch: createDispatch({ state, emit, clearNode, resetAxes }),
     tick,
+    handleEvent,
     snapshot: () => snapshot(state),
     subscribe(fn: Listener) {
       listeners.add(fn)

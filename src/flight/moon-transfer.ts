@@ -37,7 +37,12 @@ function impulse(f: Flight, m: Measurement, vt: number) {
   f.align = true
   return true
 }
-export function transferStep(f: Flight, dt: number) {
+// Leave within this many radians of the solved window.
+export const departurePhase = 5e-5
+
+// Decide whether the guided transfer acts at this instant. Motion happens
+// elsewhere, so a parked ship and a flown one share every burn.
+export function directTransfer(f: Flight) {
   const x = required(f.transfer),
     target = x.target
   const abort = (reason: string) => {
@@ -48,16 +53,13 @@ export function transferStep(f: Flight, dt: number) {
     // Search for the next departure with the moon at the opposite apsis on arrival.
     const plan = planTransfer({ ...f, transfer: null }, target)
     if (!plan) return abort('Departure orbit lost')
-    if (Math.abs(plan.phase) < 0.002) {
+    if (Math.abs(plan.phase) < departurePhase) {
       if (!impulse(f, measure(f), plan.v)) return abort('Insufficient fuel for transfer')
       x.leg = 'Cruise'
       x.eta = f.t + plan.duration
       f.event = 'Departure burn complete'
     }
-  }
-  step(f, dt)
-  if (!f.transfer) return
-  if (x.leg === 'Cruise') {
+  } else if (x.leg === 'Cruise') {
     if (f.b === target) {
       const m = measure(f)
       const leg = transferEllipse(target.mu, m.r, target.R * 1.3)
@@ -65,13 +67,17 @@ export function transferStep(f: Flight, dt: number) {
       x.leg = 'Capture'
       x.eta = f.t + leg.time
       f.event = target.name + ' capture burn'
-    } else if (f.b.id !== target.parent || f.t > required(x.eta) + 100)
+    } else if (f.b.id !== target.parent || f.t >= required(x.eta) + 100)
       return abort('Trajectory missed ' + target.name)
-  }
-  if (x.leg === 'Capture' && f.t >= required(x.eta)) {
+  } else if (x.leg === 'Capture' && f.t >= required(x.eta) - 1e-6) {
     const m = measure(f)
     if (!impulse(f, m, m.circular)) return abort('Insufficient fuel to circularize')
     f.transfer = null
     f.event = 'Arrival · ' + target.name + ' orbit'
   }
+}
+export function transferStep(f: Flight, dt: number) {
+  if (f.transfer?.leg === 'Wait') directTransfer(f)
+  step(f, dt)
+  if (f.transfer && f.transfer.leg !== 'Wait') directTransfer(f)
 }

@@ -8,10 +8,12 @@ import type { OwnedTraffic } from '../map/sandbox.ts'
 import { required } from '../required.ts'
 import { canExchange, pump } from './rendezvous.ts'
 import { coast, orbitGeometry, period } from '../flight/maneuvers.ts'
-import { measure, stableOrbit, step, tau } from '../flight/sim.ts'
+import { measure, stableOrbit, tau } from '../flight/sim.ts'
 import { rotateLanded } from '../flight/rotation.ts'
 import { dockedTick } from '../flight/docking.ts'
 import { createSession } from '../flight/session.ts'
+import type { CoastEvent } from '../flight/trajectory.ts'
+import { coastFlight, nextEvent } from '../flight/events.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
 import { restoreFlight, type Checkpoint } from '../flight/session-state.ts'
 
@@ -44,7 +46,7 @@ type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history'> & { mode?
 type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'leg' | 'target' | 'result'>
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
 const integrated = new Set(['transit', 'ballistic'])
-const moving = new Set(['surface', 'coast', 'docked'])
+const moving = new Set(['surface', 'coast', 'docked', 'transit', 'ballistic'])
 function isVesselCheckpoint(value: unknown): value is VesselCheckpoint {
   return isCheckpoint(value) && value.flight !== null
 }
@@ -129,6 +131,7 @@ export function vesselMode(f: Flight) {
 function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   if (!elapsed) return f
   if (mode === 'docked') dockedTick(f, elapsed)
+  else if (integrated.has(mode)) coastFlight(f, elapsed)
   else {
     if (mode === 'coast') {
       coastPumps(f.stages, elapsed)
@@ -209,7 +212,7 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
       const elapsed = Math.max(0, worldStart + time - entry.savedAt)
       const f = { ...seed }
       // Map samples share a seed and can be requested out of time order.
-      if (entry.mode === 'coast' && plumbed(seed.stages)) f.stages = cloneSupply(seed.stages)
+      if (entry.mode !== 'docked' && plumbed(seed.stages)) f.stages = cloneSupply(seed.stages)
       if (entry.mode === 'docked') {
         // Meridian uses the current flight's epoch on the map.
         f.t = time - elapsed
@@ -317,19 +320,20 @@ export function registry(
     entry.history.push(mark)
   }
 
-  // A committed transfer keeps its flight director. Run the same integrator
-  // through each encounter and burn, then hand the ship back to Kepler coast.
-  const pilots = new Map<Vessel, Session>()
+  // Between events a ship is one conic, so nothing needs to run. Solve for the
+  // next burn, sphere crossing or warning once and leave the checkpoint alone
+  // until the clock reaches it. The map computes positions from the conic.
+  const pilots = new Map<Vessel, { session: Session; epoch: number; at: number; next?: CoastEvent }>()
   const dirty = new Set<Vessel>()
+  const search = 1e7
   function advance(now: number, announce: (message: string) => void = () => {}) {
     let changed = false
     for (const entry of entries.values()) {
       if (entry === active || !integrated.has(entry.mode) || entry.savedAt >= now) continue
       let pilot = pilots.get(entry)
       if (!pilot) {
-        pilot = createSession({ checkpoint: entry.checkpoint })
-        pilot.state.pause = false
-        const session = pilot
+        const session = createSession({ checkpoint: entry.checkpoint })
+        session.state.pause = false
         session.subscribe((e) => {
           record(e, session, entry)
           if (e.type === 'notice' && e.message) {
@@ -338,39 +342,41 @@ export function registry(
               record({ type: 'burn', message: e.message }, session, entry)
           }
         })
+        // Keep one epoch across events so frame timing never enters the arithmetic.
+        pilot = { session, at: 0, epoch: entry.savedAt - required(session.state.f).t }
         pilots.set(entry, pilot)
       }
-      const f = required(pilot.state.f)
-      const end = f.t + (now - entry.savedAt)
+      const { session } = pilot
+      const f = required(session.state.f)
+      const end = now - pilot.epoch
+      const solve = () => {
+        pilot.next = nextEvent(f, search)
+        pilot.at = f.t + pilot.next.wait
+        return pilot.next
+      }
+      let next = pilot.next ?? solve()
+      if (pilot.at > end) continue
       const body = f.b,
-        leg = f.transfer?.leg
-      while (f.transfer && !f.end && end - f.t > 1e-7) pilot.tick(end - f.t)
-      const previous = entry.mode
-      entry.mode = vesselMode(f)
-      while (entry.mode === 'ballistic' && end - f.t > 1e-7) {
-        const from = f.b
-        const dt = Math.min(end - f.t, from.id === 0 ? 120 : 0.5)
-        step(f, dt)
-        if (f.b !== from) {
-          delete f.node
-          record({ type: 'encounter' }, pilot, entry)
-          announce(entry.name + ' · Entered ' + f.b.name + ' space')
-        }
-        f.event = ''
+        leg = f.transfer?.leg,
+        previous = entry.mode
+      while (integrated.has(entry.mode) && pilot.at <= end && !f.end) {
+        if (next.kind === 'air' && !next.wait) {
+          // Only a guided ship gets this far. Fly it through the air.
+          if (end - f.t < 1 / 60) break
+          session.tick(1 / 60)
+        } else session.handleEvent(next)
         entry.mode = vesselMode(f)
+        next = solve()
       }
       if (entry.mode === 'impact') {
         const text = 'Impact course · Flight paused above ' + f.b.name
         entry.history.push({ body: f.b.id, t: f.t, text })
         announce(entry.name + ' · ' + text)
       }
-      if (!integrated.has(entry.mode)) {
-        pilots.delete(entry)
-        if (moving.has(entry.mode)) propagate(f, entry.mode, Math.max(0, end - f.t))
-      }
+      if (!integrated.has(entry.mode)) pilots.delete(entry)
       changed ||= previous !== entry.mode || body !== f.b || leg !== f.transfer?.leg
-      entry.savedAt = now - Math.max(0, end - f.t)
-      entry.checkpoint = flightSnapshot(pilot)
+      entry.savedAt = pilot.epoch + f.t
+      entry.checkpoint = flightSnapshot(session)
       dirty.add(entry)
     }
     return changed

@@ -55,7 +55,8 @@
     "test:release": "node tests/release.ts",
     "harness:replay": "node tests/harness/replay.ts",
     "harness:saves": "node tests/harness/saves.ts",
-    "harness:staging": "node tests/harness/staging.ts"
+    "harness:staging": "node tests/harness/staging.ts",
+    "harness:coasts": "node tests/harness/coasts.ts"
   },
   "dependencies": {
     "@workos-inc/node": "12.6.0",
