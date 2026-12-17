@@ -16,9 +16,19 @@ Use the flight mockup as the baseline for how little UI stays visible. The space
 - Show a warning or maneuver cue when it becomes relevant. Clear it when the condition passes. Put setup, editing and detailed breakdowns one tap away. Keep essential actions available by touch and keyboard.
 - Use small icons and restrained color for routine actions. Keep the touch area at least 44 × 44 CSS pixels even when the visible control is smaller. At larger UI scales, collapse secondary detail first. Scaling the HUD should never resize the scene or change camera zoom.
 
-**Staging example.** A narrow strip of numbered icons could show what fires next and the active stage's fuel. Use a small orange accent for the next action. Let pilots inspect the sequence without firing it. Keep Space and a compact touch action available for staging. Surface locks and warnings when relevant. Leave the full fuel list, stage names and reordering tools in the expanded view.
-
 Review the same flight with the HUD hidden and visible on a phone and desktop, at default and enlarged scale. Can you still see the craft and trajectory, drag the camera through open space and tell what the next stage will do without opening an editor?
+
+## Flight staging
+
+[![Nine queued stages with three individual parachutes expanded and five active engines locked below](design/staging.png)](design/staging.png)
+
+Keep the sequence vertical. Mark the next stage in orange. Show firing engines separately, each with a local fuel gauge and a distinct firing indicator. An empty local tank can still have a running engine while a pump delivers fuel.
+
+Open a stage to see its actions. Expand a group such as three parachutes to move individual copies. Highlight the corresponding hardware on the craft. Keep active hardware locked and inspectable. A pending decoupler can still move while its booster is firing.
+
+Drag a number to reorder a stage. Drop a part on a stage to join it, or between stages to create one. Preview the destination before release. Support cancellation, undo before firing and an equivalent Move control. Editing must never fire a stage.
+
+This is a prototype with fixed readings. Check touch targets, long sequences, valid moves and changing flight state in the game. Preserve the existing staging safeguards, keyboard shortcut and touch action.
 
 ## Vehicle Assembly Building
 
@@ -28,6 +38,20 @@ Review the same flight with the HUD hidden and visible on a phone and desktop, a
 - While placing a part, highlight the attachment point and preview every symmetry copy on the craft. The player should be able to tell what will attach before releasing the part.
 - Reuse the stage numbers and symbols from flight. Keep essential build figures together and leave the full breakdown available on demand.
 - Make the trip to the pad and back to editing short. **To launchpad** leaves the vehicle on the pad. Space fires the next stage. Preserve the design for the next attempt.
+
+## Part popovers
+
+[![Six compact part menus, including a fuel breakdown and a survey camera with grouped controls](design/part-popovers.png)](design/part-popovers.png)
+
+Anchor the popover to the selected part with a short line. Keep the part visible as the camera moves. Highlight every copy affected by an edit. The chain and count in the header let the pilot switch between one part and its symmetry group.
+
+Use short labels, aligned values and compact rows. The reference shows a 212 CSS pixel wide menu with roughly 17 pixel rows at desktop scale, captured at twice that resolution. Keep the larger touch targets described above. Explain individual controls on hover, keyboard focus or long press.
+
+Keep related readings together. Use the tank example for spacing and fuel breakdown. The crossfeed, priority and reserve controls in the prototype are retired. Show the direction and rate of installed pumps instead.
+
+When larger text or a long list would force scrolling, group related rows under an icon strip. The camera groups capture, pointing and data settings. Let pilots switch layouts without changing their settings.
+
+The six examples illustrate layout and interaction. Part capabilities and values are illustrative.
 
 ## Choose a control
 
