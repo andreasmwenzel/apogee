@@ -44,7 +44,7 @@ export interface EvaMenu {
   inspect?: boolean
 }
 type WorkshopView = 'build' | 'pad'
-export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'count' | 'warp' | 'pause'> {
+export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'warp' | 'pause'> {
   name: string
   site: number
   view: WorkshopView | 'map'
@@ -237,7 +237,6 @@ export function loadProfile(
     system,
     f: null,
     bodies: [],
-    count: 0,
     warp: 1,
     pause: false,
     following: null,

@@ -51,7 +51,6 @@ export function createSound() {
     if (type === 'staged') burst(0.48, 0.42)
     if (type === 'launch' || type === 'liftoff') burst(1.2, 0.6)
     if (type === 'impact') burst(1.9, 0.9)
-    if (type === 'countdown') tone(660, 0.23)
     if (['orbit', 'docked', 'landed', 'sample'].includes(type)) {
       const notes = type === 'orbit' ? [146.83, 220, 293.66, 369.99, 554.37, 659.26] : [220, 329.63, 440]
       notes.forEach((hz, i) => {

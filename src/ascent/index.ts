@@ -195,7 +195,6 @@ export function mount(root: HTMLElement, options: Mission) {
     const { phase } = game
     const f = s.f
     const staging = game.canStage()
-    const count = phase === 'countdown'
     if (phase !== previousPhase) {
       if (phase === 'coast') {
         audio?.tone(440, 0.9, 0.045)
@@ -213,13 +212,12 @@ export function mount(root: HTMLElement, options: Mission) {
     panel.dataset.phase = phase
     panel.classList.toggle('a-stage', staging)
     panel.classList.toggle('a-danger', game.deviation > 0.05)
-    display.count = count ? String(Math.ceil(s.count / 60)) : ''
     display.step = ['climb', 'coast', 'burn'].indexOf(phase)
     if (!f) {
       guide(
         'Terra   /   ' + km(route.altitude) + ' orbit',
         'Steer with A and D or drag the pitch scale. Follow the green band.',
-        count ? null : 'Ignite',
+        'Ignite',
       )
       return
     }

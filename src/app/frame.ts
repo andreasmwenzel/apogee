@@ -50,12 +50,11 @@ export function createFrame({
       requestAnimationFrame(frame)
       return
     }
-    const running = !s.pause && !modal.open && (s.count || (s.f && !s.f.end))
+    const running = !s.pause && !modal.open && s.f && !s.f.end
     if (running) {
       if (s.f?.eva && s.f.walk) s.f.walk.bearing = view ? s.camera.azimuth : 0
       if (s.f?.eva) eva.tick(s.f)
       runtime.credit += dt * 60
-      const count = s.count
       while (runtime.credit >= 1) {
         runtime.session.tick()
         if (s.f?.eva) eva.tick(s.f)
@@ -64,7 +63,7 @@ export function createFrame({
       }
       if (s.f?.testFlight && !s.f.landed && !s.f.end) science()
       if (s.f && vessels.tick(s.f, notify)) s.owned = vessels.objects(s.bodies, s.scale)
-      if (now - lastHUD > 60 || (count && !s.count)) {
+      if (now - lastHUD > 60) {
         paint()
         lastHUD = now
       }

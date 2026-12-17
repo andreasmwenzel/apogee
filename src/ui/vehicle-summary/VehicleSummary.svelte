@@ -4,6 +4,7 @@
   import { Pencil, Gauge, Layers, Weight, Flame, MoveUp } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Row from '../components/Row.svelte'
+  import { launchWarning } from '../staging/model.ts'
   import { num } from '../components/model.ts'
   import type { draftPerformance } from '../../flight/propulsion.ts'
   let {
@@ -27,7 +28,7 @@
   </div>{:else}
   <div class={'status ' + (stats.ratio <= 1 ? 'bad' : '')}>
     <i></i>
-    {stats.ratio > 1 ? 'Ready for launch' : !stats.thrust ? 'Add ignition to Launch' : 'Insufficient thrust'}
+    {launchWarning(stats) ?? 'Ready for launch'}
   </div>
   {#if !build && !parachute(s.config)}<small class="needed">No parachute fitted</small>{/if}
   <section>

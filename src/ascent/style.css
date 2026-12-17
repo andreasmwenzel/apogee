@@ -172,16 +172,6 @@
   height: 100%;
   transform-origin: left;
 }
-.ascentHUD .a-count {
-  position: absolute;
-  top: 38%;
-  left: 50%;
-  translate: -50% -50%;
-  font:
-    800 clamp(76px, 10vw, 130px) 'Orbitron Variable',
-    sans-serif;
-  text-shadow: 0 3px 45px #041127;
-}
 .ascentHUD .a-bottom {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
@@ -295,9 +285,8 @@
 }
 .ascentHUD:not([data-phase='climb']) :is(.a-left, .a-right),
 .ascentHUD.a-stage :is(.a-left, .a-right, .a-tape),
-.ascentHUD:is([data-phase='ready'], [data-phase='countdown'], [data-phase='end'])
-  :is(.a-tape, .a-data, .a-plan),
-.ascentHUD:is([data-phase='countdown'], [data-phase='end']) .a-controls {
+.ascentHUD:is([data-phase='ready'], [data-phase='end']) :is(.a-tape, .a-data, .a-plan),
+.ascentHUD[data-phase='end'] .a-controls {
   display: none;
 }
 .ascentHUD .a-cover {

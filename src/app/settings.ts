@@ -18,7 +18,6 @@ export function changeSetting(
       view: string
       mapMode: string
       scale: number | 'full'
-      count: number
       rotation: boolean
       f: Pick<Flight, 'landed' | 'docked' | 'transfer' | 'guidance'> | null
       director?: boolean
@@ -42,7 +41,7 @@ export function changeSetting(
   }
   const rotation = a === 'rotateOn' || a === 'rotateOff'
   if (rotation || a.startsWith('scale-')) {
-    if (s.f || s.count) return true
+    if (s.f) return true
     if (rotation) s.rotation = a === 'rotateOn'
     else s.scale = a === 'scale-full' ? 'full' : Number(a.slice(6))
     newSession()

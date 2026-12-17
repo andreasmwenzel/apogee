@@ -36,7 +36,6 @@ await test('a field trip from before translation controls and powered EVA restor
 await test('corrupt body references, stage data and maneuver chains cannot enter a session from storage', () => {
   const s = createSession()
   assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: defaults } }))
-  for (let i = 0; i < 180; i++) s.tick()
   const snapshot = s.snapshot()
   assert.ok(snapshot.flight && isCheckpoint(snapshot))
   for (const change of [

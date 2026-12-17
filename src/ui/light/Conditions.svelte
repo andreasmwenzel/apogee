@@ -10,7 +10,7 @@
   let { s }: { s: AppState } = $props()
 </script>
 
-{#if !s.count && s.site === 2}
+{#if s.site === 2}
   {@const selected = times.find(([key]) => epochs[key] === s.offset) ?? times[0]}
   {@const b = s.bodies[s.site]}
   {@const light = sunlight(s.bodies, b, 0, launchSite(b, 0))}

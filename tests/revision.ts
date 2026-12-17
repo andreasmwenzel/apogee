@@ -14,10 +14,11 @@ try {
   await play(
     'pilot-manual',
     'acceptPlan',
+    'controls',
     'out',
+    'controls',
     100,
-    'launch',
-    ...Array<number>(12).fill(250),
+    'stage',
     ...Array<number>(8).fill(250),
     'cut',
   )

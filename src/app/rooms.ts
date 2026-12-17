@@ -20,7 +20,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
     }
     const online = status === 'online'
     const label = online ? count + ' online' : status === 'offline' ? 'Offline' : 'Connecting'
-    navigation.paint($('header'), { view: s.view, flying: !!s.f, countdown: !!s.count, status, label })
+    navigation.paint($('header'), { view: s.view, flying: !!s.f, status, label })
     if (modal.open && modal.dataset.kind === 'room') flightRoom()
   }
   function inviteURL(room: string) {

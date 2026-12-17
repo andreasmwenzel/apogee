@@ -90,6 +90,7 @@ export function createFlightEvents({
       }
       if (e.type === 'landed' && f?.b.id === 2 && s.career) required(f).findings = surveyed(lab)
       if (e.type === 'launch') {
+        s.clean = s.details = s.conditions = false
         if (s.career) {
           beginTest(lab, required(f))
           save()

@@ -114,34 +114,6 @@ body:not(.cockpit) header button:hover,
   text-shadow: 0 2px 6px black;
   color: white;
 }
-@media (min-width: 1000px) {
-  [data-view='pad']:not(.flying) .vehicle {
-    padding: 14px 16px;
-    width: 214px;
-    border-radius: 7px;
-  }
-  [data-view='pad']:not(.flying) .vehicle .title h1 {
-    font-size: 22px;
-  }
-  [data-view='pad']:not(.flying) .vehicle section {
-    display: none;
-  }
-  [data-view='pad']:not(.flying) .vehicle.expanded section {
-    display: block;
-  }
-  [data-view='pad']:not(.flying) .vehicle .toggle {
-    display: flex;
-    position: absolute;
-    top: 41px;
-    right: 16px;
-    min-height: 25px;
-  }
-  [data-view='pad']:not(.flying) .vehicle .wide {
-    margin-top: 9px;
-    min-height: 33px;
-  }
-}
-
 @media (min-width: 760px) {
   [data-view='build'] :is(.library, .summary) {
     top: 66px;
@@ -154,12 +126,6 @@ body:not(.cockpit) header button:hover,
   [data-view='map'] .mapZoom {
     top: 66px;
   }
-}
-body[data-view='pad']:not(.flying) :is(.vehicle, .conditions) {
-  top: calc(var(--gutter) + 48px);
-}
-body[data-view='pad']:not(.flying) .openPlan {
-  top: calc(var(--gutter) + 98px);
 }
 .conditions.open ~ .openPlan {
   display: none;

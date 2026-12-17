@@ -52,7 +52,7 @@ try {
   await shot('cairn')
   await run('traffic', 100)
   assert.equal(await selected(), '6')
-  await run('traffic', 100, 'pad', 'launch', ...Array<number>(12).fill(250), 'map', 100)
+  await run('traffic', 100, 'pad', 'stage', 'map', 100)
   await select('swift')
   await page.keyboard.press('Backspace')
   await run(100, 100)

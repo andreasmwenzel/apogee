@@ -1,4 +1,3 @@
-import type { Design } from '../vehicle/parts.ts'
 import { bindStructure, restoreMounts } from './structure.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { system, type Body, type Scale } from '../world/system.ts'
@@ -11,7 +10,6 @@ interface SessionData {
   rotation: boolean
   scale: Scale
   tick: number
-  count: number
   pause: boolean
   warp: number
   steer: number
@@ -22,7 +20,6 @@ interface SessionData {
   surge: number
   yaw: number
   bank: number
-  pending?: { site: number; config: Design; auto: boolean }
 }
 export interface SessionState extends SessionData {
   bodies: Body[]
@@ -112,8 +109,6 @@ export function createSessionState({
     // Only restore persisted fields. Live bodies and flight references belong to this session.
     tick: saved?.tick ?? 0,
     f: saved?.flight ? restoreFlight(saved.flight, bodies) : null,
-    ...(saved?.pending && { pending: saved.pending }),
-    count: saved?.count ?? 0,
     pause: saved?.pause ?? false,
     warp: saved?.warp ?? 1,
     steer: saved?.steer ?? 0,

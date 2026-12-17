@@ -55,7 +55,7 @@ For unrestricted building, select **Sandbox** in Mission control. Each mode reta
 
 ## Fly a fleet
 
-Press **Space** to launch from the pad. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
+On the pad, check the instruments and the next staging group with the engines off. Press **Space** or tap **Stage** to ignite immediately. Release Space and press it again to fire the next group. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
 
 **Flight plan** also offers **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. The cockpit’s **Flight director** opens optional guidance controls. These preferences are saved locally. Existing flights keep their current control state.
 

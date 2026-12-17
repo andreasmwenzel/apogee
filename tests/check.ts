@@ -33,7 +33,7 @@ try {
   await p.waitForTimeout(1000)
   await shot('near3')
   await click('pad')
-  for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
+  for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(key)
   await p.waitForSelector('#pitch', { timeout: 10000 })
   await shot('fly3')
   for (let i = 0; i < 3; i++) await p.keyboard.press('t')

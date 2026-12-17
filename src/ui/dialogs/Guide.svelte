@@ -4,7 +4,7 @@
   import { dist } from '../components/model.ts'
   let { s }: { s: AppState } = $props()
   const keys = [
-    ['Space', 'Launch / next stage / jump on EVA'],
+    ['Space', 'Ignite / next stage / jump on EVA'],
     ['R', 'Toggle rocket RCS or EVA pack'],
     ['Shift / Ctrl', 'EVA thrust up / down'],
     ['E / B', 'Interact / board on EVA'],
@@ -28,8 +28,9 @@
 </script>
 
 <p>
-  Build a vehicle in Assembly, then launch from Terra or choose another surface on the system map. A liftoff
-  thrust-to-weight ratio above 1 clears the pad.
+  Build a vehicle in Assembly. Choose a launch site on the system map or use Terra. Check the first ignition
+  group and a thrust-to-weight ratio above 1 on the pad. Press Space or tap Stage to ignite immediately.
+  Release and press again to fire the next group.
 </p>
 <h3>Research</h3>
 <p>

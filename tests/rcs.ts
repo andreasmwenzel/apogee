@@ -34,7 +34,7 @@ for (const mobile of [true, false]) {
     const design = await savedStack(page)
     assert.equal(design.nodes[1].sides[0].copies, 2)
     assert.equal(design.nodes[1].sides[1].copies, 2)
-    await run('pad', 'launch', 14, 'controls', 1)
+    await run('pad', 'stage', 2, 'controls', 1)
     const wheels = page.locator('[data-do=wheels]')
     assert.match(required(await wheels.getAttribute('aria-label')), /48 kN·m/)
     assert.equal(await wheels.getAttribute('aria-pressed'), 'true')

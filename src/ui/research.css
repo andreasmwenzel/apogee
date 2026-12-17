@@ -118,8 +118,8 @@ dialog[data-kind='program']:has(.researchLab) {
 }
 .padCareer {
   position: absolute;
-  bottom: calc(4.7% + 96px);
-  left: var(--rail);
+  bottom: 150px;
+  left: var(--edge);
   display: grid;
   gap: 8px;
   width: clamp(235px, 22vw, 315px);
@@ -137,8 +137,6 @@ dialog[data-kind='program']:has(.researchLab) {
 }
 @media (max-width: 899px), (max-height: 620px) {
   .padCareer {
-    left: var(--edge);
-    bottom: 95px;
     width: 200px;
     gap: 4px;
   }
@@ -172,33 +170,6 @@ dialog[data-kind='program']:has(.researchLab) {
 }
 .inventory .delta {
   color: #88e8cf;
-}
-.padCareer.free {
-  bottom: calc(4.7% + 180px);
-}
-@media (max-width: 899px), (max-height: 620px) {
-  .padCareer.free {
-    bottom: 96px;
-  }
-}
-@media (max-width: 759px) {
-  .padCareer,
-  .padCareer.free {
-    bottom: 140px;
-    width: 218px;
-  }
-  .padCareer .programLink {
-    min-height: 46px;
-  }
-}
-@media (max-height: 500px) and (max-width: 759px) {
-  .padCareer {
-    bottom: 135px;
-    gap: 2px;
-  }
-  .padCareer .programLink small {
-    display: none;
-  }
 }
 .testStand {
   width: 100%;

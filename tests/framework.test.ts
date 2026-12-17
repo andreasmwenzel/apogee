@@ -11,7 +11,6 @@ import { projection } from '../src/ui/navball.ts'
 function fly(auto = true) {
   const session = createSession()
   session.dispatch({ type: 'launch', value: { site: 2, auto, config: design() } })
-  for (let i = 0; i < 180; i++) session.tick()
   return session
 }
 
@@ -42,8 +41,8 @@ await test('launch rejects partial drafts without supplying missing hardware', (
     draft[slot] = 0
   }
   assert.equal(launch(draft), true)
-  assert.ok(session.state.pending)
-  assert.deepEqual(session.state.pending.config, draft)
+  assert.ok(session.state.f)
+  assert.deepEqual(session.state.f.config, draft)
 })
 
 await test('catalog IDs, tier gates and valid blueprints', () => {

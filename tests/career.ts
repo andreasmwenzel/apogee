@@ -15,7 +15,7 @@ try {
   assert.equal(await page.locator('.emptyBay').count(), 1)
   assert.equal(await page.locator('.installed').count(), 0)
   await run('pad')
-  assert.ok((await page.locator('[data-do=launch]').count()) === 0)
+  assert.ok(await page.locator('[data-do=stage]').isDisabled())
   await page.keyboard.press('Space')
   await run('fit-pod-scout', 'category-upper', 'fit-upper-wisp')
   await page.reload()
@@ -81,7 +81,7 @@ try {
   await page.keyboard.press('b')
   await run(1, 'flightPlan', 'rehearse')
   assert.match(await page.locator('.planGrid').innerText(), /Apogee/)
-  await run('acceptPlan', 'launch', 12, 'warp', 'warp', 'warp', 7)
+  await run('acceptPlan', 'stage', 'warp', 'warp', 'warp', 7)
   assert.equal((await lab()).balance, 10)
   await run(
     'program',
@@ -98,8 +98,7 @@ try {
     'fit-separator-inline-separator',
     'fit-separator-inline-separator',
     'pad',
-    'launch',
-    12,
+    'stage',
     'warp',
     'warp',
     'warp',
@@ -118,8 +117,7 @@ try {
     'category-utility',
     'fit-utility-survey-camera',
     'pad',
-    'launch',
-    12,
+    'stage',
     'warp',
     'warp',
     'warp',
@@ -153,8 +151,7 @@ try {
     'flightPlan',
     'pilot-assist',
     'acceptPlan',
-    'launch',
-    12,
+    'stage',
     'warp',
     'warp',
     'warp',
@@ -176,8 +173,7 @@ try {
     'category-boost',
     'fit-boost-twin-18',
     'pad',
-    'launch',
-    12,
+    'stage',
     'warp',
     'warp',
     'warp',
@@ -218,8 +214,7 @@ try {
     'flightPlan',
     'height-1',
     'acceptPlan',
-    'launch',
-    12,
+    'stage',
     'warp',
     'warp',
     'warp',

@@ -19,7 +19,7 @@ export function projection(f: Pick<Flight, 'pitch' | 'yaw' | 'bank'>) {
 }
 export function navball(
   canvas: HTMLCanvasElement | null,
-  f: Flight,
+  f: Pick<Flight, 'pitch' | 'yaw' | 'bank'>,
   m: { v: number; vr: number; vt: number; vn: number },
 ) {
   if (!canvas) return

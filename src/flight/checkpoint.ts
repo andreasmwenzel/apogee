@@ -282,7 +282,6 @@ const checkpoint = v.object({
   epoch: number,
   offset: number,
   tick: integer,
-  count: integer,
   pause: flag,
   warp: number,
   steer: number,
@@ -293,7 +292,6 @@ const checkpoint = v.object({
   surge: maybeNumber,
   yaw: number,
   bank: number,
-  pending: v.optional(v.object({ site: body, config: design, auto: flag })),
   flight: v.nullable(flight),
 }) satisfies v.GenericSchema<unknown, Checkpoint>
 

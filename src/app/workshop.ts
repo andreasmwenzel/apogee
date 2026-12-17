@@ -63,7 +63,6 @@ export function createWorkshop({
     render()
   }
   function moveStage(value: StageMove) {
-    if (s.count) return
     if (s.f) {
       if (!send('staging', value)) return
     } else {

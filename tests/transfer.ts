@@ -3,7 +3,7 @@ import { openLiveFlight } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 const { p, errors, shot, click } = await openLiveFlight(browser)
-for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'launch']) await click(key)
+for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(key)
 await p.waitForSelector('[data-do=warp]')
 for (let i = 0; i < 3; i++) await click('warp')
 await p.waitForSelector('[data-do=moons]')

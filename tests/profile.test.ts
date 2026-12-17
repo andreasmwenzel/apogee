@@ -127,7 +127,6 @@ await test('boarding another craft preserves the whole workshop world while savi
 await test('scale and rotation restart only idle worlds, while an in-flight pilot can change assist', () => {
   const calls: (string | [string, boolean])[] = []
   const s: Parameters<typeof changeSetting>[1]['s'] = {
-    count: 0,
     f: null,
     view: 'map',
     mapMode: 'surface',
@@ -148,10 +147,8 @@ await test('scale and rotation restart only idle worlds, while an in-flight pilo
   assert.equal(s.scale, 'full')
   changeSetting('rotateOff', host)
   assert.equal(s.rotation, false)
-  s.count = 3
-  changeSetting('scale-1', host)
-  s.count = 0
   s.f = {}
+  changeSetting('scale-1', host)
   changeSetting('rotateOn', host)
   changeSetting('assist', host)
   assert.equal(s.scale, 'full')

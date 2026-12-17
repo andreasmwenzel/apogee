@@ -35,7 +35,7 @@ try {
   await page.getByText('Loading Terra scenery').waitFor()
   scenery.resolve()
   await splash.waitFor({ state: 'detached' })
-  assert.ok(await page.locator('[data-do=launch]').isVisible())
+  assert.ok(await page.locator('[data-do=stage]').isVisible())
   await page.locator('[data-do=build]:visible').first().click()
   assert.equal(await splash.count(), 0)
   // The hangar can open without textures. A saved pad can also continue

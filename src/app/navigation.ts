@@ -162,8 +162,8 @@ export function createNavigation({
     if (a === 'worldData') s.worldData = !s.worldData
     if (a === 'director') s.director = !s.director
     if (a === 'controls') s.controls = !s.controls
-    if (a === 'cinema' && s.f) s.clean = !s.clean
-    if (a === 'pause' || a === 'restart' || a === 'launch' || a === 'map') s.clean = false
+    if (a === 'cinema' && s.view === 'pad') s.clean = !s.clean
+    if (a === 'pause' || a === 'restart' || a === 'map') s.clean = false
     if (a === 'lighting') s.lightPanel = !s.lightPanel
     if (a === 'conditions') s.conditions = !s.conditions
     if (a === 'grid') s.grid = !s.grid
@@ -179,26 +179,14 @@ export function createNavigation({
       } else s.previewRate = s.lastRate || 1
     }
     if (a.startsWith('preview-')) s.previewRate = Number(a.slice(8))
-    if (a.startsWith('epoch-') && !s.system && !s.f && !s.count) {
+    if (a.startsWith('epoch-') && !s.system && !s.f) {
       const epoch = Object.entries(epochs).find(([key]) => key === a.slice(6))
       if (!epoch) return
       s.offset = epoch[1]
       newSession()
       save()
     }
-    if (
-      [
-        'pad',
-        'map',
-        'build',
-        'site',
-        'launch',
-        'restart',
-        'closeMap',
-        'restoreFlight',
-        'loadFlight',
-      ].includes(a)
-    ) {
+    if (['pad', 'map', 'build', 'site', 'restart', 'closeMap', 'restoreFlight', 'loadFlight'].includes(a)) {
       s.conditions = false
       s.lightPanel = false
     }

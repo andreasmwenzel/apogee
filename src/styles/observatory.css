@@ -34,24 +34,9 @@ dialog,
     0 4px 20px #761e0029,
     inset 0 1px #ffdaa87a;
 }
-.launch.primary {
-  font-weight: 670;
-  color: #230e02;
-}
-.launch.primary kbd {
-  background: #853b1e18;
-  color: #55260f;
-  border-color: #81311560;
-}
 button[aria-pressed='true'] {
   background: #26415c;
   color: #b6eaff;
-}
-.conditions {
-  position: absolute;
-  top: var(--edge);
-  right: var(--edge);
-  z-index: 3;
 }
 .conditions > button:first-child {
   color: var(--gold);
@@ -460,7 +445,6 @@ button[aria-pressed='true'] {
     max-height: calc(100% - 105px);
     overflow: auto;
   }
-  .conditions.open ~ .vehicle,
   .orbitPanel ~ .instruments,
   .orbitPanel ~ .guidance {
     visibility: hidden;

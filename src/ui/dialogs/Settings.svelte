@@ -5,7 +5,7 @@
   import ActionButton from '../components/ActionButton.svelte'
   import { num, dist } from '../components/model.ts'
   let { s }: { s: AppState } = $props()
-  const locked = $derived(!!s.f || !!s.count)
+  const locked = $derived(!!s.f)
 </script>
 
 {#if s.system}
@@ -66,7 +66,7 @@
 <h3>Flight control</h3>
 <div class="choices">
   {#each Object.entries(flightModes) as [key, label]}
-    <ActionButton a={key} class={s.pilot === key ? 'on' : ''} disabled={!!s.count}>{label}</ActionButton>
+    <ActionButton a={key} class={s.pilot === key ? 'on' : ''}>{label}</ActionButton>
   {/each}
 </div>
 <ActionButton a="close" class="primary wide">Done</ActionButton>
