@@ -1,70 +1,55 @@
 # Apogee roadmap
 
-**First, make it quick to test a rocket.** Move the craft from the Vehicle Assembly Building (VAB) to the pad with the flight instruments live and the engines off. Press Space once to fire the first stage immediately. Keep those same controls through liftoff.
+Use the current task and its acceptance checks to decide what to build. Keep later missions out of today's code. Add a setting, saved field or abstraction only when the behavior under test needs it.
 
-## Further development
+## First priority · Fly straight from the VAB
 
-The first priority is the launch flow. Start testing it before tackling fuel management or a wider VAB redesign. [Hosted solar systems](#hosted-solar-systems) can progress alongside these missions.
+Make it quick to test a rocket. Move the craft from the Vehicle Assembly Building (VAB) to the pad with the flight instruments live and the engines off. Treat the pad as the first state of flight. Remove the separate launch screen, oversized Launch button and three-second countdown.
 
-### 1. Fly straight from the VAB
+Show what will fire next and flag missing ignition or insufficient thrust. Space fires the first stage immediately. Touch players use the staging control. Keep the same controls through liftoff.
 
-Treat the pad as the first state of flight. Retire the separate launch screen, oversized Launch button and three-second countdown. Give touch players the same action through the staging control. Show the pilot what will fire next and flag problems such as missing ignition or insufficient thrust before they press Space.
+**Acceptance flight.** Build a two-stage rocket. Check the instruments and staging order on the pad without burning fuel. Press Space once to ignite the first stage. Release it and press again to fire the next group. Return to the VAB, change one part and repeat without losing the design.
 
-**Acceptance flight.** Build a two-stage rocket and take it to the pad. Check the instruments and staging order without burning fuel. Press Space to ignite the first stage. Release it and press again to fire the next group. Return to the VAB, change one part and repeat without losing the design.
+## Ongoing VAB playtests
 
-#### Keep iterating on the VAB with the developer
+Work directly with the developer on one playable change at a time. Try it on a real craft together and decide what to keep. Revisit the VAB as new systems give players more to plan.
 
-Work directly with the developer on small, playable changes. Pick one building or flight task together, watch the developer try it on a real craft, then use that feedback to decide what to keep or change. Revisit the VAB as each new system gives players more to plan.
+Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Leave camera behavior and Orbit assist availability unchanged during the launch work. Decide those questions with the developer in their own playtests.
 
-Early sessions should cover adding new parts, trying assembly without camera panning and testing manual flight with Orbit assist unavailable at lower Career science tiers. Decide the camera behavior and assistance unlocks together after playtesting. Keep existing vehicles, blueprints and pilot preferences intact.
+## Next · Manage fuel across attached tanks
 
-### 2. Launch on the outer tanks
+[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. Attached parts share compatible fuel by default. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
 
-Start with [#35](https://github.com/andreasmwenzel/apogee/issues/35). Attached parts can share compatible fuel by default. Keep the fuel quantity and position of each tank so a transfer changes the center of mass and a discarded tank takes its remaining fuel with it.
+- **In the VAB**, set drain priorities, crossfeed at decouplers and protected reserves. Save them with the design. Show which engines can draw from each tank, which tanks drain first and what each stage keeps.
+- **In flight**, inspect fuel levels and transfer a chosen amount between tanks. Show how much moved and explain any blocked transfer.
 
-**Plan in the VAB.** Set tank drain priorities, crossfeed at decouplers and protected reserves alongside the staging order. Save those choices with the design. An engineering overlay should show which engines can reach each tank, which tanks drain first, how the center of mass moves and what each stage keeps. Try directional fuel lines if pilots need one-way flow that priority alone cannot express.
+**Acceptance flight.** Light all three engines and drain the two outer tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments.
 
-**Operate in flight.** Let pilots select a source tank, a destination and an amount to transfer. Show how much fuel moved and explain any blocked path. Let pilots inspect fuel flow, temperature and damage on individual parts, and throttle or shut down individual engines.
+## After fuel management · Dock two ships in orbit
 
-**Acceptance flight.** Fly the three-engine rocket with both boosters draining evenly. Separate them as they empty and keep the core engine running. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments alone.
+Pilots can already refuel at Meridian. The next step is to fly a tanker to a ship they launched earlier. Start with two ships in one pilot’s fleet.
 
-### 3. Bring a spaceplane home
+- **Approach.** Select the other ship, match its orbit and use relative speed and port alignment to guide the final approach.
+- **Dock.** Align the ports manually. Once they connect, the ships fly as one craft. Use the existing tank transfer controls across the connection when crossfeed is open.
+- **Undock.** Fly each ship independently again. Each keeps its own parts, damage and remaining fuel.
 
-Extend the [individual fin model](ARCHITECTURE.md#live-structures) to more parts. Account for shielding and exposure to the airflow. Show the center of pressure alongside the center of mass so a builder can see how fuel use affects stability.
+**Acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
 
-Add flexible joints, local overheating, wings and control surfaces. Show which attachment failed and what the pilot can still control. Decide how long to track uncontrolled fragments by testing whether they affect the flight.
+## Later missions
 
-**Acceptance flight.** Build a spaceplane, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that the visible damage, handling and restored flight agree.
+These flights describe what players should eventually be able to do. Choose the implementation when work starts on each mission.
 
-### 4. Assemble and refuel a ship in orbit
-
-Give maneuver burns a duration and test guidance with low-thrust craft and inclined orbits. Add relative navigation, manual port alignment and docking between independently launched ships.
-
-When ports connect, rebuild the combined vehicle and apply the crossfeed settings at the ports. On undocking, each ship should keep its own hardware, fuel, damage and control units.
-
-**Acceptance flight.** Launch a station in two pieces, dock them manually, then send up a tanker. Transfer fuel, save and reload while docked, then fly the tanker home. Account for every tank across the separation.
-
-### 5. Resupply a Selene outpost
-
-Stream terrain beyond the landing area. Match local relief and daylight to the geography pilots saw from orbit. Add surface vehicles and longer excursions so crews can reach more than one site.
-
-Give science instruments distinct experiments. Use contracts and Career unlocks to connect survey flights, cargo deliveries and crew returns. Add multiple save slots so pilots can keep separate campaigns.
-
-**Acceptance flight.** Survey a site, establish an outpost and return on a later mission with supplies. Drive to a second site, collect a sample and bring it back to Terra.
+- **Bring a spaceplane home.** Plan for stability as fuel burns, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that visible damage, handling and the restored flight agree.
+- **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
+- **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
 
 ## Hosted solar systems
 
-The hosted picker already remembers a system's clock, mode, scale and rotation. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
+Hosted play progresses alongside the flight work. The hosted picker already remembers a system's clock, mode, scale and rotation. Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks the work and dependencies for accounts, invitations, save import, recovery and monitoring.
 
 **First milestone.** An invited pilot starts a design on one device, launches it and leaves it in orbit. After a server restart, the pilot boards the same ship on another device with the original fuel, research, blueprints and fleet history intact.
 
-**Then fly together.** Let friends fly separate ships in one persistent system. The host controls time warp. Before adding docking between players, establish who can control each ship while joined and after separation. See the [multiplayer glossary](GLOSSARY.md).
-
-## What can wait
-
-Use attachment, crossfeed and priority to test the fuel design before adding simulated pumps, pipe pressure or electrical wiring. The pump in the [flight lab](tests/harness/structure.md) is an experiment. It lets us test how a failure spreads across systems without making every pilot build a power circuit.
-
-Keep one motion state per rigid vehicle and model local effects where they affect play. Revisit whole-vehicle deformation, multithreading and further optimization when a reproducible flight shows where the current model falls short.
+The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight after that milestone.
 
 ## Delivered
 
