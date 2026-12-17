@@ -15,3 +15,4 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 - Use the [test harnesses](CONTRIBUTING.md#test-harnesses) when you touch flight, saves or staging. Extend or replace them as you see fit. If you build a useful test bed for a task, add it to `tests/harness` instead of discarding it.
 - Use `npm run ci` for the complete PR checks, including hosted coverage and isolated integration tests. See the [release guide](docs/releases.md) for local packaging.
 - Fetch first. Keep the assigned worktree branch or branch from `origin/main`. Preserve unrelated edits, rebase on `origin/main` and open a focused PR.
+- For large changes, comment `@coderabbitai review` once the PR is ready. If CodeRabbit reports a review limit, comment `@greptileai` instead. Don't wait for the limit to reset. Skip both for small changes.
