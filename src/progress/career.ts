@@ -5,6 +5,7 @@ import { partsAtTier } from '../vehicle/catalog.ts'
 
 // Each research gate combines one flight result with a science budget.
 // Side projects let players choose how to fund the next set of hardware.
+export const autoExecuteTier = 7
 export const ranks = [
   { name: 'Sounding rockets', cost: 0 },
   { name: 'High altitude', cost: 10, gate: 'climb' },

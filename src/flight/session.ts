@@ -4,13 +4,13 @@ import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { createDispatch } from './commands.ts'
 import { measure, step } from './sim.ts'
-import { dockedTick, dockStep } from './docking.ts'
+import { dockedTick, capture } from './docking.ts'
 import { stepEva } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
 import { guidanceStep } from './expedition.ts'
 import { transferStep } from './moon-transfer.ts'
 import { routeDt, routeStep } from './routes.ts'
-import { burn, burnWarp, canPlan, cost, period } from './maneuvers.ts'
+import { burn, burnWarp, canPlan, cost, period, trackBurn } from './maneuvers.ts'
 
 export type Session = ReturnType<typeof createSession>
 export interface FlightEvent extends Partial<Touchdown> {
@@ -36,6 +36,11 @@ type Listener = (event: FlightEvent) => void
 // The host supplies 60 ticks per real second. Only simulation time is warped.
 export function createSession(options: SessionOptions = {}) {
   const state = createSessionState(options)
+  const canAutoExecute = options.canAutoExecute ?? (() => true)
+  if (state.f?.node?.armed && !canAutoExecute()) {
+    state.f.node.armed = false
+    state.warp = 1
+  }
   const listeners = new Set<Listener>()
   function emit(type: string, extra: Partial<FlightEvent> = {}) {
     const event = {
@@ -48,8 +53,9 @@ export function createSession(options: SessionOptions = {}) {
     for (const listen of listeners) listen(event)
   }
   function clearNode(message?: string) {
-    if (!state.f?.node) return
+    if (!state.f?.node && !state.f?.manualBurn) return
     delete state.f.node
+    delete state.f.manualBurn
     state.warp = 1
     if (message) emit('nodeRemoved', { message })
   }
@@ -104,12 +110,8 @@ export function createSession(options: SessionOptions = {}) {
             remaining,
             coast && state.warp >= 100 ? 0.5 : 1 / 60,
             f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
-            f.dock && guide !== 'Approach'
-              ? Math.max(0, required(guide === 'Phasing' ? f.dock.depart : f.dock.arrival) - f.t)
-              : Infinity,
           )
       if (f.transfer?.route) routeStep(f, dt)
-      else if (f.dock) dockStep(f, dt)
       else if (f.guidance) guidanceStep(f, dt)
       else if (f.transfer) transferStep(f, dt)
       else step(f, dt, state.steer, state.yaw, state.bank, state)
@@ -137,8 +139,18 @@ export function createSession(options: SessionOptions = {}) {
                 : 'Maneuver cancelled · insufficient fuel',
             })
             stop = true
+          } else if (f.node.tracking && trackBurn(f)) {
+            state.warp = 1
+            stop = true
           } else f.node.at += period(f)
         }
+      }
+      if (b !== f.b || f.end || f.landed || f.transfer || f.guidance || f.capsule) {
+        delete f.dock
+        if (f.manualBurn) clearNode('Maneuver ended')
+      } else if (f.dock && capture(f)) {
+        clearNode()
+        resetAxes()
       }
       if (!f.landed && !f.end && f.stages.length !== n) emit('staged', { remaining: f.stages.length })
       if (f.orbit && !orbit) emit('orbit', { altitude: measure(f).alt })
@@ -171,8 +183,6 @@ export function createSession(options: SessionOptions = {}) {
       }
       if (guide !== f.guidance) {
         const warp: Record<string, number> = {
-          Intercept: 250,
-          Approach: 5,
           'Lunar escape': 500,
           Homebound: 2000,
           Descent: 25,
@@ -201,7 +211,7 @@ export function createSession(options: SessionOptions = {}) {
   }
   return {
     state,
-    dispatch: createDispatch({ state, emit, clearNode, resetAxes }),
+    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute }),
     tick,
     snapshot: () => snapshot(state),
     subscribe(fn: Listener) {

@@ -191,3 +191,15 @@ await test('a surface block can exhaust outward only, and the opposite block cov
     near(fuel - rcsSupply(f.stages).fuel, force.z / (G0 * puff.isp))
   }
 })
+
+await test('translation jets contribute to the manual node vector while the engines are off', () => {
+  const session = createSession()
+  const f = (session.state.f = orbit())
+  assert.ok(session.dispatch({ type: 'node', value: { axis: 'normal', amount: 12 } }))
+  assert.ok(session.dispatch({ type: 'slide', value: 1 }))
+  const before = { ...required(f.manualBurn) }
+  session.tick()
+  const after = required(f.manualBurn)
+  assert.equal(f.thrust, 0)
+  assert.ok(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) > 0)
+})

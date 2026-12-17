@@ -7,6 +7,8 @@
   import WorldClock from '../light/WorldClock.svelte'
   import PreviewClock from '../light/PreviewClock.svelte'
   import { Grid2x2, Sun, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide'
+  import { tier } from '../../progress/program.ts'
+  import { autoExecuteTier } from '../../progress/career.ts'
   import Maneuver from '../maneuver/Maneuver.svelte'
   import { routeEstimate } from '../../flight/routes.ts'
   import { canExchange, separation } from '../../fleet/rendezvous.ts'
@@ -36,9 +38,12 @@
   const m = $derived(f && measure(f))
 </script>
 
-{#if f?.node && s.editingNode}<Maneuver {f} edit={editNode} coached={s.pilot === 'coach'} />{:else}<div
-    class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}
-  >
+{#if f?.node && s.editingNode}<Maneuver
+    {f}
+    automatic={tier(s) >= autoExecuteTier}
+    edit={editNode}
+    coached={s.pilot === 'coach'}
+  />{:else}<div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
     <ActionButton
       a="inspector"
       i={s.minimap ? PanelLeftOpen : PanelLeftClose}

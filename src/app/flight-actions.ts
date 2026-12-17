@@ -42,7 +42,12 @@ export function flightAction(
     notify('Rendezvous cancelled · Coasting')
     return render()
   }
-  if (matches(a, ['removeNode', 'appendNode', 'execute', 'disarm', 'circularize'])) send(a)
+  if (a === 'flyNode' && send(a)) {
+    s.editingNode = false
+    s.view = 'pad'
+  }
+  if (matches(a, ['finishBurn', 'untarget', 'removeNode', 'appendNode', 'execute', 'disarm', 'circularize']))
+    send(a)
   if (matches(a, ['gear', 'dock', 'refuel', 'undock', 'land', 'return', 'relaunch', 'sample', 'eva'])) {
     if (!(a === 'relaunch' ? send(a, s.pilot === 'assist') : send(a)))
       return notify('Check fuel and flight conditions.')

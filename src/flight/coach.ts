@@ -64,7 +64,7 @@ export function impactAdvice(f: Flight) {
 }
 
 export function manualCue(f: Flight, m: Measurement) {
-  if (!outbound(f) || f.auto || f.end || f.guidance || f.transfer || f.node) return
+  if (!outbound(f) || f.auto || f.end || f.guidance || f.transfer || f.manualBurn || f.node) return
   const stage = f.stages[0]
   if (stage.waiting) {
     const next = stageSequence(f).find((row) => row.length)

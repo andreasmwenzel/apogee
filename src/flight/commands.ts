@@ -12,10 +12,20 @@ import { rcsSupply } from './rcs.ts'
 import { performanceAt, stats, fireStageGroup } from './propulsion.ts'
 import { planTransfer } from './moon-transfer.ts'
 import { planRoute, routeCost } from './routes.ts'
-import { station, canDock, rendezvous } from './docking.ts'
+import { station, canDock, stationPlans } from './docking.ts'
 import { jumpOff, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
 import { canDeployGear, canRelaunch, startGuide } from './expedition.ts'
-import { sequence, canPlan, circularize, editNode, appendNode, minBurn, burnWarp } from './maneuvers.ts'
+import {
+  sequence,
+  canPlan,
+  circularize,
+  cost,
+  editNode,
+  appendNode,
+  minBurn,
+  burnWarp,
+  trackBurn,
+} from './maneuvers.ts'
 import { start, measure } from './sim.ts'
 import type { FlightEvent } from './session.ts'
 import type { SessionState } from './session-state.ts'
@@ -30,9 +40,10 @@ interface CommandContext {
   emit: (type: string, extra?: Partial<FlightEvent>) => void
   clearNode: (message?: string) => void
   resetAxes: () => void
+  canAutoExecute: () => boolean
 }
 
-export function createDispatch({ state, emit, clearNode, resetAxes }: CommandContext) {
+export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute }: CommandContext) {
   const { bodies } = state
   function manual() {
     if (state.f?.node?.armed) clearNode('Manual control · maneuver cancelled')
@@ -104,6 +115,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
       if (!finite(value) || state.pause || f.landed || f.capsule || (!f.rcs && value)) return false
       if (value) {
         manual()
+        if (f.node) trackBurn(f)
         state.warp = 1
         f.align = false
         f.hold = null
@@ -140,17 +152,19 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
       return false
     if (f.capsule && !f.landed && ['pilot', 'throttle', 'trim'].includes(type)) return false
     switch (type) {
+      case 'untarget':
+        if (!f.dock) return false
+        delete f.dock
+        break
       case 'dock': {
         if (!canDock(f)) return false
-        const dock = rendezvous(f)
-        if (!dock) return false
-        f.dock = dock
-        f.guidance = 'Phasing'
-        f.hold = null
-        f.align = false
-        state.pause = false
-        resetAxes()
-        state.warp = 2000
+        if (value !== 'target') {
+          const plan = stationPlans(f)[value === 'fast' ? 1 : 0]
+          if (!plan) return false
+          f.node = plan.node
+        }
+        f.dock = {}
+        state.warp = 1
         break
       }
       case 'undock': {
@@ -263,8 +277,23 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         Object.assign(required(cursor.node), circularize(cursor))
         break
       }
+      case 'flyNode':
+        if (!f.node || f.node.armed || !canPlan(f) || cost(f.node) < minBurn) return false
+        f.node.tracking = true
+        state.warp = 1
+        state.pause = false
+        break
+      case 'finishBurn': {
+        if (!f.manualBurn || f.throttle) return false
+        const { next, at } = f.manualBurn
+        delete f.manualBurn
+        state.warp = 1
+        if (next && canPlan(f)) f.node = { ...next, at: at + next.at, armed: false, tracking: true }
+        emit('burn', { message: 'Manual burn finished' })
+        break
+      }
       case 'execute': {
-        if (!f.node || f.node.armed || !canPlan(f)) return false
+        if (!canAutoExecute() || !f.node || f.node.armed || !canPlan(f)) return false
         const legs = sequence(f)
         if (legs.some((leg) => leg.dv < minBurn) || legs[legs.length - 1].cursor.node?.next) return false
         const dv = legs[legs.length - 1].total
@@ -282,10 +311,18 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
         state.warp = 1
         break
       case 'removeNode': {
+        if (f.manualBurn) {
+          clearNode()
+          delete f.meeting
+          break
+        }
         if (!f.node) return false
         const previous = f.node.next && !f.node.armed ? sequence(f).at(-2) : undefined
         if (previous) delete required(previous.cursor.node).next
-        else clearNode()
+        else {
+          clearNode()
+          delete f.meeting
+        }
         break
       }
       case 'pilot':
@@ -316,8 +353,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes }: CommandCon
       case 'throttle':
         if (!finite(value)) return false
         if (value || type === 'throttle') manual()
-        if ((type === 'throttle' || type === 'trim') && value > 0)
-          clearNode('Maneuver cancelled · manual thrust')
+        if ((type === 'throttle' || type === 'trim') && value > 0 && f.node && !trackBurn(f)) clearNode()
         if (type === 'throttle') f.throttle = clamp(value)
         else state[type] = clamp(value, -1, 1)
         if ((type === 'steer' || type === 'yaw') && value) {

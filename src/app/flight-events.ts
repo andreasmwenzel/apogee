@@ -3,10 +3,10 @@ import { required } from '../required.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
 import type { FlightEvent } from '../flight/session.ts'
 import { canExchange } from '../fleet/rendezvous.ts'
-import { beginTest, surveyed, credit as creditScience } from '../progress/career.ts'
+import { autoExecuteTier, beginTest, surveyed, credit as creditScience } from '../progress/career.ts'
 import { trackAscent } from '../flight/coach.ts'
 import { createTraffic } from '../map/sandbox.ts'
-import { missions, milestone } from '../progress/program.ts'
+import { tier, missions, milestone } from '../progress/program.ts'
 import { createSession } from '../flight/session.ts'
 import { measure } from '../flight/sim.ts'
 import { chart } from '../render/scene.ts'
@@ -67,6 +67,7 @@ export function createFlightEvents({
   }
   function newSession(checkpoint?: Checkpoint) {
     runtime.session = createSession({
+      canAutoExecute: () => tier(s) >= autoExecuteTier,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,

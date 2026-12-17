@@ -353,6 +353,8 @@ export function registry(
         step(f, dt)
         if (f.b !== from) {
           delete f.node
+          delete f.manualBurn
+          delete f.dock
           record({ type: 'encounter' }, pilot, entry)
           announce(entry.name + ' · Entered ' + f.b.name + ' space')
         }

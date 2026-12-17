@@ -5,6 +5,7 @@ import type { ArchiveMode, Vessel } from '../fleet/registry.ts'
 import { tankLevels, canExchange, rendezvousPlans, separation } from '../fleet/rendezvous.ts'
 import { isArchived, replaySnapshot } from '../fleet/registry.ts'
 import Tracking from '../ui/tracking/Tracking.svelte'
+import { stationPlans, range as stationRange, canDock } from '../flight/docking.ts'
 import { canPlan } from '../flight/maneuvers.ts'
 import { displayState } from '../ui/surface.svelte.ts'
 import { tier, unlocked } from '../progress/program.ts'
@@ -16,7 +17,7 @@ import { num } from '../ui/components/model.ts'
 import { modal, dialog } from './markup.ts'
 
 const fleetCommands = new Set(['previousShip', 'nextShip', 'tracking', 'newCraft', 'spaceCenter'])
-const vesselCommands = new Set(['take', 'revisit', 'repeat', 'locate', 'visit', 'economy', 'fast'])
+const vesselCommands = new Set(['take', 'revisit', 'repeat', 'locate', 'visit', 'economy', 'fast', 'target'])
 export function isFleetAction(command: string) {
   return fleetCommands.has(command) || vesselCommands.has(command.split('-', 1)[0])
 }
@@ -132,7 +133,7 @@ export function createFleetActions({
     send('pause', true)
     const interrupted = boarded.meeting
     if (interrupted) {
-      send('removeNode')
+      while (boarded.node || boarded.manualBurn) if (!send('removeNode')) break
       delete boarded.meeting
       runtime.session.state.warp = 1
     }
@@ -149,7 +150,26 @@ export function createFleetActions({
   function visitVessel(id: string, command: string) {
     const other = s.owned.find((o) => o.id === id)
     const f = s.f
-    if (!other || !f || f.b !== other.b || !canPlan(f) || f.node) return
+    if (!f || !canPlan(f) || f.node) return
+    if (id === 'meridian') {
+      if (!canDock(f)) return
+      if (command === 'economy' || command === 'fast' || command === 'target') {
+        if (!send('dock', command)) return notify('No safe approach from this orbit.')
+        modal.close()
+        if (command === 'target') s.view = 'pad'
+        else openMap()
+        checkpointFlight()
+        return render()
+      }
+      return dialog(Rendezvous, 'formation')('Meridian station', {
+        plans: stationPlans(f),
+        range: stationRange(f),
+        replan: false,
+        dv: stats(f.stages).dv,
+        id,
+      })
+    }
+    if (!other || f.b !== other.b) return
     const target = other.at(f.t)
     const name = other.name
     const { range, speed } = separation(f, target)
@@ -182,16 +202,13 @@ export function createFleetActions({
     const plans = rendezvousPlans(f, target)
     if (command === 'fast' || command === 'economy') {
       const plan = plans[command === 'fast' ? 1 : 0]
-      if (!plan || plan.dv > stats(f.stages).dv) return
+      if (!plan) return
+      delete f.dock
       f.node = plan.node
-      if (!send('execute')) {
-        delete f.node
-        return notify('No safe approach. Try a different orbit.')
-      }
       f.meeting = id
+      send('warp', 1)
       modal.close()
-      s.editingNode = false
-      s.view = 'pad'
+      openMap()
       checkpointFlight()
       return render()
     }
@@ -218,7 +235,7 @@ export function createFleetActions({
     }
     if (a === 'spaceCenter' || a === 'newCraft') return returnToPort(null, a === 'newCraft')
     const [op, id, index] = a.split('-')
-    if (['visit', 'economy', 'fast'].includes(op)) return visitVessel(id, op)
+    if (['visit', 'economy', 'fast', 'target'].includes(op)) return visitVessel(id, op)
     const entry = vessels.find(id)
     if (!entry) return
     if (op === 'locate') {

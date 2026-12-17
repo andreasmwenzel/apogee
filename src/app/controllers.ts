@@ -29,6 +29,9 @@ type ButtonCommand =
   | 'removeNode'
   | 'appendNode'
   | 'execute'
+  | 'flyNode'
+  | 'finishBurn'
+  | 'untarget'
   | 'disarm'
   | 'circularize'
   | 'gear'
@@ -55,6 +58,7 @@ type ButtonCommand =
 export type Send = (
   ...args:
     | [command: ButtonCommand]
+    | [command: 'dock', plan: 'fast' | 'economy' | 'target']
     | [command: 'pause' | 'pilot' | 'relaunch', enabled: boolean]
     | [command: 'warp', speed: number | 'up' | 'down']
     | [command: 'node', change: { axis: NodeAxis; amount: number }]

@@ -84,9 +84,30 @@ try {
     await run('crewPrev', 1)
     assert.equal(await p.locator('.crewPicker b').textContent(), 'Luma')
   } else if (process.argv.includes('--navigation')) {
-    await run('program', 'saveFlight', 'close', 'dock', 22)
+    await run('program', 'saveFlight', 'close', 'visit-meridian', 'economy-meridian', 2)
+    assert.ok(await p.locator('[data-do=flyNode]').isEnabled())
+    assert.equal(await p.locator('[data-do=warp]').textContent(), '1× ')
     await shot('station')
-    await run(36)
+    await run('flyNode', 2)
+    assert.match(await p.locator('#tip').innerText(), /Node T.*Δv/)
+    await shot('manual')
+    const beforeBurn = await p.locator('#tip').innerText()
+    await run('max', 1, 'cut', 1)
+    assert.notEqual((await p.locator('#tip').innerText()).split('Δv')[1], beforeBurn.split('Δv')[1])
+    assert.ok(await p.locator('[data-do=finishBurn]').isEnabled())
+    await run('finishBurn', 'map', 1)
+    assert.match(await p.locator('.burnTitle').innerText(), /Maneuver 2/)
+    await run(
+      'program',
+      'loadFlight',
+      'restoreFlight',
+      'pause',
+      'visit-meridian',
+      'economy-meridian',
+      'execute',
+      'pad',
+      75,
+    )
     await shot('docked')
     assert.match(await p.locator('#phase').innerText(), /Docked/)
     await run('refuel', 'undock', 'program', 'loadFlight', 'restoreFlight', 'pause', 'map')

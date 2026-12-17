@@ -15,6 +15,7 @@ export function planTransfer(f: Flight, target: Body) {
     f.guidance ||
     f.transfer ||
     f.node ||
+    f.manualBurn ||
     target.parent !== f.b.id ||
     !target.parent ||
     m.vt < 0 ||

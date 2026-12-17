@@ -109,8 +109,8 @@
 <p>
   Climb straight up, then pitch gradually east toward 90°. Cut thrust when the high point (apoapsis) clears
   the atmosphere. The estimate assumes you coast without drag. Near the top, burn horizontally until the low
-  point (periapsis) also clears the atmosphere. Cut thrust again. In orbit, open Flight director for docking,
-  landing and return maneuvers.
+  point (periapsis) also clears the atmosphere. Cut thrust again. In orbit, open Flight director for landing
+  and return maneuvers.
 </p>
 <div class="keys">
   {#each keys as [key, label]}<div><kbd>{key}</kbd>{label}</div>{/each}
@@ -129,8 +129,9 @@
   away from the planet. Enter negative values to reverse direction. Circularize calculates the burn for a
   circular orbit at the node. The dashed gold path predicts the result up to impact or escape, ignoring drag
   and other bodies. Add next burn queues up to six maneuvers. Each new timer starts after the previous burn.
-  Warp &amp; burn resumes flight and spends fuel at each marker. Cancel burn stops guidance and keeps the
-  plan.
+  Fly manually shows the remaining velocity change on the navball. The gold diamond points along the burn, and
+  the crossed diamond points the other way. Steer, throttle and cut the engine yourself. Finish burn clears
+  the target. Next node advances the plan. Auto-execute is available in Sandbox and at Career tier 7.
 </p>
 <h3>Land and return</h3>
 <p>
@@ -164,9 +165,11 @@
 </p>
 <h3>Docking and other planets</h3>
 <p>
-  From a low equatorial Terra orbit select Dock at Meridian to rendezvous with the depot. Transfer propellant
-  before undocking. To travel farther, select another planet from the map menu and review its departure window
-  and fuel requirements.
+  In Terra orbit, Plan docking offers two routes to Meridian or a station target without a route. The cyan
+  square marks the station and the velocity markers show motion relative to it after the burns. The port
+  latches within 14 m with engines off and relative speed below 0.3 m/s. Transfer propellant before undocking.
+  To travel farther, select another planet from the map menu and review its departure window and fuel
+  requirements.
 </p>
 <h3>Visit a moon</h3>
 <p>

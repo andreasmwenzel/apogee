@@ -13,7 +13,7 @@ import Notice from './ui/Notice.svelte'
 import Hud from './ui/Hud.svelte'
 import Diagnostics from './ui/flight/Diagnostics.svelte'
 import { surface, displayState } from './ui/surface.svelte.ts'
-import { navball } from './ui/navball.ts'
+import { navball, navigationTarget } from './ui/navball.ts'
 import { tier } from './progress/program.ts'
 import { systemModels } from './render/palette.ts'
 import { complete } from './vehicle/parts.ts'
@@ -214,7 +214,7 @@ function paint() {
     const ball = document.querySelector<HTMLCanvasElement>('#ball')
     if (!s.f) return navball(ball, { pitch: 0, yaw: 0, bank: 0 }, { v: 0, vr: 0, vt: 0, vn: 0 })
     const m = measure(s.f)
-    navball(ball, s.f, m.alt < s.f.b.H || s.f.gear ? surfaceMotion(s.f, m) : m)
+    navball(ball, s.f, m.alt < s.f.b.H || s.f.gear ? surfaceMotion(s.f, m) : m, navigationTarget(s.f, m))
   }
 }
 function paintDebug() {

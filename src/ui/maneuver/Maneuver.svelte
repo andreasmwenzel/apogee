@@ -9,7 +9,8 @@
   import Icon from '../components/Icon.svelte'
   import { periapsis, dist, num, time } from '../components/model.ts'
   import ComponentInput from './ComponentInput.svelte'
-  let { f, edit, coached }: { f: Flight; edit: EditNode; coached: boolean } = $props()
+  let { f, edit, coached, automatic }: { automatic: boolean; f: Flight; edit: EditNode; coached: boolean } =
+    $props()
   const legs = $derived(sequence(f))
   const last = $derived(legs.at(-1))
 </script>
@@ -105,16 +106,20 @@
           i={Trash2}
           label={armed ? 'Cancel plan' : 'Remove last maneuver'}
         />
-        {#if armed}<ActionButton a="disarm" class="primary" i={CircleStop}>
-            Cancel burn
-          </ActionButton>{:else}<ActionButton
-            a="execute"
-            class="primary"
-            i={FastForward}
-            disabled={invalidBurn}
-          >
-            {legs.length > 1 ? 'Fly ' + legs.length + ' burns' : 'Warp & burn'}
-          </ActionButton>{/if}
+        {#if armed}<ActionButton a="disarm" class="primary" i={CircleStop}>Cancel burn</ActionButton>{:else}
+          <ActionButton a="flyNode" class="primary" disabled={legs[0].dv < minBurn}>
+            Fly manually
+          </ActionButton>
+          {#if automatic}<ActionButton
+              a="execute"
+              class="autoBurn"
+              i={FastForward}
+              disabled={invalidBurn}
+              label={legs.length > 1 ? 'Auto-execute ' + legs.length + ' burns' : 'Auto-execute maneuver'}
+            >
+              Auto
+            </ActionButton>{/if}
+        {/if}
       </div>
       {#if coached}<small class="burnHint">
           {armed
