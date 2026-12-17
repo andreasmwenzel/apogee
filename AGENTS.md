@@ -7,6 +7,7 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 - For UI changes, follow the [design guide](docs/design.md) and look at the [flight](docs/design/flight.png) or [VAB](docs/design/vab.png) reference. Use `/design.html` to try controls and scaling. Judge layout in the game.
 - Before adding game logic, check [where a new feature belongs](ARCHITECTURE.md#where-a-new-feature-belongs). Use the [HUD benchmark](docs/hud-benchmark.md) before sharing calculations across views.
 - Keep flight deterministic and runnable in Node. See [architecture](ARCHITECTURE.md) for clocks, coordinates and save compatibility.
+- For changes to heating, part loss or flight performance, run or extend the [structural flight harnesses](tests/harness/structure.md). Use the Node runner for physics and Chrome for visible readings and screenshots.
 - For hosted solar systems, restores and the flight atlas, read the [glossary](GLOSSARY.md) and [Phase 1 plan](docs/solar-systems.md).
 - For Convex changes, read the [development guide](docs/convex.md) and run `npm run test:convex`. Use the project MCP server for hosted dev inspection. Coordinate pushes to shared dev.
 - Before modeling a spacecraft or launch site, check the [art guide](art/README.md).

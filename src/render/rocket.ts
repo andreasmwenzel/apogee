@@ -618,7 +618,10 @@ export function rocket(config: ModelDesign, count = Infinity) {
           const angle = m.angle + (k * tau) / m.copies
           if (radial(m)) meta.side = angle
           if (m.slot === 'utility')
-            equipment({ ...m, angle, id: mountId(row.i, sideIndex, k) }, base + mountHeight(p, m.at))
+            equipment(
+              { ...m, angle, id: m.ids?.[k] ?? mountId(row.i, sideIndex, k) },
+              base + mountHeight(p, m.at),
+            )
           else sidePart(row, m, angle)
         }
       }

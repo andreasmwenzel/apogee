@@ -60,6 +60,43 @@ Boarding another ship replaces the [session](src/flight/session.ts). Controllers
 
 [Assembly](src/vehicle/assembly.ts) stores parts from nose to tail. Compiled stages run in ignition order. An inline separator belongs to the node above the joint and falls away with the stage below.
 
+## Live structures
+
+One flight advances one rigid body. A fin can heat up, bend and break independently. The workshop keeps the original design. A damaged flight gets a separate hull. The session can run without a renderer.
+
+| When adding a feature              | Where it belongs                                                                                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Define hardware and mounting rules | `src/vehicle/catalog.ts`, `parts.ts` and `assembly.ts`. Keep symmetric mounts compact in the blueprint.                                                                                                         |
+| Compute fixed geometry             | `compileStructure` in `src/flight/structure.ts` expands the live mounts and sums the first moments of fin area by stage. `assembly.compile` builds the propulsion stages.                                       |
+| Change the next tick               | Keep history on `Flight` in `sim.ts`. For example, `advanceFin` uses the previous bend to calculate exposure. A new fatigue variable belongs in `FinState`, the solver, checkpoint validation and replay tests. |
+| Change which parts survive         | Replace the hull or change the retained stage count, then call `bindStructure`. See `impact.ts`, `propulsion.ts`, `structure.ts` and the training handoff.                                                      |
+| Save or replay                     | `session-state.ts` restores history. `checkpoint.ts` validates it. `session.ts` emits each new loss once. Rehearsals copy mutable state.                                                                        |
+| Show a result                      | Read the live hull in `rocket.ts` and `canvas-vehicle.ts`. Derive a hottest-fin label from the sample in the view. Closing the view must leave the flight unchanged.                                            |
+
+The launch node, mount and copy allocate a local ID such as `2-0-1`. The fin root uses its fin's ID. Before filtering mounts, `liveNodes` writes those IDs onto the copies. A surviving copy keeps its original azimuth and ID even when it becomes the first entry. Axial nodes retain their launch order because current damage removes a suffix. A legacy damaged hull recovers whole mounts in blueprint order. Old fins start at hull temperature with zero damage and bend.
+
+A local ID belongs to one flight. Use the registry ship ID with it when comparing ships. Boarding and replay preserve the saved local IDs. A new launch gets independent history. A future merge must carry each source ship ID through the merge and split. Interior axial removals would also need stored axial IDs.
+
+### Substep order and limits
+
+Use the current stage and mass properties for motion. Apply aggregate drag once and include the offset drag moment for an asymmetric fin arrangement in manual flight. Automatic guidance still prescribes attitude. Update exterior loads, then use dynamic pressure in Pa, heat flux in W/m² and skin temperature in K to advance each root. Bend is in radians. The skin acts as a prescribed thermal boundary. The strength curve and hinge constants are gameplay approximations.
+
+Collect all failures before changing the hull. Process them in assembly order. Each detached fin keeps the velocity at its location. Shift the surviving center and velocity, subtract dry mass and lift, then rebind surviving state once before checking ground contact. Loss records describe the split. The game does not integrate detached debris. Session events follow the substep.
+
+The cache uses hull identity and retained stage count. Replace a hull when geometry changes. Fuel burn, heat and camera changes reuse the model. A full rebuild keeps the rare failure path simple. Measure it again before adding selective invalidation. Future thermal contacts, power feeds and fuel lines each need explicit connections. The current hinge approximates local deflection only.
+
+### Reproduce the experiment
+
+Run `npm run dev` and open `/tests/structure.html?case=load&frame=42`. Step past tick 49. Try `mirror`, `backup` and `coast` in the same page. Append `&canvas` to exercise the fallback. Each step advances 1/60 s. The fixture starts at 16.5 km with a vertical speed of −180 m/s. Loaded cases start at 1,600 m/s horizontally with a −0.55 rad offset (+0.55 for the mirrored case). The aligned control uses 900 m/s.
+
+The fixture in `tests/harness/rig.ts` powers a 480 W pump from 10 kJ through one or both fin roots. A lost connection affects the following tick. This circuit drives the real throttle and consumes stage fuel only in the lab. The lab never writes pilot saves. Normal flight uses the same fin solver.
+
+- `node --test tests/structure.test.ts` checks mirrored loads, independent variables, simultaneous loss, conservation, training, impact, legacy saves and replay.
+- `node scripts/flight-baseline.ts` runs three 600-tick flights. Compare with the same script on the original engine.
+- `node --expose-gc scripts/benchmark-structure.ts` times 10 to 1,000 instances on one body with one pump. It reports median, p95 and maximum milliseconds. A burst forces every fin to detach together. Heap deltas after collection can vary. These measurements exclude drawing, fleets and general resource networks.
+
+See [issue 32](https://github.com/andreasmwenzel/apogee/issues/32) for measurements and browser captures.
+
 ## Time and coordinates
 
 System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.

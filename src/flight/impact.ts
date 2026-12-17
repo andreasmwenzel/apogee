@@ -1,17 +1,9 @@
 import type { Side, StackNode } from '../vehicle/parts.ts'
 import type { Flight } from './sim.ts'
+import { bindStructure, liveNodes } from './structure.ts'
 import { stageMass } from './propulsion.ts'
 import { parts } from '../vehicle/catalog.ts'
-import {
-  capsuleMass,
-  compile,
-  compose,
-  geometry,
-  parallel,
-  partOf,
-  radial,
-  separatorOf,
-} from '../vehicle/assembly.ts'
+import { capsuleMass, compile, compose, parallel, partOf, radial, separatorOf } from '../vehicle/assembly.ts'
 
 // A critically damped strut compresses by v*t*exp(-omega*t) on impact.
 // Solve for the first stroke limit, if reached, to pass the residual speed
@@ -77,13 +69,11 @@ function rebuild(f: Flight, nodes: StackNode[]) {
     stage.fuel = old.full ? (stage.full * old.fuel) / old.full : 0
     if (stage.rcs) {
       for (const block of stage.rcs) {
-        const previous = old.rcs?.find(
-          (b) =>
-            b.index === block.index && b.x === block.x && b.z === block.z && Math.abs(b.y - block.y) < 1e-6,
-        )
+        const previous = old.rcs?.find((b) => b.id === block.id)
         block.fuel = previous?.fuel ?? 0
       }
     }
+    if (old.armed) stage.armed = true
     if (old.waiting) stage.waiting = true
     if (parallel(stage)) {
       stage.airStart = old.airStart
@@ -120,9 +110,7 @@ export function impact(f: Flight, speed: number, vertical: number) {
     f.gearBroken = true
   }
 
-  const count = f.capsule ? 0 : f.stages.length
-  const nodes = structuredClone(geometry(f.hull ?? f.config, count).rows.map((r) => r.n))
-  if (!parallel(f.stages[0])) for (const n of nodes) n.sides = n.sides.filter((m) => !radial(m))
+  const nodes = liveNodes(f)
   delete nodes[nodes.length - 1].separator
   const pod = nodes[0]
   const broadside = Math.abs(alignment) < 0.5
@@ -172,6 +160,9 @@ export function impact(f: Flight, speed: number, vertical: number) {
     f.end = gearContact ? 'Landing gear failure' : 'Impact'
     return false
   }
-  if (report.damage.length) rebuild(f, nodes)
+  if (report.damage.length) {
+    rebuild(f, nodes)
+    bindStructure(f)
+  }
   return true
 }

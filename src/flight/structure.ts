@@ -1,0 +1,262 @@
+import { measure, type Flight } from './sim.ts'
+import { massProperties, inertialForce } from './rcs.ts'
+import type { Design, Side } from '../vehicle/parts.ts'
+import { spine, geometry, mountHeight, parallel, radial, compose, mountId } from '../vehicle/assembly.ts'
+import { parts } from '../vehicle/catalog.ts'
+import { clamp } from './orbital-math.ts'
+
+export interface FinState {
+  temperature: number
+  bend: number
+  rate: number
+  damage: number
+}
+
+export interface FinLoss {
+  id: string
+  time: number
+  temperature: number
+  mass: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+}
+
+type Craft = Pick<Flight, 'config' | 'hull' | 'stages' | 'capsule'>
+const count = (f: Craft) => (f.capsule ? 0 : f.stages.length)
+
+// The launch address allocates a local key once. Materialize it before any filtering.
+// A ship's registry ID scopes these keys when comparing different ships.
+export function liveNodes(f: Craft) {
+  const nodes = structuredClone(geometry(f.hull ?? f.config, count(f)).rows.map((row) => row.n))
+  for (const [i, n] of nodes.entries()) {
+    for (const [j, m] of n.sides.entries())
+      m.ids ??= Array.from({ length: m.copies }, (_, k) => mountId(i, j, k))
+    if (!parallel(f.stages[0])) n.sides = n.sides.filter((m) => !radial(m))
+  }
+  return nodes
+}
+
+export function compileStructure(config: Design, retained: number) {
+  const layout = geometry(config, retained)
+  const fins: Array<{
+    id: string
+    rank: number
+    x: number
+    y: number
+    z: number
+    mass: number
+    lift: number
+  }> = []
+  const ids = new Set<string>()
+  for (const { n, p, i, rank, base } of layout.rows) {
+    ids.add('body-' + i)
+    for (const [j, m] of n.sides.entries()) {
+      if (m.ids && m.ids.length !== m.copies) throw Error('Incomplete mount IDs')
+      if (radial(m) && retained < layout.sideRank) continue
+      for (let k = 0; k < m.copies; k++) {
+        const id = m.ids?.[k] ?? mountId(i, j, k)
+        if (ids.has(id)) throw Error('Duplicate part ID')
+        ids.add(id)
+        if (m.slot !== 'fins') continue
+        if (n.slot !== 'tank') throw Error('Fins must attach to a tank')
+        const a = m.angle + (2 * Math.PI * k) / m.copies
+        const part = parts.fins[m.index]
+        fins.push({
+          id,
+          rank,
+          x: 1.35 * Math.sin(a),
+          z: 1.35 * Math.cos(a),
+          y: base + mountHeight(p, m.at) - layout.height,
+          mass: part.dry / 2,
+          lift: part.lift / 2,
+        })
+      }
+    }
+  }
+  // A complete ring cancels exactly. Broken rings keep the original azimuths.
+  const moments = new Map<number, { x: number; z: number }>()
+  for (const fin of fins) {
+    const m = moments.get(fin.rank) ?? { x: 0, z: 0 }
+    m.x += fin.x * fin.lift
+    m.z += fin.z * fin.lift
+    moments.set(fin.rank, m)
+  }
+  for (const [rank, m] of moments) if (Math.hypot(m.x, m.z) < 1e-10) moments.delete(rank)
+  return { config, retained, ids, fins, moments }
+}
+
+const models = new WeakMap<Flight, ReturnType<typeof compileStructure>>()
+export function structure(f: Flight) {
+  const config = f.hull ?? f.config
+  const old = models.get(f)
+  if (old?.config === config && old.retained === count(f)) return old
+  const model = compileStructure(config, count(f))
+  models.set(f, model)
+  return model
+}
+
+// Old impacts filtered whole mounts, keeping the original order. Recover
+// launch addresses before assigning temperatures or consuming RCS fuel.
+export function restoreMounts(f: Flight) {
+  const nodes = f.hull?.nodes
+  if (!nodes || nodes.some((n) => n.sides.some((m) => m.ids))) return
+  const original = spine(f.config)
+  const remap = new Map<string, string>()
+  for (const [i, n] of nodes.entries()) {
+    let cursor = 0
+    for (const [j, m] of n.sides.entries()) {
+      const index = original[i]?.sides.findIndex(
+        (part, k) =>
+          k >= cursor && part.slot === m.slot && part.index === m.index && part.copies === m.copies,
+      )
+      if (index == null || index < 0) continue
+      cursor = index + 1
+      m.ids = Array.from({ length: m.copies }, (_, k) => {
+        const id = mountId(i, index, k)
+        remap.set(mountId(i, j, k), id)
+        return id
+      })
+    }
+  }
+  for (const stage of f.stages)
+    for (const block of stage.rcs ?? []) block.id = remap.get(block.id) ?? block.id
+}
+
+export function bindStructure(f: Flight) {
+  const model = structure(f)
+  const state: Record<string, FinState> = {}
+  for (const { id } of model.fins)
+    state[id] = f.finState?.[id] ?? { temperature: f.temperature, bend: 0, rate: 0, damage: 0 }
+  if (model.fins.length) f.finState = state
+  else delete f.finState
+  return model
+}
+
+// A damped root hinge in radians. The previous bend changes the incidence at
+// the next substep. Heat flux is W/m² and the exposed skin stores J/(m² K).
+export function flex(s: FinState, pressure: number, dt: number, stiffness: number) {
+  const h = Math.min(dt, 1 / 60)
+  if (pressure > 0) {
+    s.rate += (pressure / 4200 - 225 * stiffness * s.bend - 22 * s.rate) * h
+    s.bend = clamp(s.bend + s.rate * h, 0, 0.65)
+  } else {
+    s.bend *= Math.exp(-12 * dt)
+    s.rate *= Math.exp(-22 * dt)
+  }
+}
+export function heatFin(s: FinState, heat: number, skin: number, dt: number) {
+  // Interplanetary coasts can advance 120 s at once. Re-evaluate radiative
+  // conductance as the fin cools and relax toward equilibrium without overshoot.
+  const steps = Math.max(1, Math.ceil(dt / 5))
+  for (let i = 0; i < steps; i++) {
+    const t = s.temperature
+    const radiation = 4e-8 * (t + 285) * (t * t + 285 * 285)
+    const conductance = 32 + radiation
+    const net = heat + 32 * (skin - t) + radiation * (285 - t)
+    s.temperature = Math.max(3, t - (net / conductance) * Math.expm1((-conductance * dt) / (900 * steps)))
+  }
+}
+export function jointFailure(s: FinState, pressure: number, dt: number) {
+  // Retain a quarter of cold strength so a routine full-scale climb survives.
+  const strength = 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
+  const overload = pressure / strength - 1
+  if (overload > 0) s.damage = clamp(s.damage + dt * overload * 4)
+  return s.damage >= 1
+}
+
+export function advanceFin(
+  s: FinState,
+  side: number,
+  q: number,
+  flux: number,
+  skin: number,
+  dt: number,
+  stiffness = 1,
+) {
+  const incidence = clamp(side - s.bend, -1, 1)
+  const pressure = q * Math.max(0.05, 1 + 1.6 * incidence)
+  flex(s, pressure, dt, stiffness)
+  heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt)
+  return jointFailure(s, pressure, dt)
+}
+
+// First moment of axial fin drag. The existing vehicle drag already includes
+// the area of all retained fins. Apply only its offset moment here.
+export function finMoment(f: Flight, rank: number) {
+  return structure(f).moments.get(rank)
+}
+
+function survivingCopies(m: Side, failed: Set<string>): Side[] {
+  if (m.slot !== 'fins' || !m.ids?.some((id) => failed.has(id))) return [m]
+  return m.ids.flatMap((id, k) =>
+    failed.has(id) ? [] : [{ ...m, ids: [id], angle: m.angle + (2 * Math.PI * k) / m.copies, copies: 1 }],
+  )
+}
+
+export function advanceStructure(f: Flight, pitchFlow: number, dt: number, lateralFlow = 0) {
+  if (!f.finState) return
+  const model = structure(f)
+  let failed: Set<string> | undefined
+  const cos = Math.cos(f.bank),
+    sin = Math.sin(f.bank)
+  const right = pitchFlow * cos - lateralFlow * sin
+  const sideFlow = pitchFlow * sin + lateralFlow * cos
+  for (const fin of model.fins) {
+    const state = f.finState[fin.id]
+    const side = (right * fin.x + sideFlow * fin.z) / 1.35
+    if (advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt)) {
+      failed ??= new Set()
+      failed.add(fin.id)
+    }
+  }
+  if (!failed) return
+  const before = massProperties(f)
+  const m = measure(f)
+  const nodes = liveNodes(f)
+  for (const n of nodes) n.sides = n.sides.flatMap((m) => survivingCopies(m, failed))
+  // Every loose part keeps its velocity at the split. The remaining centre
+  // moves by the opposite mass-weighted offset. There is no separation kick.
+  const shift = { x: 0, y: 0, z: 0 }
+  let retained = before.mass
+  function motion(x: number, y: number, z: number) {
+    const yaw = f.yawRate ?? 0,
+      roll = f.rollRate ?? 0
+    const delta = inertialForce(f, m, { x, y, z })
+    const v = inertialForce(f, m, {
+      x: f.rate * y + roll * z,
+      y: -f.rate * x + yaw * z,
+      z: -yaw * y - roll * x,
+    })
+    return {
+      x: f.x + delta.x,
+      y: f.y + delta.y,
+      z: f.z + delta.z,
+      vx: f.vx + v.x,
+      vy: f.vy + v.y,
+      vz: f.vz + v.z,
+    }
+  }
+  for (const fin of model.fins) {
+    if (!failed.has(fin.id)) continue
+    const host = f.stages[f.stages.length - fin.rank]
+    host.dry -= fin.mass
+    host.lift = Math.max(0, (host.lift ?? 0) - fin.lift)
+    const { id, mass } = fin
+    const x = fin.x - before.x,
+      y = fin.y - before.y,
+      z = fin.z - before.z
+    shift.x -= mass * x
+    shift.y -= mass * y
+    shift.z -= mass * z
+    retained -= mass
+    f.finLosses ??= []
+    f.finLosses.push({ id, time: f.t, temperature: f.finState[id].temperature, mass, ...motion(x, y, z) })
+  }
+  Object.assign(f, motion(shift.x / retained, shift.y / retained, shift.z / retained))
+  f.hull = compose(f.config, nodes)
+  bindStructure(f)
+}

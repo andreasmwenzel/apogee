@@ -167,7 +167,7 @@ export function drawCanvasVehicle(
             if (equipment.shape === 'rcs') {
               shell(cx, pos - 0.35, pos + 0.35, 0.13, 0.13, ink)
               shell(cx, pos - 0.12, pos + 0.12, 0.35, 0.35, ink)
-              const jet = f?.jets?.[mountId(i, j, k)]
+              const jet = f?.jets?.[m.ids?.[k] ?? mountId(i, j, k)]
               if (jet) {
                 g.save()
                 g.translate(cx, pos)

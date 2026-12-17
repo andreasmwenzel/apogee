@@ -112,6 +112,7 @@ export function createFlightEvents({
           'sample',
           'burn',
           'staged',
+          'finLost',
           'stagingChanged',
         ].includes(e.type)
       )

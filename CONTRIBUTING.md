@@ -31,6 +31,8 @@ See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibil
 
 ## Check your work
 
+Use the [structural flight harnesses](tests/harness/structure.md) to repeat a flight in Node or Chrome, compare power configurations, capture a specific frame or measure the cost of a rebuild.
+
 Use Node 24 and `npm ci` at the repository root. `npm run fmt` formats changes, including Svelte files. `npm run lint` checks changed JavaScript, TypeScript and Svelte files. The [workflow](.github/workflows/pr.yml) runs on pull requests to `main`, pushes to `main` and manual dispatch.
 
 | Run                    | What it checks                                                                                                         |
