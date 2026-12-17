@@ -12,6 +12,7 @@ import { engines } from '../src/flight/propulsion.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
 import { handoff } from '../src/campaign/handoff.ts'
+import { anchors, exceedsReach, pumpSpan, withinReach } from '../src/vehicle/assembly.ts'
 import { advancePipes, pipeFlow, pipeSeconds } from '../src/flight/pipe-flow.ts'
 import { fit, mount } from './assembly-helpers.ts'
 
@@ -504,4 +505,25 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
   assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
   assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
   assert.ok(connect(c, c.nodes, 2, 4, false))
+})
+
+await test('Pump reach uses 3D centers and protects the entire mirrored edit and existing lines', () => {
+  const c = fit(craft(), parts.upper[0])
+  const core = fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[1]), motor)
+  const pair = mount(mount(core, parts.tank[8], { insert: 1 }), parts.tank[5], { insert: 1 })
+  const exact = connect(pair, pair.nodes, 0, 1, false)
+  assert.ok(exact)
+  const length = pumpSpan(anchors(pair), [{ from: 0, to: 1 }])
+  close(length, 6)
+  assert.ok(withinReach(length))
+  assert.equal(exceedsReach(pair, exact), false)
+  assert.equal(withinReach(6.025), false)
+  const near = connect(c, c.nodes, 0, 1, false)
+  const far = connect(c, c.nodes, 0, 2, true)
+  assert.ok(near && far)
+  assert.equal(exceedsReach(c, near), false)
+  assert.equal(far.pipes.length, 2)
+  assert.equal(exceedsReach(c, far), true)
+  assert.equal(exceedsReach(near, mount(near, parts.tank[2], { insert: 2 })), true)
+  assert.equal(exceedsReach(far, design(far)), false)
 })
