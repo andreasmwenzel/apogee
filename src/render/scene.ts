@@ -3,7 +3,7 @@ import { setProjection } from './part-inspection.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import type { MapState, OwnedTraffic } from '../map/sandbox.ts'
-import type { Loose, DragSource } from '../vehicle/loose.ts'
+import type { BayFrame, Loose, DragSource } from '../vehicle/loose.ts'
 import { required } from '../required.ts'
 import type { Pose } from './eva-motion.ts'
 import { pickPart } from '../vehicle/attachment.ts'
@@ -43,7 +43,7 @@ export type RenderState = (MapState | AscentView) & {
   breakup?: number
   clean?: boolean
   bay?: Bay
-  bayFrame?: { height: number; dx: number; dy: number } | null
+  bayFrame?: BayFrame | null
   loose?: Loose[]
   floating?: Loose | null
   dragSource?: DragSource | null
@@ -144,20 +144,19 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       g.lineTo(w, i)
     }
     g.stroke()
-    // Keep the top of the stack and the hangar floor fixed when a branch
-    // is removed. Smaller vessels continue to use the same camera distance.
-    const frame = ship.rows.length ? s.bayFrame : null
-    const frameHeight = Math.max(ship.height, frame?.height ?? 0)
-    // Match the empty bay to the scale used by the first short section.
-    const unit =
-      (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / (ship.rows.length ? Math.max(9, frameHeight) : 9)
+    // Only an explicit camera reset fits the current stack to the bay.
+    const frame = s.bayFrame
+    const frameHeight = frame?.height ?? (ship.rows.length ? ship.height : 9)
+    const offsetY = ship.rows.length ? (frame?.top ?? frameHeight / 2) - ship.height / 2 : 0
+    const unit = (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / Math.max(9, frameHeight)
     const space = baySpace(w, h, canvas.getBoundingClientRect().top)
     const dx = (frame?.dx ?? 0) * space.width
     const dy = (frame?.dy ?? 0) * space.height
     s.bay = {
       config: s.config,
       x: x + dx,
-      y: y + dy - ((frameHeight - ship.height) * unit) / 2,
+      y: y + dy - offsetY * unit,
+      offsetY,
       unit,
       space,
       figures: [],

@@ -152,7 +152,7 @@
     color: #ffb1a1;
     pointer-events: none;
   }
-  .removeDrop.active {
+  .removeDrop:global(.active) {
     background: #49252cf5;
     border-style: solid;
   }

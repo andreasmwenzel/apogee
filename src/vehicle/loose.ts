@@ -19,7 +19,26 @@ export interface DragSource {
   tail?: StackNode[]
 }
 import { parts } from './catalog.ts'
-import { separatorOf, compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.ts'
+import { geometry, separatorOf, compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.ts'
+
+// Height sets the camera distance and floor. Top is the nose height in
+// metres relative to the camera target, independent of the vehicle length.
+export interface BayFrame {
+  height: number
+  top: number
+  dx: number
+  dy: number
+}
+
+export function centeredFrame(config: Design): BayFrame {
+  const height = spine(config).length ? geometry(config).height : 9
+  return { height, top: height / 2, dx: 0, dy: 0 }
+}
+
+// For edits at the nose the rest of the stack stays below the same joint.
+export function editTop(frame: BayFrame, before: Design, after: Design): BayFrame {
+  return { ...frame, top: frame.top + geometry(after).height - geometry(before).height }
+}
 
 // A stack is rooted at the nose. Lifting a joint takes all its descendants,
 // including mounted groups and the engines on those groups.

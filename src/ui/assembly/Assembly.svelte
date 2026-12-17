@@ -14,6 +14,7 @@
     Mountain,
     Copy,
     SlidersHorizontal,
+    Scan,
     ClipboardList,
     Check,
     Flame,
@@ -208,6 +209,7 @@
 {/if}
 <div class="buildBottom">
   <div class="group">
+    <ActionButton a="resetZoom" class="compactFit" i={Scan} label="Reset camera" />
     <ActionButton a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />
     <ActionButton a="redo" i={Redo2} disabled={!s.future.length} label="Redo" />
     {#if nodes.length && !s.dragPart}<ActionButton

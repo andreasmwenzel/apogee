@@ -23,6 +23,7 @@ export interface Bay {
   dx: number
   dy: number
   frameHeight: number
+  offsetY: number
   unit: number
   space: ReturnType<typeof baySpace>
   figures: LooseFigure[]

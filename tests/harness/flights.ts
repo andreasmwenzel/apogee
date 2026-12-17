@@ -318,7 +318,7 @@ export function fly(): Recording {
       site: 3,
       pilot: 'coach',
       workshopView: 'build',
-      bayFrame: { height: 12, dx: 0.2, dy: -0.1 },
+      bayFrame: { height: 12, top: 4, dx: 0.2, dy: -0.1 },
       best: 63000,
       science: 27,
       medals: [1, 2],

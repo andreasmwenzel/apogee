@@ -123,6 +123,11 @@
     --axis: 68%;
   }
 }
+@media (min-width: 760px) {
+  .buildBottom .compactFit {
+    display: none;
+  }
+}
 @media (max-width: 759px) {
   [data-view='build'] {
     --axis: 50%;

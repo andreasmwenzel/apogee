@@ -48,6 +48,11 @@ try {
     await p.waitForTimeout(220)
     return { x, y }
   }
+  async function inspect(index: number) {
+    await click('inspectParts')
+    await p.locator('#installedPart').selectOption(String(index))
+    return bounds(p.locator('.inspectionLayer circle').first())
+  }
   // Start well away from the hangar center. The pod owns the next socket,
   // even after restoring the workshop on a fresh page.
   const first = mobile ? { x: 100, y: 175 } : { x: 518, y: 290 }
@@ -61,8 +66,31 @@ try {
   await p.locator('.library').waitFor()
   const next = await drag('tank', 't-6', 'Attach below')
   assert.ok(Math.abs(next.x - first.x) < 6 && next.y > first.y, 'the joint should be under the dropped pod')
-  await p.keyboard.press('0')
   await drag('engine', 'kite', 'Attach below')
+  const pod = await inspect(0)
+  assert.ok(
+    Math.hypot(pod.x + pod.width / 2 - first.x, pod.y + pod.height / 2 - first.y) < 1,
+    'growing the stack past the initial view must not move the pod',
+  )
+  await p.keyboard.press('Escape')
+  const tank = await inspect(1)
+  await p.keyboard.press('Escape')
+  await inspect(0)
+  await p.locator('.removePart').click()
+  const exposedTank = await inspect(0)
+  assert.ok(
+    Math.hypot(tank.x - exposedTank.x, tank.y - exposedTank.y) < 1,
+    'removing the nose moved the tank',
+  )
+  await p.keyboard.press('Escape')
+  await drag('pod', 'scout', 'Attach above')
+  const attachedTank = await inspect(1)
+  assert.ok(
+    Math.hypot(tank.x - attachedTank.x, tank.y - attachedTank.y) < 1,
+    'attaching above moved the tank',
+  )
+  await p.keyboard.press('Escape')
+  await click('resetZoom')
   assert.equal((await config()).nodes.length, 3)
   // Lift the tank directly from the vehicle, move it twice, and reinsert it.
   const loose = async () => (await profile(p)).loose
@@ -198,6 +226,7 @@ try {
     await click('undo')
     await click('undo')
     await drag('tank', 't-9', 'Insert', 'insert')
+    await click('resetZoom')
     assert.equal((await config()).nodes.length, 4)
     await drag('tank', 't-6', 'Side tanks', 'pair')
     assert.equal(await p.locator('.stageRow').count(), 0)
@@ -218,11 +247,14 @@ try {
     await click('undo')
     await click('undo')
     await drag('tank', 't-6', 'Attach below')
+    // Bring the new stage's lower socket into view before attaching the motor.
+    await click('resetZoom')
     await drag('engine', 'kite', 'Attach below')
     await drag('separator', 'inline-separator', 'Inline joint')
     await click('fit-separator-inline-separator')
     assert.equal(await p.locator('.stageRow').count(), 2)
     await drag('upper', 'wisp', 'Insert')
+    await click('resetZoom')
     await click('category-separator')
     await click('fit-separator-inline-separator')
     assert.equal(await p.locator('.stageRow').count(), 3)

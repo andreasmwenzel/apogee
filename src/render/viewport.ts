@@ -409,9 +409,9 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     ship.root.position.set(0, 0, 0)
     if (build) {
-      const { dx, dy, frameHeight } = required(s.bay)
+      const { dx, dy, offsetY } = required(s.bay)
       ship.root.position.set(dx / units, -dy / units, 0).applyQuaternion(camera.quaternion)
-      ship.root.position.y += (frameHeight - ship.height) / 2
+      ship.root.position.y += offsetY
     }
     ship.root.rotation.set(0, (f?.yaw || 0) + (f && !f.landed ? turn : 0), -(f?.pitch || 0), 'YZX')
     ship.root.rotateY(f?.bank || 0)

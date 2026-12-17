@@ -5,7 +5,16 @@ import { required } from '../required.ts'
 import { clamp } from '../flight/orbital-math.ts'
 import { canvas, view, draw, w, h } from '../render/scene.ts'
 import { assembleAt, sockets, pickPart, pickFigure, type Socket } from '../vehicle/attachment.ts'
-import { canPark, lift, looseNode, stackSource, type DragSource, type Loose } from '../vehicle/loose.ts'
+import {
+  canPark,
+  centeredFrame,
+  editTop,
+  lift,
+  looseNode,
+  stackSource,
+  type DragSource,
+  type Loose,
+} from '../vehicle/loose.ts'
 import { axial, spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
 import { partById, parts, type Part } from '../vehicle/catalog.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -185,23 +194,25 @@ export function createPartDrag({
     const start = overBay && !free && axial(part.slot) && !spine(s.config).length
     const draft = assembleAt(s.config, part, start ? { insert: 0 } : best?.point, s.symmetry, source)
     const park = overBay && !best && canPark(part)
-    const frame = { dx: 0, dy: 0, ...s.bayFrame, height: s.bay.frameHeight }
+    const frame = s.bayFrame ?? centeredFrame(s.config)
     d.hit = null
     // Dropping a lifted stack back on its original joint is a no-op.
     // Keep the existing design, undo history and framing intact.
     const returned = source?.i != null && source.j == null && best?.point.insert === source.i
     if (remove || (draft && !returned)) {
       d.hit = { draft: remove ? d.lifted : required(draft), loose: d.remaining }
-      if (remove && root) d.hit.bayFrame = null
-      else if (start && draft) {
+      if (start && draft) {
         // The first part establishes the stack axis. Keep the same bay-relative
         // offset as a whole-vehicle move, including when lifting a parked stack.
         d.hit.bayFrame = {
-          height: geometry(draft).height,
+          height: frame.height,
+          top: geometry(draft).height / 2,
           dx: (x - s.bay.x) / space.width,
           dy: (y - s.bay.y) / space.height,
         }
-      } else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
+      } else if (draft && (best?.point.insert === 0 || best?.point.replace === 0)) {
+        d.hit.bayFrame = editTop(frame, d.lifted, draft)
+      }
     } else if (park && root) {
       const dx = (s.bay.dx + (held?.offset.x ?? p.x - d.x)) / space.width
       const dy = (s.bay.dy + (held?.offset.y ?? p.y - d.y)) / space.height
@@ -214,7 +225,6 @@ export function createPartDrag({
         y: clamp((y - space.top) / space.height, 0, 1),
       }
       d.hit = { draft: d.lifted, loose: [...d.remaining, item] }
-      if (source?.i != null && source.j == null) d.hit.bayFrame = frame
     }
     if (draft && d.section?.node.sides && best?.jointY != null) d.grip?.snap(best.jointY)
     s.floating = !d.grip && canPark(part) && d.section ? { ...d.section, x, y } : null

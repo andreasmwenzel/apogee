@@ -15,7 +15,9 @@ export function removal(item: Installed, items: Installed[]) {
   const motor = j >= 0 && part.slot === 'engine'
   const action = (joint ? 'unfit-' : 'discard-') + i + (j < 0 ? '' : '-' + j) + (motor ? '-engine' : '')
   const mounted =
-    !joint && !motor && items.some((t) => t.i === i && (j < 0 || t.j === j) && t.part.slot !== part.slot)
+    !joint &&
+    !motor &&
+    items.some((t) => t.i === i && (j < 0 ? t !== item : t.j === j && t.part.slot !== part.slot))
   const label = copies > 1 ? 'Remove all ' + copies + ' copies' : 'Remove part'
   return { action, label: label + (mounted ? ' + mounts' : '') }
 }

@@ -16,6 +16,7 @@ try {
   await click('inspect-7')
   await click('site')
   await click('build')
+  await click('resetZoom')
   // The last swatch sits next to the undo controls on smaller laptops.
   await p.setViewportSize({ width: 1152, height: 768 })
   await click('paint-7')
