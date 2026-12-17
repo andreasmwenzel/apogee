@@ -102,6 +102,7 @@ export function createFrame({
     }
     if (runtime.dirty) {
       draw(s, now / 1000, s.f?.eva ? eva.sample(s.f, runtime.credit) : undefined)
+      if (s.view === 'build' && s.bay?.ports) paint()
       if (s.debug && (!running || s.view === 'map')) paintDebug()
       runtime.dirty = false
     }

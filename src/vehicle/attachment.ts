@@ -1,4 +1,4 @@
-import type { Slot, Part, Design } from './parts.ts'
+import type { Slot, Part, Design, StackNode } from './parts.ts'
 import type { Point } from './assembly.ts'
 import type { DragSource } from './loose.ts'
 import { parts } from './catalog.ts'
@@ -166,6 +166,17 @@ export function assembleAt(
   let moving
   if (source) {
     moving = looseNode(p, source)
+    // A parked part has no live pipes. Its old port number may have been
+    // assigned to another tank since it left the vehicle.
+    if (source.loose && moving) {
+      const detached = structuredClone([moving, ...(source.tail ?? [])])
+      for (const node of detached) {
+        delete node.tankId
+        for (const side of node.sides ?? []) delete side.tankId
+      }
+      moving = detached[0]
+      source = { ...source, tail: detached.slice(1).filter((n): n is StackNode => !!n.sides) }
+    }
     c = lift(c, source)
     if (source.tail?.length) {
       if (point.insert == null) return

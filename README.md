@@ -108,7 +108,9 @@ The gear menu contains the guide, sound settings and live **Debug** panel. In fl
 
 ### One-way fuel pumps
 
-In **Assembly**, attach liquid side tanks, then choose **Fit fuel pumps** under their row. Each side tank gets a 25 kg pump rated at 200 kg/s. The green band marks the outlet. Click the arrow row to reverse the pumps or use × to remove them. Tanks without pumps supply their own engines.
+In **Assembly**, choose **Pumps** and click the source tank. Move the pointer to preview the pipe, then click the receiving tank. The arrow points toward the receiver. Each pump weighs 25 kg and moves up to 200 kg/s. Press Escape to cancel a pending pipe.
+
+**Symmetry** connects every matching side tank to the chosen center tank, in either direction. On a four-tank ring, connecting adjacent tanks creates a second pair across the rocket. Choose **Single** to connect just two tanks, including opposite copies. The Assembly list uses the same tank numbers as the overlay. Click a route to reverse it or × to remove it. In the pump tool these edits follow the selected symmetry mode. Undo restores the whole edit.
 
 Pumps run throughout flight, even while coasting. They slow down when the receiving tank fills, stop when the source empties and leave with the side tanks at separation. Check the direction and live flow in the staging panel. The displayed vacuum delta-v assumes full throttle and separation at side tank depletion.
 

@@ -1,5 +1,6 @@
 import { required } from '../required.ts'
 import { canopyColors } from './canopies.ts'
+import { pipePaths } from './pipe-path.ts'
 import { geometry, partOf, radial, mountId, mountHeight } from '../vehicle/assembly.ts'
 import * as T from 'three'
 import { bellGeometry, linerMaterial, thrusterGeometry, bellCenters } from './engine.ts'
@@ -634,6 +635,18 @@ export function rocket(config: ModelDesign, count = Infinity) {
         }
       }
     }
+  }
+  for (const { a, b, path } of pipePaths(config, count)) {
+    slot = 'tank'
+    meta = { node: a.i, sideIndex: a.j < 0 ? undefined : a.j, rank: Math.max(a.rank, b.rank) }
+    const [start, end] = path.map((p) => new T.Vector3(p.x, p.y, p.z))
+    const delta = end.clone().sub(start)
+    const mid = start.clone().lerp(end, 0.5)
+    const pipe = part(new T.CylinderGeometry(0.068, 0.068, delta.length(), 10), steel, mid.x, mid.y, mid.z)
+    pipe.quaternion.setFromUnitVectors(up, delta.normalize())
+    box(start.x, start.y, start.z, 0.36, 0.38, 0.34, black)
+    const tip = start.clone().lerp(end, 0.65)
+    part(new T.ConeGeometry(0.16, 0.36, 12), '#66e9cb', tip.x, tip.y, tip.z).quaternion.copy(pipe.quaternion)
   }
   const y = layout.height
   // Combine fixed geometry while retaining the raycast slot and separation side.

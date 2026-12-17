@@ -1,3 +1,4 @@
+import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
 import { secondsToSideEmpty } from '../src/flight/pump.ts'
 import type { PumpDirection } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
@@ -121,4 +122,117 @@ await test('Throttling to 75 percent lets the two pumps keep the core full throu
   stage(f)
   step(f, 1 / 60)
   close(core.fuel, core.full - (flow * 0.75) / 60)
+})
+
+await test('Routing one copy changes only its balance. Mirroring creates a complete set in either direction.', () => {
+  for (const count of [2, 4]) {
+    const c = craft()
+    c.nodes[1].sides[0].copies = count
+    const one = connect(c, c.nodes, count, 0, false)
+    assert.ok(one)
+    const f = start(system(), 2, { ...one, fill: 50 }, false)
+    f.throttle = 0
+    f.y += 150000
+    step(f, 0.25)
+    const [outer, core] = f.stages
+    assert.ok(outer.tanks)
+    for (const [i, tank] of outer.tanks.entries()) close(tank.fuel, tank.full - (i === count - 1 ? 50 : 0))
+    close(core.fuel, 18050)
+    close(massProperties(f).mass, stats(f.stages).mass)
+    assert.equal(connect(one, one.nodes, 0, count, true), undefined)
+    for (const [a, b] of [
+      [0, count],
+      [count, 0],
+    ]) {
+      const all = connect(c, c.nodes, a, b, true)
+      assert.ok(all)
+      assert.equal(all.pipes.length, count)
+      const live = start(system(), 2, design(all), false)
+      step(live, 0.25)
+      const tanks = live.stages[0].tanks
+      assert.ok(tanks)
+      for (const tank of tanks) close(tank.fuel, tanks[0].fuel)
+      close(massProperties(live).mass, stats(live.stages).mass)
+    }
+  }
+})
+
+await test('Two copies on one ring require a single directed pipe, never a mirrored loop', () => {
+  const c = craft()
+  assert.equal(connect(c, c.nodes, 1, 2, true), undefined)
+  assert.equal(connect(c, c.nodes, 1, 1, false), undefined)
+  const linked = connect(c, c.nodes, 1, 2, false)
+  assert.ok(linked)
+  assert.equal(connect(linked, linked.nodes, 2, 1, false), undefined)
+  const f = start(system(), 2, linked, false)
+  const side = f.stages[0]
+  step(f, 0.25)
+  assert.ok(side.tanks)
+  close(side.tanks[1].fuel - side.tanks[0].fuel, 100)
+  const dv = stats(f.stages).dv
+  assert.ok(spendDeltaV(f, 100))
+  close(stats(f.stages).dv, dv - 100)
+})
+
+await test('An upper tank feeds the lower core until separation. Inserting another tank keeps the destination.', () => {
+  const c = fit(craft(), parts.upper[0])
+  const linked = connect(c, c.nodes, 0, 1, false)
+  assert.ok(linked)
+  const moved = mount(linked, parts.tank[2], { insert: 2 })
+  const saved = design({ ...moved, fill: 50 })
+  const f = start(system(), 2, saved, false)
+  f.throttle = 0
+  f.y += 150000
+  const [, core, upper] = f.stages
+  assert.ok(core.tanks)
+  step(f, 0.25)
+  close(core.tanks[0].fuel, core.tanks[0].full / 2)
+  close(core.tanks[1].fuel, core.tanks[1].full / 2 + 50)
+  close(upper.fuel, upper.full - 50)
+  close(stats(f.stages).mass, massProperties(f).mass)
+  stage(f)
+  step(f, 0.25)
+  close(upper.fuel, upper.full - 100)
+  stage(f)
+  step(f, 0.25)
+  close(upper.fuel, upper.full - 100)
+})
+
+await test('Mirrored routes persist through a checkpoint and consume the predicted propellant', () => {
+  const c = craft()
+  const linked = connect(c, c.nodes, 1, 0, true)
+  assert.ok(linked)
+  const s = createSession()
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: linked, auto: false } }))
+  for (let i = 0; i < 30; i++) s.tick()
+  const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))
+  assert.ok(checkpoint)
+  const restored = createSession({ checkpoint })
+  for (let i = 0; i < 100; i++) {
+    s.tick()
+    restored.tick()
+  }
+  assert.deepEqual(s.snapshot(), restored.snapshot())
+  const f = restored.state.f
+  assert.ok(f)
+  const original = structuredClone(f.stages)
+  const dv = stats(f.stages).dv
+  assert.deepEqual(f.stages, original)
+  assert.ok(spendDeltaV(f, dv * 0.9))
+  close(stats(f.stages).dv, dv * 0.1)
+})
+
+await test('Adjacent four-way connections repeat in opposite pairs and reject a mirrored return pipe', () => {
+  const c = craft()
+  c.nodes[1].sides[0].copies = 4
+  const linked = connect(c, c.nodes, 4, 1, true)
+  assert.ok(linked)
+  const ports = tankPorts(linked.nodes)
+  assert.deepEqual(linked.pipes, [
+    { from: ports[4].id, to: ports[1].id },
+    { from: ports[2].id, to: ports[3].id },
+  ])
+  assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
+  assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
+  assert.ok(connect(c, c.nodes, 2, 4, false))
 })

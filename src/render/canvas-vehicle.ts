@@ -4,6 +4,7 @@ import type { DragSource } from '../vehicle/loose.ts'
 import type { Bay } from './loose-parts.ts'
 import { canopyColors, canopies } from './canopies.ts'
 import { engines } from '../flight/propulsion.ts'
+import { pipePaths } from './pipe-path.ts'
 import { geometry, radial, parallel, mountHeight, mountId } from '../vehicle/assembly.ts'
 import { paints, parts } from '../vehicle/parts.ts'
 import { bellCenters } from './engine.ts'
@@ -295,6 +296,25 @@ export function drawCanvasVehicle(
         })
       }
     }
+  for (const { path } of pipePaths(config, count)) {
+    const angle = s.camera?.azimuth ?? 0
+    const [a, b] = path.map((p) => ({ x: p.x * Math.cos(angle) - p.z * Math.sin(angle), y: length - p.y }))
+    g.save()
+    g.translate(a.x, a.y)
+    g.rotate(Math.atan2(b.y - a.y, b.x - a.x))
+    const d = Math.hypot(b.x - a.x, b.y - a.y)
+    g.fillStyle = '#647789'
+    g.fillRect(0, -0.07, d, 0.14)
+    g.fillStyle = ink
+    g.fillRect(-0.18, -0.18, 0.36, 0.36)
+    g.fillStyle = '#66e9cb'
+    g.beginPath()
+    g.moveTo(d * 0.65 + 0.18, 0)
+    g.lineTo(d * 0.65 - 0.18, -0.16)
+    g.lineTo(d * 0.65 - 0.18, 0.16)
+    g.fill()
+    g.restore()
+  }
   if (f?.gear) {
     for (const side of [-1, 1]) {
       g.strokeStyle = '#bcccdc'

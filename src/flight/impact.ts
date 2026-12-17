@@ -67,6 +67,10 @@ function rebuild(f: Flight, nodes: StackNode[]) {
     )
     if (!old) continue
     stage.fuel = old.full ? (stage.full * old.fuel) / old.full : 0
+    if (stage.tanks && old.tanks) {
+      for (const tank of stage.tanks) tank.fuel = old.tanks.find((t) => t.id === tank.id)?.fuel ?? 0
+      stage.fuel = stage.tanks.reduce((sum, t) => sum + t.fuel, 0)
+    }
     if (stage.rcs) {
       for (const block of stage.rcs) {
         const previous = old.rcs?.find((b) => b.id === block.id)

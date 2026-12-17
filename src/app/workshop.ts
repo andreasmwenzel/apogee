@@ -13,6 +13,7 @@ import { displayState } from '../ui/surface.svelte.ts'
 import FlightPlan from '../ui/plan/FlightPlan.svelte'
 import { rehearse } from '../vehicle/rehearsal.ts'
 import { tier, unlocked } from '../progress/program.ts'
+import { connect, matchingPipes, restorePipes, tankPorts, routingDesign } from '../vehicle/plumbing.ts'
 import { design, emptyDesign, complete } from '../vehicle/parts.ts'
 import Rename from '../ui/dialogs/Rename.svelte'
 import { modal, dialog } from './markup.ts'
@@ -33,6 +34,11 @@ export function createWorkshop({
     s.past.push(snapshot())
     if (s.past.length > 50) s.past.shift()
     s.future = []
+    if (config.pipes) {
+      const pipes = restorePipes(spine(config), config.pipes)
+      config = { ...config, pipes }
+      if (!pipes.length) delete config.pipes
+    }
     s.config = config
     s.loose = loose
     s.bayFrame = bayFrame
@@ -147,13 +153,32 @@ export function createWorkshop({
     showPlan()
   }
   function editAssembly(a: string) {
+    if (a.startsWith('pipe-')) {
+      const draft = routingDesign(s.config, spine(s.config))
+      const [, mode, i, j, scope] = a.split('-')
+      if (mode === 'connect') {
+        const config = connect(draft, spine(draft), +i, +j, scope === 'all')
+        if (!config) return notify('Those tanks are already connected.')
+        edit(config)
+      } else {
+        const config = structuredClone(draft)
+        const pipes = config.pipes
+        if (!pipes?.[+i]) return
+        const selected = j === 'all' ? matchingPipes(tankPorts(spine(config)), pipes, +i) : [pipes[+i]]
+        if (mode === 'remove') config.pipes = pipes.filter((p) => !selected.includes(p))
+        else if (mode === 'reverse') {
+          for (const link of selected) [link.from, link.to] = [link.to, link.from]
+        } else return
+        edit(config)
+      }
+      s.trial = null
+    }
     if (a.startsWith('pump-')) {
       const [, action, i, j] = a.split('-')
       const config = design(s.config)
       const tank = spine(config)[+i]?.sides[+j]
       if (tank?.slot !== 'tank') return
       if (action === 'remove') delete tank.pump
-      else if (action === 'install') tank.pump = 'inward'
       else if (action === 'reverse' && tank.pump) tank.pump = tank.pump === 'inward' ? 'outward' : 'inward'
       else return
       edit(config)

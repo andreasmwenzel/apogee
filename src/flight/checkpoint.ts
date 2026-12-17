@@ -21,6 +21,7 @@ const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
 const pump = v.optional(v.picklist(pumpDirections))
 const fitting = {
+  tankId: maybeNumber,
   pump,
   ids: v.optional(v.array(partKey)),
   index: integer,
@@ -33,6 +34,7 @@ const side = v.union([
   v.object({ ...fitting, slot: v.literal('chute'), group: maybeNumber, offset: maybeNumber }),
 ])
 const node = v.object({
+  tankId: maybeNumber,
   slot: v.picklist(['pod', 'upper', 'tank', 'engine']),
   index: integer,
   sides: v.array(side),
@@ -40,6 +42,7 @@ const node = v.object({
   split: maybeFlag,
 })
 const design = v.object({
+  pipes: v.optional(v.array(v.object({ from: integer, to: integer }))),
   pod: v.nullable(integer),
   tank: v.nullable(integer),
   engine: v.nullable(integer),
@@ -66,6 +69,9 @@ const jet = v.object({
   fuel: number,
 })
 const stage = v.object({
+  tanks: v.optional(
+    v.array(v.object({ id: integer, full: nonnegative, fuel: nonnegative, outlets: v.array(integer) })),
+  ),
   name: text,
   dry: number,
   fuel: number,
