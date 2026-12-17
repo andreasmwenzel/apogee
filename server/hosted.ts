@@ -187,6 +187,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       res.setHeader('Set-Cookie', [setCookie(loginKey, '', 0), setCookie(sessionKey, key, lifetime)])
       return redirect(res, '/systems')
     }
+    if (pathname.startsWith('/_app/immutable/'))
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
     if (pathname.startsWith('/_app/')) return (web ??= sirv('dist/web'))(req, res)
     const session = await active(id)
     if (pathname === '/session') {
@@ -200,10 +202,14 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       return failure(res, 401, 'Sign in to Apogee at /')
     if (pathname === '/account') return redirect(res, '/systems')
     if (['/', '/systems'].includes(pathname)) {
-      req.url = '/index.html'
+      req.url = pathname === '/' ? '/index.html' : '/systems.html'
       return (web ??= sirv('dist/web'))(req, res)
     }
     if (pathname === '/play') req.url = '/index.html'
+    // Cache only static game files across the picker → Play navigation.
+    if (pathname.startsWith('/assets/'))
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+    else if (/^\/[\w-]+\.(png|svg)$/.test(pathname)) res.setHeader('Cache-Control', 'private, max-age=3600')
     game ??= sirv('dist')
     game(req, res)
   }

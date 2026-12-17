@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
   import { setupConvex, setupAuth, useAuth } from 'convex-svelte'
+  import Horizon from './Horizon.svelte'
   import Navigation from './Navigation.svelte'
 
   let { url, view, children }: { url: string; view: string; children: Snippet } = $props()
@@ -38,7 +39,7 @@
     <a href="/" data-sveltekit-reload>Sign in</a>
   </main>
 {:else if auth.isLoading}
-  <main><p role="status">Connecting to flight control…</p></main>
+  <Horizon><p role="status">Connecting to flight control…</p></Horizon>
 {:else}
-  <Navigation>{@render children()}</Navigation>
+  <Navigation {view}>{@render children()}</Navigation>
 {/if}

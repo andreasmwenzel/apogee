@@ -6,7 +6,7 @@
   let { time = 0 }: { time?: number } = $props()
   const bodies = system()
   const points = $derived(positions(bodies, time))
-  const tilt = 0.72
+  const tilt = 0.56
 
   // Keep the flight map's orbital directions. Reserve enough room on each
   // schematic ring for the world and all its satellites, even at conjunction.

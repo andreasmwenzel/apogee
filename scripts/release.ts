@@ -19,7 +19,13 @@ const sources = execFileSync('git', ['ls-files', '-z', '--', 'server', 'src', 'c
 const assets = globSync('dist/**/*').filter(
   (file) => !lstatSync(file).isDirectory() && file !== 'dist/Apogee.html',
 )
-for (const file of ['dist/index.html', 'dist/web/index.html', 'dist/LICENSES.txt']) {
+for (const file of [
+  'dist/index.html',
+  'dist/flight-assets.txt',
+  'dist/web/index.html',
+  'dist/web/systems.html',
+  'dist/LICENSES.txt',
+]) {
   if (!assets.includes(file)) throw Error('Missing build output: ' + file)
 }
 for (const file of assets) {

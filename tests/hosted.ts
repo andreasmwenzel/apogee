@@ -76,8 +76,25 @@ try {
   for (const page of pages) {
     page.setDefaultTimeout(8000)
     await page.goto(origin)
-    await page.getByRole('link', { name: 'Sign in' }).click()
+    assert.deepEqual(
+      await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name)),
+      [],
+    )
+    const signIn = page.getByRole('link', { name: 'Sign in' })
+    assert.ok(
+      await signIn.evaluate((button) => {
+        const rect = button.getBoundingClientRect()
+        return (
+          Math.abs(rect.x + rect.width / 2 - innerWidth / 2) < 1 &&
+          Math.abs(rect.y + rect.height / 2 - innerHeight / 2) < 1
+        )
+      }),
+    )
+    const assets = page.waitForResponse(origin + '/flight-assets.txt')
+    await signIn.click()
+    assert.ok((await assets).ok())
     await page.getByRole('button', { name: 'New solar system' }).waitFor()
+    assert.equal(await page.getByRole('progressbar').count(), 0)
     assert.equal(new URL(page.url()).pathname, '/systems')
   }
   await create(laptop, 'Io')
@@ -228,6 +245,16 @@ try {
   await laptop.evaluate(() => localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist' })))
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
+  const transfers = await laptop.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .filter(
+        (r): r is PerformanceResourceTiming =>
+          r instanceof PerformanceResourceTiming && /\/assets\/index-.*\.(js|css)$/.test(r.name),
+      )
+      .map((r) => r.transferSize),
+  )
+  assert.deepEqual(transfers, [0, 0], 'Play should reuse the game bundle and styles downloaded at sign-in')
   assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
   assert.equal(await laptop.locator('html').getAttribute('data-theme'), 'violet')

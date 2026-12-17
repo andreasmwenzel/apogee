@@ -4,6 +4,9 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
-    sveltekit({ adapter: adapter({ pages: '../dist/web', assets: '../dist/web', fallback: 'index.html' }) }),
+    sveltekit({
+      inlineStyleThreshold: 50000,
+      adapter: adapter({ pages: '../dist/web', assets: '../dist/web', fallback: 'systems.html' }),
+    }),
   ],
 })

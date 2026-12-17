@@ -40,6 +40,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await unmount(instance)
+  sessionStorage.removeItem('apogee-ready')
   vi.unstubAllGlobals()
 })
 
@@ -247,7 +248,8 @@ test('signed out landing page starts the WorkOS flow', async () => {
 })
 
 const children = createRawSnippet(() => ({ render: () => '<div>Private content</div>' }))
-function openSession() {
+function openSession(ready = true) {
+  if (ready) sessionStorage.setItem('apogee-ready', 'first')
   instance = mount(Layout, {
     target: document.body,
     props: {
@@ -257,6 +259,27 @@ function openSession() {
     },
   })
 }
+test('the welcome screen waits for game assets and can retry a failed download', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  const asset = Promise.withResolvers<Response>()
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('/sky.png'))
+    .mockResolvedValueOnce(new Response('', { status: 503 }))
+    .mockResolvedValueOnce(new Response('/sky.png'))
+    .mockReturnValueOnce(asset.promise)
+  vi.stubGlobal('fetch', request)
+  openSession(false)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect.element(page.getByText('Welcome, Jo')).toBeVisible()
+  await expect.element(page.getByRole('progressbar')).toBeVisible()
+  expect(document.body.textContent).not.toContain('Private content')
+  expect(sessionStorage.getItem('apogee-ready')).toBeNull()
+  asset.resolve(new Response('sky'))
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  expect(sessionStorage.getItem('apogee-ready')).toBe('first')
+})
+
 test('token refresh is bound to this page and a stale login removes the private UI', async () => {
   const request = vi
     .fn()
@@ -272,7 +295,9 @@ test('token refresh is bound to this page and a stale login removes the private 
   await expect.element(page.getByText('Private content')).toBeVisible()
   await page.getByRole('button', { name: /Pilot menu/ }).click()
   await expect.element(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
-  await expect.element(page.getByRole('link', { name: 'Solar systems' })).not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('link', { name: /Solar systems|Open local saves/ }))
+    .not.toBeInTheDocument()
   expect(await token({ forceRefreshToken: true })).toBe('token')
   expect(request).toHaveBeenCalledWith('/token', {
     method: 'POST',

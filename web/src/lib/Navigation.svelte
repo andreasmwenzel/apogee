@@ -1,13 +1,16 @@
 <script lang="ts">
   import { useConvexClient, useQuery } from 'convex-svelte'
   import type { Snippet } from 'svelte'
+  import Horizon from './Horizon.svelte'
+  import Welcome from './Welcome.svelte'
   import { report } from '../../../src/hosted/browser-reports.ts'
   import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
   import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
-  import { ChevronDown, Settings2, LogOut, FolderOpen, X } from 'lucide'
+  import { ChevronDown, Settings2, LogOut, X } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
 
-  let { children }: { children: Snippet } = $props()
+  let { view, children }: { view: string; children: Snippet } = $props()
+  let ready = $state(false)
   const pilot = useQuery(current, {})
   const client = useConvexClient()
   let preferences = $state(false)
@@ -26,7 +29,9 @@
   }
 </script>
 
-{#if pilot.data}
+{#if pilot.data && !ready}
+  <Welcome {view} name={pilot.data.displayName} done={() => (ready = true)} />
+{:else if pilot.data}
   <div class="hosted" style:--sky="url('/orbit.png')" data-theme={pilot.data.theme}>
     <header>
       <a class="logo" href="/systems" data-sveltekit-reload>
@@ -61,7 +66,6 @@
           />
         {:else}
           <button onclick={() => (preferences = true)}><Icon i={Settings2} />Account & preferences</button>
-          <a href="/index.html" data-sveltekit-reload><Icon i={FolderOpen} />Open local saves</a>
           <form action="/logout" method="post"><button><Icon i={LogOut} />Sign out</button></form>
         {/if}
       </nav>
@@ -69,7 +73,7 @@
     <main>{@render children()}</main>
   </div>
 {:else if pilot.isLoading}
-  <main><p role="status">Loading pilot…</p></main>
+  <Horizon><p role="status">Loading pilot…</p></Horizon>
 {:else}
   <main>
     <h1>{pilot.error ? 'Cannot reach flight control' : 'Session ended'}</h1>
@@ -164,20 +168,17 @@
     width: 44px;
     justify-content: center;
   }
-  nav a,
   nav button {
     display: flex;
     gap: 0.65rem;
     align-items: center;
     color: inherit;
-    text-decoration: none;
     font-weight: 500;
     padding: 0.65rem;
     min-height: 44px;
     border-radius: 0.4rem;
     width: 100%;
   }
-  nav a:hover,
   nav button:hover {
     background: var(--ap-selected);
   }

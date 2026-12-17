@@ -98,11 +98,12 @@
     min-height: 0;
   }
   .catalog {
-    padding-top: min(4dvh, 3rem);
+    justify-content: center;
   }
   .systems {
     display: grid;
     gap: 0.55rem;
+    max-height: min(50dvh, 32rem);
     overflow: auto;
     scrollbar-width: thin;
     padding: 4px;
@@ -153,9 +154,6 @@
     }
   }
   @media (max-width: 900px), (max-height: 600px) {
-    .catalog {
-      padding-top: 0;
-    }
     .title {
       margin-bottom: 0.8rem;
       gap: 0.4rem;
