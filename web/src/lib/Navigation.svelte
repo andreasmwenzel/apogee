@@ -4,7 +4,7 @@
   import { report } from '../../../src/hosted/browser-reports.ts'
   import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
   import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
-  import { ChevronDown, Orbit, Settings2, LogOut, FolderOpen, X } from 'lucide'
+  import { ChevronDown, Settings2, LogOut, FolderOpen, X } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
 
   let { children }: { children: Snippet } = $props()
@@ -60,7 +60,6 @@
             {save}
           />
         {:else}
-          <a href="/systems" data-sveltekit-reload><Icon i={Orbit} />Solar systems</a>
           <button onclick={() => (preferences = true)}><Icon i={Settings2} />Account & preferences</button>
           <a href="/index.html" data-sveltekit-reload><Icon i={FolderOpen} />Open local saves</a>
           <form action="/logout" method="post"><button><Icon i={LogOut} />Sign out</button></form>

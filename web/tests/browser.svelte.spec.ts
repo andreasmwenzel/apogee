@@ -272,6 +272,7 @@ test('token refresh is bound to this page and a stale login removes the private 
   await expect.element(page.getByText('Private content')).toBeVisible()
   await page.getByRole('button', { name: /Pilot menu/ }).click()
   await expect.element(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  await expect.element(page.getByRole('link', { name: 'Solar systems' })).not.toBeInTheDocument()
   expect(await token({ forceRefreshToken: true })).toBe('token')
   expect(request).toHaveBeenCalledWith('/token', {
     method: 'POST',
