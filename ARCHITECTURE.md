@@ -99,6 +99,24 @@ The fixture in `tests/harness/rig.ts` powers a 480 W pump from 10 kJ through one
 
 See [issue 32](https://github.com/andreasmwenzel/apogee/issues/32) for measurements and browser captures.
 
+## Coasting by event
+
+With engines off in vacuum, a ship follows one conic until it enters or leaves a sphere of influence, reaches air or burns. Store that path and solve for when it ends. Compute positions when something asks for them.
+
+| Question                                          | Where it is answered                                                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Where is the ship at this instant?                | `conicAt` in [trajectory.ts](src/flight/trajectory.ts). The cost does not depend on elapsed time.                                     |
+| When does this path meet a sphere or air?         | `nextCoastEvent` in the same file. It never advances further than the ship and moon could close, so it cannot skip a brief encounter. |
+| When does an unattended ship next need attention? | `nextEvent` in [events.ts](src/flight/events.ts) adds guided burns and impact warnings.                                               |
+| What happens then?                                | `handleEvent` in [session.ts](src/flight/session.ts) moves the ship there, changes its sphere or burns, and tells observers.          |
+| Which parked ships have an event due?             | [Registry](src/fleet/registry.ts) keeps each ship's next event and leaves its checkpoint alone until the clock arrives.               |
+
+The engine owns paths and events. Svelte derives what is on screen from them. Keep events out of `$derived` and `$effect`. A burn must happen with the map closed and must not depend on when a component updates.
+
+The active ship uses the same conic while coasting. It still ticks for attitude, heat and charge. Split a step at a crossing rather than waiting for its end. `directTransfer` and `directRoute` decide guided burns without moving the ship, so flown and parked trips share them.
+
+Parked ships keep the temperature, charge and attitude of their last event. Pumps, peak altitude and top speed are brought up to date. Ships that reach air or leave during docking or a guided return still pause. Run `npm run harness:coasts` after changing any of this.
+
 ## Time and coordinates
 
 System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
