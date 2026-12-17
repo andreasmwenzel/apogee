@@ -452,7 +452,7 @@ export function compile(c: Design): Stage[] {
             for (let copy = 0; copy < k; copy++) {
               const angle = m.angle + (2 * Math.PI * copy) / k
               host.rcs.push({
-                id: mountId(i, j, copy),
+                id: m.ids?.[copy] ?? mountId(i, j, copy),
                 index: m.index,
                 fuel: a.capacity,
                 x: 1.35 * Math.sin(angle),

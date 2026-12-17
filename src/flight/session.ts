@@ -26,6 +26,7 @@ export interface FlightEvent extends Partial<Touchdown> {
   kg?: number
   at?: number
   dv?: number
+  partId?: string
   remaining?: number
   site?: string
   target?: number
@@ -86,6 +87,7 @@ export function createSession(options: SessionOptions = {}) {
     f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
     let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
+      const losses=f.finLosses?.length??0
       const auto = f.auto,
         n = f.stages.length,
         b = f.b,
@@ -154,6 +156,7 @@ export function createSession(options: SessionOptions = {}) {
       if (b !== f.b) emit('encounter', { previous: b.id })
       if (leg !== f.transfer?.leg)
         emit('transfer', { leg: f.transfer?.leg ?? null, target: f.transfer?.target.id })
+      for(let i=losses;i<(f.finLosses?.length??0);i++)emit('finLost',{partId:f.finLosses?.[i].id,message:'Fin attachment overload'})
       if (f.event) {
         emit('notice', { message: f.event })
         f.event = ''

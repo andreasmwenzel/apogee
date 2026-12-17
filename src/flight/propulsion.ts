@@ -3,6 +3,7 @@ import type { Body } from '../world/system.ts'
 import { build, complete, type Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight } from './sim.ts'
+import {bindStructure} from './structure.ts'
 import { required } from '../required.ts'
 import { parallel } from '../vehicle/assembly.ts'
 import { G0 } from './orbital-math.ts'
@@ -82,6 +83,7 @@ export function stage(f: Flight) {
   }
   if (f.stages.length < 2) return
   const spent = required(f.stages.shift())
+  bindStructure(f)
   if (spent.rcs) {
     delete f.jets
     if (!f.stages.some((s) => s.rcs?.some((b) => b.fuel))) f.rcs = false

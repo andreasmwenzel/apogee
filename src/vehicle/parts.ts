@@ -21,6 +21,7 @@ export interface Mount {
   at: number
 }
 interface SideMount {
+  ids?: string[]
   index: number
   separator?: number
   copies: number
