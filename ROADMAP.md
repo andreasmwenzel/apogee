@@ -1,24 +1,34 @@
 # Apogee roadmap
 
-**Next up is [fuel management](https://github.com/andreasmwenzel/apogee/issues/35).** A pilot should be able to light three engines, drain the two outer tanks first and drop the boosters with a full core tank. The staging plan should explain how to do it before launch. The flight instruments should show whether it worked.
-
-That is the design goal for the next few releases. Every new physical effect should give players a decision they can make in Assembly, a consequence they can see in flight and a way to understand what happened.
+**First, make it quick to test a rocket.** Move the craft from the Vehicle Assembly Building (VAB) to the pad with the flight instruments live and the engines off. Press Space once to fire the first stage immediately. Keep those same controls through liftoff.
 
 ## Further development
 
-These missions set the order for gameplay work. [Hosted solar systems](#hosted-solar-systems) can progress alongside them.
+The first priority is the launch flow. Start testing it before tackling fuel management or a wider VAB redesign. [Hosted solar systems](#hosted-solar-systems) can progress alongside these missions.
 
-### 1. Launch on the outer tanks
+### 1. Fly straight from the VAB
+
+Treat the pad as the first state of flight. Retire the separate launch screen, oversized Launch button and three-second countdown. Give touch players the same action through the staging control. Show the pilot what will fire next and flag problems such as missing ignition or insufficient thrust before they press Space.
+
+**Acceptance flight.** Build a two-stage rocket and take it to the pad. Check the instruments and staging order without burning fuel. Press Space to ignite the first stage. Release it and press again to fire the next group. Return to the VAB, change one part and repeat without losing the design.
+
+#### Keep iterating on the VAB with the developer
+
+Work directly with the developer on small, playable changes. Pick one building or flight task together, watch the developer try it on a real craft, then use that feedback to decide what to keep or change. Revisit the VAB as each new system gives players more to plan.
+
+Early sessions should cover adding new parts, trying assembly without camera panning and testing manual flight with Orbit assist unavailable at lower Career science tiers. Decide the camera behavior and assistance unlocks together after playtesting. Keep existing vehicles, blueprints and pilot preferences intact.
+
+### 2. Launch on the outer tanks
 
 Start with [#35](https://github.com/andreasmwenzel/apogee/issues/35). Attached parts can share compatible fuel by default. Keep the fuel quantity and position of each tank so a transfer changes the center of mass and a discarded tank takes its remaining fuel with it.
 
-1. Give pilots control over crossfeed at decouplers, tank drain priority, protected reserves and transfers between tanks. Show which engines can reach each tank.
-2. Add an engineering overlay in the Vehicle Assembly Building (VAB). Preview which tanks will drain first, how the center of mass will move and what each stage will keep. In flight, let pilots inspect fuel flow, temperature and damage on individual parts.
-3. Let pilots throttle or shut down individual engines. Try directional fuel lines if the overlay reveals a need for one-way flow that priority alone cannot express.
+**Plan in the VAB.** Set tank drain priorities, crossfeed at decouplers and protected reserves alongside the staging order. Save those choices with the design. An engineering overlay should show which engines can reach each tank, which tanks drain first, how the center of mass moves and what each stage keeps. Try directional fuel lines if pilots need one-way flow that priority alone cannot express.
+
+**Operate in flight.** Let pilots select a source tank, a destination and an amount to transfer. Show how much fuel moved and explain any blocked path. Let pilots inspect fuel flow, temperature and damage on individual parts, and throttle or shut down individual engines.
 
 **Acceptance flight.** Fly the three-engine rocket with both boosters draining evenly. Separate them as they empty and keep the core engine running. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments alone.
 
-### 2. Bring a spaceplane home
+### 3. Bring a spaceplane home
 
 Extend the [individual fin model](ARCHITECTURE.md#live-structures) to more parts. Account for shielding and exposure to the airflow. Show the center of pressure alongside the center of mass so a builder can see how fuel use affects stability.
 
@@ -26,7 +36,7 @@ Add flexible joints, local overheating, wings and control surfaces. Show which a
 
 **Acceptance flight.** Build a spaceplane, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that the visible damage, handling and restored flight agree.
 
-### 3. Assemble and refuel a ship in orbit
+### 4. Assemble and refuel a ship in orbit
 
 Give maneuver burns a duration and test guidance with low-thrust craft and inclined orbits. Add relative navigation, manual port alignment and docking between independently launched ships.
 
@@ -34,7 +44,7 @@ When ports connect, rebuild the combined vehicle and apply the crossfeed setting
 
 **Acceptance flight.** Launch a station in two pieces, dock them manually, then send up a tanker. Transfer fuel, save and reload while docked, then fly the tanker home. Account for every tank across the separation.
 
-### 4. Resupply a Selene outpost
+### 5. Resupply a Selene outpost
 
 Stream terrain beyond the landing area. Match local relief and daylight to the geography pilots saw from orbit. Add surface vehicles and longer excursions so crews can reach more than one site.
 
