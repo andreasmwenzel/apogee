@@ -1,5 +1,7 @@
 # Apogee
 
+Read the [vision](VISION.md) for the game we want to build and the [roadmap](ROADMAP.md) for current priorities.
+
 New pilots start in Career with an empty vehicle. Let players choose the craft, parts and level of assistance. Preserve their fleets and designs.
 
 - Use Node 24 and `npm ci`. Playtest in an isolated browser profile so test flights cannot overwrite saves.
