@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTraffic } from '../src/map/sandbox.ts'
+import { createTraffic, mapTarget, mapObjects, selectedObject, type MapState } from '../src/map/sandbox.ts'
 import { defaults, start, system, measure } from '../src/flight/sim.ts'
 import { station } from '../src/flight/docking.ts'
 import { positions } from '../src/world/ephemeris.ts'
@@ -83,4 +83,42 @@ await test('world, traffic and active ship locks keep all three coordinates at t
   }
   map.pan(35, 45)
   assert.equal(map.following, null)
+})
+
+await test('selection matches camera priority and resamples live pilots while paused', () => {
+  const bodies = system()
+  const traffic = createTraffic(bodies)
+  const f = start(bodies, 2, defaults)
+  const track = traffic[0]
+  let time = 0
+  const peer = { ...track, kind: 'pilot' as const, name: 'Pilot', at: () => track.at(++time) }
+  const s: MapState = {
+    bodies,
+    selected: 2,
+    f,
+    traffic,
+    fleet: { peers: [peer] },
+    owned: [{ ...track, name: 'Saved', owned: true, mode: 'coast', number: 1, at: () => f }],
+  }
+  assert.equal(selectedObject(s, 0), undefined)
+  s.objectId = 'active'
+  assert.equal(selectedObject(s, 0)?.state, f)
+  s.objectId = track.id
+  assert.equal(mapTarget(s, track.id)?.name, 'Saved')
+  assert.equal(time, 0)
+  assert.deepEqual(
+    selectedObject(s, 0),
+    mapObjects(s, 0).find((o) => o.id === track.id),
+  )
+  s.owned = []
+  const first = selectedObject(s, 0)
+  assert.equal(first?.name, 'Pilot')
+  assert.notEqual(selectedObject(s, 0)?.state.x, first?.state.x)
+  s.fleet = undefined
+  assert.deepEqual(
+    selectedObject(s, 42),
+    mapObjects(s, 42).find((o) => o.id === track.id),
+  )
+  s.traffic = []
+  assert.equal(selectedObject(s, 42), undefined)
 })

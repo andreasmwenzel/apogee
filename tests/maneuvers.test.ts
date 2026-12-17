@@ -4,7 +4,7 @@ import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { createSession, type FlightEvent } from '../src/flight/session.ts'
 import { measure, stats, start } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { predict, period, cost } from '../src/flight/maneuvers.ts'
+import { predict, period, cost, sequence } from '../src/flight/maneuvers.ts'
 
 function setup() {
   const session = createSession()
@@ -163,4 +163,36 @@ await test('queue burns across two orbits, coast to a new apsis and auto-circula
   assert.ok(!f.node)
   near(measure(f).pe, result.ap, 6)
   near(measure(f).ap, result.ap, 6)
+})
+
+await test('reading a two-burn preview at different cadences preserves replay and event order', () => {
+  const { session, f, send, edit } = setup()
+  edit('angle', 0)
+  edit('prograde', 100)
+  assert.ok(send('appendNode'))
+  edit('angle', Math.PI)
+  assert.ok(send('circularize'))
+  assert.ok(f.node)
+  const before = sequence(f)[1].prediction.result.ap
+  // The editor changes the last leg. Vary the first leg directly in this fixture.
+  f.node.prograde += 1
+  assert.notEqual(sequence(f)[1].prediction.result.ap, before)
+  const checkpoint = session.snapshot()
+  function replay(interval: number, reads: number) {
+    const copy = createSession({ checkpoint })
+    const events: FlightEvent[] = []
+    copy.subscribe((event) => events.push(event))
+    assert.ok(copy.dispatch({ type: 'execute' }))
+    const flight = copy.state.f
+    assert.ok(flight)
+    for (let i = 0; i < 800 && flight.node; i++) {
+      if (i % interval === 0) for (let j = 0; j < reads; j++) sequence(flight)
+      copy.tick()
+    }
+    assert.equal(events.filter((event) => event.type === 'burn').length, 2)
+    return { checkpoint: copy.snapshot(), events }
+  }
+  const baseline = replay(1, 0)
+  assert.deepEqual(replay(15, 1), baseline)
+  assert.deepEqual(replay(1, 3), baseline)
 })
