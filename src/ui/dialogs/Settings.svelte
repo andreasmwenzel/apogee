@@ -51,7 +51,7 @@
 {#if locked}<p>Return to the launchpad to change scale.</p>{/if}
 <ActionButton a="room" class="soft wide">Multiplayer</ActionButton>
 {#if location.pathname === '/index.html'}<p>
-    <a href="/account" style="color:inherit">Pilot account and sign out</a>
+    <a href="/systems" style="color:inherit">Solar systems & pilot menu</a>
   </p>{/if}
 <h3>Planet rotation</h3>
 <p>

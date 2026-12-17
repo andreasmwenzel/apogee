@@ -5,6 +5,8 @@ import { surfaceMotion } from '../flight/rotation.ts'
 import { measure } from '../flight/sim.ts'
 import { savedFlight } from '../progress/program.ts'
 import { displayState } from '../ui/surface.svelte.ts'
+import type { PilotChange } from '../hosted/api.ts'
+import PilotPreferences from '../ui/kit/PilotPreferences.svelte'
 import LeaveSystem from '../ui/dialogs/LeaveSystem.svelte'
 import Program from '../ui/dialogs/Program.svelte'
 import Settings from '../ui/dialogs/Settings.svelte'
@@ -55,9 +57,14 @@ export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
     }
     showReport(f.end, { s: displayState(s), speed, advice: advice[f.end] })
   }
-  function leaveSystem(account: boolean) {
+  const showPilot = dialog(PilotPreferences, 'pilot')
+  function pilotAccount(save: (change: PilotChange) => Promise<boolean>) {
     if (!s.system) return
-    dialog(LeaveSystem)('Leave ' + s.system.name + '?', { account })
+    showPilot('Account & preferences', { displayName: s.system.pilot, theme: s.system.theme, save })
   }
-  return { program, settings, guide, finish, leaveSystem }
+  function leaveSystem() {
+    if (!s.system) return
+    dialog(LeaveSystem)('Leave ' + s.system.name + '?', {})
+  }
+  return { program, settings, guide, finish, leaveSystem, pilotAccount }
 }

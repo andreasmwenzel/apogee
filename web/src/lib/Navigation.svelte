@@ -1,17 +1,29 @@
 <script lang="ts">
-  import { useQuery } from 'convex-svelte'
+  import { useConvexClient, useQuery } from 'convex-svelte'
   import type { Snippet } from 'svelte'
-  import { current } from '../../../src/hosted/api.ts'
   import { report } from '../../../src/hosted/browser-reports.ts'
-  import { ChevronDown, Orbit, Settings2, LogOut } from 'lucide'
+  import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
+  import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
+  import { ChevronDown, Orbit, Settings2, LogOut, FolderOpen, X } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
 
   let { children }: { children: Snippet } = $props()
   const pilot = useQuery(current, {})
-  let menu = $state<HTMLElement>()
+  const client = useConvexClient()
+  let preferences = $state(false)
   $effect(() => {
     if (pilot.error) report('convex', 'players:current', pilot.error)
   })
+  async function save(change: PilotChange) {
+    try {
+      return 'displayName' in change
+        ? !!(await client.mutation(rename, change))
+        : await client.mutation(setTheme, change)
+    } catch (failure) {
+      report('convex', 'displayName' in change ? 'players:rename' : 'players:setTheme', failure)
+      return false
+    }
+  }
 </script>
 
 {#if pilot.data}
@@ -26,12 +38,33 @@
           size={15}
         />
       </button>
-      <nav id="pilot-menu" bind:this={menu} popover="auto" aria-label="Pilot">
-        <a href="/systems" data-sveltekit-reload onclick={() => menu?.hidePopover()}>
-          <Icon i={Orbit} />Solar systems
-        </a>
-        <a href="/account" onclick={() => menu?.hidePopover()}><Icon i={Settings2} />Account & preferences</a>
-        <form action="/logout" method="post"><button><Icon i={LogOut} />Sign out</button></form>
+      <nav
+        id="pilot-menu"
+        popover="auto"
+        aria-label="Pilot"
+        class:preferences
+        ontoggle={(event) => {
+          if (event.newState === 'closed') preferences = false
+        }}
+      >
+        {#if preferences}
+          <div class="heading">
+            <strong>Account & preferences</strong>
+            <button aria-label="Close preferences" popovertarget="pilot-menu" popovertargetaction="hide">
+              <Icon i={X} />
+            </button>
+          </div>
+          <PilotPreferences
+            displayName={pilot.data.displayName}
+            theme={pilot.data.theme}
+            {save}
+          />
+        {:else}
+          <a href="/systems" data-sveltekit-reload><Icon i={Orbit} />Solar systems</a>
+          <button onclick={() => (preferences = true)}><Icon i={Settings2} />Account & preferences</button>
+          <a href="/index.html" data-sveltekit-reload><Icon i={FolderOpen} />Open local saves</a>
+          <form action="/logout" method="post"><button><Icon i={LogOut} />Sign out</button></form>
+        {/if}
       </nav>
     </header>
     <main>{@render children()}</main>
@@ -103,6 +136,21 @@
     padding: 0.35rem;
     border-radius: 0.6rem;
     box-shadow: 0 10px 30px #0005;
+  }
+  nav.preferences {
+    width: min(340px, 90vw);
+    padding: 0.75rem 1rem 1rem;
+    max-height: calc(100dvh - 5rem);
+  }
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+  }
+  nav .heading button {
+    width: 44px;
+    justify-content: center;
   }
   nav a,
   nav button {

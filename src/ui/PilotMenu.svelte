@@ -28,6 +28,20 @@
 </div>
 
 <style>
+  .pilot {
+    position: relative;
+    min-width: 34px;
+  }
+  /* Expand toward the empty edge of the screen, away from Settings. */
+  .pilot::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    translate: 0 -50%;
+    width: 44px;
+    height: 44px;
+  }
   .pilot b {
     display: grid;
     place-items: center;

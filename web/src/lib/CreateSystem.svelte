@@ -155,7 +155,7 @@
   }
   @media (max-width: 700px) {
     .creation {
-      grid-template-columns: minmax(0, 1fr) minmax(125px, 35%);
+      grid-template-columns: minmax(0, 1fr) minmax(134px, 35%);
       grid-template-areas: 'intro preview' 'fields fields';
       gap: 1rem 0.5rem;
     }

@@ -1,3 +1,4 @@
+import { text } from 'node:stream/consumers'
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import sirv from 'sirv'
@@ -130,7 +131,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         res.setHeader('Set-Cookie', [setCookie(sessionKey, '', 0), setCookie(loginKey, '', 0)])
         return redirect(res, session ? accounts.logout(session.identity) : '/')
       }
-      if (!['/token', '/system/open', '/system/save'].includes(pathname)) return res.writeHead(404).end()
+      if (!['/token', '/system/open', '/system/save', '/pilot'].includes(pathname))
+        return res.writeHead(404).end()
       const login = find(id)
       if (!login) return res.writeHead(401).end()
       if (req.headers['x-apogee-view'] !== login.viewId) return res.writeHead(403).end()
@@ -143,9 +145,15 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
         res.writeHead(200, { 'Content-Type': 'application/json' })
         return res.end(JSON.stringify({ system: play.system, run: play.run }))
       }
-      if (pathname === '/system/save') {
+      if (pathname === '/system/save' || pathname === '/pilot') {
         const play = session.play
         if (!play || req.headers['x-apogee-run'] !== play.run) return res.writeHead(409).end()
+        if (pathname === '/pilot') {
+          const size = Number(req.headers['content-length'])
+          if (!(size > 0 && size <= 512)) return res.writeHead(400).end()
+          const fields = new URLSearchParams(await text(req))
+          return res.writeHead((await play.updatePilot(session.identity, fields)) ? 204 : 400).end()
+        }
         const time = await play.save(session.identity, searchParams)
         if (time === null) return res.writeHead(409).end()
         res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -190,7 +198,8 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
     if (pathname === '/' && session) return redirect(res, '/systems')
     if (pathname !== '/' && pathname !== '/mark.svg' && !session)
       return failure(res, 401, 'Sign in to Apogee at /')
-    if (['/', '/account', '/systems'].includes(pathname)) {
+    if (pathname === '/account') return redirect(res, '/systems')
+    if (['/', '/systems'].includes(pathname)) {
       req.url = '/index.html'
       return (web ??= sirv('dist/web'))(req, res)
     }

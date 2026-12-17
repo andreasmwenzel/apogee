@@ -28,6 +28,7 @@ import { createWorkshop } from './app/workshop.ts'
 import { createFleetActions, isFleetAction } from './app/fleet-actions.ts'
 import { createFlightEvents } from './app/flight-events.ts'
 import { createFrame } from './app/frame.ts'
+import type { PilotChange } from './hosted/api.ts'
 import { openPlay, followSystem } from './hosted/play.ts'
 import { watchErrors } from './hosted/browser-reports.ts'
 import { flightAction } from './app/flight-actions.ts'
@@ -67,7 +68,11 @@ if (hosted && !play) {
   throw new Error('Solar system unavailable')
 }
 if (hosted) watchErrors()
-if (play && play.system.theme !== 'cobalt') document.documentElement.dataset.theme = play.system.theme
+function applyTheme(theme: string) {
+  if (theme === 'cobalt') delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = theme
+}
+if (play) applyTheme(play.system.theme)
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
@@ -85,7 +90,7 @@ function audio() {
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
 const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet })
-const { program, settings, guide, finish, leaveSystem } = createDialogs({ s, vessels })
+const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels })
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,
   send,
@@ -225,6 +230,19 @@ function layout() {
   resize()
   runtime.dirty = true
 }
+async function updatePilot(change: PilotChange) {
+  if (!play || !s.system || !(await play.updatePilot(change))) return false
+  if ('displayName' in change) {
+    s.system = { ...s.system, pilot: change.displayName }
+    roomStatus()
+  } else {
+    s.system = { ...s.system, theme: change.theme }
+    applyTheme(change.theme)
+  }
+  if (modal.open && modal.dataset.kind === 'pilot') pilotAccount(updatePilot)
+  return true
+}
+
 function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
@@ -265,7 +283,8 @@ function action(a: string): void {
   const programAction = Object.entries(programActions).find(([key]) => key === a)
   if (programAction) return programAction[1]()
   if (a === 'help') return guide()
-  if (a === 'leaveSystem' || a === 'pilotAccount') return leaveSystem(a === 'pilotAccount')
+  if (a === 'leaveSystem') return leaveSystem()
+  if (a === 'pilotAccount') return pilotAccount(updatePilot)
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { mount, unmount, createRawSnippet, tick } from 'svelte'
 import Picker from '../src/routes/systems/+page.svelte'
-import Account from '../src/routes/account/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
 import { select, create, rename, setTheme } from '../../src/hosted/api.ts'
@@ -122,7 +121,7 @@ test.each([
 test('the pilot can change the interface theme or retry a failed update', async () => {
   mock.query.mockReturnValue({ data: pilot })
   mock.mutation.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(true)
-  instance = mount(Account, { target: document.body })
+  await openPreferences()
   await expect.element(page.getByRole('button', { name: 'cobalt' })).toHaveAttribute('aria-pressed', 'true')
   const choose = page.getByRole('button', { name: 'mint' })
   await choose.click()
@@ -164,18 +163,26 @@ test('the preview rotates and resets without setting a system color', async () =
   await expect.element(rocket).not.toBeInTheDocument()
 })
 
-test('a pilot can resume the selected system from the account', async () => {
-  mock.query.mockReturnValueOnce({ data: pilot }).mockReturnValueOnce({ data: { systems: [system] } })
-  instance = mount(Account, { target: document.body })
-  await expect
-    .element(page.getByRole('link', { name: 'Play Apogee' }))
-    .toHaveAttribute('href', '/play?system=1')
+async function openPreferences() {
+  openSession()
+  await page.getByRole('button', { name: /Pilot menu/ }).click()
+  await page.getByRole('button', { name: 'Account & preferences' }).click()
+}
+
+test('preferences close in place without replacing the current screen', async () => {
+  mock.query.mockReturnValue({ data: pilot })
+  await openPreferences()
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  await page.getByRole('button', { name: 'Close preferences' }).click()
+  await expect.element(page.getByRole('button', { name: /Pilot menu/ })).toBeVisible()
+  await expect.element(page.getByText('Private content')).toBeVisible()
+  await expect.element(page.getByLabelText('Display name')).not.toBeInTheDocument()
 })
 
 test('a profile edit survives a failed save', async () => {
   mock.query.mockReturnValue({ data: pilot })
   mock.mutation.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(pilot)
-  instance = mount(Account, { target: document.body })
+  await openPreferences()
   const input = page.getByLabelText('Display name')
   await expect.element(input).toHaveValue('Jo')
   await input.fill(' Kit ')

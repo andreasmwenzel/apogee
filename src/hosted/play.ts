@@ -1,3 +1,4 @@
+import type { PilotChange } from './api.ts'
 import * as v from 'valibot'
 import { finite, record } from '../validation.ts'
 import { delivered, report, startReports } from './browser-reports.ts'
@@ -38,7 +39,16 @@ export async function openPlay(id: string) {
     return null
   }
   const { system, run } = result.output
-  return { system, headers: { ...headers, 'X-Apogee-Run': run } }
+  const runHeaders = { ...headers, 'X-Apogee-Run': run }
+  async function updatePilot(change: PilotChange) {
+    const response = await fetch('/pilot', {
+      method: 'POST',
+      headers: runHeaders,
+      body: new URLSearchParams(change),
+    })
+    return response.ok
+  }
+  return { system, headers: runHeaders, updatePilot }
 }
 
 export function followSystem(

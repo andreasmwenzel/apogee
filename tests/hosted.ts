@@ -20,16 +20,10 @@ function selected(page: Page, name: string) {
 async function pilotMenu(page: Page) {
   await page.getByRole('button', { name: /Pilot menu/ }).click()
 }
-async function leave(page: Page, account = false) {
+async function leave(page: Page) {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(page)
-  if (account) {
-    await page.keyboard.press('Escape')
-    await page.locator('#pilot-menu').waitFor({ state: 'hidden' })
-    assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
-    await pilotMenu(page)
-  }
-  await page.getByRole('button', { name: account ? 'Account & preferences' : 'Leave solar system' }).click()
+  await page.getByRole('button', { name: 'Leave solar system' }).click()
   await page.getByRole('link', { name: 'Leave system' }).click()
 }
 
@@ -163,7 +157,8 @@ try {
   await selected(laptop, 'Terra')
   console.log('Logout cleared a sibling tab and revoked its old token. Another device stayed live.')
   await pilotMenu(laptop)
-  await laptop.getByRole('link', { name: 'Account & preferences' }).click()
+  await laptop.getByRole('button', { name: 'Account & preferences' }).click()
+  assert.equal(new URL(laptop.url()).pathname, '/systems')
   const name = laptop.getByLabel('Display name')
   assert.equal(await name.inputValue(), 'Nova')
   await name.fill('Vega')
@@ -171,7 +166,8 @@ try {
   await laptop.getByText('Display name saved.').waitFor()
   await phone.getByRole('button', { name: /Pilot menu · Vega/ }).waitFor()
   await laptop.getByRole('button', { name: 'Mint' }).click()
-  await phone.locator('[data-theme=mint]').waitFor()
+  await phone.locator('.hosted[data-theme=mint]').waitFor()
+  await laptop.getByRole('button', { name: 'Close preferences' }).click()
   await phone.getByRole('button', { name: 'New solar system' }).click()
   const turntable = phone.getByRole('button', { name: /Rotate rocket/ })
   await phone.getByRole('button', { name: 'Zoom in' }).waitFor()
@@ -180,8 +176,16 @@ try {
   await phone.getByRole('radio', { name: 'Red' }).check()
   const rocket = phone.locator('canvas')
   const red = await rocket.screenshot()
+  await pilotMenu(phone)
+  await phone.getByRole('button', { name: 'Account & preferences' }).click()
+  await phone.getByRole('button', { name: 'Close preferences' }).click()
+  assert.equal(await phone.getByLabel('Solar system name').inputValue(), 'Untitled')
   await db.mutation(setTheme, { theme: 'violet' })
   await phone.locator('.hosted[data-theme=violet]').waitFor()
+  assert.ok(red.equals(await rocket.screenshot()))
+  await turntable.press('ArrowUp')
+  assert.ok(!red.equals(await rocket.screenshot()))
+  await turntable.press('Home')
   assert.ok(red.equals(await rocket.screenshot()))
   await turntable.press('ArrowRight')
   assert.ok(!red.equals(await rocket.screenshot()))
@@ -196,7 +200,7 @@ try {
   await laptop.evaluate(() =>
     localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist', scale: 'full' })),
   )
-  await laptop.getByRole('link', { name: 'Play Apogee' }).click()
+  await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
   assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
@@ -243,12 +247,26 @@ try {
   console.log('Switching systems kept their clocks, settings and local progress separate across devices.')
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
-  // The phone learns that the laptop took over when its next save is refused.
-  await phone.waitForURL(origin + '/systems')
-  await leave(laptop, true)
+  await laptop.getByRole('button', { name: 'Close', exact: true }).click()
+  await pilotMenu(laptop)
+  await laptop.keyboard.press('Escape')
+  await laptop.locator('#pilot-menu').waitFor({ state: 'hidden' })
+  assert.equal(await laptop.locator('body').getAttribute('data-view'), 'build')
+  const game = laptop.url()
+  await pilotMenu(laptop)
+  await laptop.getByRole('button', { name: 'Account & preferences' }).click()
   assert.equal(await name.inputValue(), 'Vega')
-  const refused = 'Failed to load resource: the server responded with a status of 409 (Conflict)'
-  assert.deepEqual(errors, [[], [refused]])
+  await name.fill('Altair')
+  await laptop.getByRole('button', { name: 'Save', exact: true }).click()
+  await phone.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()
+  await laptop.getByRole('button', { name: 'Cobalt' }).click()
+  await phone.locator('.hosted[data-theme=cobalt]').waitFor()
+  await laptop.locator('html[data-theme]').waitFor({ state: 'detached' })
+  await laptop.getByRole('button', { name: 'Close', exact: true }).click()
+  assert.equal(laptop.url(), game)
+  assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
+  await laptop.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()
+  assert.deepEqual(errors.flat(), [])
   console.log('Account edits and solar systems share live pilot data.')
 } finally {
   resume.resolve()

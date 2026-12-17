@@ -83,7 +83,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
-  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor'>
+  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor' | 'theme'>
   showStages?: boolean
   clean?: boolean
   details?: boolean

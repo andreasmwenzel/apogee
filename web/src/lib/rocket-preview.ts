@@ -31,13 +31,12 @@ export function preview(canvas: HTMLCanvasElement) {
     if (flat) {
       canvas.width = w
       canvas.height = h
-      drawCanvasVehicle(
-        flat,
-        { config, camera: { azimuth: -yaw } },
-        w / 2,
-        h / 2,
-        Math.min(h * 0.9, w * 2) * zoom,
-      )
+      // The side view tilts in the plane of the canvas. Fit the rotated silhouette.
+      flat.translate(w / 2, h / 2)
+      flat.rotate(tilt)
+      const width = Math.abs(Math.sin(tilt)) + 0.45 * Math.cos(tilt)
+      const height = Math.min(h, w / width) * 0.9 * zoom
+      drawCanvasVehicle(flat, { config, camera: { azimuth: -yaw } }, 0, 0, height)
       return
     }
     if (!model || lastPaint !== config.paint) {

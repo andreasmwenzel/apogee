@@ -178,9 +178,6 @@
     .tools span {
       display: none;
     }
-    .tools button {
-      width: 40px;
-    }
     canvas {
       height: calc(100% - 45px);
     }

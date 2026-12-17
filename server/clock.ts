@@ -1,4 +1,4 @@
-import { checkpoint, openSystem, type SolarSystem } from '../src/hosted/api.ts'
+import { checkpoint, openSystem, rename, setTheme, type SolarSystem } from '../src/hosted/api.ts'
 import { connection, named } from './convex.ts'
 import type { Identity } from './identity.ts'
 
@@ -48,6 +48,17 @@ export async function startPlay(url: string, identity: Identity, id: string) {
   return {
     system,
     run,
+    async updatePilot(identity: Identity, fields: URLSearchParams) {
+      if (fields.size !== 1) return false
+      const displayName = fields.get('displayName')?.trim()
+      const theme = fields.get('theme')
+      const client = connection(url, identity)
+      if (displayName && displayName.length <= 32 && !/\p{Cc}/u.test(displayName))
+        return !!(await named(rename, client.mutation(rename, { displayName })))
+      if (theme === 'cobalt' || theme === 'mint' || theme === 'coral' || theme === 'violet')
+        return named(setTheme, client.mutation(setTheme, { theme }))
+      return false
+    },
     async save(identity: Identity, params: URLSearchParams) {
       const next = sample(params)
       if (!next) return null
