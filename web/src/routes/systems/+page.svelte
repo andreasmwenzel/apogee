@@ -2,7 +2,7 @@
   import { useConvexClient, useQuery } from 'convex-svelte'
   import { ArrowRight, Plus } from 'lucide'
   import Icon from '../../../../src/ui/components/Icon.svelte'
-  import SystemArt from '../../lib/SystemArt.svelte'
+  import SystemMap from '../../lib/SystemMap.svelte'
   import { onMount } from 'svelte'
   import { list, select } from '../../../../src/hosted/api.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
@@ -68,8 +68,8 @@
       </button>
       {#if error}<p role="alert">{error}</p>{/if}
     </section>
-    <section class="selection" data-color={selected?.primaryColor ?? 'neutral'} aria-label="Selected system">
-      <SystemArt />
+    <section class="selection" aria-label="Selected system">
+      <SystemMap scale={selected?.scale} time={selected?.systemTime} />
       {#if selected && timestamp}
         <small>{selected.mode} / Private</small>
         <h2>{selected.name}</h2>
@@ -137,11 +137,7 @@
       max-height: 32dvh;
     }
     .selection {
-      position: relative;
       margin-top: 1rem;
-    }
-    .selection h2 {
-      max-width: 65%;
     }
   }
 </style>

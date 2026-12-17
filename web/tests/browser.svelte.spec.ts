@@ -72,6 +72,32 @@ test('a declined or unconfirmed creation preserves the draft and a successful re
   await expect.element(page.getByText('Create your first solar system', { exact: false })).toBeVisible()
 })
 
+test('map follows the system clock and shows the same worlds for different rocket trims', async () => {
+  const show = (primaryColor: string, systemTime: number) => {
+    mock.query.mockReturnValue({ data: { systems: [{ ...system, scale: 1, primaryColor, systemTime }] } })
+    instance = mount(Picker, { target: document.body })
+    return page.getByRole('img', { name: /Sol orbital map/ }).element()
+  }
+  const map = show('green', 100)
+  expect(map.querySelectorAll('ellipse')).toHaveLength(5)
+  expect(map.textContent).toContain('Terra')
+  const images = (svg: Element) => Array.from(svg.querySelectorAll('image'), (image) => image.outerHTML)
+  const first = images(map)
+  expect(first).toHaveLength(6)
+  await unmount(instance)
+  expect(images(show('blue', 100))).toEqual(first)
+  await unmount(instance)
+  const later = images(show('blue', 100000))
+  expect(later[0]).toEqual(first[0])
+  expect(later[2]).not.toEqual(first[2])
+  await page
+    .getByRole('combobox', { name: 'Map focus' })
+    .selectOptions(page.getByRole('option', { name: /Terra/ }))
+  await expect
+    .element(page.getByRole('img', { name: /Terra orbital map · Selene, Ember, Frost/ }))
+    .toBeVisible()
+})
+
 test('selection waits for Convex and disconnected controls cannot write', async () => {
   mock.query.mockReturnValue({
     data: {
