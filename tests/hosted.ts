@@ -23,7 +23,12 @@ async function pilotMenu(page: Page) {
 async function leave(page: Page) {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(page)
-  await page.getByRole('button', { name: 'Leave solar system' }).click()
+  const leaveSystem = page.getByRole('button', { name: 'Leave solar system' })
+  const left = await leaveSystem.boundingBox()
+  const right = await page.getByRole('button', { name: 'Sign out' }).boundingBox()
+  assert.ok(left && right && left.y === right.y && left.x + left.width <= right.x)
+  assert.ok(left.height >= 44 && right.height >= 44)
+  await leaveSystem.click()
   await page.getByRole('link', { name: 'Leave system' }).click()
 }
 
@@ -316,6 +321,14 @@ try {
   assert.equal(laptop.url(), game)
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Red')
   await laptop.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()
+  await pilotMenu(laptop)
+  const lastSave = laptop.waitForResponse(
+    (r) => r.url().includes('/system/save?') && r.url().includes('away=true'),
+  )
+  await laptop.getByRole('button', { name: 'Sign out' }).click()
+  assert.ok((await lastSave).ok())
+  await laptop.getByRole('link', { name: 'Sign in' }).waitFor()
+  await selected(phone, 'Terra')
   assert.deepEqual(errors.flat(), [])
   console.log('Account edits and solar systems share live pilot data.')
 } finally {

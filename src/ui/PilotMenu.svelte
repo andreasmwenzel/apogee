@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LogOut, Settings2, Users } from 'lucide'
+  import { LogOut, Orbit, Settings2, Users } from 'lucide'
   import type { AppState } from '../app/profile.ts'
   import Icon from './components/Icon.svelte'
   let { system }: { system: NonNullable<AppState['system']> } = $props()
@@ -22,9 +22,14 @@
   <button data-do="pilotAccount" onclick={() => panel.hidePopover()}>
     <Icon i={Settings2} />Account & preferences
   </button>
-  <button data-do="leaveSystem" onclick={() => panel.hidePopover()}>
-    <Icon i={LogOut} />Leave solar system
-  </button>
+  <div class="exits">
+    <button data-do="leaveSystem" onclick={() => panel.hidePopover()}>
+      <Icon i={Orbit} />Leave solar system
+    </button>
+    <form action="/logout" method="post">
+      <button><Icon i={LogOut} />Sign out</button>
+    </form>
+  </div>
 </div>
 
 <style>
@@ -58,7 +63,8 @@
     inset: 60px var(--gutter) auto auto;
     pointer-events: auto;
     margin: 0;
-    width: min(245px, 92vw);
+    width: min(306px, 94vw);
+    max-height: calc(100dvh - 70px);
     padding: 6px;
     background: linear-gradient(135deg, #14253a, #081321);
     border: var(--line);
@@ -84,8 +90,21 @@
     min-height: 44px;
     padding: 0 10px;
   }
-  #pilot-menu button:last-child {
-    color: #ffc390;
+  .exits {
+    display: grid;
+    grid-template-columns: 1fr auto;
     border-top: var(--line);
+    padding-top: 5px;
+    margin-top: 5px;
+  }
+  .exits form {
+    border-left: var(--line);
+  }
+  #pilot-menu .exits button {
+    color: #ffc390;
+    justify-content: center;
+    white-space: normal;
+    height: auto;
+    gap: 7px;
   }
 </style>

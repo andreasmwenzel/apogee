@@ -61,15 +61,16 @@ export function followSystem(
   let failed = false
   let closed = false
   let away = document.hidden
-  async function sync() {
+  async function sync(signingOut = false) {
     if (closed) return
+    if (signingOut) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
     const ground = !f && s.view !== 'map' && !runtime.sortie
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
-      away: String(away),
+      away: String(away || signingOut),
       progress: String(Math.max(0, (f ? epoch + f.t : vessels.clock) - play.system.systemTime)),
     })
     try {
@@ -77,8 +78,9 @@ export function followSystem(
         method: 'POST',
         headers: play.headers,
         keepalive: true,
+        signal: signingOut ? AbortSignal.timeout(2500) : undefined,
       })
-      if (step !== sequence) return
+      if (closed || step !== sequence) return
       if ([401, 403, 409].includes(result.status)) {
         closed = true
         location.replace(result.status === 409 ? '/systems' : '/')
@@ -91,10 +93,24 @@ export function followSystem(
       failed = false
       if (step === sequence && !s.f && vessels.syncClock(clock)) refresh()
     } catch {
-      if (!failed && step === sequence) notify('Connection lost · Retrying solar system sync')
+      if (!closed && !failed && step === sequence) notify('Connection lost · Retrying solar system sync')
       failed = true
     }
   }
+  // Logout revokes the session before pagehide can send its usual last sample.
+  document.addEventListener('submit', async (event) => {
+    const form = event.target
+    if (!(form instanceof HTMLFormElement) || form.getAttribute('action') !== '/logout') return
+    event.preventDefault()
+    if (closed) return
+    await sync(true)
+    // Switching views while the save was pending can unmount the pilot menu.
+    if (!form.isConnected) {
+      form.hidden = true
+      document.body.append(form)
+    }
+    form.submit()
+  })
   // Map preview is speculative. Only the actual flight contributes warped seconds.
   const pulse = () => void sync()
   window.setInterval(() => {
@@ -107,6 +123,9 @@ export function followSystem(
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden))
   window.addEventListener('pagehide', () => visibility(true))
-  window.addEventListener('pageshow', () => visibility(document.hidden))
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && closed) return location.replace('/')
+    visibility(document.hidden)
+  })
   pulse()
 }
