@@ -10,12 +10,12 @@ Possible sessions include adding a part, trying assembly without camera panning 
 
 ## Next · Manage fuel across attached tanks
 
-[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. Attached parts share compatible fuel by default. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
+[Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. A one-way pump moves fuel from its source tank to its destination until the source runs dry or the destination fills. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
 
-- **In the VAB**, set drain priorities, crossfeed at decouplers and protected reserves. Save them with the design. Show which engines can draw from each tank, which tanks drain first and what each stage keeps.
-- **In flight**, inspect fuel levels and transfer a chosen amount between tanks. Show how much moved and explain any blocked transfer.
+- **In the VAB**, select a source tank, preview the route and select a destination. Connect individual tanks or mirror the pumps across a symmetry group. Save the connections with the design.
+- **In flight**, inspect tank levels and pump flow. Show which engines are firing and explain any blocked transfer.
 
-**Acceptance flight.** Light all three engines and drain the two outer tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat with crossfeed closed. A pilot should be able to explain the difference from the instruments.
+**Acceptance flight.** Pump inward from two T-12 side tanks to a T-36 core. Run three Vector engines at 75% throttle and drain the side tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat without pumps. A pilot should be able to explain the difference from the instruments.
 
 ## After fuel management · Dock two ships in orbit
 
@@ -34,6 +34,14 @@ These flights describe what players should eventually be able to do. Choose the 
 - **Bring a spaceplane home.** Plan for stability as fuel burns, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that visible damage, handling and the restored flight agree.
 - **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
+
+## Solar system colors
+
+Present red, blue and green in random order each time the creation form opens. Start with no selection and require an explicit choice before creation. Keep the order stable while the player tries colors. Apply each selection to the interface immediately and show matching accents on a preview rocket.
+
+When the player creates the solar system, store the chosen primary color permanently on that system. Use it for the initial interface theme. Save later theme changes separately in Preferences.
+
+**Acceptance check.** Verify that creation is blocked until a color is selected. Try green, then red. The interface and rocket should update with each choice. Create the system, choose a blue theme in Preferences and reopen it. The interface stays blue and the system's primary color stays red.
 
 ## Hosted solar systems
 
