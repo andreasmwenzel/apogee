@@ -1,6 +1,5 @@
 import type { Flight } from '../flight/sim.ts'
-import { localScale } from './surface.ts'
-import { fixedPosition } from '../flight/rotation.ts'
+import { groundPoint } from './ground.ts'
 import { complete } from '../vehicle/parts.ts'
 
 // Flight and EVA use the same local coordinates, centred on the launch mount.
@@ -19,10 +18,9 @@ export const padVehicle = (f: Pick<Flight, 'config' | 'fieldTrip'>) => !!f.field
 export function portOffset(f: Flight) {
   if (f.b.id !== 2) return null
   if (f.fieldTrip) return { x: 0, z: 0 }
-  // A recovered capsule can be well away from the launch meridian.
-  const p = fixedPosition(f)
-  const x = -Math.atan2(p.x, p.y) * f.b.R * localScale
-  const z = -p.z * localScale
+  const point = groundPoint(f)
+  const x = -point.x * point.stretch,
+    z = -point.z
   return Math.max(Math.abs(x), Math.abs(z)) <= 150 ? { x, z } : null
 }
 

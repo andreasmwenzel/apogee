@@ -177,7 +177,6 @@ export function createSession(options: SessionOptions = {}) {
       if (f.landed) {
         state.warp = 1
         resetAxes()
-        if (f.b.id === 2) f.fieldAngle = measure(f).angle
         emit('landed', f.touchdown)
         break
       }

@@ -4,7 +4,10 @@ import type { Flight } from '../flight/sim.ts'
 import { liftPose, type Ride } from './crew-lift.ts'
 import { legs, type Pose } from './eva-motion.ts'
 import { suitedCrew } from '../crew.ts'
-import { terraSites, shoreline, valleyHeight, seaLevel } from '../world/terra.ts'
+import { drawPlatform } from './worlds.ts'
+import { surfaceRocks } from '../world/geology.ts'
+import { groundPoint, localScale } from '../world/ground.ts'
+import { terraSites, valleyFloor, seaLevel } from '../world/terra.ts'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.ts'
 
 interface FieldPad {
@@ -100,7 +103,7 @@ export function drawField(
   const terra = !f || f.b.id === 2
   const ride = pad?.ride ?? undefined
   const follow = pad?.launch ? 0 : (ride?.follow ?? 1)
-  const port = pad?.launch ? { x: 0, z: 0 } : terra && f && portOffset(f)
+  const port = f ? portOffset(f) : { x: 0, z: 0 }
   const depth = terra ? 0.21 : 0.31
   pose = pose && liftPose(pose, ride)
   const walk = pose ?? { x: 0, z: 0, cameraRise: 0 }
@@ -328,37 +331,44 @@ export function drawField(
     sky.addColorStop(1, '#abb961')
     g.fillStyle = sky
     g.fillRect(0, 0, w, h)
-    if (f?.eva && walk.z < shoreline(walk.x) + 110) {
-      g.beginPath()
-      g.moveTo(0, 0)
-      for (let i = 0; i <= 36; i++) {
-        const dx = (w * i) / 36
-        g.lineTo(dx, cy + shoreline((dx - cx) / unit) * unit * depth)
+    const origin = f ? groundPoint(f) : { x: 0, z: 0, stretch: 1 }
+    const worldX = (x: number) => origin.x + x / origin.stretch
+    const worldZ = (z: number) => origin.z + z
+    // Project water from the same field as the ship and walker. Batch
+    // adjacent wet samples on each scanline, including offshore islands.
+    for (let y = Math.max(0, Math.floor(horizon - 2 * unit)); y < h; y += 6) {
+      const z = worldZ((y - cy) / (unit * depth))
+      let start = -1
+      for (let x = 0; x < w + 8; x += 8) {
+        const wet = x < w && valleyFloor(worldX((x - cx) / unit), z) < seaLevel
+        if (wet && start < 0) start = x
+        if (!wet && start >= 0) {
+          g.fillStyle = '#279ba8'
+          g.fillRect(start, y, x - start, 6)
+          start = -1
+        }
       }
-      g.lineTo(w, 0)
-      g.lineWidth = unit * 2
-      g.strokeStyle = '#edcf91'
-      g.stroke()
-      g.lineWidth = unit * 0.24
-      g.strokeStyle = '#c1fcf4'
-      g.stroke()
-      g.fillStyle = '#279ba8'
-      g.fill()
     }
-    const sites = terraSites(pad.launch ? null : f)
-    for (const p of sites) line(cx, cy, cx + unit * p.x, cy + unit * depth * p.z, unit * 1.4, '#bca270')
-    g.restore()
-    for (let i = Math.floor(walk.x / 7) - 9; i <= walk.x / 7 + 9; i++)
-      for (let j = Math.floor(walk.z / 9) - 16; j <= walk.z / 9 + 16; j++) {
-        const seed = Math.sin(i * 117 + j * 359)
-        const x = i * 7 + 3 * seed,
-          z = j * 9 + seed * 4
-        if (
-          seed < 0 ||
-          cy + z * depth * unit < horizon ||
-          Math.hypot(x, z) < 6 ||
-          valleyHeight(x, z) < seaLevel + 0.7
+    const sites = terraSites(f)
+    if (port)
+      for (const p of sites)
+        line(
+          cx + unit * port.x,
+          cy + unit * depth * port.z,
+          cx + unit * p.x,
+          cy + unit * depth * p.z,
+          unit * 1.4,
+          '#bca270',
         )
+    g.restore()
+    const tx = Math.floor(worldX(walk.x) / 7),
+      tz = Math.floor(worldZ(walk.z) / 9)
+    for (let i = tx - 9; i <= tx + 9; i++)
+      for (let j = tz - 16; j <= tz + 16; j++) {
+        const seed = Math.sin(i * 117 + j * 359)
+        const x = (i * 7 + 3 * seed - origin.x) * origin.stretch,
+          z = j * 9 + seed * 4 - origin.z
+        if (seed < 0 || cy + z * depth * unit < horizon || valleyFloor(worldX(x), worldZ(z)) < seaLevel + 0.7)
           continue
         if (
           port &&
@@ -381,7 +391,11 @@ export function drawField(
         })
       }
     for (const p of sites)
-      if (cy + p.z * depth * unit >= horizon)
+      if (
+        cy + p.z * depth * unit >= horizon &&
+        Math.abs(p.x - walk.x) < w / unit &&
+        Math.abs(p.z - walk.z) < h / (unit * depth)
+      )
         local(p.x, p.z, () => {
           area(p.id, p.x, p.z, 1.6, 1.6, 3.9)
           ellipse(0, 0, 1.6, 0.6, '#2c443a68')
@@ -400,9 +414,20 @@ export function drawField(
           ellipse(0, -3.6, 0.22, 0.22, f?.findings?.includes(p.id) ? '#75efc4' : '#f79239')
         })
     if (port) drawApron(paint, g, cx + port.x * unit, cy + port.z * unit * depth, unit)
-    if (pad.launch) return
+  } else if (f && !terra) {
+    const point = groundPoint(f)
+    for (const { x, z, r } of surfaceRocks(f.b, point.lon, point.lat)) {
+      const left = cx + x * localScale * unit,
+        top = cy + z * localScale * unit * depth
+      if (left < -unit || left > w + unit || top < h * 0.54 || top > h + unit) continue
+      const size = r * unit
+      ellipse(left, top, 1.6 * size, 0.35 * size, '#16132654')
+      ellipse(left, top - size * 0.38, 1.4 * size, size * 0.68, f.b.colors[0])
+    }
+    if (Math.abs(point.z) < 30 && Math.abs(point.x) < 100)
+      drawPlatform(g, cx - point.x * unit, cy - point.z * unit * depth, 11 * unit)
   }
-  if (!f) return
+  if (!f || pad?.launch) return
   if (f.survey && !f.samples.includes(f.survey.site)) {
     area('sample', f.survey.x, f.survey.z, 1.58, 1.58, 1.68)
     local(f.survey.x, f.survey.z, () => {

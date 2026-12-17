@@ -3,43 +3,9 @@ import { required } from '../required.ts'
 import type { Body } from '../world/system.ts'
 import { clamp, tau } from '../flight/sim.ts'
 
+import { random, noise, fbm, deposit } from '../world/geology.ts'
+export { random }
 const textures = new Map<string, HTMLCanvasElement>()
-export function random(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-}
-const rand = random(615)
-const values = Float32Array.from({ length: 65536 }, () => rand())
-function noise(x: number, y: number) {
-  const i = Math.floor(x),
-    j = Math.floor(y)
-  x -= i
-  y -= j
-  x *= x * (3 - 2 * x)
-  y *= y * (3 - 2 * y)
-  const a = (i + j * 256) & 65535
-  return (
-    (values[a] * (1 - x) + values[(a + 1) & 65535] * x) * (1 - y) +
-    (values[(a + 256) & 65535] * (1 - x) + values[(a + 257) & 65535] * x) * y
-  )
-}
-function fbm(x: number, y: number, z = 0) {
-  let v = 0
-  for (let i = 0, a = 0.5; i < 7; i++, a *= 0.5) {
-    const layer = Math.floor(z),
-      dz = z - layer,
-      blend = dz * dz * (3 - 2 * dz)
-    const u = x + layer * 67,
-      w = y + layer * 111
-    v += a * (noise(u, w) * (1 - blend) + noise(u + 67, w + 111) * blend)
-    z *= 2.01
-    x = x * 2.04 + 81
-    y = y * 2.03 - 17
-  }
-  return v
-}
 const rgb = (s: string) => required(s.slice(1).match(/../g)).map((x) => parseInt(x, 16))
 const mix = (a: number[], b: number[], f: number) => a.map((v, i: number) => v + (b[i] - v) * f)
 export const surface = (b: Body) => globe(b, 512, true)
@@ -73,7 +39,7 @@ export function globe(b: Body, size = 256, flat = false) {
       w = 2.6 * (flat ? Math.cos(x * Math.PI) * Math.cos(lat) : z)
     const n = fbm(u, v, w),
       m = fbm(5 * u, 5 * v, 5 * w)
-    let color = mix(dark, bright, clamp((n - 0.2) * 1.8 + (m - 0.5) * 0.7))
+    let color = mix(dark, bright, deposit(n, m))
     if (b.id === 2) {
       const d = n + 0.16 * (m - 0.5)
       color =
@@ -146,6 +112,7 @@ export function planet(g: MapContext, b: Body, x: number, y: number, r: number) 
   )
   g.restore()
 }
+const rand = random(615)
 const stars = Array.from({ length: 1400 }, () => [rand(), rand(), rand(), rand()])
 export function space(g: MapContext, w: number, h: number, t = 0, drawStars = true) {
   const bg = g.createLinearGradient(0, 0, w * 0.4, h)
@@ -170,7 +137,7 @@ export function terrainTile(id: number) {
   if ([3, 10, 13].includes(id)) return 3
   return 0
 }
-export function landscape(g: CanvasRenderingContext2D, b: Body, w: number, h: number, pad = true) {
+export function landscape(g: CanvasRenderingContext2D, b: Body, w: number, h: number) {
   const tile = terrainTile(b.id)
   if (atlas?.naturalWidth) {
     const width = Math.max(w, h * 1.42),
@@ -196,14 +163,13 @@ export function landscape(g: CanvasRenderingContext2D, b: Body, w: number, h: nu
       g.fillRect(0, 0, w, h)
     }
   }
-  if (!pad) return
-  const x = w / 2,
-    y = h * 0.833,
-    L = Math.max(w * 0.18, h * 0.21)
+}
+
+export function drawPlatform(g: CanvasRenderingContext2D, x: number, y: number, L: number) {
   const metal = g.createLinearGradient(0, y, 0, y + 50)
   ;['#acbdc7', '#384657', '#111c2b', '#414e62', '#18202f'].forEach((c, i) => metal.addColorStop(i / 4, c))
   g.fillStyle = '#0e1521'
-  g.fillRect(x - L * 0.89, y, L * 1.78, h * 0.19)
+  g.fillRect(x - L * 0.89, y, L * 1.78, L)
   g.fillStyle = metal
   g.fillRect(x - L, y, L * 2, 50)
   for (let i = 0; i < 20; i++) {

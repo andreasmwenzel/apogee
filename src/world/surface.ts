@@ -1,19 +1,24 @@
 import type { Body } from '../world/system.ts'
 import type { Measurement } from '../flight/sim.ts'
-import { fixedPosition } from '../flight/rotation.ts'
-// The local vehicle and terrain scene uses this many field units per orbital metre.
-export const localScale = 0.347
+import { geology } from './geology.ts'
+import { groundPoint, localScale } from './ground.ts'
+import { padHeight, terraGround } from './terra.ts'
+export { localScale }
 
 export function localElevation(b: Body, lon: number, lat: number, x: number, z: number) {
   const radius = b.R * localScale
   return localScale * elevation(b, lon + x / (radius * Math.max(0.02, Math.cos(lat))), lat + z / radius)
 }
 
-export const hasTerrain = (b: Pick<Body, 'id'>) => ![0, 2, 4].includes(b.id)
+export const hasTerrain = (b: Pick<Body, 'id'>) => ![0, 4].includes(b.id)
 // Periodic in longitude. Samples are in metres, shared by mesh generation,
 // radar altitude and collision, with a graded area at the launch meridian.
 export function elevation(b: Body, lon: number, lat: number) {
   if (!hasTerrain(b)) return 0
+  if (b.id === 2) {
+    const radius = b.R * localScale
+    return (terraGround(lon * radius, lat * radius) - padHeight) / localScale
+  }
   const x = b.R * Math.sin(lon) * Math.cos(lat),
     z = b.R * Math.sin(lat)
   const side = b.R * (1 - Math.cos(lon) * Math.cos(lat))
@@ -56,11 +61,12 @@ export function elevation(b: Body, lon: number, lat: number) {
       relief = hills * 0.4 + 4 * Math.sin(0.03 * c + 0.4 * fault)
       break
   }
-  return Math.max(0, Math.min(1, (Math.hypot(x, z, side) - 170) / 360)) * (165 + relief)
+  const grade = Math.max(0, Math.min(1, (Math.hypot(x, z, side) - 170) / 360))
+  return grade * (165 + relief + 60 * (geology(b, lon, lat) - 0.5))
 }
 
 export function terrainAt(b: Body, m: Measurement, t = 0) {
   if (!hasTerrain(b) || m.alt > 5500) return 0
-  const fixed = fixedPosition({ b, t, x: m.ux, y: m.uy, z: m.uz })
-  return elevation(b, Math.atan2(fixed.x, fixed.y), Math.asin(Math.max(-1, Math.min(1, fixed.z))))
+  const fixed = groundPoint({ b, t, x: m.ux, y: m.uy, z: m.uz })
+  return elevation(b, fixed.lon, fixed.lat)
 }

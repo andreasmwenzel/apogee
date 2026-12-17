@@ -5,12 +5,14 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Zoom from '../components/Zoom.svelte'
   import { num, time } from '../components/model.ts'
+  import { afloat } from '../../world/terra.ts'
   import { crewed } from '../../vehicle/parts.ts'
   import Clock from '../clock/Clock.svelte'
   import { canRelaunch } from '../../flight/expedition.ts'
   import EvaHud from './EvaHud.svelte'
   let { s }: { s: AppState } = $props()
   const f = $derived(required(s.f))
+  const water = $derived(afloat(f))
   const terra = $derived(f.b.id === 2)
 </script>
 
@@ -19,7 +21,7 @@
   <div class="panel surfaceLog">
     <div class="status">
       <i></i>
-      {f.capsule ? 'Recovery zone' : 'Touchdown'}
+      {water ? 'Splashdown' : f.capsule ? 'Recovery zone' : 'Touchdown'}
     </div>
     <h2>{f.b.name}</h2>
     <p>
@@ -53,7 +55,7 @@
     <ActionButton a="program" class="soft wide" i={Save}>Mission control</ActionButton>
   </div>
   <div class="surfaceActions group">
-    {#if crewed(f.config)}<ActionButton a="eva" class="soft" i={Footprints}>
+    {#if !water && crewed(f.config)}<ActionButton a="eva" class="soft" i={Footprints}>
         {terra ? 'Explore Terra' : 'Start EVA'}
       </ActionButton>{/if}
     {#if canRelaunch(f)}<ActionButton a="relaunch" i={Rocket} class="primary">Relaunch</ActionButton>{/if}

@@ -3,7 +3,7 @@ import type { Measurement } from '../flight/sim.ts'
 // Right handed, +Y through the port at launch. The ecliptic north pole is -Z.
 // Distances are metres, time is seconds from ignition.
 import { clamp, position, tau } from '../flight/orbital-math.ts'
-import { fixedPosition } from '../flight/rotation.ts'
+import { fixedPosition, rotate } from '../flight/rotation.ts'
 
 export interface Vector {
   x: number
@@ -125,7 +125,7 @@ export function coordinates(b: Body, t: number, v: Vector) {
   return { longitude: Math.atan2(p.x, p.y), latitude: Math.atan2(-p.z, Math.hypot(p.x, p.y)) }
 }
 export function launchSite(b: Body, t: number) {
-  return fixedPosition({ b, t: -t, x: 0, y: b.R, z: 0 })
+  return rotate(b, { x: 0, y: b.R, z: 0 }, (b.epoch ?? 0) + t)
 }
 export function spinPeriod(b: Body) {
   return tau / b.spin

@@ -277,7 +277,6 @@ const flight = v.object({
   shield: maybeNumber,
   stationFuel: maybeNumber,
   findings: v.optional(v.array(text)),
-  fieldAngle: maybeNumber,
   fieldSamples: maybeNumber,
   capsule: maybeFlag,
   fieldTrip: maybeFlag,

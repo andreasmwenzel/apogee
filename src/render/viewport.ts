@@ -12,22 +12,23 @@ import { terraLandscape } from './terra-landscape.ts'
 import { nearbyVessels } from './nearby.ts'
 import { hangar } from './hangar.ts'
 import { breakup } from './breakup.ts'
-import { inertialBasis } from './planet-light.ts'
+import { inertialBasis, surfaceBasis } from './planet-light.ts'
 import { skyWorlds } from './globes.ts'
-import { sunlight, positions, localVector } from '../world/ephemeris.ts'
+import { sunlight, positions, launchSite } from '../world/ephemeris.ts'
 import { station, range as stationRange } from '../flight/docking.ts'
 import { ports } from '../approach/flight.ts'
 import { meridian } from '../approach/station.ts'
 import { outpost } from '../descent/art.ts'
 import { approach as descent } from '../descent/flight.ts'
-import { fixedPosition, surfaceMotion } from '../flight/rotation.ts'
+import { groundPoint } from '../world/ground.ts'
+import { surfaceMotion } from '../flight/rotation.ts'
 import { fieldTarget } from '../world/survey.ts'
 import { astronaut } from './astronaut.ts'
 import { surveyMarker, parachute, landscapePatch } from './hardware.ts'
 import { hasTerrain, terrainAt, localElevation, localScale } from '../world/surface.ts'
 import { systemScene } from '../map/map-scene.ts'
-import { terraSites } from '../world/terra.ts'
-import { gantry, portOffset, padVehicle } from '../world/spaceport.ts'
+import { padHeight } from '../world/terra.ts'
+import { gantry, padVehicle } from '../world/spaceport.ts'
 import { spaceport } from './spaceport.ts'
 import { horizon, type Scenery } from './horizon.ts'
 import * as T from 'three'
@@ -35,7 +36,7 @@ import { padSteam } from './exhaust.ts'
 import { looseLayer } from './loose-parts.ts'
 import { vehicleLayer } from './vehicle-layer.ts'
 import { random, terra } from './worlds.ts'
-import { clamp, tau, type Flight, type Measurement } from '../flight/sim.ts'
+import { clamp, tau, type Measurement } from '../flight/sim.ts'
 
 function turntable(paint: Paint) {
   const group = new T.Group()
@@ -157,7 +158,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   scene.add(field)
   const drawNeighbors = skyWorlds(scene, required(terra))
   let W: number, H: number
-  const vehicle = vehicleLayer(scene, camera, localScale, discard)
+  const vehicle = vehicleLayer(scene, camera, discard)
   // Keep even a distant vehicle easy to find against bright terrain.
   const reticle = new T.Group()
   for (let i = 0; i < 4; i++) {
@@ -178,8 +179,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
   }
   let drawSystem: MapRenderer | undefined,
-    valley: ReturnType<typeof terraLandscape> | null = null,
-    visitor: Flight | null
+    valley: ReturnType<typeof terraLandscape> | null = null
   const mist = new T.FogExp2(0x88acc7, 0.0028)
 
   scene.add(sun.target)
@@ -205,15 +205,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       build = s.view === 'build',
       cam = s.camera
     const onTerra = f?.landed && f.b.id === 2
-    const recovery = onTerra && !f.fieldTrip
     const primary = f?.b ?? s.bodies[s.site]
     const home = !build && primary.id === 2
-    const site = recovery ? portOffset(f) : { x: 0, z: 0 }
-    const visitorId = recovery ? f : null
-    if (valley && visitor !== visitorId) {
-      discard(valley.root)
-      valley = null
-    }
     if (crew && (!f?.eva || crew.id !== s.explorer)) {
       discard(crew.root)
       crew = null
@@ -229,18 +222,27 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       crew ??= models.create(astronaut, s.explorer)
       if (crew.root.parent !== scene) scene.add(crew.root)
     }
-    const fixed = f ? fixedPosition(f) : null
-    const surfaceAngle = fixed ? Math.atan2(fixed.x, fixed.y) : 0
-    const latitude = fixed && m ? Math.asin(clamp(fixed.z / m.r, -1, 1)) : 0
-    const longitudeScale = f ? f.b.R * Math.max(0.02, Math.cos(latitude)) : 1
+    const point = f ? groundPoint(f) : { lon: 0, lat: 0, x: 0, z: 0, stretch: 1 }
+    const { lon: surfaceAngle, lat: latitude, stretch } = point
+    const longitudeScale = primary.R * stretch
     const terrain = f && m ? terrainAt(f.b, m, f.t) : 0
-    const radar = Math.max(0, alt - terrain)
+    const radar = Math.max(0, (m?.alt ?? alt) - terrain)
     const altitudeRatio = f ? radar / (f.b.H || 2800) : 0
+    const basis = inertialBasis(m)
+    if (!m && !build) {
+      const up = new T.Vector3().copy(launchSite(primary, 0)).normalize()
+      const east = new T.Vector3(up.y, -up.x, 0).normalize()
+      basis.setFromMatrix4(new T.Matrix4().makeBasis(east, up, east.clone().cross(up)))
+    }
+    const turn = surfaceBasis(basis, primary, f?.t ?? 0, surfaceAngle, radar)
     const upper = T.MathUtils.smoothstep(altitudeRatio, 0.055, 0.29)
     const stars = T.MathUtils.smoothstep(altitudeRatio, 0.3, 0.78)
     const followHorizon = T.MathUtils.smoothstep(altitudeRatio, 0, 0.58)
     const range = Math.max(5.5, h / (2 * units * Math.tan((camera.fov * Math.PI) / 360)))
-    const deckHeight = (build ? required(s.bay).frameHeight : ship.height) / 2 + 0.12 + alt * localScale
+    const deckHeight =
+      (build ? required(s.bay).frameHeight : ship.height) / 2 +
+      (home ? padHeight : 0.12) +
+      (m?.alt ?? alt) * localScale
     const floor = build
       ? -1.48
       : Math.asin(clamp((1.05 - deckHeight + terrain * localScale) / range, -0.996, 0))
@@ -275,20 +277,24 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     camera.position.setFromSphericalCoords(range * (1 + 0.15 * dockView), Math.PI / 2 - elevation, azimuth)
     // Each inner moon has one fixed outpost on its graded launch meridian.
     const lunar = primary.id >= 6 && primary.id <= 8 && !build
-    const east = f ? surfaceAngle * f.b.R * localScale : 0,
-      south = fixed ? fixed.z * localScale : 0
+    const east = point.x * stretch,
+      south = point.z
     port.site.position.set(-east, -deckHeight, -south)
     const rangeToSite = Math.hypot(east, south)
-    const inValley = home && (onTerra || (rangeToSite < 360 && radar < 550))
+    const inValley = home && radar < 520
     if (inValley) {
-      visitor = visitorId
       if (!valley) {
-        valley = models.create(terraLandscape, terraSites(recovery ? f : null), site, discard)
+        valley = models.create(terraLandscape, discard)
         scene.add(valley.root)
       }
-      valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
-      const fade = onTerra ? 0 : T.MathUtils.smoothstep(Math.max(radar, rangeToSite * 1.6), 120, 520)
-      valley.update(f?.findings, fade, !!f?.fieldTrip && !padVehicle(f), pose)
+      valley.root.scale.x = stretch
+      valley.root.position.copy(port.site.position)
+      valley.update(
+        f?.findings,
+        T.MathUtils.smoothstep(radar, 120, 520),
+        !!f?.fieldTrip && !padVehicle(f),
+        pose,
+      )
     }
     if (valley) valley.root.visible = inValley
     scene.fog = inValley ? mist : null
@@ -356,7 +362,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     // A camera can be above the landing point but inside an uphill slope.
     // Check the entire line of sight in body-fixed ground coordinates.
-    if (f && hasTerrain(f.b) && radar < 150) {
+    if (f && hasTerrain(f.b) && radar < 150 && !(home && f.eva)) {
       for (let i = 1; i <= 12; i++) {
         const t = i / 12
         const x = T.MathUtils.lerp(aim.x, camera.position.x, t)
@@ -403,7 +409,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       ship.root.position.set(dx / units, -dy / units, 0).applyQuaternion(camera.quaternion)
       ship.root.position.y += (frameHeight - ship.height) / 2
     }
-    ship.root.rotation.set(0, f?.yaw || 0, -(f?.pitch || 0), 'YZX')
+    ship.root.rotation.set(0, (f?.yaw || 0) + (f && !f.landed ? turn : 0), -(f?.pitch || 0), 'YZX')
     ship.root.rotateY(f?.bank || 0)
     ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
     ignition.intensity = f?.thrust ? f.throttle * (6.5 + 0.4 * Math.sin(f.t * 42)) : 0
@@ -468,7 +474,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
         canopy.position.set(0, ship.height * 0.46, 0).applyQuaternion(ship.root.quaternion)
         canopy.quaternion.setFromUnitVectors(
           new T.Vector3(0, 1, 0),
-          new T.Vector3(-flow.vt, -flow.vr, flow.vn).normalize(),
+          new T.Vector3(-flow.vt, -flow.vr, flow.vn).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn),
         )
         canopy.rotateZ(panel.angle)
       }
@@ -481,10 +487,11 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     platform.position.copy(port.site.position)
     // Keep the pad beneath the rising vehicle until the orbital globe
     // has faded fully over the local surface. Cull it beyond the horizon.
-    const local = onTerra
-      ? !!site
-      : upper < 1 &&
-        (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
+    const local =
+      upper < 1 &&
+      (!f ||
+        rangeToSite < localScale * f.b.R * horizonAngle + range + 80 ||
+        (!!pose && Math.hypot(east + pose.x, south + pose.z) < 180))
     if (build && !bay) {
       bay = models.create(hangar)
       scene.add(bay.root)
@@ -506,18 +513,17 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
         ? 1
         : (1 - upper) * (1 - inline * clamp((1.04 - elevation) / 0.24) * clamp((52 - alt) / 25))
     port.tower.visible = port.tower.material.opacity > 0.01
-    const rocky = hasTerrain(primary) && !build && radar < 1300
+    const rocky = !home && hasTerrain(primary) && !build && radar < 1300
     if (
       rocky &&
       (patchBody !== primary ||
         !patch ||
-        (radar < 80 && !patch.close) ||
-        Math.abs(surfaceAngle - patch.lon) * primary.R > 450 ||
-        Math.abs(latitude - patch.lat) * primary.R > 450)
+        radar < 80 !== patch.close ||
+        Math.abs(surfaceAngle - patch.lon) * patch.east > patch.spacing / 2 ||
+        Math.abs(latitude - patch.lat) * primary.R > patch.spacing / 2)
     ) {
       if (patch) discard(patch)
-      patch = landscapePatch(primary, { angle: surfaceAngle, latitude }, localScale)
-      patch.close = radar < 80
+      patch = landscapePatch(primary, point, localScale, radar < 80)
       patchBody = primary
       scene.add(patch)
     }
@@ -527,6 +533,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
         for (const o of patch.children)
           if (isMesh(o) && !Array.isArray(o.material))
             o.material.opacity = 1 - T.MathUtils.smoothstep(radar, 280, 1300)
+        patch.scale.x = longitudeScale / patch.east
         patch.position.set(
           (patch.lon - surfaceAngle) * longitudeScale * localScale,
           -deckHeight + (lunar ? 0.013 : local ? -0.08 : 0.12),
@@ -538,16 +545,16 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const heightAbove =
       deckHeight +
       camera.position.y +
-      (local ? 5.3 : f?.capsule && f.landed ? -0.28 : -0.12) +
+      (home ? -terrain * localScale : local ? 5.3 : -0.12) +
       pullback * 1.75 * primary.R * localScale
-    const distanceFromSurface = f ? Math.max(0.01, heightAbove) : deckHeight + camera.position.y + 5.3
+    const distanceFromSurface = Math.max(0.01, heightAbove)
     const dip = Math.acos(1 / (1 + distanceFromSurface / (primary.R * localScale)))
     limb.value = -Math.sin(dip)
     const t = f?.t ?? 0
     const points = positions(s.bodies, t)
-    const light = sunlight(s.bodies, primary, t, f ?? { x: 0, y: primary.R, z: 0 }, points)
+    const light = sunlight(s.bodies, primary, t, f ?? launchSite(primary, t), points)
     const primaryLight = sunlight(s.bodies, primary, t, null, points)
-    const ray = localVector(light, m)
+    const ray = new T.Vector3().copy(light).applyMatrix3(basis.clone().transpose())
     const day = T.MathUtils.smoothstep(ray.y, -0.16, 0.24)
     crew?.illuminate(ray, day * light.visibility, primary.id === 2)
     // Exposure adapts between inner and outer planets. Direct illumination
@@ -597,8 +604,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       sc.updateProjectionMatrix()
     }
     const nightSky = (1 - day) * 0.85
-    const basis = inertialBasis(m)
-    drawNeighbors(s, camera, m, primary, points, t, basis, limb.value)
+    drawNeighbors(s, camera, primary, points, t, basis, limb.value)
     field.quaternion.setFromRotationMatrix(new T.Matrix4().setFromMatrix3(basis.clone().transpose()))
     sky.update(
       s,
@@ -656,11 +662,11 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     let id = object === beacon.root ? 'sample' : typeof site === 'string' ? site : object ? 'home' : null
     if (valley?.root.visible) {
       const ray = evaRay.ray.clone()
-      ray.origin.sub(valley.root.position)
+      ray.applyMatrix4(valley.root.matrixWorld.clone().invert())
       for (const rock of valley.outcrops) {
         const p = ray.intersectBox(rock.box, new T.Vector3())
-        if (p && p.distanceTo(ray.origin) < nearest) {
-          nearest = p.distanceTo(ray.origin)
+        if (p && p.applyMatrix4(valley.root.matrixWorld).distanceTo(evaRay.ray.origin) < nearest) {
+          nearest = p.distanceTo(evaRay.ray.origin)
           id = rock.id
         }
       }

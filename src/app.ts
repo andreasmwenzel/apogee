@@ -3,7 +3,7 @@ import { createSession } from './flight/session.ts'
 import { required } from './required.ts'
 import './styles/index.ts'
 import { campaign } from './campaign/index.ts'
-import { registry } from './fleet/registry.ts'
+import { registry, replaySnapshot } from './fleet/registry.ts'
 import { createProgramActions } from './app/program-actions.ts'
 import { changeSetting } from './app/settings.ts'
 import { connectFleet } from './fleet/client.ts'
@@ -136,7 +136,7 @@ const expedition = campaign(s, models, {
     if (checkpoint) {
       const { site, offset, config } = s
       runtime.workshop = { site, offset, config, name: s.name }
-      newSession({ ...checkpoint, epoch: vessels.clock - required(checkpoint.flight).t })
+      newSession(replaySnapshot(checkpoint, vessels.clock))
       vessels.begin(s.name, runtime.session)
       checkpointFlight()
       const f = required(s.f)

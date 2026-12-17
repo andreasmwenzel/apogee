@@ -4,7 +4,7 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { num } from '../components/model.ts'
-  import { epochs, sunlight, launchSite } from '../../world/ephemeris.ts'
+  import { epochs, sunlight, launchSite, dot } from '../../world/ephemeris.ts'
   import { rad } from '../../flight/sim.ts'
   import { times } from './model.ts'
   let { s }: { s: AppState } = $props()
@@ -13,8 +13,9 @@
 {#if s.site === 2}
   {@const selected = times.find(([key]) => epochs[key] === s.offset) ?? times[0]}
   {@const b = s.bodies[s.site]}
-  {@const light = sunlight(s.bodies, b, 0, launchSite(b, 0))}
-  {@const h = Math.asin(light.y) / rad}
+  {@const pad = launchSite(b, 0)}
+  {@const light = sunlight(s.bodies, b, 0, pad)}
+  {@const h = Math.asin(dot(light, pad) / b.R) / rad}
   <div class={'conditions ' + (s.conditions ? 'open panel' : 'group')}>
     <ActionButton
       a="conditions"

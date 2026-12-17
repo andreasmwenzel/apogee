@@ -1,6 +1,8 @@
 import type { Flight } from '../flight/sim.ts'
+import { groundPoint } from './ground.ts'
+import { fieldRadius, landCoverage } from './coast.ts'
 import { required } from '../required.ts'
-import { apronRadius, blocked, portOffset, padVehicle } from './spaceport.ts'
+import { apronRadius, blocked, padVehicle } from './spaceport.ts'
 import { clamp } from '../flight/orbital-math.ts'
 
 function smooth(value: number, start: number, end: number) {
@@ -14,20 +16,36 @@ export const shoreline = (x: number) => -154 - 0.24 * x + 12 * Math.sin(x * 0.04
 // The same continuous field positions the terrain, tree roots, crew and camera.
 export function valleyHeight(x: number, z: number) {
   const { sin, cos, hypot } = Math
+  const radius = hypot(x, z)
+  // Beyond Meridian the globe determines the coastline. Sample relief in
+  // Cartesian coordinates so hills meet across the date line and at the poles.
+  let region = 0
+  if (radius > 420) {
+    const land = landCoverage(x, z)
+    if (land < 0.22 && radius >= 960) return seaLevel - 2.2
+    const a = fieldRadius * sin(x / fieldRadius) * cos(z / fieldRadius)
+    const b = fieldRadius * cos(x / fieldRadius) * cos(z / fieldRadius)
+    const d = fieldRadius * sin(z / fieldRadius)
+    const hills =
+      7 * sin(a * 0.012 + b * 0.008) * cos(d * 0.014 - b * 0.005) +
+      1.5 * sin(a * 0.063 - d * 0.042) * cos(b * 0.081)
+    region = seaLevel + Math.max(-2.2, (land - 0.35) * 38 + hills * smooth(land, 0.22, 0.65))
+    if (radius >= 960) return region
+  }
   const valley =
     3.3 * sin(0.047 * x + 0.5) * sin(0.032 * z) +
     1.2 * cos(0.097 * z + 0.021 * x) +
     0.45 * sin(0.17 * x - 0.073 * z)
   // Keep the launch clearing gentle. The distant ridges are part of the
   // walking surface, with a sheltered inlet to the north.
-  const radius = hypot(x, z)
   const ridge = sin(x * 0.015 + 0.6 * cos(z * 0.022)) * cos(z * 0.013)
   const highlands = smooth(radius, 105, 340) * (14 + 47 * ridge * ridge + 9 * sin(x * 0.031 + z * 0.021))
   const inland = z - shoreline(x)
   const shore = smooth(inland, 0, 68)
   const land = valley * smooth(radius, 4, 25) + highlands
   const sand = seaLevel + Math.max(-2.2, inland * 0.11)
-  return land * shore + sand * (1 - shore)
+  const far = smooth(radius, 420, 960)
+  return (land * shore + sand * (1 - shore)) * (1 - far) + region * far
 }
 
 export function clearing(x: number, z: number) {
@@ -36,15 +54,21 @@ export function clearing(x: number, z: number) {
   return Math.min(Math.hypot(x, z) - apronRadius, yard, road)
 }
 
-export function valleyFloor(x: number, z: number, pad?: ReturnType<typeof portOffset>) {
-  if (!pad) return valleyHeight(x, z)
-  const blend = smooth(clearing(x - pad.x, z - pad.z), 2, 10)
+export function valleyFloor(x: number, z: number) {
+  const blend = smooth(clearing(x, z), 2, 10)
   return valleyHeight(x, z) * blend - 0.08 * (1 - blend)
 }
 
-export function terraGround(x: number, z: number, pad?: ReturnType<typeof portOffset>) {
-  const r = pad ? Math.hypot(x - pad.x, z - pad.z) : Infinity
-  return r <= 5.5 ? 0.09 : r <= apronRadius ? 0.02 : valleyFloor(x, z, pad)
+export const padHeight = 0.09
+export function terraGround(x: number, z: number) {
+  const r = Math.hypot(x, z)
+  return r <= 5.5 ? padHeight : r <= apronRadius ? 0.02 : Math.max(seaLevel, valleyFloor(x, z))
+}
+
+export function afloat(f: Flight) {
+  if (f.b.id !== 2 || !f.landed || f.fieldTrip) return false
+  const p = groundPoint(f)
+  return valleyFloor(p.x, p.z) < seaLevel
 }
 
 const sites = [
@@ -96,18 +120,8 @@ const sites = [
 ]
 export function terraSites(f: Flight | null) {
   if (!f || f.fieldTrip) return sites
-  // Vary the local field around a recovered crew with its touchdown longitude.
-  const a = f.fieldAngle ?? 0,
-    c = Math.cos(a),
-    s = Math.sin(a)
-  const port = f.landed && portOffset(f)
-  return sites.map((p) => {
-    const x = p.x * c - p.z * s
-    let z = p.z * c + p.x * s
-    // Don't bury a rotated sample in a service building after a nearby landing.
-    if (port && blocked(x - port.x, z - port.z, false)) z += z < port.z ? -12 : 12
-    return { ...p, x, z }
-  })
+  const origin = groundPoint(f)
+  return sites.map((site) => ({ ...site, x: (site.x - origin.x) * origin.stretch, z: site.z - origin.z }))
 }
 export function closestSite(f: Flight) {
   const walk = required(f.walk)
@@ -120,13 +134,14 @@ export function closestSite(f: Flight) {
 
 // Slide along walls and leave the crew within sampling range of the rocks.
 // A checkpoint inside a new obstacle must still allow the player to walk out.
-export function walkTerra(f: Flight, x: number, z: number, port: ReturnType<typeof portOffset>) {
+export function walkTerra(f: Flight, x: number, z: number) {
   const walk = required(f.walk),
     vehicle = padVehicle(f),
     sites = terraSites(f)
+  const origin = groundPoint(f)
   const solid = (x: number, z: number) =>
-    z < shoreline(x) ||
-    (port && blocked(x - port.x, z - port.z, vehicle)) ||
+    valleyFloor(origin.x + x / origin.stretch, origin.z + z) < seaLevel ||
+    blocked(origin.x + x / origin.stretch, origin.z + z, vehicle) ||
     sites.some((p) => p.kind !== 'grove' && Math.hypot(x - p.x, z - p.z) < 2.8)
   if (!solid(walk.x, walk.z)) {
     if (solid(x, walk.z)) x = walk.x

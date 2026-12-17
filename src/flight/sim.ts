@@ -8,6 +8,7 @@ import { canopyArea } from './parachute.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { parallel, capsuleMass } from '../vehicle/assembly.ts'
 import { drift } from './kepler.ts'
+import { launchSite } from '../world/ephemeris.ts'
 import { wind, relative, surfaceMotion } from './rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { attitudeTorque, recharge } from './wheels.ts'
@@ -27,6 +28,8 @@ export { defaults, catalogue, build } from '../vehicle/parts.ts'
 // SI units throughout. Orbital angles increase clockwise from the local zenith.
 function initialFlight(bodies: Body[], id: number, config: Design, auto: boolean, onFoot: boolean) {
   const b = bodies[id]
+  const pad = launchSite(b, 0)
+  const velocity = wind({ b, ...pad })
   const visited: number[] = [],
     samples: number[] = []
   return {
@@ -47,14 +50,12 @@ function initialFlight(bodies: Body[], id: number, config: Design, auto: boolean
     visited,
     samples,
     t: 0,
-    x: 0,
-    y: b.R,
-    z: 0,
-    vz: 0,
+    ...pad,
+    vz: velocity.z || 0,
     yaw: 0,
     bank: 0,
-    vx: -b.wz * b.R,
-    vy: 0,
+    vx: velocity.x,
+    vy: velocity.y || 0,
     pitch: 0,
     rate: 0,
     throttle: 1,
@@ -153,7 +154,6 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   shield?: number
   stationFuel?: number
   findings?: string[]
-  fieldAngle?: number
   fieldSamples?: number
   capsule?: boolean
   fieldTrip?: boolean

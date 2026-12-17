@@ -3,7 +3,7 @@ import { required } from '../required.ts'
 import { clamp } from './orbital-math.ts'
 import { finite, integer } from '../validation.ts'
 import { liftX } from '../world/spaceport.ts'
-import { closestSite } from '../world/terra.ts'
+import { afloat, closestSite } from '../world/terra.ts'
 import { unlocked } from '../progress/program.ts'
 import { design, crewed, launchDesign } from '../vehicle/parts.ts'
 import { stageSequence, moveAction } from '../vehicle/staging.ts'
@@ -224,7 +224,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         break
       }
       case 'eva': {
-        if (!f.landed || f.fieldTrip || !crewed(f.config)) return false
+        if (!f.landed || f.fieldTrip || afloat(f) || !crewed(f.config)) return false
         f.eva = !f.eva
         state.lift = state.steer = state.trim = 0
         f.walk = newWalk()

@@ -6,8 +6,8 @@ import * as T from 'three'
 import { mountHeight } from '../vehicle/assembly.ts'
 import { rocket, RocketPiece } from './rocket.ts'
 import { legs } from './hardware.ts'
-import { fixedPosition } from '../flight/rotation.ts'
-import { elevation as groundLevel } from '../world/surface.ts'
+import { groundPoint } from '../world/ground.ts'
+import { localElevation } from '../world/surface.ts'
 import { clamp } from '../flight/orbital-math.ts'
 
 type Craft = ReturnType<typeof rocket> & { count: number }
@@ -24,7 +24,6 @@ interface Debris {
 export function vehicleLayer(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
-  localScale: number,
   discard: (root: T.Object3D) => void,
 ) {
   let ship: Craft | undefined,
@@ -65,25 +64,14 @@ export function vehicleLayer(
   }
   function deployLegs(f: Flight, ship: Craft) {
     if (f.landed) {
-      const p = fixedPosition(f),
-        r = Math.hypot(p.x, p.y, p.z),
-        lon = Math.atan2(p.x, p.y),
-        lat = Math.asin(p.z / r)
+      const { lon, lat } = groundPoint(f)
+      const ground = localElevation(f.b, lon, lat, 0, 0)
       const c = Math.cos(f.yaw + f.bank),
         sn = Math.sin(f.yaw + f.bank)
-      const unit = f.b.R * localScale
       ship.models.create(
         legs,
         ship.body,
-        (x, z) =>
-          localScale *
-          (groundLevel(
-            f.b,
-            lon + (x * c + z * sn) / (unit * Math.max(0.02, Math.cos(lat))),
-            lat + (z * c - x * sn) / unit,
-          ) -
-            r +
-            f.b.R),
+        (x, z) => localElevation(f.b, lon, lat, x * c + z * sn, z * c - x * sn) - ground,
       )
     } else ship.models.create(legs, ship.body)
   }
