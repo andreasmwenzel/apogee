@@ -314,6 +314,9 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
       (s) =>
         s.fuel < 0 ||
         s.fuel > s.full ||
+        (s.tanks &&
+          (s.tanks.some((t) => t.fuel < 0 || t.fuel > t.full) ||
+            Math.abs(s.tanks.reduce((sum, t) => sum + t.fuel, 0) - s.fuel) > 1e-6)) ||
         s.dry < 0 ||
         s.rcs?.some((b) => {
           const block = parts.utility[b.index]
