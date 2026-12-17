@@ -1,3 +1,4 @@
+import { setProjection } from './part-inspection.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import type { MapState, OwnedTraffic } from '../map/sandbox.ts'
@@ -107,6 +108,8 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   modelCanvas.hidden = s.view === 'map'
   if (!modelCanvas.hidden && canvas.style.cursor && !s.f?.eva) canvas.style.cursor = ''
   if (s.view === 'map') return chart.draw(g, s, view?.renderMap)
+  if (view) setProjection(view.project)
+  else setProjection(() => undefined)
   const f = s.f,
     b = f?.b || s.bodies[s.site],
     compact = w < 760

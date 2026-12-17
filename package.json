@@ -31,7 +31,7 @@
     "start": "node server/start.ts",
     "test:campaign": "node tests/pilot.ts && node tests/crew.ts",
     "test:world": "node tests/world.ts",
-    "test:assembly": "node tests/freeform.ts && node tests/freeform.ts --gl && node tests/freeform.ts --mobile && node tests/assembly.ts && node tests/staging.ts",
+    "test:assembly": "node tests/freeform.ts && node tests/freeform.ts --gl && node tests/freeform.ts --mobile && node tests/assembly.ts && node tests/staging.ts && node tests/inspection.ts",
     "test:progress": "node tests/startup.ts && node tests/career.ts && npm run test:campaign",
     "test:fleet": "npm run test:world && node tests/multiplayer.ts",
     "test:map": "node tests/traffic.ts && node tests/daylight.ts && node tests/map-rotation.ts && node tests/map-rotation.ts --software && node tests/camera.ts",

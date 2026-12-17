@@ -118,7 +118,12 @@ export function attachPipes(config: Design, nodes: StackNode[], stack: Stage[], 
     if (!stage) continue
     const outlets = pipes.filter((p) => p.from === port.id).map((p) => p.to)
     stage.tanks ??= []
-    stage.tanks.push({ id: port.id, full: port.full, fuel: (port.full * stage.fuel) / stage.full, outlets })
+    const node = nodes[port.i]
+    const mount = port.j < 0 ? node : node.sides[port.j]
+    const fill = mount.fills?.[port.copy]
+    const fuel = port.full * (fill == null ? stage.fuel / stage.full : fill / 100)
+    stage.tanks.push({ id: port.id, full: port.full, fuel, outlets })
     stage.dry += outlets.length * fuelPump.dry
   }
+  for (const stage of stack) if (stage.tanks) stage.fuel = stage.tanks.reduce((total, t) => total + t.fuel, 0)
 }

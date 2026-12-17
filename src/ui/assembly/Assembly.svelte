@@ -8,6 +8,7 @@
   import StageToggle from '../staging/StageToggle.svelte'
   import { canopyIcon } from '../staging/model.ts'
   import {
+    Info,
     ArrowLeftRight,
     Fuel,
     Mountain,
@@ -206,6 +207,12 @@
   <div class="group">
     <ActionButton a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />
     <ActionButton a="redo" i={Redo2} disabled={!s.future.length} label="Redo" />
+    {#if nodes.length && !s.dragPart}<ActionButton
+        a="inspectParts"
+        label="Inspect parts · O"
+        i={Info}
+        size={15}
+      />{/if}
   </div>
   <Zoom {s} />
   <ActionButton a="flightPlan" i={ClipboardList} class="soft planBuild" label="Flight plan">

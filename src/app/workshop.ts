@@ -1,3 +1,4 @@
+import { mainTanks, setTankFill } from '../vehicle/inspection.ts'
 import type { Host, Navigation } from './controllers.ts'
 import type { Design, Part } from '../vehicle/parts.ts'
 import { isSlot } from '../vehicle/parts.ts'
@@ -151,7 +152,11 @@ export function createWorkshop({
           if (core) delete core.split
           delete config.stageOrder
           edit(config)
-        } else edit(design({ ...s.config, [key]: n }))
+        } else {
+          const config = design({ ...s.config, [key]: n })
+          if (key === 'fill') for (const tank of mainTanks(config)) delete tank.fills
+          edit(config)
+        }
         s.trial = null
       }
     }
@@ -164,6 +169,15 @@ export function createWorkshop({
     showPlan()
   }
   function editAssembly(a: string) {
+    if (a.startsWith('tankFill-') && s.partMenu) {
+      const [, value, scope] = a.split('-')
+      const next = setTankFill(s.config, s.partMenu, Number(value), scope === 'all')
+      if (next) {
+        edit(next)
+        s.trial = null
+      }
+      return
+    }
     if (a.startsWith('pipe-')) {
       const draft = s.config
       const [, mode, i, j, scope] = a.split('-')

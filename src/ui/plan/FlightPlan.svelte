@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mainTanks } from '../../vehicle/inspection.ts'
   import type { AppState } from '../../app/profile.ts'
   import { nameOf } from '../staging/model.ts'
   import { stageSequence, stageHardware } from '../../vehicle/staging.ts'
@@ -59,7 +60,11 @@
           : 'No parachute fitted'}
       </small>
       <p>Main stack propellant</p>
-      <Options name="fill" values={[50, 75, 100].map((n) => [n, n + '%'])} current={c.fill ?? 100} />
+      <Options
+        name="fill"
+        values={[50, 75, 100].map((n) => [n, n + '%'])}
+        current={mainTanks(c).some((n) => n.fills) ? null : (c.fill ?? 100)}
+      />
       {#if p.stack[0].airStart !== undefined}
         <p>Core ignition</p>
         <Options

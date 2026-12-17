@@ -198,6 +198,7 @@ function render() {
   document.body.classList.toggle('cinema', cockpit && !!s.clean)
   document.body.dataset.view = s.view
   document.body.classList.toggle('flying', !!s.f)
+  if (changed || s.clean || s.f?.eva) delete s.partMenu
   if (changed) layout()
   paint()
   runtime.dirty = true

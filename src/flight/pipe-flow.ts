@@ -120,6 +120,7 @@ function resolveFlow(stack: Stage[], throttle: number, interval: number) {
   for (const flow of ports.values()) {
     const { stage, tank } = flow
     const burn = tank.fuel > 0 ? flow.burn : Math.min(flow.burn, flow.change)
+    flow.burn = burn
     if (burn) burns.set(stage, (burns.get(stage) ?? 0) + burn)
     flow.change -= burn + flow.sent
     if (Math.abs(flow.change) < 1e-10) flow.change = 0
@@ -127,7 +128,7 @@ function resolveFlow(stack: Stage[], throttle: number, interval: number) {
     if (flow.change > 0) limit = Math.min(limit, (tank.full - tank.fuel) / flow.change)
   }
   for (const [stage, burn] of burns) if (!stage.tanks) limit = Math.min(limit, stage.fuel / burn)
-  return { ports, burns, limit: interval || limit }
+  return { ports, burns, links, limit: interval || limit }
 }
 
 export function advancePipes(stack: Stage[], flow: ReturnType<typeof pipeFlow>, seconds: number) {

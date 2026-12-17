@@ -2,7 +2,10 @@ import { required } from '../required.ts'
 import { clamp } from '../flight/orbital-math.ts'
 import { nearbyActions } from '../flight/eva.ts'
 import type { Point } from '../map/types.ts'
-import { chart, canvas, w, h, pickEva } from '../render/scene.ts'
+import { installedParts } from '../vehicle/inspection.ts'
+import { hitPart } from '../render/part-inspection.ts'
+import { pickPart } from '../vehicle/attachment.ts'
+import { chart, canvas, w, h, pickEva, view } from '../render/scene.ts'
 import type { Host, Navigation, WorkshopControls } from './controllers.ts'
 import { aliases, axes, buttons, heldControls, translations } from './held-controls.ts'
 import { createPartDrag } from './part-drag.ts'
@@ -35,6 +38,16 @@ export function bindControls({
     lastTap: (Point & { id: string | number; time: number }) | null = null,
     wheelPan = false,
     lastWheel = -Infinity
+  function inspect(point?: Point) {
+    if (s.clean || s.view === 'map' || s.f?.eva || s.f?.fieldTrip || document.getElementById('pipeTool'))
+      return
+    const config = s.f?.hull ?? s.f?.config ?? s.config
+    const items = installedParts(config, s.f?.capsule ? 0 : s.f?.stages.length)
+    const hit = point && (s.view === 'build' ? pickPart(s, point, view) : view?.pick(point.x, point.y))
+    s.partMenu = point ? hitPart(items, point, hit, !view && s.view === 'pad')?.key : items[0]?.key
+    paint()
+    dirty()
+  }
   function closeMenu() {
     if (!s.evaMenu) return
     delete s.evaMenu
@@ -61,6 +74,11 @@ export function bindControls({
     }
     const a = btn.dataset.do
     if (!a) return
+    if (a === 'inspectParts') return inspect()
+    if (a === 'closeInspection') {
+      delete s.partMenu
+      return paint()
+    }
     if (a === 'closeEvaMenu') return closeMenu()
     if (a === 'inspectEva' && s.evaMenu) {
       s.evaMenu.inspect = !s.evaMenu.inspect
@@ -82,7 +100,13 @@ export function bindControls({
     action(a)
   })
   document.addEventListener('change', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.id === 'partFill')
+      return action('tankFill-' + e.target.value + '-' + e.target.dataset.scope)
     if (!(e.target instanceof HTMLSelectElement)) return
+    if (e.target.id === 'installedPart') {
+      s.partMenu = e.target.value
+      return paint()
+    }
     if (e.target.id === 'world') {
       action('inspect-' + e.target.value)
       e.target.blur()
@@ -105,6 +129,12 @@ export function bindControls({
     if (e.shiftKey && ['h', '+', '=', 'm'].includes(e.key.toLowerCase())) release('ShiftLeft')
     if (document.querySelector('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f')
       return action('afterCrash')
+    if (s.partMenu && e.key === 'Escape') {
+      delete s.partMenu
+      paint()
+      return
+    }
+    if (e.target.closest('.partInspector') && e.target.matches('input,select')) return
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if (
       document.querySelector('dialog')?.open ||
@@ -119,6 +149,11 @@ export function bindControls({
         skipClick = true
         drag.cancel()
       }
+      return
+    }
+    if (k === 'o' && !e.ctrlKey && !e.metaKey && !e.repeat) {
+      inspect()
+      document.getElementById('installedPart')?.focus()
       return
     }
     if (k === ' ' && e.target.matches('button:focus-visible')) return
@@ -288,7 +323,11 @@ export function bindControls({
     }
     const p = point(e)
     const routing = s.view === 'build' && e.target === canvas && document.getElementById('pipeTool')
-    if (!routing && drag.begin(e, btn, p)) return
+    if (s.partMenu && e.target !== canvas && !e.target.closest('.partInspector') && !btn?.closest('.zoom')) {
+      delete s.partMenu
+      paint()
+    }
+    if (!routing && !(s.partMenu && e.target === canvas) && drag.begin(e, btn, p)) return
     if (e.target !== canvas) {
       lastTap = null
       return
@@ -385,6 +424,7 @@ export function bindControls({
       pointers.delete(e.pointerId)
       if (drag.pointerId === e.pointerId) {
         if (drag.finish(e, point(e))) skipClick = true
+        else if (name === 'pointerup' && e.pointerType !== 'mouse' && e.target === canvas) inspect(point(e))
       } else if (name === 'pointerup' && old && !old.moved) {
         if (s.view === 'build' && e.button === 0 && document.getElementById('pipeTool')) {
           const i = s.bay?.pickPort?.(old.x, old.y)
@@ -393,6 +433,7 @@ export function bindControls({
         }
         if (s.clean) return action('cinema')
         if (s.f?.eva && s.view === 'pad' && e.button === 0) return interact(pickEva(old.x, old.y), old)
+        if (s.view !== 'map' && (e.button === 0 || e.button === 2)) return inspect(old)
         if (s.view === 'map') {
           if (e.button !== 0 || e.shiftKey) return
           const id = chart.hit(old.x, old.y)

@@ -8,6 +8,11 @@ import type { Design, Side, StackNode } from './parts.ts'
 import { parts } from './catalog.ts'
 
 export { fuelPump }
+function tankLoad(value: unknown, count: number) {
+  if (!list(value) || value.length !== count || !value.every((v) => integer(v) && v >= 0 && v <= 100))
+    return {}
+  return { fills: value.map(Number) }
+}
 const tankKey = (id: unknown) =>
   integer(id) && id > 0 && Number.isSafeInteger(id * 4 + 3) ? { tankId: id } : {}
 
@@ -131,6 +136,7 @@ export function restoreSide(m: unknown): Side | undefined {
     angle: m.angle,
     copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
     ...(m.slot === 'tank' && tankKey(m.tankId)),
+    ...(m.slot === 'tank' && tankLoad(m.fills, m.copies === 4 ? 4 : 2)),
     ...(m.slot === 'tank' ? { engine: integer(m.engine) && parts.engine[m.engine] ? m.engine : null } : {}),
   }
 }
@@ -143,6 +149,7 @@ export function restoreNodes(input: unknown): StackNode[] {
     if (!axial(slot) || !integer(index) || !parts[slot][index]) continue
     nodes.push({
       ...((slot === 'tank' || slot === 'upper') && tankKey(item.tankId)),
+      ...((slot === 'tank' || slot === 'upper') && tankLoad(item.fills, 1)),
       ...(slot !== 'tank' && joint(separator, false)),
       ...(split === true && ['engine', 'upper'].includes(slot) && { split: true }),
       slot,
@@ -347,6 +354,7 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
       if (slot === 'tank') {
         m.engine = moving?.engine ?? null
         if (moving?.copies && moving.tankId) m.tankId = moving.tankId
+        if (moving?.fills) m.fills = moving.fills
       }
       if (
         radial(m) &&
@@ -505,7 +513,7 @@ export function compile(c: Design): Stage[] {
   for (const s of stack) s.full = s.fuel
   const first = stack[side ? 1 : 0]
   first.fuel *= (c.fill ?? 100) / 100
-  if (c.pipes?.length)
+  if (c.pipes?.length || layout.rows.some(({ n }) => n.fills || n.sides.some((m) => m.fills)))
     attachPipes(
       c,
       layout.rows.map((r) => r.n),
