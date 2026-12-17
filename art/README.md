@@ -1,6 +1,6 @@
 # Art references
 
-See the [part popovers](../docs/design.md#part-popovers) for examples of how part silhouettes, selection markers and controls fit together. The [flight](../docs/design/flight.png) and [assembly](../docs/design/vab.png) references show the full scene.
+See [flight staging](../docs/design.md#flight-staging) and [part popovers](../docs/design.md#part-popovers) for examples of how part silhouettes, selection markers and controls fit together. The [flight](../docs/design/flight.png) and [assembly](../docs/design/vab.png) references show the full scene.
 
 ## Reusable concept models
 
