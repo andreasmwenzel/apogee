@@ -1,6 +1,6 @@
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
 import { secondsToSideEmpty } from '../src/flight/pump.ts'
-import type { PumpDirection } from '../src/vehicle/assembly.ts'
+import { anchors, exceedsReach, pumpSpan, type PumpDirection } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
@@ -235,4 +235,23 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
   assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
   assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
   assert.ok(connect(c, c.nodes, 2, 4, false))
+})
+
+await test('Pump reach uses 3D centers and protects the entire mirrored edit and existing lines', () => {
+  const c = fit(craft(), parts.upper[0])
+  const points = anchors(c)
+  const link = [{ from: 0, to: 1 }]
+  const exact = [
+    { ...points[0], x: 0, y: 0, z: 0 },
+    { ...points[1], x: 2, y: 4, z: 4 },
+  ]
+  assert.equal(pumpSpan(exact, link), 6)
+  const near = connect(c, c.nodes, 0, 1, false)
+  const far = connect(c, c.nodes, 0, 2, true)
+  assert.ok(near && far)
+  assert.equal(exceedsReach(c, near), false)
+  assert.equal(far.pipes.length, 2)
+  assert.equal(exceedsReach(c, far), true)
+  assert.equal(exceedsReach(near, mount(near, parts.tank[2], { insert: 2 })), true)
+  assert.equal(exceedsReach(far, design(far)), false)
 })

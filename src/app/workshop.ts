@@ -7,7 +7,15 @@ import type { Draft } from './profile.ts'
 import Staging from '../ui/staging/Staging.svelte'
 import { editStaging } from '../vehicle/staging.ts'
 import { parts, partById } from '../vehicle/catalog.ts'
-import { removeSeparator, spine, place, quickPoint, drop } from '../vehicle/assembly.ts'
+import {
+  exceedsReach,
+  fuelPump,
+  removeSeparator,
+  spine,
+  place,
+  quickPoint,
+  drop,
+} from '../vehicle/assembly.ts'
 import { flightModes } from '../flight/coach.ts'
 import { displayState } from '../ui/surface.svelte.ts'
 import FlightPlan from '../ui/plan/FlightPlan.svelte'
@@ -64,6 +72,8 @@ export function createWorkshop({
               : 'Fit a pod or stack another powered stage first.'
             : 'No compatible attachment point',
       )
+    if (exceedsReach(s.config, config))
+      return notify('Pump exceeds ' + fuelPump.reach + ' m. Move the tanks closer or remove the pump.')
     edit(config, point?.loose, point?.bayFrame)
     runtime.sound?.tone(420, 0.09)
     render()
@@ -159,6 +169,7 @@ export function createWorkshop({
       if (mode === 'connect') {
         const config = connect(draft, spine(draft), +i, +j, scope === 'all')
         if (!config) return notify('Those tanks are already connected.')
+        if (exceedsReach(draft, config)) return notify('Pump exceeds ' + fuelPump.reach + ' m.')
         edit(config)
       } else {
         const config = structuredClone(draft)

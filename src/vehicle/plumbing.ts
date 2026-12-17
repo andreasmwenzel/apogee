@@ -13,7 +13,7 @@ export interface Reservoir {
   fuel: number
   outlets: number[]
 }
-export const fuelPump = { dry: 25, rate: 200 }
+export const fuelPump = { dry: 25, rate: 200, reach: 6 }
 
 // A mount keeps its number when inserted above, moved or reloaded. Reserve
 // four adjacent addresses so a rotated set never depends on screen position.

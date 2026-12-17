@@ -3,6 +3,7 @@
   import { X, Copy, CircleDot } from 'lucide'
   import type { AppState } from '../../app/profile.ts'
   import { routes, type Pipe, type Port, fuelPump } from '../../vehicle/plumbing.ts'
+  import { anchors, pumpSpan } from '../../vehicle/assembly.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
     s,
@@ -40,6 +41,8 @@
   )
   const symmetry = $derived(ports.some((p) => p.copies > 1))
   const proposed = $derived(routes(ports, source, hover, mirror))
+  const points = $derived(anchors(s.config))
+  const spans = $derived(ports.map((_, i) => pumpSpan(points, routes(ports, source, i, mirror))))
   const conflict = $derived(source >= 0 && hover >= 0 && hover !== source && !proposed.length)
   const installed = $derived(
     pipes.map((link) => ({
@@ -102,18 +105,20 @@
   {/if}
   <ActionButton i={X} label="Close fuel pump tool" onclick={close}>Done</ActionButton>
   <small aria-live="polite">
-    {#if source < 0}Select source tank
+    {#if source < 0}Select source tank · {fuelPump.reach} m reach
     {:else if conflict}Choose Single for side to side
+    {:else if spans[hover] > fuelPump.reach}Out of reach · {spans[hover].toFixed(1)} / {fuelPump.reach} m
     {:else if duplicate(hover)}Already connected
     {:else if proposed.length}
-      {proposed.length}× pump · {proposed.length * fuelPump.rate} kg/s · {proposed.length * fuelPump.dry} kg
+      {spans[hover].toFixed(1)} m · {proposed.length}× pump · {proposed.length * fuelPump.rate} kg/s · {proposed.length *
+        fuelPump.dry} kg
     {:else}From {ports[source]?.name} · Select destination{/if}
   </small>
 </div>
 <div class="panel library pipePanel">
   <div class="spec">
     <h2>Fuel pumps</h2>
-    <small>{fuelPump.rate} kg/s · {fuelPump.dry} kg each</small>
+    <small>{fuelPump.rate} kg/s · {fuelPump.dry} kg · {fuelPump.reach} m</small>
   </div>
   <div class="tankList">
     {#each ports as port, i}
@@ -121,6 +126,7 @@
         type="button"
         data-port={i}
         class:chosen={sources.includes(i)}
+        class:far={spans[i] > fuelPump.reach}
         onfocus={() => (hover = i)}
         onclick={() => overlay.querySelector<HTMLButtonElement>('[data-port="' + i + '"]')?.click()}
       >
@@ -166,6 +172,7 @@
         <path
           d={path}
           class:pending={i >= installed.length}
+          class:far={pumpSpan(points, [link]) > fuelPump.reach}
           stroke="#8ff6de"
           stroke-width="3"
           marker-mid="url(#pipeArrow)"
@@ -187,7 +194,8 @@
   </svg>
   {#each positions as p, i}
     {@const port = ports[i]}
-    {@const canJoin = source >= 0 && routes(ports, source, i, mirror).length && !duplicate(i)}
+    {@const canJoin =
+      source >= 0 && routes(ports, source, i, mirror).length && !duplicate(i) && spans[i] <= fuelPump.reach}
     <button
       type="button"
       data-port={i}
@@ -197,6 +205,7 @@
       title={port.name + ' · Tank ' + (i + 1)}
       aria-label={'Tank ' + (i + 1) + ' · ' + port.name}
       class:origin={proposed.length ? proposed.some((link) => link.from === i) : sources.includes(i)}
+      class:far={spans[i] > fuelPump.reach}
       class:target={proposed.some((link) => link.to === i)}
       onclick={() => {
         if (source < 0) source = i
@@ -308,6 +317,15 @@
     #pipeTool :global(button) {
       padding-inline: 6px;
     }
+  }
+  .pipeOverlay button.far,
+  .tankList button.far {
+    color: #ffc3aa;
+    background: #45282a;
+    border-color: #ef9474;
+  }
+  path.far {
+    stroke: #ef9474;
   }
   .pending {
     stroke-dasharray: 6 3;

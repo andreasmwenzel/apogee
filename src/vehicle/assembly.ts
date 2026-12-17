@@ -1,4 +1,4 @@
-import { attachPipes, fuelPump, type Reservoir } from './plumbing.ts'
+import { tankPorts, attachPipes, fuelPump, type Reservoir } from './plumbing.ts'
 import { required } from '../required.ts'
 import type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 import type { Assembly, Surface } from './parts.ts'
@@ -555,4 +555,50 @@ export function geometry(c: Partial<Design>, count = Infinity) {
     row.top = y
   }
   return { rows, height: y || 10, sideRank: stage }
+}
+
+export function anchors(config: Partial<Design>, count = Infinity) {
+  const { rows, sideRank } = geometry(config, count)
+  return tankPorts(rows.map((r) => r.n)).flatMap((port) => {
+    const { n, p, base, size, rank } = rows[port.i]
+    if (port.j < 0) return [{ ...port, x: 0, y: base + size / 2, z: 0, rank }]
+    const m = n.sides[port.j]
+    if (count < sideRank || m.slot !== 'tank' || p.slot !== 'tank') return []
+    const a = m.angle + (2 * Math.PI * port.copy) / m.copies
+    const y = Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length) + 1.56 + parts.tank[m.index].length / 2
+    return [{ ...port, x: 1.86 * Math.sin(a), y, z: 1.86 * Math.cos(a), rank: sideRank }]
+  })
+}
+
+type Anchor = ReturnType<typeof anchors>[number]
+export function pumpSpan(points: Anchor[], links: { from: number; to: number }[]) {
+  return Math.max(
+    0,
+    ...links.map(({ from, to }) => {
+      const a = points[from],
+        b = points[to]
+      return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+    }),
+  )
+}
+
+// Keep older blueprints editable, but don't let a stack edit stretch a line beyond its reach.
+export function exceedsReach(before: Design, after: Design) {
+  if (!after.pipes?.length) return false
+  const points = anchors(after)
+  const previous = anchors(before)
+  for (const { from, to } of after.pipes) {
+    const span = (pins: Anchor[]) => {
+      const i = pins.findIndex((p) => p.id === from),
+        j = pins.findIndex((p) => p.id === to)
+      return i < 0 || j < 0 ? 0 : pumpSpan(pins, [{ from: i, to: j }])
+    }
+    const length = span(points)
+    if (length <= fuelPump.reach) continue
+    const existing = before.pipes?.some(
+      (p) => (p.from === from && p.to === to) || (p.to === from && p.from === to),
+    )
+    if (!existing || length > span(previous) + 1e-9) return true
+  }
+  return false
 }

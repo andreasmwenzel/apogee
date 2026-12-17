@@ -108,7 +108,7 @@ The gear menu contains the guide, sound settings and live **Debug** panel. In fl
 
 ### One-way fuel pumps
 
-In **Assembly**, choose **Pumps** and click the source tank. Move the pointer to preview the pipe, then click the receiving tank. The arrow points toward the receiver. Each pump weighs 25 kg and moves up to 200 kg/s. Press Escape to cancel a pending pipe.
+In **Assembly**, choose **Pumps** and click the source tank. Move the pointer to preview the pipe, then click the receiving tank. The arrow points toward the receiver. Each pump spans up to 6 m between tank centers, weighs 25 kg and moves up to 200 kg/s. Out-of-reach tanks turn orange. Remove the pump before moving its tanks farther apart than 6 m. Press Escape to cancel a pending pipe.
 
 **Symmetry** connects every matching side tank to the chosen center tank, in either direction. On a four-tank ring, connecting adjacent tanks creates a second pair across the rocket. Choose **Single** to connect just two tanks, including opposite copies. The Assembly list uses the same tank numbers as the overlay. Click a route to reverse it or × to remove it. In the pump tool these edits follow the selected symmetry mode. Undo restores the whole edit.
 
