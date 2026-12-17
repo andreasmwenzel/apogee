@@ -2,10 +2,11 @@
   import type { AppState } from '../../app/profile.ts'
   import type { MoveStage } from '../../app/controllers.ts'
   import Progress from '../research/Progress.svelte'
-  import { parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
+  import { fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
   import StageToggle from '../staging/StageToggle.svelte'
   import { canopyIcon } from '../staging/model.ts'
   import {
+    ArrowLeftRight,
     Mountain,
     Plus,
     Copy,
@@ -44,7 +45,11 @@
         Number(n.separator != null && n.separator >= 0) +
         n.sides.reduce(
           (count, m) =>
-            count + m.copies * ((m.engine == null ? 1 : 2) + Number(m.separator != null && m.separator >= 0)),
+            count +
+            m.copies *
+              ((m.engine == null ? 1 : 2) +
+                Number(!!m.pump) +
+                Number(m.separator != null && m.separator >= 0)),
           0,
         ),
       0,
@@ -94,7 +99,35 @@
           />
         </div>
         <JointRow target={m} {i} {j} />
-        {#if m.slot === 'tank'}<div class="branch">
+        {#if m.slot === 'tank'}
+          {@const id = i + '-' + j}
+          {@const spec =
+            m.copies +
+            '× fuel pump · ' +
+            m.copies * fuelPump.dry +
+            ' kg · ' +
+            m.copies * fuelPump.rate +
+            ' kg/s'}
+          <div class="branch">
+            {#if m.pump}
+              <ActionButton
+                a={'pump-reverse-' + id}
+                i={ArrowLeftRight}
+                label={spec +
+                  ' · ' +
+                  (m.pump === 'inward' ? 'Side → Core' : 'Core → Side') +
+                  ' · Reverse flow'}
+              >
+                {m.copies}× {m.pump === 'inward' ? 'Side → Core' : 'Core → Side'}
+              </ActionButton>
+              <ActionButton a={'pump-remove-' + id} i={X} size={14} label="Remove fuel pumps" />
+            {:else}
+              <ActionButton a={'pump-install-' + id} i={Plus} label={spec + ' · Side → Core'}>
+                Fit fuel pumps · {m.copies}×
+              </ActionButton>
+            {/if}
+          </div>
+          <div class="branch">
             <ActionButton
               data-source={m.engine != null ? i + '-' + j + '-engine' : undefined}
               a="category-engine"

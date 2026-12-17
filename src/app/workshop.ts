@@ -147,6 +147,18 @@ export function createWorkshop({
     showPlan()
   }
   function editAssembly(a: string) {
+    if (a.startsWith('pump-')) {
+      const [, action, i, j] = a.split('-')
+      const config = design(s.config)
+      const tank = spine(config)[+i]?.sides[+j]
+      if (tank?.slot !== 'tank') return
+      if (action === 'remove') delete tank.pump
+      else if (action === 'install') tank.pump = 'inward'
+      else if (action === 'reverse' && tank.pump) tank.pump = tank.pump === 'inward' ? 'outward' : 'inward'
+      else return
+      edit(config)
+      s.trial = null
+    }
     if (a === 'addPack') return fit(parts.chute[0])
     if (a.startsWith('unfit-')) {
       const [, i, j] = a.split('-')

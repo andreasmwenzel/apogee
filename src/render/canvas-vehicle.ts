@@ -3,6 +3,7 @@ import type { ModelDesign } from './rocket.ts'
 import type { DragSource } from '../vehicle/loose.ts'
 import type { Bay } from './loose-parts.ts'
 import { canopyColors, canopies } from './canopies.ts'
+import { engines } from '../flight/propulsion.ts'
 import { geometry, radial, parallel, mountHeight, mountId } from '../vehicle/assembly.ts'
 import { paints, parts } from '../vehicle/parts.ts'
 import { bellCenters } from './engine.ts'
@@ -56,10 +57,7 @@ export function drawCanvasVehicle(
     g.fill()
   }
   function engine(cx: number, r: number, height: number, bells = 1, scale = 1, side = false) {
-    const firing =
-      f?.thrust &&
-      (!parallel(f.stages[0]) ||
-        (side ? !f.stages[0].waiting && f.stages[0].fuel : !f.stages[0].airStart && f.stages[1].fuel))
+    const firing = f?.thrust && (!parallel(f.stages[0]) || engines(f.stages).includes(f.stages[side ? 0 : 1]))
     const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
     const azimuth = s.camera?.azimuth ?? 0
     const positions = bellCenters(bells, scale)
@@ -236,6 +234,12 @@ export function drawCanvasVehicle(
             shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
             for (const k of [-0.35, 0, 0.35])
               shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, '#ffbd40')
+          }
+          if (m.pump) {
+            const y = (start + end - 1.6) / 2
+            shell(cx * 0.67, y - 0.08, y + 0.08, 0.53, 0.53, '#8194a5')
+            shell(cx * 0.67, y - 0.18, y + 0.18, 0.24, 0.24, ink)
+            shell(cx * (m.pump === 'inward' ? 0.58 : 0.76), y - 0.19, y + 0.19, 0.07, 0.07, '#66e9cb')
           }
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()

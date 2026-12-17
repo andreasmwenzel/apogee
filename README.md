@@ -106,6 +106,14 @@ In Sandbox, try a late core ignition on the example vehicle below. The boosters 
 
 The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
+### One-way fuel pumps
+
+In **Assembly**, attach liquid side tanks, then choose **Fit fuel pumps** under their row. Each side tank gets a 25 kg pump rated at 200 kg/s. The green band marks the outlet. Click the arrow row to reverse the pumps or use × to remove them. Tanks without pumps supply their own engines.
+
+Pumps run throughout flight, even while coasting. They slow down when the receiving tank fills, stop when the source empties and leave with the side tanks at separation. Check the direction and live flow in the staging panel. The displayed vacuum delta-v assumes full throttle and separation at side tank depletion.
+
+Try two T-12 side tanks on a T-36 core with three Vector engines. Pump inward at full throttle, then retry at 75%. The two pumps together can replace what the core burns at the lower throttle.
+
 ## Watch a sunrise from orbit
 
 On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.

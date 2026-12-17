@@ -1,0 +1,51 @@
+import { fuelPump, parallel, type Stage } from '../vehicle/assembly.ts'
+import { G0 } from './orbital-math.ts'
+
+export function hasPump(stack: Stage[]) {
+  return parallel(stack[0]) && !!stack[0].pump && !!stack[1]
+}
+
+// The pump is independent of engine ignition and throttle. The receiving
+// engine can use incoming fuel immediately, even at an empty tank.
+export function pumpRates(stack: Stage[], throttle: number) {
+  const [side, core] = stack
+  const inward = side.pump === 'inward'
+  const from = inward ? side : core
+  const to = inward ? core : side
+  const demand = (s: Stage) =>
+    s.waiting || (s === core && side.airStart) || !s.force ? 0 : (throttle * s.force) / (G0 * s.isp)
+  const sourceBurn = from.fuel > 0 ? demand(from) : 0
+  const capacity = from.fuel > 0 ? fuelPump.rate * (side.copies ?? 1) : 0
+  const targetBurn = to.fuel > 0 ? demand(to) : Math.min(demand(to), capacity)
+  const transfer = to.fuel < to.full ? capacity : Math.min(capacity, targetBurn)
+  const drain = sourceBurn + transfer
+  const gain = transfer - targetBurn
+  // Split a burn at the next empty or full tank. Rates are constant in between.
+  const limit = Math.min(
+    drain ? from.fuel / drain : Infinity,
+    gain > 0 ? (to.full - to.fuel) / gain : gain < 0 ? -to.fuel / gain : Infinity,
+  )
+  return { from, to, sourceBurn, targetBurn, transfer, drain, gain, limit }
+}
+
+export function advancePump(rates: ReturnType<typeof pumpRates>, dt: number) {
+  const { from, to, drain, gain } = rates
+  from.fuel = drain && dt >= from.fuel / drain ? 0 : from.fuel - drain * dt
+  if (gain > 0 && dt >= (to.full - to.fuel) / gain) to.fuel = to.full
+  else if (gain < 0 && dt >= -to.fuel / gain) to.fuel = 0
+  else to.fuel += gain * dt
+}
+
+// Predict separation at the pilot's current throttle, including any change
+// in flow when the other tank empties or fills before the side tanks do.
+export function secondsToSideEmpty(stack: Stage[], throttle: number) {
+  const tanks = stack.slice(0, 2).map((s) => ({ ...s }))
+  let seconds = 0
+  while (tanks[0].fuel > 0) {
+    const rates = pumpRates(tanks, throttle)
+    if (!Number.isFinite(rates.limit)) return Infinity
+    advancePump(rates, rates.limit)
+    seconds += rates.limit
+  }
+  return seconds
+}

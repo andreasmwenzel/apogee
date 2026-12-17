@@ -6,6 +6,10 @@ import type { Design, Side, StackNode } from './parts.ts'
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
 import { parts } from './catalog.ts'
 
+export const pumpDirections = ['inward', 'outward'] as const
+export type PumpDirection = (typeof pumpDirections)[number]
+export const fuelPump = { dry: 25, rate: 200 }
+
 export interface Jet {
   id: string
   index: number
@@ -25,6 +29,7 @@ export interface Stage {
   node?: number
   part?: string
   separator?: string | null
+  pump?: PumpDirection
   airStart?: boolean
   early?: boolean
   split?: boolean
@@ -124,6 +129,7 @@ export function restoreSide(m: unknown): Side | undefined {
     at: Math.max(0, Math.min(1, m.at)),
     angle: m.angle,
     copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
+    ...(m.slot === 'tank' && (m.pump === 'inward' || m.pump === 'outward') && { pump: m.pump }),
     ...(m.slot === 'tank' ? { engine: integer(m.engine) && parts.engine[m.engine] ? m.engine : null } : {}),
   }
 }
@@ -336,7 +342,10 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
       const copies = mode === 4 ? 4 : slot === 'utility' && mode === 1 ? 1 : 2
       const m: Surface = { slot, index, angle: point.angle, at: point.at, copies }
       if (radial(m) && previous?.separator != null) m.separator = previous.separator
-      if (slot === 'tank') m.engine = moving?.engine ?? null
+      if (slot === 'tank') {
+        m.engine = moving?.engine ?? null
+        if (moving?.copies && moving.pump) m.pump = moving.pump
+      }
       if (
         radial(m) &&
         (nodes.some((t) => t.sides.some(radial)) ||
@@ -426,13 +435,17 @@ export function compile(c: Design): Stage[] {
         if (a.slot === 'tank' || a.slot === 'boost') {
           const e = a.slot === 'tank' ? parts.engine[required(m.engine, 'Side tank needs an engine')] : a
           const mult = m.slot === 'tank' ? k : k / 2
+          const pump = m.slot === 'tank' && m.pump
           side = {
+            ...(pump && { pump }),
             name: m.slot === 'tank' ? 'Side engines' : 'Boosters',
             part: a.name,
             airStart: !!c.airStart,
             early: !!c.earlyCore,
             separator: separatorOf(m)?.name ?? null,
-            dry: (a.dry + (e === a ? 0 : e.dry)) * mult + (separatorOf(m)?.dry ?? 0) * k,
+            dry:
+              (a.dry + (e === a ? 0 : e.dry)) * mult +
+              ((separatorOf(m)?.dry ?? 0) + (pump ? fuelPump.dry : 0)) * k,
             fuel: a.fuel * mult,
             full: a.fuel * mult,
             force: e.force * mult,

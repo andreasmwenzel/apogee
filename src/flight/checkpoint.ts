@@ -1,3 +1,4 @@
+import { pumpDirections } from '../vehicle/assembly.ts'
 import * as v from 'valibot'
 import { compileStructure } from './structure.ts'
 import type { Checkpoint } from './session-state.ts'
@@ -18,7 +19,9 @@ const order = v.optional(v.array(v.array(text)))
 const mount = { index: integer, angle: number, at: number }
 const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
+const pump = v.optional(v.picklist(pumpDirections))
 const fitting = {
+  pump,
   ids: v.optional(v.array(partKey)),
   index: integer,
   copies: v.pipe(integer, v.minValue(1), v.maxValue(4)),
@@ -73,6 +76,7 @@ const stage = v.object({
   node: maybeNumber,
   part: v.optional(text),
   separator: v.optional(v.nullable(text)),
+  pump,
   airStart: maybeFlag,
   early: maybeFlag,
   split: maybeFlag,

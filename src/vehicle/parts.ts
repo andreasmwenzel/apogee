@@ -1,5 +1,5 @@
 import type { AxialSlot, SurfaceSlot, Part } from './catalog.ts'
-import type { Point } from './assembly.ts'
+import type { Point, PumpDirection } from './assembly.ts'
 import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
@@ -21,6 +21,7 @@ export interface Mount {
   at: number
 }
 interface SideMount {
+  pump?: PumpDirection
   ids?: string[]
   index: number
   separator?: number
