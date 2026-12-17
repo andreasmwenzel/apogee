@@ -22,10 +22,10 @@ For changes to login, accounts or solar systems, run `npm run demo` instead. It 
 
 ## Make a focused change
 
-See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibility. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
+See [architecture](ARCHITECTURE.md) for flight units, clocks and saves. Follow the [pre-launch policy](AGENTS.md) for compatibility work. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
 
 - Keep simulation rules deterministic and independent of the browser clock, storage and rendering.
-- Preserve existing fleets and designs. Keep catalog indices and body IDs stable. Test a previous save when changing persistence.
+- Preserve existing fleets and designs. Keep catalog indices and body IDs stable. Test current-build round trips when changing persistence. Use the historical save harness only for tasks that require older saves.
 - Include a regression test for a bug when practical. Leave generated builds, real player profiles, secrets and private invite links out of commits.
 - For new assets or dependencies, record the source and license in [third-party notices](THIRD_PARTY.md) and include any required notices in the build.
 
@@ -60,7 +60,7 @@ Harnesses in `tests/harness` look for problems that single test cases miss. Run 
 | Run                       | Use it to answer                                                                                                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npm run harness:replay`  | Did this change alter how ships fly? Flies the same missions with your working tree and its merge base on `main`, then reports the first difference. Pass another ref to compare it. |
-| `npm run harness:saves`   | Can we restore flight checkpoints, fleets, both workshops and Career progress? Pass refs to choose the revisions. Campaign saves have separate storage and are outside this check.   |
+| `npm run harness:saves`   | Only for historical compatibility work. Tests older revisions by default or accepts explicit refs. Excludes Campaign saves.                                                          |
 | `npm run harness:staging` | Does Space do what the staging panel shows? Tries every single move, then random sessions. Pass `-- --seed 2 --flights 10000` to search further.                                     |
 
 Replay fails on changed commands, events and checkpoint fields, including additions. Inspect the first difference in each mission. To allow a deliberate new checkpoint field, use `npm run harness:replay -- --allow-new data.flight.finState`. Repeat the flag for each approved path. Changes to existing values still fail. Explain intended physics changes in the pull request. The missions live in [flights.ts](tests/harness/flights.ts). It also runs inside older revisions, so import only modules they have.
