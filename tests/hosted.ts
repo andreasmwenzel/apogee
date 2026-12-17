@@ -97,7 +97,9 @@ try {
     )
     const assets = page.waitForResponse(origin + '/flight-assets.txt')
     await signIn.click()
-    assert.ok((await assets).ok())
+    const manifest = await assets
+    assert.ok(manifest.ok())
+    assert.doesNotMatch(await manifest.text(), /\/assets\/sentry-/)
     await page.getByRole('button', { name: 'New solar system' }).waitFor()
     assert.equal(await page.getByRole('progressbar').count(), 0)
     assert.equal(new URL(page.url()).pathname, '/systems')
@@ -202,7 +204,10 @@ try {
   await laptop.getByRole('button', { name: 'Close preferences' }).click()
   await phone.getByRole('button', { name: 'New solar system' }).click()
   const turntable = phone.getByRole('button', { name: /Rotate rocket/ })
-  await phone.getByRole('button', { name: 'Zoom in' }).waitFor()
+  const zoom = phone.getByRole('button', { name: 'Zoom in' })
+  await zoom.waitFor()
+  const target = await zoom.boundingBox()
+  assert.ok(target && target.width >= 44 && target.height >= 44)
   await phone.getByLabel('Solar system name').fill('Untitled')
   assert.ok(await phone.getByRole('button', { name: 'Create solar system' }).isDisabled())
   await phone.getByRole('radio', { name: 'Red' }).check()
@@ -221,7 +226,6 @@ try {
   await turntable.press('Home')
   assert.ok((await rocket()) === red)
   // At high zoom the rocket should continue behind the controls past the drag area.
-  const zoom = phone.getByRole('button', { name: 'Zoom in' })
   for (let i = 0; i < 5; i++) await zoom.click()
   assert.ok(await zoom.isDisabled())
   assert.ok(
@@ -305,11 +309,13 @@ try {
     await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
     JSON.stringify({ pilot: 'assist' }),
   )
-  await leave(phone)
-  await selected(phone, 'Terra')
   console.log('Switching systems kept their clocks and local progress separate across devices.')
+  // Opening Terra on the laptop invalidates the phone's next clock sample.
+  const refused = phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409)
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
+  await refused
+  await selected(phone, 'Terra')
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(laptop)
   await laptop.keyboard.press('Escape')
@@ -355,7 +361,10 @@ try {
   assert.ok((await lastSave).ok())
   await laptop.getByRole('link', { name: 'Sign in' }).waitFor()
   await selected(phone, 'Terra')
-  assert.deepEqual(errors.flat(), [])
+  assert.deepEqual(errors, [
+    [],
+    ['Failed to load resource: the server responded with a status of 409 (Conflict)'],
+  ])
   console.log('Account edits and solar systems share live pilot data.')
 } finally {
   resume.resolve()

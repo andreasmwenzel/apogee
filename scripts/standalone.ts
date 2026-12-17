@@ -45,7 +45,7 @@ writeFileSync('dist/LICENSES.txt', hosted.join('\n\n'))
 const assets = [
   ...readdirSync('dist').filter((file) => /\.(png|svg)$/.test(file)),
   ...readdirSync('dist/assets')
-    .filter((file) => /\.(js|css|woff2)$/.test(file))
+    .filter((file) => /\.(js|css|woff2)$/.test(file) && !file.startsWith('sentry-'))
     .map((file) => 'assets/' + file),
 ]
 writeFileSync('dist/flight-assets.txt', assets.map((file) => '/' + file).join('\n'))

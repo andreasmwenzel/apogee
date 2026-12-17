@@ -247,6 +247,7 @@ test('the pilot can change the interface theme or retry a failed update', async 
   await choose.click()
   await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
   expect(mock.mutation).toHaveBeenLastCalledWith(setTheme, { theme: 'mint' })
+  expect(mock.report.mock.calls).toEqual([['convex', 'players:setTheme', expect.any(Error)]])
 })
 
 test('the preview rotates and resets without setting a system color', async () => {

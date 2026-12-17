@@ -38,7 +38,7 @@ function failure(res: ServerResponse, status: number, message: string) {
 function route({ method, url = '/' }: IncomingMessage) {
   const path = url.split('?')[0]
   const known = ['/', '/login', '/callback', '/logout', '/session', '/token', '/play', '/account', '/systems']
-  return method + ' ' + ([...known, '/system/open', '/system/save'].includes(path) ? path : 'asset')
+  return method + ' ' + ([...known, '/system/open', '/system/save', '/pilot'].includes(path) ? path : 'asset')
 }
 
 export function hostedServer(origin: string, accounts: Accounts, convexUrl: string, reports?: ServerReports) {

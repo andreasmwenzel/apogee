@@ -59,11 +59,7 @@
               <Icon i={X} />
             </button>
           </div>
-          <PilotPreferences
-            displayName={pilot.data.displayName}
-            theme={pilot.data.theme}
-            {save}
-          />
+          <PilotPreferences displayName={pilot.data.displayName} theme={pilot.data.theme} {save} />
         {:else}
           <button onclick={() => (preferences = true)}><Icon i={Settings2} />Account & preferences</button>
           <form action="/logout" method="post"><button><Icon i={LogOut} />Sign out</button></form>
