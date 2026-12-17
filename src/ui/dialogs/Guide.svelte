@@ -89,7 +89,7 @@
   skips empty stages. Tap a stage and use Move beside any action to choose its destination. You can move the
   core and boosters independently. Leave enough thrust in Launch for liftoff. An upper separator releases
   everything below it. An engine armed while covered fires once exposed. Space fires one group at a time,
-  counting down to 00. The padlock blocks manual staging. Orbit assist handles engine staging automatically.
+  counting down to 00. The padlock blocks manual staging.
 </p>
 <h3>Navigation ball</h3>
 <p>
@@ -97,19 +97,20 @@
   motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand
   flying.
 </p>
-<h3>Flight control</h3>
-<p>
-  Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent.
-  Orbit assist flies the ascent. Open Flight director in the cockpit for optional automated maneuvers.
-</p>
+{#if !s.career}
+  <h3>Flight control</h3>
+  <p>
+    Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent.
+    Orbit assist handles steering, throttle and staging. It cuts thrust at the target apoapsis and counts down
+    to the next burn. It releases control once periapsis clears the atmosphere.
+  </p>
+{/if}
 <h3>Reach orbit</h3>
 <p>
-  Orbit assist controls steering, throttle and staging. It cuts thrust when the high point (apoapsis) reaches
-  the target. The countdown shows when the engines will restart. Burning east raises the low point (periapsis)
-  above the atmosphere. Assist then cuts thrust and releases control. Suborbital means your current path
-  intersects the surface. The apoapsis estimate assumes you cut thrust and coast without drag. In manual
-  flight, climb straight up, then pitch gradually toward 90°. Raise your apoapsis above the atmosphere, coast
-  to the top and burn horizontally until your periapsis also clears it.
+  Climb straight up, then pitch gradually east toward 90°. Cut thrust when the high point (apoapsis) clears
+  the atmosphere. The estimate assumes you coast without drag. Near the top, burn horizontally until the low
+  point (periapsis) also clears the atmosphere. Cut thrust again. In orbit, open Flight director for docking,
+  landing and return maneuvers.
 </p>
 <div class="keys">
   {#each keys as [key, label]}<div><kbd>{key}</kbd>{label}</div>{/each}
@@ -135,11 +136,11 @@
 <p>
   Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance
   cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use
-  WASD to explore, sample and board. Relaunch with orbit assist. Return to Terra from a low equatorial orbit,
-  with a parachute fitted. Guidance hands control back before entry. Press Space to drop the remaining stages
-  and separate the pod. Keep the heat shield facing into the airflow. On descent, check altitude and speed
-  before staging the parachute. For Scout on Terra, try deploying near 2 km below 140 m/s. Recover the flight
-  to return to the pad.
+  WASD to explore, sample and board. Relaunch and reach a low equatorial orbit. Choose Return to Terra with a
+  parachute fitted. Guidance hands control back before entry. Press Space to drop the remaining stages and
+  separate the pod. Keep the heat shield facing into the airflow. On descent, check altitude and speed before
+  staging the parachute. For Scout on Terra, try deploying near 2 km below 140 m/s. Recover the flight to
+  return to the pad.
 </p>
 <h3>Manual landing</h3>
 <p>

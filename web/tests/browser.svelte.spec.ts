@@ -128,9 +128,12 @@ test('selection waits for Convex and disconnected controls cannot write', async 
   instance = mount(Picker, { target: document.body })
   const old = page.getByRole('button', { name: /Ares/ })
   const next = page.getByRole('button', { name: /Selene/ })
-  await expect.poll(() => document.querySelector('time')?.textContent).toContain('1970-01-01 00:00:01 UTC')
+  await expect
+    .poll(() => document.querySelector('.selection a + footer time')?.textContent)
+    .toContain('1970-01-01 00:00:01 UTC')
   await old.click()
   expect(mock.mutation).not.toHaveBeenCalled()
+  expect(document.body.textContent).not.toContain('Ships and designs stay on this device.')
   await next.click()
   await expect.poll(() => page.getByRole('alert').element().textContent).toContain('unavailable')
   await next.click()

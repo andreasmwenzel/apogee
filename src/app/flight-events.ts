@@ -71,6 +71,8 @@ export function createFlightEvents({
       epoch: vessels.clock,
       checkpoint,
     })
+    // A standalone checkpoint can come from the Sandbox fleet.
+    if (s.career && s.f?.auto) runtime.session.dispatch({ type: 'pilot', value: false })
     s.director = false
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)

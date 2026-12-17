@@ -13,6 +13,7 @@ export function changeSetting(
   }: {
     s: {
       f: Pick<Flight, 'landed' | 'docked' | 'transfer' | 'guidance'> | null
+      career: boolean
       director?: boolean
       pilot?: string
       explorer?: string
@@ -30,7 +31,7 @@ export function changeSetting(
     render()
     return true
   }
-  if (Object.hasOwn(flightModes, a)) {
+  if (!s.career && Object.hasOwn(flightModes, a)) {
     s.pilot = a
     s.director = false
     const f = s.f

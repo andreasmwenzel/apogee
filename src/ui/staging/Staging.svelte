@@ -31,7 +31,7 @@
       Move a booster or main engine ignition back to Launch.
     </p>{/if}
   <StageRows {sequence} f={s.f} {moveStage} />
-  <p>Orbit assist stages engines automatically.</p>
+  {#if !s.career}<p>Orbit assist stages engines automatically.</p>{/if}
 {:else}<p>{!plan ? problem(s.config) : 'No staging actions left.'}</p>{/if}
 {#if plan && !plan.parachute}<p class="needed">No parachute fitted</p>{/if}
 {#if plan?.chutes?.length === 1 && parts.chute[plan.chutes[0].index].drogue}<p class="needed">

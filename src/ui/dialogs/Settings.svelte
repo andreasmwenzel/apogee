@@ -24,10 +24,12 @@
 {#if location.pathname === '/index.html'}<p>
     <a href="/systems" style="color:inherit">Solar systems & pilot menu</a>
   </p>{/if}
-<h3>Flight control</h3>
-<div class="choices">
-  {#each Object.entries(flightModes) as [key, label]}
-    <ActionButton a={key} class={s.pilot === key ? 'on' : ''}>{label}</ActionButton>
-  {/each}
-</div>
+{#if !s.career}
+  <h3>Flight control</h3>
+  <div class="choices">
+    {#each Object.entries(flightModes) as [key, label]}
+      <ActionButton a={key} class={s.pilot === key ? 'on' : ''}>{label}</ActionButton>
+    {/each}
+  </div>
+{/if}
 <ActionButton a="close" class="primary wide">Done</ActionButton>

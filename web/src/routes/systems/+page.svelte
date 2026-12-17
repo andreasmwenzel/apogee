@@ -73,13 +73,14 @@
       {#if selected && timestamp}
         <small>{selected.mode} / Private</small>
         <h2>{selected.name}</h2>
-        <p>System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time></p>
         {#if connected}
           <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
             <span>Play {selected.name}</span><Icon i={ArrowRight} />
           </a>
         {/if}
-        <footer>Ships and designs stay on this device.</footer>
+        <footer>
+          System time · <time datetime={timestamp}>{timestamp.slice(0, 19).replace('T', ' ')} UTC</time>
+        </footer>
       {/if}
     </section>
   </div>
@@ -111,9 +112,6 @@
   }
   h2 {
     font-size: clamp(2rem, 4vw, 3.1rem);
-  }
-  .selection p {
-    color: #edf5ff;
   }
   footer {
     font-size: 0.85rem;

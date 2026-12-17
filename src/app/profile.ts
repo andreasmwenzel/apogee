@@ -175,7 +175,7 @@ export function loadProfile(
     return {
       config: vehicle,
       workshopView,
-      pilot: pilot(draft.pilot),
+      pilot: career ? 'manual' : pilot(draft.pilot),
       bayFrame:
         record(frame) && typeof frame.height === 'number' && frame.height > 0 && frame.height < 400
           ? {

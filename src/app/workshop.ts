@@ -132,7 +132,7 @@ export function createWorkshop({
       if (!unlocked(v.config, tier(s))) return alertDesign()
       edit(design(v.config), s.loose, null)
       s.name = v.name.replace(/ #\d+$/, '')
-      s.pilot = Object.hasOwn(flightModes, v.pilot) ? v.pilot : 'manual'
+      if (!s.career) s.pilot = v.pilot
       s.trial = null
     } else if (a === 'toWorkshop' || a === 'acceptPlan') {
       modal.close()
@@ -141,7 +141,7 @@ export function createWorkshop({
     } else {
       const [name, value] = a.split('-'),
         n = Number(value)
-      if (name === 'pilot' && Object.hasOwn(flightModes, value)) s.pilot = value
+      if (!s.career && name === 'pilot' && Object.hasOwn(flightModes, value)) s.pilot = value
       else {
         const options: Record<string, string> = { height: 'target', ignite: 'airStart', fill: 'fill' }
         const key = options[name]

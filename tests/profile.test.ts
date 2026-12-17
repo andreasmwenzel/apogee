@@ -65,7 +65,7 @@ await test('a map or cockpit save leaves a complete workshop draft in the VAB', 
 })
 
 await test('changing assistance keeps the previous choice on an unopened legacy draft', () => {
-  assert.equal(loadProfile(memory({ pilot: 'assist' })).state.pilot, 'assist')
+  assert.equal(loadProfile(memory({ pilot: 'assist' })).state.pilot, 'manual')
   const storage = memory({
     pilot: 'coach',
     workshops: { career: { config: emptyDesign() }, sandbox: { config: design() } },
@@ -94,7 +94,7 @@ await test('career and sandbox drafts are independent', () => {
   profile.save()
   const invited = loadProfile(storage, new URLSearchParams('mode=career'))
   assert.equal(invited.state.view, 'build')
-  assert.equal(invited.state.pilot, 'coach')
+  assert.equal(invited.state.pilot, 'manual')
   assert.deepEqual(invited.state.config, draft)
   const sandbox = loadProfile(storage).state
   assert.equal(sandbox.view, 'pad')
@@ -119,9 +119,10 @@ await test('boarding another craft preserves the whole workshop world while savi
   assert.equal(restored.best, 5000)
 })
 
-await test('an in-flight pilot can change assist', () => {
+await test('only Sandbox pilots can change flight assistance', () => {
   const calls: [string, boolean][] = []
   const s: Parameters<typeof changeSetting>[1]['s'] = {
+    career: true,
     f: {},
   }
   const host = {
@@ -132,6 +133,10 @@ await test('an in-flight pilot can change assist', () => {
     send: (...command: [string, boolean]) => calls.push(command),
   }
   assert.equal(changeSetting('unrelated', host), false)
+  assert.equal(changeSetting('coach', host), false)
+  assert.equal(changeSetting('assist', host), false)
+  assert.equal(calls.length, 0)
+  s.career = false
   changeSetting('assist', host)
   assert.deepEqual(calls, [['pilot', true]])
 })
@@ -181,5 +186,5 @@ await test('hosted settings override room links and each system keeps its draft 
   assert.deepEqual(next.state.config, { ...emptyDesign(), paint: 4 })
   assert.equal(loadProfile(storage, params, { ...system, theme: 'mint' }).state.config.paint, 0)
   assert.equal(loadProfile(storage, params, system).state.config.pod, 0)
-  assert.equal(loadProfile(storage).state.pilot, 'assist')
+  assert.equal(loadProfile(storage, params).state.pilot, 'assist')
 })
