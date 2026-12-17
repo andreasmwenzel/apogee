@@ -1,5 +1,7 @@
 # Apogee
 
+This glossary is a living document that gives players, developers and agents a shared vocabulary for Apogee. As the game evolves, recommend additions, revisions or removals to the user and explain why. Wait for their agreement before changing the glossary.
+
 These terms describe the [proposed hosted solar systems and global flight atlas](docs/solar-systems.md). The [flight guide](README.md#fly-together) describes what players can do today.
 
 ## Solar systems and players
