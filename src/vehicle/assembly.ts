@@ -481,7 +481,7 @@ export function compile(c: Design): Stage[] {
               })
             }
           }
-          if (a.id === 'utility-radiator' && stage) stage.radiators += k
+          if (a.cooling && stage) stage.radiators += a.cooling * k
         }
       }
     } else {

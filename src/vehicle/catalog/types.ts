@@ -1,0 +1,68 @@
+export const groups = {
+  pod: 'Command',
+  tank: 'Tanks',
+  engine: 'Engines',
+  boost: 'Boosters',
+  fins: 'Aero',
+  upper: 'Orbital',
+  utility: 'Surface',
+  chute: 'Recovery',
+  separator: 'Separation',
+}
+export type Slot = keyof typeof groups
+export const isSlot = (slot: unknown): slot is Slot => typeof slot === 'string' && Object.hasOwn(groups, slot)
+export type AxialSlot = 'pod' | 'tank' | 'upper' | 'engine'
+export type SurfaceSlot = 'boost' | 'tank' | 'fins' | 'utility'
+export interface Motor {
+  force: number
+  isp: number
+  seaIsp: number
+}
+interface Utility {
+  cooling?: number
+  area: number
+  battery?: number
+  generation?: number
+  torque?: number
+  radius?: number
+}
+type Equipment = Utility &
+  (
+    | ({ shape: 'rcs'; capacity: number } & Motor)
+    | { shape: 'wheel'; radius: number; torque: number }
+    | { shape: 'lens' | 'dish' | 'solar' | 'box' | 'bay' | 'lamp' | 'grid' | 'rod' }
+  )
+interface FuelStorage {
+  fuel: number
+}
+type Specs = {
+  pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
+  tank: FuelStorage & { length: number }
+  upper: Motor & FuelStorage & { length: number }
+  engine: Motor & { r: number; bells: number }
+  boost: Motor & FuelStorage & { r: number; offset: number }
+  fins: { lift: number; width: number; height: number }
+  separator: { radial?: boolean }
+  chute: {
+    radial?: boolean
+    drogue?: boolean
+    area: number
+    maxQ: number
+    maxHeat: number
+    openingLoad: number
+    inflation: number
+  }
+  utility: Equipment
+}
+
+export interface BasePart {
+  id: string
+  name: string
+  dry: number
+  tier: number
+  info: string
+}
+export type Definition<K extends Slot> = BasePart & Specs[K]
+export type Part<K extends Slot = Slot> = {
+  [S in K]: Definition<S> & { slot: S; index: number; impact: number }
+}[K]

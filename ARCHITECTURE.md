@@ -20,7 +20,7 @@ The simulation owns what happens, including calculations that determine the next
 
 | What does the code do?                               | Where does it go?                                                                                                                  | How do we check it?                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Define a part or compile a design into stages        | [Vehicle parts](src/vehicle/parts.ts) and [assembly](src/vehicle/assembly.ts)                                                      | [Vehicle tests](tests/framework.test.ts)                                             |
+| Define a part or compile a design into stages        | [Part catalogue](src/vehicle/catalog/README.md) and [assembly](src/vehicle/assembly.ts)                                            | [Vehicle tests](tests/framework.test.ts)                                             |
 | Decide whether an action is legal or change a flight | [Commands](src/flight/commands.ts) and [session ticks](src/flight/session.ts)                                                      | [Headless flight](tests/headless.test.ts) and [replay](tests/maneuvers.test.ts)      |
 | Compute a value for several callers                  | A plain function in the domain that owns the inputs, such as [maneuvers](src/flight/maneuvers.ts) or [traffic](src/map/sandbox.ts) | [Orbit and selection tests](tests/sandbox.test.ts)                                   |
 | Award science, store a ship or write a save          | [Flight observers](src/app/flight-events.ts), [registry](src/fleet/registry.ts) or [profile](src/app/profile.ts)                   | [Career](tests/career.ts) and [fleet](tests/world.ts)                                |
@@ -50,6 +50,8 @@ Try `rg -n stageLock src tests` to trace a button from [app routing](src/app.ts)
 Boarding another ship replaces the [session](src/flight/session.ts). Controllers that outlive it must read the current flight at action time. For a headless example, see the [checkpoint replay test](tests/framework.test.ts).
 
 ## Saves
+
+Follow the [pre-launch policy](AGENTS.md). Test current-build round trips. Historical formats are outside routine development scope.
 
 - [Profile](src/app/profile.ts) owns the workshop and career. Boarding a ship must leave the player's draft intact. Use `emptyDesign()` for new vehicles. `design()` without arguments builds a legacy reference craft.
 - Each Career or Sandbox workshop remembers its own assistance and last chosen location (`build` or `pad`). The map and cockpit are transient. Only infer the location from vehicle completeness when a save lacks a recognized location. Returning to the pad never starts a countdown.

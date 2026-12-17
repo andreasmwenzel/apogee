@@ -22,7 +22,7 @@ For changes to login, accounts or solar systems, run `npm run demo` instead. It 
 
 ## Make a focused change
 
-See [architecture](ARCHITECTURE.md) for flight units, clocks and save compatibility. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
+See [architecture](ARCHITECTURE.md) for flight units, clocks and saves. Follow the [pre-launch policy](AGENTS.md) for compatibility work. Test the effect a player would notice. For example, check that transferring fuel preserves the total across both ships.
 
 - Keep simulation rules deterministic and independent of the browser clock, storage and rendering.
 - Preserve existing fleets and designs. Keep catalog indices and body IDs stable. Test a previous save when changing persistence.
