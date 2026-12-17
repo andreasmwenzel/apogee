@@ -2,6 +2,8 @@
 # CodeRabbit also reads AGENTS.md and CLAUDE.md as review guidelines by default.
 reviews:
   profile: chill
+  # Hide the "no automatic reviews" notice posted on every PR.
+  review_status: false
   auto_review:
     # Every push counts against the hourly open-source limit.
     # Comment "@coderabbitai review" to review later commits.
