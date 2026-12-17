@@ -53,24 +53,49 @@ export function pipeFlow(stack: Stage[], throttle: number) {
       ports.set(tank.id, { stage, tank, burn, change: 0, incoming: 0, sent: 0 })
     }
   }
-  const links: { source: Flow; target: Flow }[] = []
+  const links: { source: Flow; target: Flow; rate: number }[] = []
   for (const source of ports.values()) {
-    if (source.tank.fuel <= 0) continue
+    if (throttle && source.tank.fuel <= 0) continue
     for (const id of source.tank.outlets) {
       const target = ports.get(id)
       if (!target) continue
-      links.push({ source, target })
+      links.push({ source, target, rate: fuelPump.rate })
       target.incoming++
     }
   }
-  for (const { source, target } of links) {
-    const rate =
-      target.tank.fuel >= target.tank.full
-        ? Math.min(fuelPump.rate, target.burn / target.incoming)
-        : fuelPump.rate
-    source.sent += rate
-    target.change += rate
-  }
+  // During a coast a full intermediate tank can accept what it forwards,
+  // and a dry one can forward only what it receives. Propagate bottlenecks
+  // through the links before choosing the next empty/full boundary.
+  if (!throttle) {
+    for (let pass = 0; pass <= ports.size; pass++) {
+      for (const port of ports.values()) port.sent = port.change = 0
+      for (const link of links) {
+        link.source.sent += link.rate
+        link.target.change += link.rate
+      }
+      let changed = false
+      for (const link of links) {
+        const { source, target } = link
+        let factor = 1
+        if (!source.tank.fuel && source.sent > source.change) factor = source.change / source.sent
+        if (target.tank.fuel >= target.tank.full && target.change > target.sent)
+          factor = Math.min(factor, target.sent / target.change)
+        if (factor < 1 && link.rate > 0) {
+          link.rate *= factor
+          changed = true
+        }
+      }
+      if (!changed) break
+    }
+  } else
+    for (const { source, target } of links) {
+      const rate =
+        target.tank.fuel >= target.tank.full
+          ? Math.min(fuelPump.rate, target.burn / target.incoming)
+          : fuelPump.rate
+      source.sent += rate
+      target.change += rate
+    }
   let limit = Infinity
   for (const flow of ports.values()) {
     const { stage, tank } = flow

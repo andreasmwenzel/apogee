@@ -1,5 +1,8 @@
+import { registry, vesselSnapshot } from '../src/fleet/registry.ts'
+import { routeStep } from '../src/flight/routes.ts'
+import { measure } from '../src/flight/sim.ts'
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
-import { secondsToSideEmpty } from '../src/flight/pump.ts'
+import { coastPumps, secondsToSideEmpty } from '../src/flight/pump.ts'
 import type { PumpDirection } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -235,4 +238,60 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
   assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
   assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
   assert.ok(connect(c, c.nodes, 2, 4, false))
+})
+
+await test('Parked orbits and departure waits transfer exactly as much as a piloted coast', () => {
+  const base = craft()
+  const routed = connect(base, base.nodes, 1, 0, true)
+  assert.ok(routed)
+  for (const config of [craft('inward'), routed]) {
+    const session = createSession()
+    const f = start(session.state.bodies, 2, { ...config, fill: 50 }, false)
+    session.state.f = f
+    f.throttle = 0
+    f.y += 95000
+    f.vx = measure(f).circular
+    const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
+    world.begin('Pump trial', session)
+    world.park(session)
+    const entry = world.entries[0]
+    assert.equal(entry.mode, 'coast')
+    const seed = structuredClone(entry.checkpoint)
+    const marker = world.objects(session.state.bodies, 1)[0]
+    const late = marker.at(10)
+    const early = marker.at(2)
+    close(early.stages[1].fuel, 18800)
+    close(late.stages[1].fuel, 22000)
+    const snapshot = vesselSnapshot(entry, entry.savedAt + 10)
+    const window = createSession({ checkpoint: entry.checkpoint }).state.f
+    assert.ok(window)
+    window.transfer = { leg: 'Window', target: window.bodies[4], route: true, depart: window.t + 20, eta: 20 }
+    routeStep(window, 10)
+    for (let i = 0; i < 600; i++) step(f, 1 / 60)
+    for (const [i, stage] of f.stages.entries()) {
+      close(snapshot.flight.stages[i].fuel, stage.fuel)
+      close(window.stages[i].fuel, stage.fuel)
+    }
+    const later = vesselSnapshot(entry, entry.savedAt + 1e7)
+    close(later.flight.stages[1].fuel, 36000)
+    close(later.flight.stages[0].fuel, 6000)
+    assert.deepEqual(entry.checkpoint, seed)
+  }
+})
+
+await test('A coast through a full intermediate tank is independent of the orbital time step', () => {
+  const base = craft()
+  const first = connect(base, base.nodes, 1, 2, false)
+  assert.ok(first)
+  const linked = connect(first, first.nodes, 2, 0, false)
+  assert.ok(linked)
+  const f = start(system(), 2, { ...linked, fill: 50 }, false)
+  const background = structuredClone(f.stages)
+  f.throttle = 0
+  f.y += 150000
+  coastPumps(background, 5)
+  for (let i = 0; i < 300; i++) step(f, 1 / 60)
+  for (const [i, s] of background.entries()) close(s.fuel, f.stages[i].fuel)
+  close(background[1].fuel, 19000)
+  close(background[0].tanks?.[1].fuel ?? 0, 12000)
 })

@@ -1,3 +1,5 @@
+import { coastPumps } from '../flight/pump.ts'
+import { cloneSupply, plumbed } from '../flight/pipe-flow.ts'
 import { localKey } from '../app/storage.ts'
 import type { FlightEvent, Session } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
@@ -129,6 +131,7 @@ function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   if (mode === 'docked') dockedTick(f, elapsed)
   else {
     if (mode === 'coast') {
+      coastPumps(f.stages, elapsed)
       const lap = period(f)
       Object.assign(f, coast(f, elapsed % lap))
       if (f.node && f.node.at <= f.t + elapsed) {
@@ -201,6 +204,9 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
       if (!moving.has(entry.mode)) return { ...seed }
       const elapsed = Math.max(0, worldStart + time - entry.savedAt)
       const f = { ...seed }
+      // Map samples share a seed and can be requested out of time order.
+      if (entry.mode === 'coast' && (plumbed(seed.stages) || seed.stages[0]?.pump))
+        f.stages = cloneSupply(seed.stages)
       if (entry.mode === 'docked') {
         // Meridian uses the current flight's epoch on the map.
         f.t = time - elapsed

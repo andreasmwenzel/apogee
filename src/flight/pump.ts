@@ -1,3 +1,4 @@
+import { advancePipes, pipeFlow, plumbed } from './pipe-flow.ts'
 import { fuelPump, parallel, type Stage } from '../vehicle/assembly.ts'
 import { G0 } from './orbital-math.ts'
 
@@ -48,4 +49,22 @@ export function secondsToSideEmpty(stack: Stage[], throttle: number) {
     seconds += rates.limit
   }
   return seconds
+}
+
+// Analytical orbits can advance by many periods in one call. Pumps use
+// elapsed mission time, independent of orbital phase and throttle commands.
+export function coastPumps(stack: Stage[], elapsed: number) {
+  if (!(elapsed > 0)) return
+  if (plumbed(stack)) {
+    while (elapsed > 0) {
+      const flow = pipeFlow(stack, 0)
+      const dt = Math.min(flow.limit, elapsed)
+      if (!(dt > 0)) break
+      advancePipes(stack, flow, dt)
+      elapsed -= dt
+    }
+  } else if (hasPump(stack)) {
+    const rates = pumpRates(stack, 0)
+    advancePump(rates, Math.min(rates.limit, elapsed))
+  }
 }
