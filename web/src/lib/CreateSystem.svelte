@@ -85,9 +85,11 @@
   }
   .intro {
     grid-area: intro;
+    align-self: end;
   }
   .fields {
     grid-area: fields;
+    align-self: start;
   }
   .creation :global(section) {
     grid-area: preview;
@@ -158,6 +160,9 @@
       grid-template-columns: minmax(0, 1fr) minmax(134px, 35%);
       grid-template-areas: 'intro preview' 'fields fields';
       gap: 1rem 0.5rem;
+    }
+    .intro {
+      align-self: center;
     }
     .intro h1 {
       font-size: clamp(1.65rem, 7vw, 2.5rem);

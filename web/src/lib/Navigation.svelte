@@ -80,6 +80,8 @@
 
 <style>
   .hosted {
+    position: relative;
+    isolation: isolate;
     --accent: var(--ap-accent);
     --margin: max(5vw, (100vw - 1140px)/2);
     min-height: 100dvh;

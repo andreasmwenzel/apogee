@@ -1,23 +1,24 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { RotateCcw, Minus, Plus, Rotate3D } from 'lucide'
+  import { RotateCcw, Minus, Plus } from 'lucide'
   import Icon from '../../../src/ui/components/Icon.svelte'
   import type { SystemColor } from '../../../src/hosted/api.ts'
   import type { preview } from './rocket-preview'
 
   let { color }: { color: SystemColor | null } = $props()
   let canvas: HTMLCanvasElement
+  let turntable: HTMLButtonElement
   let viewer = $state.raw<ReturnType<typeof preview>>()
   let failed = $state(false)
   let yaw = $state(-0.18)
   let tilt = $state(0.08)
-  let zoom = $state(1)
+  let zoomPercent = $state(100)
   let pointer: { id: number; x: number; y: number } | undefined
 
   function reset() {
     yaw = -0.18
     tilt = 0.08
-    zoom = 1
+    zoomPercent = 100
   }
   function rotate(dx: number, dy: number) {
     yaw += dx
@@ -40,7 +41,7 @@
   }
   function draw() {
     try {
-      viewer?.draw(color, yaw, tilt, zoom)
+      viewer?.draw(color, yaw, tilt, zoomPercent / 100)
     } catch {
       failed = true
     }
@@ -52,7 +53,8 @@
     void import('./rocket-preview')
       .then(({ preview }) => {
         if (closed) return
-        viewer = preview(canvas)
+        viewer = preview(canvas, turntable)
+        size.observe(turntable)
         size.observe(canvas)
       })
       .catch(() => {
@@ -67,7 +69,9 @@
 </script>
 
 <section aria-label="Rocket preview">
+  <canvas bind:this={canvas} aria-hidden="true"></canvas>
   <button
+    bind:this={turntable}
     type="button"
     class="turntable"
     aria-label="Rotate rocket with drag or arrow keys"
@@ -83,17 +87,15 @@
       if (pointer?.id === e.pointerId) pointer = undefined
     }}
   >
-    <canvas bind:this={canvas}></canvas>
     {#if failed || !viewer}<span>{failed ? 'Preview unavailable' : 'Loading rocket…'}</span>{/if}
   </button>
   {#if viewer && !failed}
     <div class="tools">
-      <span><Icon i={Rotate3D} /> Drag to rotate</span>
       <button
         type="button"
         aria-label="Zoom out"
-        disabled={zoom <= 0.6}
-        onclick={() => (zoom = Math.max(0.6, zoom - 0.2))}
+        disabled={zoomPercent <= 60}
+        onclick={() => (zoomPercent -= 20)}
       >
         <Icon i={Minus} />
       </button>
@@ -101,8 +103,8 @@
       <button
         type="button"
         aria-label="Zoom in"
-        disabled={zoom >= 2}
-        onclick={() => (zoom = Math.min(2, zoom + 0.2))}
+        disabled={zoomPercent >= 200}
+        onclick={() => (zoomPercent += 20)}
       >
         <Icon i={Plus} />
       </button>
@@ -116,13 +118,13 @@
     display: grid;
     grid-template-rows: 1fr auto;
     place-items: center;
-    position: relative;
+    margin-block: -2rem -3rem;
   }
   .turntable {
     position: relative;
     width: 100%;
     height: 100%;
-    min-height: 22rem;
+    min-height: clamp(24rem, 100dvh - 10rem, 48rem);
     cursor: grab;
     touch-action: none;
     padding: 0;
@@ -135,26 +137,23 @@
     box-shadow: none;
     filter: none;
   }
+  /* The hosted page bounds the drawing. Only the turntable captures drag gestures. */
   canvas {
     position: absolute;
+    z-index: -1;
+    pointer-events: none;
     inset: 0;
     width: 100%;
     height: 100%;
   }
-  .tools,
-  span {
-    display: flex;
-    align-items: center;
-  }
   .tools {
+    display: flex;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: #091729e6;
   }
   span {
     font-size: 0.85rem;
-    gap: 0.4rem;
-    padding: 0 0.8rem;
     color: var(--muted);
   }
   .tools button {
@@ -166,20 +165,10 @@
   }
   @media (max-width: 700px) {
     section {
-      grid-area: preview;
+      margin-block: 0;
     }
     .turntable {
-      min-height: 0;
-    }
-    .tools {
-      position: absolute;
-      bottom: 0;
-    }
-    .tools span {
-      display: none;
-    }
-    canvas {
-      height: calc(100% - 45px);
+      min-height: clamp(12rem, 33dvh, 20rem);
     }
   }
 </style>

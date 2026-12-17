@@ -188,6 +188,23 @@ try {
   assert.ok((await rocket()) !== red)
   await turntable.press('Home')
   assert.ok((await rocket()) === red)
+  // At high zoom the rocket should continue behind the controls past the drag area.
+  const zoom = phone.getByRole('button', { name: 'Zoom in' })
+  for (let i = 0; i < 5; i++) await zoom.click()
+  assert.ok(await zoom.isDisabled())
+  assert.ok(
+    await turntable.evaluate((button) => {
+      const canvas = document.querySelector('canvas')
+      const context = canvas?.getContext('2d')
+      if (!canvas || !context) return false
+      const page = canvas.getBoundingClientRect()
+      const drag = button.getBoundingClientRect()
+      const y = Math.ceil(((drag.bottom - page.top + 2) * canvas.height) / page.height)
+      const row = context.getImageData(0, y, canvas.width, 1)
+      return row.data.some((value, i) => i % 4 === 3 && value > 0)
+    }),
+  )
+  await turntable.press('Home')
   await turntable.press('ArrowRight')
   assert.ok((await rocket()) !== red)
   await phone.getByRole('button', { name: 'Solar systems', exact: true }).click()
