@@ -225,21 +225,6 @@ await test('Mirrored routes persist through a checkpoint and consume the predict
   close(stats(f.stages).dv, dv * 0.1)
 })
 
-await test('Adjacent four-way connections repeat in opposite pairs and reject a mirrored return pipe', () => {
-  const c = craft()
-  c.nodes[1].sides[0].copies = 4
-  const linked = connect(c, c.nodes, 4, 1, true)
-  assert.ok(linked)
-  const ports = tankPorts(linked.nodes)
-  assert.deepEqual(linked.pipes, [
-    { from: ports[4].id, to: ports[1].id },
-    { from: ports[2].id, to: ports[3].id },
-  ])
-  assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
-  assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
-  assert.ok(connect(c, c.nodes, 2, 4, false))
-})
-
 await test('Parked orbits and departure waits transfer exactly as much as a piloted coast', () => {
   const base = craft()
   const routed = connect(base, base.nodes, 1, 0, true)
@@ -294,4 +279,117 @@ await test('A coast through a full intermediate tank is independent of the orbit
   for (const [i, s] of background.entries()) close(s.fuel, f.stages[i].fuel)
   close(background[1].fuel, 19000)
   close(background[0].tanks?.[1].fuel ?? 0, 12000)
+})
+
+await test('A dry loop with a branch cannot stall an independent pump on the same craft', () => {
+  const stage = start(system(), 2, craft(), false).stages[1]
+  stage.tanks = [[1, 3], [2], [0], [], [5], []].map((outlets, id) => ({
+    id,
+    outlets,
+    full: 6000,
+    fuel: id === 4 ? 6000 : 0,
+  }))
+  stage.fuel = 6000
+  coastPumps([stage], 2)
+  assert.deepEqual(
+    stage.tanks.map((t) => t.fuel),
+    [0, 0, 0, 0, 5600, 400],
+  )
+  close(stage.fuel, 6000)
+})
+
+await test('Exchanging fuel after a parked coast fills the current tanks and refreshes existing markers', () => {
+  const world = registry({ length: 0, getItem: () => null, setItem: () => {}, key: () => null })
+  const receiver = createSession()
+  const f = start(receiver.state.bodies, 2, { ...craft('inward'), fill: 50 }, false)
+  receiver.state.f = f
+  f.throttle = 0
+  f.y += 95000
+  f.vx = measure(f).circular
+  world.begin('Receiver', receiver)
+  world.park(receiver)
+  const donor = createSession()
+  donor.state.f = start(donor.state.bodies, 2, craft(), false)
+  donor.state.f.throttle = 0
+  donor.state.f.orbit = true
+  world.begin('Donor', donor)
+  const [marker] = world.objects(donor.state.bodies, 1)
+  const position = marker.at(10)
+  Object.assign(donor.state.f, { x: position.x, y: position.y, vx: position.vx, vy: position.vy, t: 10 })
+  assert.equal(world.transfer(donor, marker.id, true, 3000), 3000)
+  const after = marker.at(10)
+  close(after.stages[0].fuel, 23000)
+  close(after.stages[1].fuel, 22000)
+  close(marker.at(11).stages[1].fuel, 22400)
+})
+
+await test('Full and dry radial cycles leave separate pumps running', () => {
+  for (const dry of [false, true]) {
+    let c = craft()
+    c.nodes[1].sides[0].copies = 4
+    const links = dry
+      ? [
+          [0, 1],
+          [3, 1],
+          [3, 2],
+          [2, 4],
+          [4, 3],
+        ]
+      : [
+          [2, 0],
+          [0, 3],
+          [3, 1],
+          [1, 4],
+          [4, 3],
+        ]
+    for (const [from, to] of links) {
+      const next = connect(c, c.nodes, from, to, false)
+      assert.ok(next)
+      c = next
+    }
+    const f = start(system(), 2, { ...c, fill: 50 }, false)
+    if (dry) {
+      f.stages[0].fuel = 0
+      for (const t of f.stages[0].tanks ?? []) t.fuel = 0
+    }
+    coastPumps(f.stages, 30)
+    close(f.stages[1].fuel, dry ? 12000 : 24000)
+  }
+})
+
+await test('A long coast skips complete circulation cycles without losing propellant', () => {
+  let c = craft()
+  c.nodes[1].sides[0].copies = 4
+  for (const [from, to] of [
+    [0, 1],
+    [2, 0],
+    [0, 3],
+    [1, 2],
+    [3, 1],
+    [4, 1],
+    [4, 2],
+  ]) {
+    const next = connect(c, c.nodes, from, to, false)
+    assert.ok(next)
+    c = next
+  }
+  const f = start(system(), 2, { ...c, fill: 50 }, false)
+  coastPumps(f.stages, 1e7)
+  close(f.stages[0].fuel, 30000)
+  close(f.stages[1].fuel, 36000)
+})
+
+await test('Adjacent four-way connections repeat in opposite pairs and reject a mirrored return pipe', () => {
+  const c = craft()
+  c.nodes[1].sides[0].copies = 4
+  const linked = connect(c, c.nodes, 4, 1, true)
+  assert.ok(linked)
+  const ports = tankPorts(linked.nodes)
+  assert.deepEqual(linked.pipes, [
+    { from: ports[4].id, to: ports[1].id },
+    { from: ports[2].id, to: ports[3].id },
+  ])
+  assert.deepEqual(matchingPipes(ports, linked.pipes, 1), linked.pipes)
+  assert.equal(connect(c, c.nodes, 2, 4, true), undefined)
+  assert.ok(connect(c, c.nodes, 2, 4, false))
 })

@@ -67,7 +67,7 @@ export function pipeFlow(stack: Stage[], throttle: number) {
   // and a dry one can forward only what it receives. Propagate bottlenecks
   // through the links before choosing the next empty/full boundary.
   if (!throttle) {
-    for (let pass = 0; pass <= ports.size; pass++) {
+    for (let pass = 0; ; pass++) {
       for (const port of ports.values()) port.sent = port.change = 0
       for (const link of links) {
         link.source.sent += link.rate
@@ -81,7 +81,10 @@ export function pipeFlow(stack: Stage[], throttle: number) {
         if (target.tank.fuel >= target.tank.full && target.change > target.sent)
           factor = Math.min(factor, target.sent / target.change)
         if (factor < 1 && link.rate > 0) {
-          link.rate *= factor
+          // A branched cycle can keep reducing its own supply indefinitely.
+          // After a full traversal, close any still-infeasible outlet for
+          // this interval. Every further pass then removes at least one edge.
+          link.rate = pass < ports.size ? link.rate * factor : 0
           changed = true
         }
       }
