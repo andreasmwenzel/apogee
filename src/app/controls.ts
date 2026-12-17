@@ -153,6 +153,10 @@ export function bindControls({
     const k = e.key.toLowerCase()
     if (drag.active) {
       if (k === 'shift') drag.freePlacement(true)
+      if (k === 'delete' && !e.repeat && drag.remove()) {
+        e.preventDefault()
+        skipClick = true
+      }
       if (k === 'escape') {
         skipClick = true
         drag.cancel()

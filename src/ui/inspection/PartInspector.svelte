@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Link2, Unlink, X, Fuel, Wrench, Rows3 } from 'lucide'
+  import { Link2, Unlink, X, Fuel, Wrench, Rows3, Trash2 } from 'lucide'
   import type { AppState } from '../../app/profile.ts'
   import { installedParts } from '../../vehicle/inspection.ts'
   import { projectPart } from '../../render/part-inspection.ts'
   import Icon from '../components/Icon.svelte'
-  import { readings, kg, label } from './model.ts'
+  import { readings, kg, label, removal } from './model.ts'
   let { s }: { s: AppState } = $props()
   let width = $state(0),
     height = $state(0),
@@ -122,6 +122,12 @@
           <div class="reading" title={hint}><span>{key}</span><b>{value}</b></div>
         {/each}
       </div>
+      {#if s.view === 'build'}
+        {@const remove = removal(item, items)}
+        <button class="removePart" data-do={remove.action}>
+          <Icon i={Trash2} size={14} />{remove.label}
+        </button>
+      {/if}
     </section>
   {/if}
 </div>
@@ -205,6 +211,17 @@
     flex: 1;
     min-height: 20px;
   }
+  .removePart {
+    border-top: 1px solid var(--ap-line);
+    border-radius: 0;
+    min-height: 32px;
+    color: #ffb1a1;
+    gap: 6px;
+  }
+  .removePart:hover {
+    background: #49252c;
+    color: var(--ap-text);
+  }
   .partRows {
     padding: 5px 10px 7px;
     overflow: auto;
@@ -240,6 +257,7 @@
   }
   @media (pointer: coarse) {
     button,
+    .removePart,
     .tabs button,
     select,
     input {

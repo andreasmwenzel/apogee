@@ -120,6 +120,7 @@ try {
     await tilt(-120)
   }
   await grab(axis, right)
+  assert.match(await p.locator('.removeDrop').innerText(), /and everything below/)
   const originalJoint = await joint()
   assert.deepEqual(await config(), stack, 'lifting must not edit the saved design')
   await release()
@@ -172,6 +173,11 @@ try {
     console.log('Touch assembly passed')
   } else {
     assert.equal(await p.locator('.stageRow').count(), 1)
+    await p.mouse.click(axis, y)
+    await p.keyboard.press('Delete')
+    assert.deepEqual((await config()).nodes, [stack.nodes[0]])
+    assert.deepEqual(await loose(), [])
+    await click('undo')
     await p.mouse.click(axis, y)
     await p.mouse.move(left, y)
     await p.locator('#part-ghost').waitFor({ state: 'visible' })

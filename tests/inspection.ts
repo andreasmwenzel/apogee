@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { launchChrome, collectErrors, bounds } from './browser-helpers.ts'
 import { pathToFileURL } from 'node:url'
+import { savedStack } from './saved-profile.ts'
 import { fit, mount } from './assembly-helpers.ts'
 import { parts, emptyDesign } from '../src/vehicle/parts.ts'
 for (const renderer of ['canvas', 'webgl'] as const) {
@@ -63,17 +64,32 @@ for (const renderer of ['canvas', 'webgl'] as const) {
     await select.selectOption('1-0-0')
     assert.equal(Number(await slider.inputValue()), load - 1)
     assert.equal(await marks.count(), 1)
-    await p.keyboard.press('Escape')
+    const remove = p.locator('.partInspector .removePart')
+    assert.match(await remove.innerText(), /Remove all 4 copies/)
+    await remove.click()
+    assert.equal((await savedStack(p)).nodes[1].sides.length, 0)
+    assert.equal(await select.count(), 0)
+    await p.locator('[data-do=undo]').click()
+    await p.locator('[data-do=inspectParts]').click()
+    await select.selectOption('1')
+    await remove.click()
+    assert.deepEqual(
+      (await savedStack(p)).nodes.map((n) => n.slot),
+      ['pod', 'engine'],
+    )
+    await p.locator('[data-do=undo]').click()
     await p.locator('.primary[data-do=pad]').click()
     await p.locator('body[data-view=pad]').waitFor()
     await p.keyboard.press('g')
     await select.selectOption('1-0-1')
+    assert.equal(await remove.count(), 0)
     assert.equal(await slider.count(), 0)
     assert.equal(await p.locator('meter[aria-label=Propellant]').getAttribute('value'), '0')
     await p.keyboard.press('Space')
     await p.locator('body.flying').waitFor()
     if (!(await select.count())) await p.keyboard.press('g')
     await select.selectOption('1-0-0')
+    assert.equal(await remove.count(), 0)
     assert.equal(await slider.count(), 0)
     assert.ok(
       Number(await p.locator('meter[aria-label=Propellant]').getAttribute('value')) <= (load - 1) * 120,

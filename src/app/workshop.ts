@@ -200,6 +200,7 @@ export function createWorkshop({
       s.trial = null
     }
     if (a === 'addPack') return fit(parts.chute[0])
+    if (a.startsWith('unfit-') || a.startsWith('discard-')) delete s.partMenu
     if (a.startsWith('unfit-')) {
       const [, i, j] = a.split('-')
       edit(removeSeparator(s.config, +i, j == null ? undefined : +j))

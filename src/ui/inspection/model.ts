@@ -8,6 +8,18 @@ export function label(item: Installed) {
   if (item.tankNumber) return item.part.name + ' · T' + item.tankNumber
   return item.part.name + (item.copies > 1 ? ' · ' + (item.copy + 1) + '/' + item.copies : '')
 }
+// Removal follows the assembly list. The fuel toggle only scopes fill changes.
+export function removal(item: Installed, items: Installed[]) {
+  const { i, j, part, copies } = item
+  const joint = part.slot === 'separator'
+  const motor = j >= 0 && part.slot === 'engine'
+  const action = (joint ? 'unfit-' : 'discard-') + i + (j < 0 ? '' : '-' + j) + (motor ? '-engine' : '')
+  const mounted =
+    !joint && !motor && items.some((t) => t.i === i && (j < 0 || t.j === j) && t.part.slot !== part.slot)
+  const label = copies > 1 ? 'Remove all ' + copies + ' copies' : 'Remove part'
+  return { action, label: label + (mounted ? ' + mounts' : '') }
+}
+
 export const kg = (n: number) => Math.round(n).toLocaleString('en-US') + ' kg'
 
 export function readings(item: Installed, items: Installed[], config: Design, f?: Flight) {

@@ -3,7 +3,7 @@
   import { isSlot, parts, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
   import { surfaceHost, hardware, quickPoint, place } from '../../vehicle/assembly.ts'
   import { paintTier } from '../../vehicle/catalog.ts'
-  import { Check, Lock, RotateCcw, GripVertical, Search } from 'lucide'
+  import { Check, Lock, RotateCcw, GripVertical, Search, Trash2 } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { tier } from '../../progress/program.ts'
@@ -21,6 +21,24 @@
 </script>
 
 <div class="panel library" style:--trim-color={paints[s.config.paint]}>
+  {#if s.dragSource && s.dragPart}
+    {@const source = s.dragSource}
+    {@const copies = source.part.copies ?? 1}
+    <div class="removeDrop">
+      <Icon i={Trash2} size={26} />
+      <strong>Drop here to remove</strong>
+      <span>
+        {#if source.i === 0 && source.j == null}
+          Entire vehicle
+        {:else if source.tail?.length}
+          {s.dragPart.name} and everything below
+        {:else}
+          {copies > 1 ? copies + '× ' : ''}{s.dragPart.name}
+        {/if}
+      </span>
+      <small>Delete</small>
+    </div>
+  {/if}
   <div class="title">
     <h2>
       Parts{' '}
@@ -115,3 +133,40 @@
     {/each}
   </div>
 </div>
+
+<style>
+  .removeDrop {
+    position: absolute;
+    inset: 5px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    padding: 12px;
+    text-align: center;
+    border: 1px dashed #ffb1a1;
+    border-radius: var(--ap-radius);
+    background: #101c2fee;
+    color: #ffb1a1;
+    pointer-events: none;
+  }
+  .removeDrop.active {
+    background: #49252cf5;
+    border-style: solid;
+  }
+  .removeDrop span {
+    font-size: 14px;
+    color: var(--ap-text);
+  }
+  .removeDrop small {
+    font: 12px var(--ap-mono);
+    color: var(--ap-muted);
+  }
+  @media (pointer: coarse) {
+    .removeDrop small {
+      display: none;
+    }
+  }
+</style>

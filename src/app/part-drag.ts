@@ -181,6 +181,7 @@ export function createPartDrag({
       }
     }
     const remove = source && inside
+    $('.removeDrop')?.classList.toggle('active', inside)
     const start = overBay && !free && axial(part.slot) && !spine(s.config).length
     const draft = assembleAt(s.config, part, start ? { insert: 0 } : best?.point, s.symmetry, source)
     const park = overBay && !best && canPark(part)
@@ -322,6 +323,13 @@ export function createPartDrag({
     resume,
     finish,
     cancel: endDrag,
+    remove() {
+      const d = partDrag
+      if (!d?.source || !d.lifted || !d.remaining) return false
+      endDrag()
+      fit(d.part, { draft: d.lifted, loose: d.remaining })
+      return true
+    },
     move(e: PointerEvent, p: Point) {
       required(partDrag).touch = e.pointerType === 'touch'
       movePart(p, e.shiftKey)
