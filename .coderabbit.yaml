@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit also reads AGENTS.md and CLAUDE.md as review guidelines by default.
+reviews:
+  profile: chill
+  auto_review:
+    # Every push counts against the hourly open-source limit.
+    # Comment "@coderabbitai review" to review later commits.
+    auto_incremental_review: false
+  path_filters:
+    - '!docs/screenshots/**'
+    - '!docs/design/**'
+    - '!art/concepts/**'
+    - '!public/*.png'
+    - '!package-lock.json'
+  path_instructions:
+    - path: 'src/{flight,vehicle,world,ascent,descent,approach}/**'
+      instructions: |
+        Simulation rules must be deterministic and run in Node. Flag dependencies on the browser clock, storage, rendering or unseeded randomness.
+        Flight uses SI units and radians. Check that mission time (flight.t) and system time (epoch + flight.t) are not confused.
+    - path: 'src/{app,fleet,flight,vehicle}/**'
+      instructions: |
+        Existing fleets, designs and saves must keep loading. Flag changed catalog indices, body IDs or storage keys. A missing equipment field can mean the ship predates that feature.
+    - path: '{convex,server}/**'
+      instructions: |
+        Check identity, session and ownership on every function that reads or changes player data. Flag tokens or secrets that reach logs, the browser or the repository.
+        A delayed checkpoint must not overwrite a later one.
+    - path: 'src/render/**'
+      instructions: |
+        Rendering changes must work in both WebGL and the Canvas fallback.
