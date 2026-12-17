@@ -20,6 +20,7 @@ const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
 const fitting = {
   tankId: maybeNumber,
+  fills: v.optional(v.pipe(v.array(v.pipe(integer, v.minValue(0), v.maxValue(100))), v.maxLength(4))),
   ids: v.optional(v.array(partKey)),
   index: integer,
   copies: v.pipe(integer, v.minValue(1), v.maxValue(4)),
@@ -32,6 +33,7 @@ const side = v.union([
 ])
 const node = v.object({
   tankId: maybeNumber,
+  fills: v.optional(v.pipe(v.array(v.pipe(integer, v.minValue(0), v.maxValue(100))), v.maxLength(4))),
   slot: v.picklist(['pod', 'upper', 'tank', 'engine']),
   index: integer,
   sides: v.array(side),

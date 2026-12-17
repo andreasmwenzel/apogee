@@ -8,16 +8,16 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior and Orbit assist availability with the developer in their own playtests.
 
-## Next · Manage fuel across attached tanks
+## Fuel management · Acceptance flight
 
 [Fuel management (#35)](https://github.com/andreasmwenzel/apogee/issues/35) starts with a simple rule. A one-way pump moves fuel from its source tank to its destination until the source runs dry or the destination fills. Each tank holds its own fuel. Moving fuel changes the center of mass. Dropping a tank takes its remaining fuel with it.
 
-- **In the VAB**, select a source tank, preview the route and select a destination. Connect individual tanks or mirror the pumps across a symmetry group. Save the connections with the design.
+- **In the VAB**, select a source tank, preview the route and select a destination. Connect individual tanks or mirror the pumps across a symmetry group. Set initial fill for one tank or its symmetry group. Save the loads and connections with the design.
 - **In flight**, inspect tank levels and pump flow. Show which engines are firing and explain any blocked transfer.
 
 **Acceptance flight.** Pump inward from two T-12 side tanks to a T-36 core. Run three Vector engines at 75% throttle and drain the side tanks evenly. Drop the empty boosters and keep the core engine running with a full core tank. Repeat without pumps. A pilot should be able to explain the difference from the instruments.
 
-## After fuel management · Dock two ships in orbit
+## Next · Dock two ships in orbit
 
 Pilots can already refuel at Meridian. The next step is to fly a tanker to a ship they launched earlier. Start with two ships in one pilot’s fleet.
 

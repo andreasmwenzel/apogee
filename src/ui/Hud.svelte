@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PartInspector from './inspection/PartInspector.svelte'
   import type { AppState } from '../app/profile.ts'
   import type { MoveStage, EditNode } from '../app/controllers.ts'
   import Assembly from './assembly/Assembly.svelte'
@@ -17,4 +18,7 @@
   <Flight {s} {moveStage} />
 {:else}
   <Pad {s} {moveStage} />
+{/if}
+{#if s.partMenu && !s.clean && s.view !== 'map' && !s.f?.eva && !s.dragPart}
+  <PartInspector {s} />
 {/if}

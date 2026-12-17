@@ -222,7 +222,7 @@ try {
     assert.equal(await p.locator('.stageRow').count(), 4)
     assert.match(await p.locator('.stages .pump').innerText(), /kg\/s/)
     await p.screenshot({ path: '/tmp/pump-flight.jpg' })
-    await click('stage')
+    await button('stage').click({ timeout: 16000 })
     await p.waitForFunction(() => document.querySelectorAll('.stageRow').length === 3)
     assert.equal(await p.locator('.stages .pump').count(), 0)
     assert.deepEqual(errors, [])

@@ -106,13 +106,19 @@ In Sandbox, try a late core ignition on the example vehicle below. The boosters 
 
 The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
+### Inspecting parts
+
+In Assembly, right-click a part or tap it on a touchscreen. Press **G** or use the info button beside Undo to choose from all installed parts. Drag a tank’s propellant slider from empty to full. The chain and count show which tanks will change. Unlink to edit just one copy. The main stack preset in Flight plan replaces individual loads on that stack.
+
+On the pad and in flight, click or tap a part for read-only instruments. The header switches parts. Use the icons to show all readings, fuel or specifications. Press **Esc** to close.
+
 ### One-way fuel pumps
 
 In **Assembly**, choose **Pumps** and click the source tank. Move the pointer to preview the pipe, then click the receiving tank. The arrow points toward the receiver. A pump stays on its source tank when the receiver separates or breaks off. A disconnected pump stops transferring fuel and still contributes mass. Each pump spans up to 6 m between tank centers, weighs 25 kg and moves up to 200 kg/s. Out-of-reach tanks turn orange. Remove the pump before moving its tanks farther apart than 6 m. Press Escape to cancel a pending pipe.
 
 **Symmetry** connects every matching side tank to the chosen center tank, in either direction. On a four-tank ring, connecting adjacent tanks creates a second pair across the rocket. Choose **Single** to connect just two tanks, including opposite copies. The Assembly list uses the same tank numbers as the overlay. Click a route to reverse it or × to remove it. In the pump tool these edits follow the selected symmetry mode. Undo restores the whole edit.
 
-Pumps run throughout flight, even while coasting. They slow down when the receiving tank fills, stop when the source empties and leave with the side tanks at separation. Check the direction and live flow in the staging panel. The displayed vacuum delta-v assumes full throttle and separation at side tank depletion.
+Pumps run throughout flight, even while coasting. They slow down when the receiving tank fills, stop when the source empties and stay with their source tank at separation. If the destination leaves first, the outlet reads Disconnected. Check the direction and live flow in the staging panel. The displayed vacuum delta-v assumes full throttle and separation at side tank depletion.
 
 Try two T-12 side tanks on a T-36 core with three Vector engines. Pump inward at full throttle, then retry at 75%. The two pumps together can replace what the core burns at the lower throttle.
 

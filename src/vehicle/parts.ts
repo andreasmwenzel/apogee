@@ -23,6 +23,7 @@ export interface Mount {
 }
 interface SideMount {
   tankId?: number
+  fills?: number[]
   ids?: string[]
   index: number
   separator?: number
@@ -35,6 +36,7 @@ export type Canopy = SideMount & { slot: 'chute'; group?: number; offset?: numbe
 export type Side = Surface | Canopy
 export interface StackNode {
   tankId?: number
+  fills?: number[]
   slot: AxialSlot
   index: number
   sides: Side[]

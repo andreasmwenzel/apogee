@@ -1,3 +1,4 @@
+import { setProjection } from './part-inspection.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
 import type { ModelDesign } from './rocket.ts'
 import type { DragSource } from '../vehicle/loose.ts'
@@ -39,6 +40,15 @@ export function drawCanvasVehicle(
   g.rotate(f?.pitch || 0)
   g.scale(scale, scale)
   g.translate(0, -length / 2)
+  if (s.view === 'build' || s.view === 'pad') {
+    const matrix = g.getTransform()
+    const ratio = Math.min(window.devicePixelRatio || 1, 2)
+    const angle = s.camera?.azimuth ?? 0
+    setProjection((px, py, pz) => {
+      const point = matrix.transformPoint({ x: px * Math.cos(angle) - pz * Math.sin(angle), y: length - py })
+      return { x: point.x / ratio, y: point.y / ratio }
+    })
+  }
   function shell(cx: number, top: number, bottom: number, r: number, tip = r, color = '#eef2fa') {
     g.beginPath()
     g.moveTo(cx - tip, top)
