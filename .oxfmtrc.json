@@ -12,7 +12,6 @@
     "coverage/**",
     "releases/**",
     "package-lock.json",
-    "public/**",
-    "docs/screenshots/**"
+    "public/**"
   ]
 }

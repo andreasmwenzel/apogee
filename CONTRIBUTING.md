@@ -35,6 +35,8 @@ Use the [structural flight harnesses](tests/harness/structure.md) to repeat a fl
 
 Use Node 24 and `npm ci` at the repository root. `npm run fmt` formats changes, including Svelte files. `npm run lint` checks changed JavaScript, TypeScript and Svelte files. The [workflow](.github/workflows/pr.yml) runs on pull requests to `main`, pushes to `main` and manual dispatch.
 
+If a pull request or push changes only `.md` files, CI checks Markdown formatting and repository structure, including guide links and npm commands. The other four required jobs appear as skipped. Mixed changes and manual runs use the full suite.
+
 | Run                    | What it checks                                                                                                         |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `npm run check`        | Formatting, lint, TypeScript, Svelte diagnostics, Convex types, Node tests and all builds.                             |
