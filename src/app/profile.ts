@@ -61,6 +61,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
     minTilt?: number
     maxTilt?: number
     shipZoom?: number
+    bayFocus?: { x: number; y: number }
   }
   category: Slot
   symmetry: 1 | 2 | 4
@@ -181,8 +182,8 @@ export function loadProfile(
           ? {
               height: frame.height,
               top: finite(frame.top) && Math.abs(frame.top) < 400 ? frame.top : frame.height / 2,
-              dx: typeof frame.dx === 'number' && Math.abs(frame.dx) <= 1 ? frame.dx : 0,
-              dy: typeof frame.dy === 'number' && Math.abs(frame.dy) <= 1 ? frame.dy : 0,
+              x: finite(frame.x) && Math.abs(frame.x) < 400 ? frame.x : 0,
+              z: finite(frame.z) && Math.abs(frame.z) < 400 ? frame.z : 0,
             }
           : null,
       loose: restoreLoose(draft.loose, career ? lab.level : Infinity),

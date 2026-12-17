@@ -30,6 +30,7 @@ export interface Camera {
   follow?: number
   minTilt?: number
   maxTilt?: number
+  bayFocus?: { x: number; y: number }
 }
 
 export type RenderState = (MapState | AscentView) & {
@@ -126,8 +127,12 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     geometry(f?.hull ?? s.config, f?.fieldTrip ? Infinity : f?.capsule ? 0 : f?.stages.length)
   g.clearRect(0, 0, w, h)
   if (s.view === 'build') {
-    const x = compact ? w * 0.5 : w < 1000 ? w * 0.68 : w * 0.52,
-      y = h * (compact ? 0.26 : 0.47)
+    const { zoom, bayFocus } = s.camera
+    const cx = w * (compact ? 0.5 : w < 1000 ? 0.68 : 0.52)
+    const cy = h * (compact ? 0.26 : 0.47)
+    const focus = zoom > 1 && bayFocus
+    const x = focus ? cx + (cx - focus.x * w) * (zoom - 1) : cx
+    const y = focus ? cy + (cy - focus.y * h) * (zoom - 1) : cy
     const bg = g.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.66)
     bg.addColorStop(0, '#263d59')
     bg.addColorStop(1, '#0a1221')
@@ -135,11 +140,12 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     g.fillRect(0, 0, w, h)
     g.strokeStyle = '#8bbbff12'
     g.beginPath()
-    for (let i = x % 36; i < w; i += 36) {
+    const grid = 36 * zoom
+    for (let i = x % grid; i < w; i += grid) {
       g.moveTo(i, 0)
       g.lineTo(i, h)
     }
-    for (let i = y % 36; i < h; i += 36) {
+    for (let i = y % grid; i < h; i += grid) {
       g.moveTo(0, i)
       g.lineTo(w, i)
     }
@@ -148,24 +154,22 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     const frame = s.bayFrame
     const frameHeight = frame?.height ?? (ship.rows.length ? ship.height : 9)
     const offsetY = ship.rows.length ? (frame?.top ?? frameHeight / 2) - ship.height / 2 : 0
-    const unit = (h * (compact ? 0.345 : 0.67) * s.camera.zoom) / Math.max(9, frameHeight)
+    const baseUnit = (h * (compact ? 0.345 : 0.67)) / Math.max(9, frameHeight)
+    const unit = baseUnit * zoom
     const space = baySpace(w, h, canvas.getBoundingClientRect().top)
-    const dx = (frame?.dx ?? 0) * space.width
-    const dy = (frame?.dy ?? 0) * space.height
     s.bay = {
       config: s.config,
-      x: x + dx,
-      y: y + dy - offsetY * unit,
+      origin: { x, y },
+      x: x + (frame?.x ?? 0) * unit,
+      y: y - offsetY * unit,
       offsetY,
       unit,
       space,
       figures: [],
       frameHeight,
-      dx,
-      dy,
     }
     s.bay.figures = looseFigures(s)
-    if (ship.rows.length) {
+    if (!view && ship.rows.length) {
       g.strokeStyle = '#accdf151'
       g.setLineDash([6, 5])
       g.beginPath()
@@ -174,7 +178,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       g.stroke()
       g.setLineDash([])
     }
-    if (view) view.render(s, w, h, x, y, unit, 0)
+    if (view) view.render(s, w, h, x, y, baseUnit, 0)
     else {
       drawCanvasVehicle(g, s, s.bay.x, s.bay.y, ship.height * unit)
       for (const { config, scale, x, y, cx, cy } of s.bay.figures) {

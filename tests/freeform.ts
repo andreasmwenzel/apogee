@@ -8,6 +8,7 @@ try {
   const p = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 810 },
     hasTouch: mobile,
+    reducedMotion: 'reduce',
   })
   const session = await p.context().newCDPSession(p)
   const touch = singleTouch(session)
@@ -75,6 +76,32 @@ try {
   await p.keyboard.press('Escape')
   const tank = await inspect(1)
   await p.keyboard.press('Escape')
+  if (!mobile) {
+    // The hangar, an off-axis part and a second part at another depth
+    // must magnify about the same point, even in the perspective view.
+    const scene = await bounds(p.locator('#scene'))
+    const center = { x: scene.x + scene.width * 0.52, y: scene.y + scene.height * 0.47 }
+    await click('in')
+    for (const [i, before] of [pod, tank].entries()) {
+      const after = await inspect(i)
+      for (const axis of ['x', 'y'] as const) {
+        const radius = before.width / 2
+        const expected = (before[axis] + radius - center[axis]) * 1.35
+        assert.ok(Math.abs(after[axis] + radius - center[axis] - expected) < 1, 'zoom displaced the part')
+      }
+      await p.keyboard.press('Escape')
+    }
+    await click('out')
+    await p.mouse.move(first.x, first.y)
+    await p.mouse.wheel(0, -250)
+    await p.waitForFunction(() => document.querySelector('.buildBottom .zoom')?.textContent?.includes('1.49'))
+    const underPointer = await inspect(0)
+    assert.ok(Math.hypot(underPointer.x - pod.x, underPointer.y - pod.y) < 1, 'wheel zoom lost its focus')
+    await p.keyboard.press('Escape')
+    await p.mouse.move(first.x, first.y)
+    await p.mouse.wheel(0, 250)
+    await p.waitForFunction(() => document.querySelector('.buildBottom .zoom')?.textContent === '1×')
+  }
   await inspect(0)
   await p.locator('.removePart').click()
   const exposedTank = await inspect(0)

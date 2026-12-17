@@ -416,7 +416,7 @@ export function bindControls({
           )
             chart.pan(x - gesture.x, y - gesture.y, gesture.x, gesture.y)
           zoom(d / pinch, x, y, true)
-        } else zoom(d / pinch)
+        } else zoom(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2)
       }
       pinch = d
       return

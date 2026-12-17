@@ -376,6 +376,9 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       }
     }
     camera.lookAt(aim)
+    // Magnify the entire hangar from one viewpoint. Flight uses camera
+    // distance for zoom, so restore its lens on leaving the workshop.
+    camera.zoom = build ? cam.zoom : 1
     camera.aspect = w / h
     camera.setViewOffset(
       w,
@@ -409,9 +412,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     ship.root.position.set(0, 0, 0)
     if (build) {
-      const { dx, dy, offsetY } = required(s.bay)
-      ship.root.position.set(dx / units, -dy / units, 0).applyQuaternion(camera.quaternion)
-      ship.root.position.y += offsetY
+      ship.root.position.set(s.bayFrame?.x ?? 0, required(s.bay).offsetY, s.bayFrame?.z ?? 0)
     }
     ship.root.rotation.set(0, (f?.yaw || 0) + (f && !f.landed ? turn : 0), -(f?.pitch || 0), 'YZX')
     ship.root.rotateY(f?.bank || 0)

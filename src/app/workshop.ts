@@ -54,7 +54,7 @@ export function createWorkshop({
     }
     s.config = config
     s.loose = loose
-    s.bayFrame = bayFrame && !spine(config).length ? { ...bayFrame, dx: 0, dy: 0 } : bayFrame
+    s.bayFrame = bayFrame && !spine(config).length ? { ...bayFrame, x: 0, z: 0 } : bayFrame
     save()
   }
   function fit(

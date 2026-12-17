@@ -2,8 +2,8 @@ import type { Design, Part, Side, StackNode } from './parts.ts'
 import { list, record, finite } from '../validation.ts'
 import { required } from '../required.ts'
 export interface Loose {
-  // Hangar coordinates in metres. The bay fractions keep parts accessible
-  // in Canvas and when a different viewport puts the 3D position offscreen.
+  // Hangar coordinates in metres. The bay fractions provide a fallback
+  // for parked sections without a position.
   position?: { x: number; y: number; z: number }
   x: number
   y: number
@@ -21,18 +21,18 @@ export interface DragSource {
 import { parts } from './catalog.ts'
 import { geometry, separatorOf, compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.ts'
 
-// Height sets the camera distance and floor. Top is the nose height in
-// metres relative to the camera target, independent of the vehicle length.
+// Height sets the camera distance and floor. The stack's nose is a
+// fixed point (x, top, z) in hangar metres, independent of the view.
 export interface BayFrame {
   height: number
   top: number
-  dx: number
-  dy: number
+  x: number
+  z: number
 }
 
 export function centeredFrame(config: Design): BayFrame {
   const height = spine(config).length ? geometry(config).height : 9
-  return { height, top: height / 2, dx: 0, dy: 0 }
+  return { height, top: height / 2, x: 0, z: 0 }
 }
 
 // For edits at the nose the rest of the stack stays below the same joint.

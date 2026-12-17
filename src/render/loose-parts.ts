@@ -18,10 +18,9 @@ export interface Bay {
   pickPort?: (x: number, y: number) => number
   ports?: { x: number; y: number }[]
   config: Design
+  origin: { x: number; y: number }
   x: number
   y: number
-  dx: number
-  dy: number
   frameHeight: number
   offsetY: number
   unit: number
@@ -110,8 +109,18 @@ export function looseFigures(s: RenderState): LooseFigure[] {
   const items = (s.loose ?? []).filter((item) => item !== s.dragSource?.loose)
   if (s.floating) items.push(s.floating)
   return items.map((item) => {
-    const x = item === s.floating ? item.x : space.left + item.x * space.width
-    const y = item === s.floating ? item.y : space.top + item.y * space.height
+    const x =
+      item === s.floating
+        ? item.x
+        : item.position
+          ? bay.origin.x + item.position.x * bay.unit
+          : space.left + item.x * space.width
+    const y =
+      item === s.floating
+        ? item.y
+        : item.position
+          ? bay.origin.y - item.position.y * bay.unit
+          : space.top + item.y * space.height
     const size = figureSize(item, bay, s.config.paint)
     return { item, x, y, ...size, height: Math.max(36, size.height) }
   })

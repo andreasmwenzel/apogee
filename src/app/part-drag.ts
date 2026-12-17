@@ -156,7 +156,7 @@ export function createPartDrag({
       p.x <= box.right &&
       p.y + canvas.getBoundingClientRect().top >= box.top &&
       p.y + canvas.getBoundingClientRect().top <= box.bottom
-    const { space } = s.bay
+    const { space, origin, unit } = s.bay
     const overBay =
       p.x >= space.left &&
       p.x <= space.left + space.width &&
@@ -165,6 +165,7 @@ export function createPartDrag({
     const held = d.grip?.move(p)
     const x = held?.center.x ?? p.x + (d.dx ?? 0)
     const y = held?.center.y ?? p.y + (d.dy ?? 0)
+    const position = held?.position ?? { x: (x - origin.x) / unit, y: (origin.y - y) / unit, z: 0 }
     const root = source?.i === 0 && source.j == null
     const radius = d.touch ? 26 : 17
     const tip = held?.tip ?? { x, y: y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0) }
@@ -202,25 +203,30 @@ export function createPartDrag({
     if (remove || (draft && !returned)) {
       d.hit = { draft: remove ? d.lifted : required(draft), loose: d.remaining }
       if (start && draft) {
-        // The first part establishes the stack axis. Keep the same bay-relative
-        // offset as a whole-vehicle move, including when lifting a parked stack.
         d.hit.bayFrame = {
           height: frame.height,
-          top: geometry(draft).height / 2,
-          dx: (x - s.bay.x) / space.width,
-          dy: (y - s.bay.y) / space.height,
+          top: position.y + geometry(draft).height / 2,
+          x: position.x,
+          z: position.z,
         }
       } else if (draft && (best?.point.insert === 0 || best?.point.replace === 0)) {
         d.hit.bayFrame = editTop(frame, d.lifted, draft)
       }
     } else if (park && root) {
-      const dx = (s.bay.dx + (held?.offset.x ?? p.x - d.x)) / space.width
-      const dy = (s.bay.dy + (held?.offset.y ?? p.y - d.y)) / space.height
-      d.hit = { draft: s.config, bayFrame: { ...frame, dx, dy } }
+      const delta = held?.delta ?? { x: (p.x - d.x) / s.bay.unit, y: (d.y - p.y) / s.bay.unit, z: 0 }
+      d.hit = {
+        draft: s.config,
+        bayFrame: {
+          height: frame.height,
+          top: frame.top + delta.y,
+          x: frame.x + delta.x,
+          z: frame.z + delta.z,
+        },
+      }
     } else if (park && d.section) {
       const item = {
         ...d.section,
-        position: held?.position,
+        position,
         x: clamp((x - space.left) / space.width, 0, 1),
         y: clamp((y - space.top) / space.height, 0, 1),
       }

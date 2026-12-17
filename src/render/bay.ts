@@ -62,16 +62,14 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
       }
     }
     if (!bay || !figures.length) return
-    const { left, top, width: span, height: rise } = bay.space
     const depth = new T.Vector3().project(camera).z
     for (const f of figures) {
       const root = parked.get(f.item)?.root ?? model(f)
       parked.set(f.item, { root, figure: f })
-      const position = f.item.position
-      if (position) root.position.copy(position)
-      const { x, y, z } = screen(root.position)
-      if (!position || !(Math.abs(z) < 1 && x >= left && x <= left + span && y >= top && y <= top + rise))
-        root.position.copy(world(f, depth))
+      // A section can leave the viewport while zooming. Keep it at its
+      // parked location so zooming out reveals the same arrangement.
+      if (f.item.position) root.position.copy(f.item.position)
+      else root.position.copy(world(f, depth))
       if (f.config.sideOnly) root.quaternion.copy(camera.quaternion)
     }
   }
@@ -131,19 +129,17 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
     }
     const anchor = hit?.point ?? (ship.layout.rows.length && item.node.sides ? end : center)
     const depth = anchor.clone().project(camera).z
-    const origin = screen(new T.Vector3())
     return {
       move(p: Point) {
         // A constant projected depth is a plane parallel to the camera.
         const delta = world(p, depth).sub(anchor)
         group.position.copy(start).add(delta)
-        const offset = screen(delta)
         const position = (section && !row ? anchor : center).clone().add(delta)
         return {
           center: screen(position),
           position: { x: position.x, y: position.y, z: position.z },
           tip: screen(end.clone().add(delta)),
-          offset: { x: offset.x - origin.x, y: offset.y - origin.y },
+          delta,
         }
       },
       snap(y: number) {
