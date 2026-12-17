@@ -263,8 +263,8 @@
     z-index: 6;
   }
   #pipeTool :global(button[aria-pressed='true']) {
-    background: #2e645d;
-    color: white;
+    background: var(--ap-selected);
+    color: var(--ap-accent);
   }
   @media (max-width: 510px) {
     #pipeTool small {

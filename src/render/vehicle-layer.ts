@@ -72,7 +72,8 @@ export function vehicleLayer(
       const c = Math.cos(f.yaw + f.bank),
         sn = Math.sin(f.yaw + f.bank)
       const unit = f.b.R * localScale
-      legs(
+      ship.models.create(
+        legs,
         ship.body,
         (x, z) =>
           localScale *
@@ -84,7 +85,7 @@ export function vehicleLayer(
             r +
             f.b.R),
       )
-    } else legs(ship.body)
+    } else ship.models.create(legs, ship.body)
   }
   const ray = new T.Raycaster()
   function model(s: RenderState) {

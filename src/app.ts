@@ -15,10 +15,11 @@ import Diagnostics from './ui/flight/Diagnostics.svelte'
 import { surface, displayState } from './ui/surface.svelte.ts'
 import { navball } from './ui/navball.ts'
 import { tier } from './progress/program.ts'
+import { systemModels } from './render/palette.ts'
 import { complete } from './vehicle/parts.ts'
 import { bindControls } from './app/controls.ts'
 import { measure } from './flight/sim.ts'
-import { resize, chart, startupImages } from './render/scene.ts'
+import { initScene, resize, chart, startupImages } from './render/scene.ts'
 import { $, modal } from './app/markup.ts'
 import { loadProfile } from './app/profile.ts'
 import { createRooms } from './app/rooms.ts'
@@ -68,11 +69,9 @@ if (hosted && !play) {
   throw new Error('Solar system unavailable')
 }
 if (hosted) watchErrors()
-function applyTheme(theme: string) {
-  if (theme === 'cobalt') delete document.documentElement.dataset.theme
-  else document.documentElement.dataset.theme = theme
-}
-if (play) applyTheme(play.system.theme)
+if (play) document.documentElement.dataset.theme = play.system.theme
+const models = systemModels(play?.system.primaryColor)
+initScene(models)
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 const save = () => profile.save(runtime.workshop)
@@ -121,7 +120,7 @@ const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = crea
   resetCamera,
 })
 newSession()
-const expedition = campaign(s, {
+const expedition = campaign(s, models, {
   onFlight: (state) => {
     runtime.sortie = state
   },
@@ -234,7 +233,7 @@ async function updatePilot(change: PilotChange) {
     roomStatus()
   } else {
     s.system = { ...s.system, theme: change.theme }
-    applyTheme(change.theme)
+    document.documentElement.dataset.theme = change.theme
   }
   if (modal.open && modal.dataset.kind === 'pilot') pilotAccount(updatePilot)
   return true

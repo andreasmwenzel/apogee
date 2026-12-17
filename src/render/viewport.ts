@@ -1,10 +1,11 @@
+import type { Paint, Models } from './palette.ts'
 import { discard, isMesh } from './resources.ts'
 import { required } from '../required.ts'
 import type { MapRenderer } from '../map/types.ts'
 import type { Pose } from './eva-motion.ts'
 import type { RenderState } from './scene.ts'
 import type { Body } from '../world/system.ts'
-import { canopyColors, canopies } from './canopies.ts'
+import { canopyColor, canopies } from './canopies.ts'
 import { engines } from '../flight/propulsion.ts'
 import { parallel } from '../vehicle/assembly.ts'
 import { terraLandscape } from './terra-landscape.ts'
@@ -36,7 +37,7 @@ import { vehicleLayer } from './vehicle-layer.ts'
 import { random, terra } from './worlds.ts'
 import { clamp, tau, type Flight, type Measurement } from '../flight/sim.ts'
 
-function turntable() {
+function turntable(paint: Paint) {
   const group = new T.Group()
   function add(geometry: T.BufferGeometry, color: T.ColorRepresentation, y: number, lit = false) {
     const mesh = new T.Mesh(
@@ -49,17 +50,17 @@ function turntable() {
   }
   for (const [r, y, h, c] of [
     [4.6, -0.48, 0.55, 0x182335],
-    [4.42, -0.19, 0.08, 0x58dcee],
+    [4.42, -0.19, 0.08, paint.illuminated],
     [4.52, -0.09, 0.18, 0x45566b],
     [3.75, 0.025, 0.05, 0x293749],
-  ]) {
+  ] as const) {
     add(new T.CylinderGeometry(r, r, h, 80), c, y, h === 0.08)
   }
   for (let i = 0; i < 36; i++) {
     const a = (tau * i) / 36
     const mark = add(
       new T.BoxGeometry(0.06, 0.02, i % 3 ? 0.17 : 0.43),
-      i % 3 ? 0xb7d4ea : 0xff7c37,
+      i % 3 ? 0xb7d4ea : paint.primary,
       0.024,
       true,
     )
@@ -70,7 +71,7 @@ function turntable() {
   return group
 }
 
-export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
+export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Models) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true })
@@ -98,10 +99,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
   scene.add(wake, beacon.root)
   let patch: ReturnType<typeof landscapePatch> | undefined, patchBody: Body | undefined
   let bay: ReturnType<typeof hangar> | undefined, loose: ReturnType<typeof looseLayer> | undefined
-  const platform = turntable()
+  const platform = models.create(turntable)
   platform.children.forEach((o) => (o.receiveShadow = true))
   const sky = horizon({ ...images, terra: required(terra) }),
-    port = spaceport()
+    port = models.create(spaceport)
   scene.add(sky.mesh, port.site)
   for (const o of port.site.children) o.castShadow = o.receiveShadow = true
   port.tower.material.transparent = true
@@ -225,7 +226,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
     const jumpFocus = altitude - rise * (portrait ? 0.12 : 0.32)
     const evaZoom = cam.zoom * (portrait ? 0.49 : 0.56)
     if (f?.eva) {
-      crew ??= astronaut(s.explorer)
+      crew ??= models.create(astronaut, s.explorer)
       if (crew.root.parent !== scene) scene.add(crew.root)
     }
     const fixed = f ? fixedPosition(f) : null
@@ -282,7 +283,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
     if (inValley) {
       visitor = visitorId
       if (!valley) {
-        valley = terraLandscape(terraSites(recovery ? f : null), site, discard)
+        valley = models.create(terraLandscape, terraSites(recovery ? f : null), site, discard)
         scene.add(valley.root)
       }
       valley.root.position.set(onTerra ? 0 : -east, -deckHeight, onTerra ? 0 : -south)
@@ -297,7 +298,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
       if (!base || baseId !== primary.id) {
         if (base) discard(base)
         baseId = primary.id
-        base = outpost(descent(baseId - 6))
+        base = models.create(outpost, descent(baseId - 6))
         base.scale.setScalar(0.78)
         scene.add(base)
       }
@@ -431,7 +432,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
     if (depot) depot.group.visible = false
     if (f && m && distanceToDock < 4000) {
       if (!depot) {
-        depot = meridian(ports[0])
+        depot = models.create(meridian, ports[0])
         depot.group.scale.setScalar(0.45)
         scene.add(depot.group)
       }
@@ -454,9 +455,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
     for (const canopy of canopyPool) canopy.visible = false
     if (f && m)
       for (const panel of canopies(f)) {
-        let canopy = canopyPool.find((c) => !c.visible && c.pack === panel.index)
+        const color = canopyColor(panel.index, ship.models.paint.primary)
+        let canopy = canopyPool.find((c) => !c.visible && c.color === color)
         if (!canopy) {
-          canopy = parachute(canopyColors[panel.index], panel.index)
+          canopy = parachute(color)
           canopyPool.push(canopy)
           scene.add(canopy)
         }
@@ -484,7 +486,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery) {
       : upper < 1 &&
         (!f || (f.b.id === s.site && rangeToSite < localScale * f.b.R * horizonAngle + range + 80))
     if (build && !bay) {
-      bay = hangar()
+      bay = models.create(hangar)
       scene.add(bay.root)
     }
     if (bay) {

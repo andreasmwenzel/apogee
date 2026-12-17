@@ -1,13 +1,14 @@
+import type { Paint } from './palette.ts'
 import { isMesh, setVertexColor } from './resources.ts'
 import { required } from '../required.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { legs, type Ground, type Pose } from './eva-motion.ts'
-import { crewMember } from '../crew.ts'
+import { suitedCrew } from '../crew.ts'
 
 type Model = ReturnType<typeof model>
-type Paint = T.ColorRepresentation | T.Material
+type Finish = T.ColorRepresentation | T.Material
 type Motion = (p: Pose & { feet?: ReturnType<typeof legs>['feet'] }) => void
 const ink = '#142037',
   graphite = '#374969',
@@ -18,7 +19,7 @@ const { sin, cos, PI } = Math
 
 // Each rig owns its resources so the viewport can discard it on a crew change.
 function model() {
-  const paints = new Map<Paint, T.Material>()
+  const paints = new Map<Finish, T.Material>()
   const sphere = new T.SphereGeometry(1, 32, 24)
   const joint = new T.SphereGeometry(1, 22, 16)
   const detail = new T.SphereGeometry(1, 14, 10)
@@ -31,7 +32,7 @@ function model() {
   function part(
     parent: T.Object3D,
     geometry: T.BufferGeometry,
-    color: Paint,
+    color: Finish,
     x: number,
     y: number,
     z: number,
@@ -49,7 +50,7 @@ function model() {
   }
   function oval(
     parent: T.Object3D,
-    color: Paint,
+    color: Finish,
     x: number,
     y: number,
     z: number,
@@ -64,7 +65,7 @@ function model() {
   }
   const box = (
     parent: T.Object3D,
-    color: Paint,
+    color: Finish,
     x: number,
     y: number,
     z: number,
@@ -73,9 +74,9 @@ function model() {
     d: number,
     r = 0.025,
   ) => part(parent, new RoundedBoxGeometry(w, h, d, 2, r), color, x, y, z)
-  const band = (parent: T.Object3D, color: Paint, y: number, r: number, h: number, bottom = r) =>
+  const band = (parent: T.Object3D, color: Finish, y: number, r: number, h: number, bottom = r) =>
     part(parent, new T.CylinderGeometry(r, bottom, h, 40), color, 0, y, 0)
-  function arc(parent: T.Object3D, color: Paint, r: number, ...points: number[][]) {
+  function arc(parent: T.Object3D, color: Finish, r: number, ...points: number[][]) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)))
     return part(parent, new T.TubeGeometry(path, 20, r, 8), color, 0, 0, 0)
   }
@@ -195,7 +196,7 @@ function alien(
   m: Model,
   head: T.Group,
   body: T.Group,
-  { id, skin = pearl, accent }: ReturnType<typeof crewMember>,
+  { id, skin = pearl, accent }: ReturnType<typeof suitedCrew>,
   motion: Motion[],
 ) {
   const { group, oval, arc, band, light, part } = m
@@ -404,7 +405,7 @@ function thruster(m: Model, back: T.Group, s: number, accent: string, motion: Mo
 function torso(
   m: Model,
   body: T.Group,
-  { suit, accent, helmet, id }: ReturnType<typeof crewMember>,
+  { suit, accent, helmet, id }: ReturnType<typeof suitedCrew>,
   motion: Motion[],
 ) {
   const { oval, box, band, arc, light } = m
@@ -462,7 +463,7 @@ function torso(
 function arm(
   m: Model,
   body: T.Group,
-  { suit, accent, id }: ReturnType<typeof crewMember>,
+  { suit, accent, id }: ReturnType<typeof suitedCrew>,
   s: number,
   lower: boolean,
   motion: Motion[],
@@ -520,7 +521,7 @@ function arm(
 function leg(
   m: Model,
   body: T.Group,
-  { suit, accent }: ReturnType<typeof crewMember>,
+  { suit, accent }: ReturnType<typeof suitedCrew>,
   s: number,
   motion: Motion[],
 ) {
@@ -582,8 +583,8 @@ function contactShadow(root: T.Object3D) {
   }
 }
 
-export function astronaut(id?: string) {
-  const member = crewMember(id)
+export function astronaut(paint: Paint, id?: string) {
+  const member = suitedCrew(id, paint.primary)
   const m = model(),
     root = new T.Group(),
     pelvis = m.group(root),

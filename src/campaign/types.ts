@@ -1,3 +1,4 @@
+import type { Models } from '../render/palette.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -39,6 +40,7 @@ export type LandingResult = Debrief & ({ success: true; touchdown: Landing } | {
 export type Result = LaunchResult | CaptureResult | LandingResult
 
 export interface Mission {
+  models: Models
   job: Job
   finish: (result: Result) => void
   exit: () => void

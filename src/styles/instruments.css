@@ -39,7 +39,7 @@
   color: #e6f1fa;
 }
 :is(.cockpit, [data-view='build']) header nav button {
-  color: #ffbe6b;
+  color: var(--ap-accent);
   border-right: var(--trim);
 }
 :is(.cockpit, [data-view='build']) header svg,
@@ -125,7 +125,7 @@
   width: 100%;
   justify-content: space-around;
   font-size: 12px;
-  color: #8cd6fc;
+  color: var(--ap-accent);
   gap: 6px;
   padding: 0 4px;
   min-height: 25px;

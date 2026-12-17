@@ -82,9 +82,9 @@
   border: 1px solid transparent;
 }
 .categories .active {
-  color: #ff9c64;
-  background: #ff72321b;
-  border-color: #ff906249;
+  color: var(--ap-accent);
+  background: var(--ap-selected);
+  border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
 }
 .inventory button {
   width: 100%;
@@ -124,11 +124,11 @@
   color: #b6c7e1;
 }
 .inventory .installed {
-  background: #1c4351;
-  border-color: #64d8c975;
+  background: var(--ap-selected);
+  border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
 }
 .inventory .installed > .grip {
-  color: #79efca;
+  color: var(--ap-accent);
 }
 .library .paints {
   border-top: var(--line);
@@ -201,8 +201,8 @@
   width: 70px;
   height: 70px;
   border-radius: 50%;
-  border: 2px dashed #ffae79;
-  background: #ec834533;
+  border: 2px dashed var(--ap-accent);
+  background: color-mix(in srgb, var(--ap-accent) 20%, transparent);
   box-shadow: 0 0 0 5px #15243772;
 }
 #mount-target.valid,

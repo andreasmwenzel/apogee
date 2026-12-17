@@ -32,7 +32,7 @@ dialog > .primary {
   padding: 11px;
 }
 .choices .on {
-  border-color: #ff8e61;
+  border-color: var(--ap-accent);
 }
 .keys div {
   gap: 14px;

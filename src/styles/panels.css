@@ -171,8 +171,8 @@ input:not([type='range']) {
   font-size: 14px;
 }
 .on:not(.paints button) {
-  background: #ffffff14;
-  color: #ffab79;
+  background: var(--ap-selected);
+  color: var(--ap-accent);
 }
 .mapFlight {
   top: auto;
@@ -251,7 +251,7 @@ input:not([type='range']) {
 .throttle input {
   width: 100%;
   margin: 12px 0;
-  accent-color: var(--orange);
+  accent-color: var(--ap-accent);
   cursor: pointer;
 }
 .throttle div {

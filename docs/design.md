@@ -74,7 +74,9 @@ Apply `.ap-surface` at the panel boundary. Set `--ap-scale` once as a multiplier
 
 Size type, gaps, icons and padding in `em`. Use `var(--ap-gap)` and `var(--ap-radius)`. Let controls wrap. Use container queries in `em` so larger text triggers the same layout as a narrower panel. Keep touch targets at least `var(--ap-target)` on both axes. Keep canvas dimensions, camera zoom and pointer coordinates independent of UI scale.
 
-Use Inter Tight for controls and Space Mono for changing numbers. Keep units beside their values. Cyan marks selection, orange identifies staging, and mint marks nominal status. Pair color with text or an icon. Keep the scene visible behind the controls and leave gaps available for camera input.
+Use Inter Tight for controls and Space Mono for changing numbers. Keep units beside their values. Use the pilot theme’s `--ap-accent` for primary actions, focus and selection, with `--ap-selected` for tinted backgrounds. Orange identifies staging and mint marks nominal status. Pair color with text or an icon. Keep the scene visible behind the controls and leave gaps available for camera input.
+
+Use the solar system’s primary color for painted scenery and the default rocket trim. Once a pilot picks a different trim, the vehicle and its part previews follow that choice. Changing the interface theme leaves the scene alone.
 
 ## Verify changes
 

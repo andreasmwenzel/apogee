@@ -1,5 +1,5 @@
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled, .primary, .location) {
+  button:hover:not(:disabled, .primary, .location, .active, .installed, .on, [aria-pressed='true']) {
     background-color: #ffffff19;
     color: white;
   }

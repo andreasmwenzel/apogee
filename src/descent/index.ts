@@ -1,3 +1,4 @@
+import type { Paint } from '../render/palette.ts'
 import { mount as mountPanel, unmount, flushSync } from 'svelte'
 import Panel from './Panel.svelte'
 import { instruments } from './instruments.svelte.ts'
@@ -46,6 +47,7 @@ function audio() {
 }
 
 function overlay(
+  paint: Paint,
   canvas: HTMLCanvasElement,
   f: Descent,
   project?: (x: number, y: number, z?: number) => [number, number],
@@ -73,7 +75,7 @@ function overlay(
       g.translate(...project(f.x, f.y))
       g.scale(ratio, ratio)
       g.rotate(-f.lean)
-      g.fillStyle = '#ffac53'
+      g.fillStyle = paint.primary
       g.fillRect(-2, -3, 4, 2)
       g.fillStyle = '#fff'
       g.fillRect(-1.3, -5, 2.6, 2)
@@ -159,7 +161,10 @@ function overlay(
   g.restore()
 }
 
-export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, job, best }: Mission) {
+export function mount(
+  root: HTMLElement,
+  { level, finish, exit, sound, reserve, job, best, models }: Mission,
+) {
   const f = approach(level, reserve, job)
   const host = document.createElement('div')
   host.className = 'descent'
@@ -172,7 +177,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
     required(host.querySelector<T>(selector), selector)
   const { values } = display
-  const view = makeView($<HTMLCanvasElement>('canvas'), f)
+  const view = models.create(makeView, $<HTMLCanvasElement>('canvas'), f)
   const prediction = $<HTMLCanvasElement>('.d-prediction')
   const buttons = [...host.querySelectorAll<HTMLElement>('[data-key]')]
   const controller = new AbortController()
@@ -388,7 +393,7 @@ export function mount(root: HTMLElement, { level, finish, exit, sound, reserve, 
       ac?.mix(f, elapsed)
       update()
       view?.draw(host.clientWidth, host.clientHeight, clock, elapsed)
-      overlay(prediction, f, view?.project)
+      overlay(models.paint, prediction, f, view?.project)
       if (elapsed > 1.62 && f.result) return finish(f.result)
     }
     frame = requestAnimationFrame(render)

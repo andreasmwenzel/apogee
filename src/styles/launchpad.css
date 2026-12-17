@@ -208,7 +208,7 @@ dialog[data-kind='room'] .wide {
   display: none;
 }
 .trackingLink svg {
-  color: #ffbd71;
+  color: var(--ap-accent);
 }
 @media (max-width: 365px) {
   .cockpit header :is(nav, aside) button {
@@ -218,7 +218,7 @@ dialog[data-kind='room'] .wide {
 dialog[data-kind='formation'] input[type='range'] {
   width: 100%;
   margin: 14px 0;
-  accent-color: #ff984e;
+  accent-color: var(--ap-accent);
 }
 dialog[data-kind='formation'] .wide {
   margin-top: 10px;
@@ -245,7 +245,7 @@ dialog[data-kind='formation'] .wide {
     min-width: 0;
   }
   .padFleet button:first-child {
-    color: #ffc083;
+    color: var(--ap-accent);
     font: 13px var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.09em;

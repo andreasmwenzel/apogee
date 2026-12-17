@@ -147,7 +147,7 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  background: var(--amber);
+  background: var(--ap-accent);
   width: var(--tank);
   height: 4px;
 }
@@ -162,17 +162,14 @@
   width: clamp(80px, 7.5vw, 132px);
 }
 .descent .d-bottom .target {
-  background: #5a391cd4;
-  box-shadow:
-    0 0 24px #ffac5333,
-    inset 0 0 20px #ffac5338;
-  color: #ffd6a4;
-  border-color: var(--amber);
+  background: var(--ap-selected);
+  color: var(--ap-accent);
+  border-color: var(--ap-accent);
 }
 .descent .d-bottom .pressed {
-  background: var(--amber);
-  color: #241100;
-  box-shadow: 0 0 22px #ffb05c61;
+  background: var(--ap-accent);
+  color: var(--ap-space);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ap-accent) 38%, transparent);
   transform: translateY(2px);
 }
 .descent .d-bottom .pressed i {
@@ -241,8 +238,8 @@
   width: 190px;
 }
 .descent .d-hold [data-command='resume'] {
-  color: #201000;
-  background: var(--amber);
+  color: var(--ap-space);
+  background: var(--ap-accent);
 }
 @media (max-width: 970px) {
   .descent .d-bottom kbd {

@@ -41,7 +41,6 @@ body.expedition {
   cursor: grabbing;
 }
 .deck {
-  --amber: #ffb05f;
   --mist: #b7c9de;
   --mint: #78f2d4;
   --px: clamp(30px, 5.4vw, 140px);
@@ -67,7 +66,7 @@ body.expedition {
     transform: scale(0.978);
   }
   & button:focus-visible {
-    outline: 2px solid var(--amber);
+    outline: 2px solid var(--ap-accent);
     outline-offset: 4px;
   }
   & h1 {
@@ -158,7 +157,7 @@ body.expedition {
   color: var(--mist);
 }
 .deckLabel {
-  color: var(--amber);
+  color: var(--ap-accent);
   gap: 14px;
 }
 .deckLabel i {
@@ -181,17 +180,14 @@ body.expedition {
 .deck .flyNow {
   justify-content: space-between;
   gap: 30px;
-  background: linear-gradient(115deg, #ffbe71, #ff933d);
-  color: #150f09;
-  box-shadow:
-    inset 0 1px #ffda9a,
-    0 7px 36px #f8701d25;
+  background: var(--ap-accent);
+  color: var(--ap-space);
   font-weight: 700;
 }
 .deck .flyNow:hover {
-  color: #120d08;
-  background: linear-gradient(115deg, #ffce91, #ffa04a);
-  box-shadow: 0 5px 38px #ff882f55;
+  color: var(--ap-space);
+  background: var(--ap-accent);
+  filter: brightness(1.1);
 }
 .deck .flyNow svg {
   transition: translate 0.24s;
@@ -229,7 +225,7 @@ body.expedition {
   left: 0;
   right: 0;
   height: 2px;
-  background: var(--amber);
+  background: var(--ap-accent);
 }
 .routeTabs svg {
   color: var(--mint);
@@ -263,19 +259,19 @@ body.expedition {
   transform: translateY(-3px);
 }
 .chapterTabs button[aria-pressed='true'] {
-  border-color: #ffb35f;
-  background: linear-gradient(110deg, #3c2e24ee, #131b27ed);
+  border-color: var(--ap-accent);
+  background: linear-gradient(110deg, var(--ap-selected), #131b27ed);
   color: white;
 }
 .chapterTabs button[aria-pressed='true']:before {
   content: '';
-  background: var(--amber);
+  background: var(--ap-accent);
   position: absolute;
   inset: 25% auto 25% -1px;
   width: 3px;
 }
 .chapterTabs button[aria-pressed='true'] :is(.emblem, small) {
-  color: var(--amber);
+  color: var(--ap-accent);
 }
 .chapterTabs .emblem {
   width: clamp(51px, 5.5vw, 100px);
@@ -331,7 +327,7 @@ body.expedition {
   font-weight: 560;
 }
 .award {
-  color: var(--amber);
+  color: var(--ap-accent);
   gap: 8px;
   font-weight: 600;
   font-size: 18px;
@@ -646,8 +642,8 @@ body.expedition {
   background: #94b7f00b;
 }
 .manifest .load[aria-pressed='true'] {
-  border-color: var(--amber);
-  background: #ffb05f0e;
+  border-color: var(--ap-accent);
+  background: var(--ap-selected);
 }
 .manifest .load small {
   color: var(--mist);

@@ -1,3 +1,4 @@
+import type { Paint } from './palette.ts'
 import type { Body } from '../world/system.ts'
 import * as T from 'three'
 import { elevation } from '../world/surface.ts'
@@ -25,7 +26,7 @@ function strut(g: T.Object3D, a: number[], b: number[], width: number, color: T.
   const o = piece(g, new T.CylinderGeometry(width, width, p.distanceTo(q), 10), color, ...center.toArray())
   o.quaternion.setFromUnitVectors(up, q.sub(p).normalize())
 }
-export function legs(body: T.Object3D, offset: (x: number, z: number) => number = () => 0) {
+export function legs(paint: Paint, body: T.Object3D, offset: (x: number, z: number) => number = () => 0) {
   for (let i = 0; i < 4; i++) {
     const angle = Math.PI / 4 + (i * Math.PI) / 2,
       x = Math.sin(angle),
@@ -39,12 +40,12 @@ export function legs(body: T.Object3D, offset: (x: number, z: number) => number 
       [x * 1.5, 1.41 + 0.37 * correction, z * 1.5],
       [x * 1.93, 0.69 + 0.71 * correction, z * 1.93],
       0.092,
-      0xef8026,
+      paint.primary,
     )
     piece(body, new T.CylinderGeometry(0.2, 0.33, 0.1, 16), 0x344154, ...foot)
   }
 }
-export function parachute(color: T.ColorRepresentation, pack: number) {
+export function parachute(color: string) {
   const g = new T.Group()
   for (let i = 0; i < 20; i++) {
     const a = (i * Math.PI) / 10
@@ -60,7 +61,7 @@ export function parachute(color: T.ColorRepresentation, pack: number) {
     panel.material.side = T.DoubleSide
     strut(g, [0, 0, 0], [-5.99 * Math.cos(a), 9.18, 5.99 * Math.sin(a)], 0.014, 0xfffaf5)
   }
-  return Object.assign(g, { pack })
+  return Object.assign(g, { color })
 }
 
 export function landscapePatch(b: Body, m: { angle: number; latitude: number }, scale: number) {

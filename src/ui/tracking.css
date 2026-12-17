@@ -71,7 +71,7 @@ dialog[data-kind='tracking'] {
     }
     button[aria-pressed='true'] {
       color: white;
-      border-color: #ff984c;
+      border-color: var(--ap-accent);
     }
     b {
       font: 12px var(--mono);
@@ -127,8 +127,8 @@ dialog[data-kind='tracking'] {
       background: #aaceff0e;
     }
     button[aria-pressed='true'] {
-      background: #173251;
-      border-color: #75c2f45e;
+      background: var(--ap-selected);
+      border-color: color-mix(in srgb, var(--ap-accent) 45%, transparent);
     }
   }
   & .tsHero {
@@ -232,8 +232,8 @@ dialog[data-kind='tracking'] {
       background: #7f9aba;
     }
     li:first-child::before {
-      background: #ff9e5f;
-      box-shadow: 0 0 8px #ff8e42b5;
+      background: var(--ap-accent);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--ap-accent) 65%, transparent);
     }
     small {
       display: block;

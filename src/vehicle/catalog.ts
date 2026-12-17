@@ -23,7 +23,10 @@ export const paintNames = ['Solar orange', 'Blue', 'Red', 'Graphite', 'Green', '
 export const paints = ['#ff6224', '#0000ff', '#ff0000', '#29354b', '#00ff00', '#8c67ef', '#ffa916', '#e1eaf6']
 // Paint indexes are part of a design. Unlock order can vary without reindexing saves.
 export const systemPaint = { blue: 1, red: 2, green: 4 }
-type Primary = keyof typeof systemPaint
+export type Primary = keyof typeof systemPaint
+export function defaultPaint(color: Primary | null | undefined) {
+  return color ? systemPaint[color] : defaults.paint
+}
 const unlockOrder = [systemPaint.blue, systemPaint.red, systemPaint.green, 3, 7, 5, 6]
 export function paintTier(index: number, primary?: Primary | null) {
   const first = systemPaint[primary ?? 'blue']

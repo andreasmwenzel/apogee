@@ -5,13 +5,13 @@ import { record, list, integer, finite } from '../validation.ts'
 export type { Part, Slot, AxialSlot, SurfaceSlot } from './catalog.ts'
 export { isSlot } from './catalog.ts'
 import { legacyJoints, compose, place, quickPoint, restoreNodes, problem, spine } from './assembly.ts'
-import { parts, catalogue, defaults, systemPaint } from './catalog.ts'
+import { parts, catalogue, defaults, defaultPaint, type Primary } from './catalog.ts'
 import { maxStageGroups } from './staging.ts'
 export { parts, catalogue, defaults, starter, available, paints, paintNames, groups } from './catalog.ts'
 
 const legacySlots = ['pod', 'upper', 'tank', 'engine'] as const
-export function emptyDesign(color?: keyof typeof systemPaint | null): Design {
-  const paint = color ? systemPaint[color] : 0
+export function emptyDesign(color?: Primary | null): Design {
+  const paint = defaultPaint(color)
   return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint, mounts: [] }
 }
 export const crewed = (config: Pick<Design, 'pod'>) => config.pod != null && !parts.pod[config.pod]?.probe

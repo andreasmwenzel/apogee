@@ -1,10 +1,11 @@
+import type { Paint } from '../render/palette.ts'
 import { required } from '../required.ts'
 import { firmament } from './horizon.ts'
 import { terra } from '../render/worlds.ts'
 
 // Side elevation for browsers without WebGL. Cache the detailed paintwork
 // separately from the sky so the craft still drifts in the foreground.
-function profile() {
+function profile(paint: Paint) {
   const image = document.createElement('canvas')
   image.width = 900
   image.height = 736
@@ -52,19 +53,19 @@ function profile() {
     tube(-369, y, 95, 41, '#7b8898', '#172336')
     for (let x = 0; x < 6; x++) tube(-425 + x * 14, y, 15, 85 - x * 8, '#58616f', '#0f1722')
     tube(-260, y, 174, 44)
-    for (const x of [-260, -108]) tube(x, y, 11, 44, '#ff832c', '#993d0b')
+    for (const x of [-260, -108]) tube(x, y, 11, 44, paint.primary, paint.dark)
   }
   tube(-292, 0, 34, 189)
-  tube(-273, 0, 8, 188, '#ff7f2e', '#782d11')
+  tube(-273, 0, 8, 188, paint.primary, paint.dark)
   tube(-79, 0, 124, 157, '#63758c', '#182438')
   for (let x = -72; x < 15; x += 18) tube(x, 0, 8, 159)
-  tube(34, 0, 19, 163, '#ff7624', '#813612')
+  tube(34, 0, 19, 163, paint.primary, paint.dark)
   tube(75, 0, 222, 163)
-  tube(91, 0, 21, 164, '#ff7322', '#9a360d')
+  tube(91, 0, 21, 164, paint.primary, paint.dark)
   tube(300, 0, 35, 155)
   tube(335, 0, 28, 125, '#26446a', '#0a1c37')
   tube(363, 0, 22, 112)
-  tube(385, 0, 7, 102, '#ff8031', '#732b0c')
+  tube(385, 0, 7, 102, paint.primary, paint.dark)
   tube(392, 0, 27, 77, '#8496aa', '#172135')
   for (const x of [118, 148, 260, 290]) tube(x, 0, 3, 162, '#9ba3a8')
   g.font = 'bold 22px sans-serif'
@@ -73,10 +74,10 @@ function profile() {
   return image
 }
 
-export function fallback(canvas: HTMLCanvasElement) {
+export function fallback(paint: Paint, canvas: HTMLCanvasElement) {
   const g = required(canvas.getContext('2d'))
   const stars = firmament(),
-    craft = profile()
+    craft = profile(paint)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let cache: HTMLCanvasElement | undefined,
     chapter: number,

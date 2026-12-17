@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { systemModels } from '../../render/palette.ts'
   import { onMount } from 'svelte'
-  import { draw, resize, startupImages, view } from '../../render/scene.ts'
+  import { draw, initScene, resize, startupImages, view } from '../../render/scene.ts'
   import { rig, cases, scenarios, lastFrame } from '../../../tests/harness/rig.ts'
+  initScene(systemModels(null))
   const params = new URLSearchParams(location.search)
   const scenario = scenarios.find((key) => key === params.get('case')) ?? 'load'
   const { f, tick, sample } = rig(scenario)

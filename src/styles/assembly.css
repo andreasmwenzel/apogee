@@ -25,10 +25,10 @@
   height: 76px;
   padding: 22px;
   border-radius: 50%;
-  border: 1px dashed #ffb073;
-  color: #ffc78f;
+  border: 1px dashed var(--ap-accent);
+  color: var(--ap-accent);
   background: #0715239c;
-  box-shadow: 0 0 0 9px #ffbc7212;
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--ap-accent) 9%, transparent);
 }
 .emptyBay span {
   background: #071625b8;
@@ -54,7 +54,7 @@
 }
 .buildTools button {
   font-size: 13px;
-  color: #ffc08a;
+  color: var(--ap-accent);
   min-height: 30px;
   padding: 3px 6px;
 }

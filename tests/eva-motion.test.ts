@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createSession } from '../src/flight/session.ts'
 import { defaults } from '../src/flight/sim.ts'
 import { createEvaMotion, legs } from '../src/render/eva-motion.ts'
+import { systemModels } from '../src/render/palette.ts'
 import { astronaut } from '../src/render/astronaut.ts'
 import { crew } from '../src/crew.ts'
 import { valleyHeight } from '../src/world/terra.ts'
@@ -84,7 +85,7 @@ await test('the planted boot stays fixed and both knee chains reach their target
 
 await test('a jump eases into flight, absorbs touchdown and returns to idle on every rig', () => {
   const { advance, send, f } = field()
-  const rigs = crew.map(({ id }) => astronaut(id))
+  const rigs = crew.map(({ id }) => systemModels(null).create(astronaut, id))
   send('jump')
   const early = advance(3)
   const apex = advance(18)
@@ -126,7 +127,7 @@ await test('crossing the heading seam takes the short turn and a blocked explore
 })
 
 await test('the Terran keeps the moving joints and visor within a 40 mesh budget', () => {
-  const rig = astronaut('terran')
+  const rig = systemModels(null).create(astronaut, 'terran')
   let meshes = 0
   rig.root.traverse((node) => {
     if ('isMesh' in node && node.isMesh) meshes++

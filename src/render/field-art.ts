@@ -1,8 +1,9 @@
+import type { Paint } from './palette.ts'
 import { required } from '../required.ts'
 import type { Flight } from '../flight/sim.ts'
 import { liftPose, type Ride } from './crew-lift.ts'
 import { legs, type Pose } from './eva-motion.ts'
-import { crewMember } from '../crew.ts'
+import { suitedCrew } from '../crew.ts'
 import { terraSites, shoreline, valleyHeight, seaLevel } from '../world/terra.ts'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.ts'
 
@@ -15,7 +16,7 @@ interface FieldPad {
   vehicle?: (x: number, y: number, unit: number) => void
 }
 // Shared orthographic projection for launch and EVA on Canvas.
-function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: number) {
+function drawApron(paint: Paint, g: CanvasRenderingContext2D, x: number, y: number, unit: number) {
   g.save()
   g.translate(x, y)
   g.scale(unit, unit)
@@ -32,8 +33,8 @@ function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: numb
   const steel = '#526178',
     navy = '#202e45',
     silver = '#c6cfd9',
-    orange = '#ed7028',
-    gold = '#ffc354'
+    stripe = paint.primary,
+    rail = paint.dark
   box(-23, 0, 32, 1.2, steel)
   for (const { x, z } of tanks) {
     const base = z * 0.21
@@ -41,11 +42,11 @@ function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: numb
     g.beginPath()
     g.roundRect(x - 2, base - 5.4, 4, 5.4, [1.7, 1.7, 0.4, 0.4])
     g.fill()
-    box(x, base - 3.9, 4, 0.44, orange)
+    box(x, base - 3.9, 4, 0.44, stripe)
     box(x, base - 0.28, 4.2, 0.56, steel)
   }
   box(hangar.x, hangar.z * 0.21 - 2.8, 14, 5.6, silver)
-  box(hangar.x, hangar.z * 0.21 - 5, 14, 0.4, orange)
+  box(hangar.x, hangar.z * 0.21 - 5, 14, 0.4, stripe)
   for (const dx of [-3.5, 3.5]) box(hangar.x + dx, hangar.z * 0.21 - 2.1, 5.9, 4.2, steel)
   for (const [r, color] of [
     [apronRadius, steel],
@@ -53,7 +54,7 @@ function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: numb
     [10.1, silver],
     [9.9, '#89949f'],
     [5.5, steel],
-    [4.85, gold],
+    [4.85, stripe],
     [4.71, steel],
     [4.25, navy],
   ] as const)
@@ -61,7 +62,7 @@ function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: numb
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16
     box(4.45 * Math.sin(a), 0.94 * Math.cos(a), 0.09, 0.09, silver)
-    if (i % 2) box(10.4 * Math.sin(a), 2.18 * Math.cos(a), 0.26, 0.07, gold)
+    if (i % 2) box(10.4 * Math.sin(a), 2.18 * Math.cos(a), 0.26, 0.07, '#ffc354')
   }
   g.translate(gantry.x, gantry.z * 0.21)
   for (const dx of [-1, 1]) box(dx, -7, 0.17, 14, silver)
@@ -70,21 +71,22 @@ function drawApron(g: CanvasRenderingContext2D, x: number, y: number, unit: numb
     g.save()
     g.translate(0, -2 * i - 1)
     g.rotate(((i % 2 ? 1 : -1) * Math.PI) / 4)
-    box(0, 0, 2.78, 0.14, i >= 5 ? orange : steel)
+    box(0, 0, 2.78, 0.14, i >= 5 ? stripe : steel)
     g.restore()
   }
   for (const level of [-12, -6]) {
     box(1.65, level, 6, 0.31, navy)
-    for (let i = 0; i <= 6; i++) box(i - 1.35, level - 0.5, 0.05, 0.7, gold)
-    box(1.65, level - 0.85, 6, 0.06, gold)
+    for (let i = 0; i <= 6; i++) box(i - 1.35, level - 0.5, 0.05, 0.7, rail)
+    box(1.65, level - 0.85, 6, 0.06, rail)
   }
   box(0, -13.32, 2.23, 1.44, silver)
   box(0, -13.42, 1.86, 0.58, navy)
-  box(0, -14, 2.32, 0.16, orange)
+  box(0, -14, 2.32, 0.16, stripe)
   g.restore()
 }
 // Orthographic field view for canvas-only devices. Coordinates match the EVA radar.
 export function drawField(
+  paint: Paint,
   g: CanvasRenderingContext2D,
   f: Flight | null,
   w: number,
@@ -138,20 +140,20 @@ export function drawField(
     g.strokeStyle = color
     g.stroke()
   }
-  function local(x: number, z: number, paint: () => void) {
+  function local(x: number, z: number, draw: () => void) {
     g.save()
     g.translate(cx + x * unit, cy + z * unit * depth)
     g.scale(unit, unit)
     g.lineCap = 'round'
-    paint()
+    draw()
     g.restore()
   }
   const ink = '#182337',
     white = '#f3f5fa',
-    orange = '#f79239'
+    stripe = paint.primary
   function crew() {
     if (!pose) return
-    const { id, suit, accent, skin = '#f3f5fa' } = crewMember(explorer)
+    const { id, suit, accent, skin = '#f3f5fa' } = suitedCrew(explorer, paint.primary)
     const { t, rise, air, impact, speed, drive, turn, heading, breath, bank, look, lean } = pose
     const facing = Math.sin(heading)
     const hover = id === 'luma'
@@ -395,9 +397,9 @@ export function drawField(
               p.kind === 'grove' ? '#386437' : p.id === 'quartz' ? '#dfdaee' : '#435461',
             )
           }
-          ellipse(0, -3.6, 0.22, 0.22, f?.findings?.includes(p.id) ? '#75efc4' : orange)
+          ellipse(0, -3.6, 0.22, 0.22, f?.findings?.includes(p.id) ? '#75efc4' : '#f79239')
         })
-    if (port) drawApron(g, cx + port.x * unit, cy + port.z * unit * depth, unit)
+    if (port) drawApron(paint, g, cx + port.x * unit, cy + port.z * unit * depth, unit)
     if (pad.launch) return
   }
   if (!f) return
@@ -423,7 +425,7 @@ export function drawField(
   else
     local(0, 0, () => {
       line(0, 0, 0, -3, 0.09, ink)
-      line(0, -2.6, 1.2, -2.6, 0.78, orange)
+      line(0, -2.6, 1.2, -2.6, 0.78, stripe)
     })
   if (f.eva && (terra || walk.z >= 0))
     local(walk.x, walk.z, () => {
@@ -432,7 +434,7 @@ export function drawField(
         line(dx, 0, dx, -ride.height, 0.42, '#65768b')
         g.translate(0, -ride.height)
         if (ride.step < 1) line(0.8 - ride.x, 0, dx, 0, 0.14, ink)
-        line(dx - 0.65, 0, dx + 0.65, 0, 0.18, orange)
+        line(dx - 0.65, 0, dx + 0.65, 0, 0.18, paint.dark)
       }
       crew()
     })

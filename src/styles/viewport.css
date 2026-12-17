@@ -41,7 +41,7 @@ body:not(.cockpit) nav :is(.selected, button:disabled) {
   display: none;
 }
 body header button:hover {
-  color: #ffc28e;
+  color: var(--ap-accent);
   background: #ffffff23;
 }
 [data-view='map'] .mapTools {
@@ -219,7 +219,7 @@ body header button:hover {
   font: 12px var(--mono);
 }
 .debugPanel .title {
-  color: #95dffa;
+  color: var(--ap-accent);
   margin: 0 0 4px;
 }
 .cinema #diagnostics,
@@ -313,8 +313,8 @@ dialog .preferences button {
   color: #c5d7eb;
 }
 .trackingBar button[aria-pressed='true'] {
-  color: #8bead7;
-  background: #194345;
+  color: var(--ap-accent);
+  background: var(--ap-selected);
 }
 .trackingBar svg {
   width: 14px;
@@ -348,20 +348,6 @@ dialog .preferences button {
   }
 }
 
-:root[data-theme] {
-  --gold: var(--ap-accent);
-}
-:root[data-theme] :is(.buildBottom, dialog) .primary {
-  color: var(--ap-space);
-  background: var(--ap-accent);
-  border-color: transparent;
-  box-shadow: none;
-}
-:root[data-theme] .choices .on {
-  color: var(--ap-accent);
-  background: var(--ap-selected);
-  border-color: var(--ap-accent);
-}
 dialog[data-kind='pilot'] {
   inset: 60px var(--gutter) auto auto;
   width: min(340px, 94vw);

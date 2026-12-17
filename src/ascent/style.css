@@ -1,5 +1,4 @@
 .ascentHUD {
-  --accent: #ffb360;
   --safe: #75f0c9;
   --metal: #afc8da;
   --edge: clamp(16px, 3vw, 62px);
@@ -60,7 +59,7 @@
   justify-content: space-between;
 }
 .ascentHUD .a-chapter {
-  color: var(--accent);
+  color: var(--ap-accent);
 }
 .ascentHUD .a-name {
   font-size: 23px;
@@ -93,9 +92,9 @@
   opacity: 0.78;
 }
 .ascentHUD .a-steps .current {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: linear-gradient(transparent, #ffb36018);
+  border-color: var(--ap-accent);
+  color: var(--ap-accent);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ap-accent) 10%, transparent));
 }
 .ascentHUD .a-steps .done {
   border-color: var(--safe);
@@ -134,7 +133,7 @@
   stroke: #b5d6ee;
 }
 .ascentHUD .a-goal {
-  stroke: var(--accent);
+  stroke: var(--ap-accent);
   stroke-dasharray: 5 4;
 }
 .ascentHUD .a-trace {
@@ -147,7 +146,7 @@
   stroke: #081e36;
 }
 .ascentHUD .a-clock {
-  color: var(--accent);
+  color: var(--ap-accent);
   border-bottom: 1px solid #dae6f040;
   padding-bottom: 10px;
 }
@@ -190,7 +189,7 @@
   box-shadow: 0 10px 36px #030b182e;
 }
 .ascentHUD .a-status {
-  color: var(--accent);
+  color: var(--ap-accent);
 }
 .ascentHUD.a-good .a-status {
   color: var(--safe);
@@ -265,13 +264,16 @@
 }
 .ascentHUD .a-controls .a-action,
 .ascentHUD .a-resume {
-  background: var(--accent);
+  background: var(--ap-accent);
   color: #161310;
   min-width: 225px;
-  box-shadow: 0 0 30px #ffb36021;
+  box-shadow: 0 0 30px color-mix(in srgb, var(--ap-accent) 13%, transparent);
 }
 .ascentHUD .a-action kbd {
   border-color: #111b2c75;
+}
+.ascentHUD.a-stage .a-action {
+  background: var(--ap-action);
 }
 .ascentHUD.a-good .a-action {
   background: var(--safe);
@@ -433,7 +435,7 @@
   font-size: 11px;
 }
 .ascentHUD .a-plan .a-goalLabel {
-  color: var(--accent);
+  color: var(--ap-accent);
 }
 .ascentHUD .a-history {
   fill: none;

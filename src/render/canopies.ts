@@ -1,7 +1,10 @@
 import type { Flight } from '../flight/sim.ts'
 import { parts } from '../vehicle/catalog.ts'
 
-export const canopyColors = ['#ff6726', '#ffb326', '#3589e6']
+export function canopyColor(index: number, trim: string) {
+  const pack = parts.chute[index]
+  return pack.radial ? '#3589e6' : pack.drogue ? '#ffb326' : trim
+}
 
 // Fan the suspension lines about the direction opposite the airflow.
 // Space the canopies by inflated diameter, with the main near the centre.

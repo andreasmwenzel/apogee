@@ -135,7 +135,7 @@ function radio() {
   }
 }
 
-export function mount(root: HTMLElement, { level, reserve, job, finish, exit, sound }: Mission) {
+export function mount(root: HTMLElement, { level, reserve, job, finish, exit, sound, models }: Mission) {
   const f = approach(level, reserve, job)
   const el = document.createElement('div')
   el.className = 'approach-game'
@@ -146,7 +146,7 @@ export function mount(root: HTMLElement, { level, reserve, job, finish, exit, so
   })
   root.append(el)
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => required(el.querySelector<T>(q), q)
-  const scene = instrument($<HTMLCanvasElement>('.ap-view'), f.port, level === 2)
+  const scene = models.create(instrument, $<HTMLCanvasElement>('.ap-view'), f.port, level === 2)
   const sight = $<HTMLCanvasElement>('.ap-sight'),
     pen = required(sight.getContext('2d'))
   const pause = $<HTMLButtonElement>('.ap-pause'),

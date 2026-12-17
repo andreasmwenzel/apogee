@@ -56,9 +56,9 @@ dialog[data-kind='program']:has(.researchLab) {
   flex: 1.65;
 }
 .labTrack [aria-pressed='true'] {
-  border-color: #ffab6c;
-  color: #ffc091;
-  background: #fa95431c;
+  border-color: var(--ap-accent);
+  color: var(--ap-accent);
+  background: var(--ap-selected);
 }
 .labSection h3 {
   margin: 0;
@@ -93,7 +93,7 @@ dialog[data-kind='program']:has(.researchLab) {
 }
 .labNext small:first-child,
 .programLink small {
-  color: #ffb170;
+  color: var(--ap-accent);
 }
 .testResults {
   font-size: 14px;
@@ -114,7 +114,7 @@ dialog[data-kind='program']:has(.researchLab) {
   flex: 1;
 }
 .programLink svg:first-child {
-  color: #ffb170;
+  color: var(--ap-accent);
 }
 .padCareer {
   position: absolute;
@@ -186,7 +186,7 @@ dialog[data-kind='program']:has(.researchLab) {
   gap: 4px;
 }
 .testStand small {
-  font: 12px var(--sans);
+  font: 12px var(--ap-font);
   color: #b1c7df;
 }
 .testStand .gain {
@@ -208,7 +208,7 @@ dialog[data-kind='program']:has(.researchLab) {
 }
 .stackParts .selected:first-child,
 .draftStatus {
-  color: #ffb279;
+  color: var(--ap-accent);
 }
 .stackParts button {
   padding: 6px 8px;

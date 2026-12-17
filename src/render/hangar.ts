@@ -1,3 +1,4 @@
+import { metal, safety, type Paint } from './palette.ts'
 import { setVertexColor } from './resources.ts'
 import { required } from '../required.ts'
 import { sign } from './sign.ts'
@@ -6,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Open the camera-facing walls of the integration bay. Each wall shares
 // the same two geometry batches, including its gantries and safety lights.
-export function hangar() {
+export function hangar(paint: Paint) {
   const root = new T.Group(),
     wall = new T.Group()
   const pieces: T.BufferGeometry[][] = [[], []]
@@ -26,8 +27,7 @@ export function hangar() {
     pieces[+lit].push(g)
   }
   const beam = 0x22313e,
-    steel = 0x415367,
-    gold = 0xbb6921,
+    steel = metal.structuralSteel,
     shadow = 0x121f2c
   box(shadow, 0, 15, -27, 55, 35, 1)
   for (let x = -26; x < 27; x += 2) {
@@ -49,17 +49,17 @@ export function hangar() {
       box(beam, x, y, -24.9, 0.11, 1.87, 0.16, (y % 3.2 > 1.6 ? 1 : -1) * 0.52)
     for (let y = 3; y < 28; y += 7) {
       box(beam, x, y, -24.6, 0.68, 3.3, 0.37)
-      box(0xaff6ff, x, y, -24.35, 0.17, 2.9, 0.06, 0, true)
+      box(paint.illuminated, x, y, -24.35, 0.17, 2.9, 0.06, 0, true)
     }
   }
   for (const y of [5.8, 16.5, 26.2]) {
     box(shadow, 0, y, -23.3, 49, 0.53, 5)
     box(steel, 0, y - 0.29, -20.8, 49, 0.22, 0.31)
-    for (let x = -24; x <= 24; x += 1.5) box(gold, x, y + 0.65, -20.8, 0.046, 1, 0.06)
-    for (let k = 0; k < 2; k++) box(gold, 0, y + 0.7 + k * 0.45, -20.81, 49, 0.054, 0.08)
+    for (let x = -24; x <= 24; x += 1.5) box(paint.dark, x, y + 0.65, -20.8, 0.046, 1, 0.06)
+    for (let k = 0; k < 2; k++) box(paint.dark, 0, y + 0.7 + k * 0.45, -20.81, 49, 0.054, 0.08)
     for (let x = -20; x <= 20; x += 5) {
       box(0xabcdea, x, y - 0.47, -21.25, 2.3, 0.083, 0.21, 0, true)
-      box(0xff8943, x, y + 0.23, -20.68, 0.15, 0.11, 0.06, 0, true)
+      box(safety.beacon, x, y + 0.23, -20.68, 0.15, 0.11, 0.06, 0, true)
     }
   }
   for (const x of [-14, 14]) {
@@ -75,7 +75,7 @@ export function hangar() {
     wall.add(mesh)
     for (const g of list) g.dispose()
   }
-  const badge = sign(7.5)
+  const badge = sign(paint, 7.5)
   badge.position.set(-14.8, 12, -24)
   wall.add(badge)
   const walls: T.Group[] = []
@@ -97,7 +97,7 @@ export function hangar() {
     g.fillRect(-512, j, 1024, 1)
   }
   for (const r of [102, 119, 230, 235]) {
-    g.strokeStyle = r === 119 ? '#f6ab46' : '#798c99'
+    g.strokeStyle = r === 119 ? paint.primary : '#798c99'
     g.setLineDash(r === 119 ? [6, 5] : [])
     g.lineWidth = r === 119 ? 6 : 1
     g.beginPath()

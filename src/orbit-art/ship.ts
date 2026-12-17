@@ -1,18 +1,18 @@
+import type { Paint } from '../render/palette.ts'
 import { required } from '../required.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from '../render/worlds.ts'
 
-type Finish = number | T.Material
+type Finish = number | string | T.Material
 const tau = Math.PI * 2
 const ivory = 0xeeeae1,
   titanium = 0x828b93,
   basalt = 0x232d3b,
   silver = 0xc5cbd1,
-  orange = 0xff5c12,
   gold = 0xc88731
 
-function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+function texture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -23,8 +23,8 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
   return map
 }
 
-function hull() {
-  return paint(1024, 512, (g) => {
+function hull(paint: Paint) {
+  return texture(1024, 512, (g) => {
     g.fillStyle = '#e9e7e2'
     g.fillRect(0, 0, 1024, 512)
     const rng = random(80)
@@ -44,7 +44,7 @@ function hull() {
         g.fillStyle = '#888480'
         for (const a of [6, 54]) for (const b of [6, h - 8]) g.fillRect(x + a, y + b, 2, 2)
       }
-      g.fillStyle = '#e54c0c'
+      g.fillStyle = paint.primary
       g.fillRect(i * 64, 380, 64, 34)
       g.fillStyle = '#182b3d'
       if (i % 2) for (let k = 0; k < 5; k++) g.fillRect(i * 64 + 8, 440 + k * 8, 48, 4)
@@ -58,7 +58,7 @@ function hull() {
       g.fillStyle = '#17283d'
       g.font = 'bold 48px sans-serif'
       g.fillText('APOGEE', -71, 17)
-      g.fillStyle = '#ef5e1a'
+      g.fillStyle = paint.primary
       g.beginPath()
       g.moveTo(-137, 19)
       g.lineTo(-109, -25)
@@ -71,7 +71,7 @@ function hull() {
 }
 
 function solarCells() {
-  return paint(512, 512, (g) => {
+  return texture(512, 512, (g) => {
     const rng = random(382)
     g.fillStyle = '#c2cfeb'
     g.fillRect(0, 0, 512, 512)
@@ -92,7 +92,8 @@ function solarCells() {
 
 // Work in the ship frame (+Y towards the docking ring). Batch the static
 // elements by finish so each insulation seam doesn't cost a draw call.
-export function ship() {
+export function ship(paint: Paint) {
+  const stripe = paint.primary
   const root = new T.Group()
   const batches = new Map<Finish, T.BufferGeometry[]>()
   const rng = random(72)
@@ -108,7 +109,7 @@ export function ship() {
     shininess: 30,
     flatShading: true,
   })
-  const ceramic = new T.MeshPhongMaterial({ map: hull(), specular: 0x363e41, shininess: 32 })
+  const ceramic = new T.MeshPhongMaterial({ map: hull(paint), specular: 0x363e41, shininess: 32 })
   const cells = new T.MeshPhongMaterial({ map: solarCells(), specular: 0x4960a0, shininess: 18 })
   const interior = new T.MeshPhongMaterial({ color: 0x141824, side: T.BackSide })
   const lamp = new T.MeshBasicMaterial({ color: 0xbbf7ff })
@@ -165,11 +166,11 @@ export function ship() {
     }
     if (i % 3 === 2 && i !== 2 && i !== 8) {
       plate(a, 4.45, 1.56, 0.34, 2, 0.085, silver)
-      plate(a, 4.1, 1.617, 0.25, 0.5, 0.05, orange)
+      plate(a, 4.1, 1.617, 0.25, 0.5, 0.05, stripe)
       plate(a, 5.21, 1.617, 0.25, 0.032, 0.05, basalt)
     }
   }
-  drum(7.25, 1.07, 0.18, orange, 1)
+  drum(7.25, 1.07, 0.18, stripe, 1)
   drum(7.44, 0.99, 0.21, titanium, 0.78)
   drum(7.71, 0.72, 0.45, basalt)
   for (const y of [7.54, 7.81, 7.96]) rim(y, 0.72, 0.055, silver)
@@ -183,7 +184,7 @@ export function ship() {
   // Docking bay and paired, braced service structures.
   drum(0.67, 1.22, 1.6, basalt)
   drum(0.4, 1.44, 0.58, titanium)
-  drum(0.44, 1.48, 0.41, orange)
+  drum(0.44, 1.48, 0.41, stripe)
   drum(0.45, 1.5, 0.07, ivory)
   drum(-0.68, 1.56, 1.5, basalt)
   for (let i = 0; i < 16; i++) {
@@ -211,14 +212,14 @@ export function ship() {
       drum(-3.12, 0.435, 2.76, ivory, 0.435, x, z, 20)
       for (const y of [-1.74, -4.5]) {
         part(new T.SphereGeometry(0.426, 16, 10), titanium, x, y, z)
-        drum(y, 0.46, 0.19, orange, 0.46, x, z, 20)
+        drum(y, 0.46, 0.19, stripe, 0.46, x, z, 20)
       }
       plate(a, -3.15, 1.965, 0.08, 2.54, 0.045, titanium)
     }
   }
   for (const y of [-1.33, -2, -3.87, -4.65]) rim(y, 1.51, 0.065, basalt)
   drum(-4.89, 1.92, 0.64, silver, 1.61)
-  drum(-5.25, 1.92, 0.22, orange)
+  drum(-5.25, 1.92, 0.22, stripe)
   drum(-5.54, 1.82, 0.37, basalt)
   for (let i = 0; i < 20; i++) {
     const a = (i * tau) / 20
@@ -256,12 +257,12 @@ export function ship() {
     // Forward antenna mast and redundant side-mounted RCS pods.
     bar([side * 1.35, 5.64, 0], [side * 1.97, 5.65, 0], 0.13, silver)
     bar([side * 1.92, 5.66, 0], [side * 1.92, 7.55, 0], 0.034, titanium)
-    bar([side * 1.92, 6.87, 0], [side * 1.92, 7.12, 0], 0.05, orange)
+    bar([side * 1.92, 6.87, 0], [side * 1.92, 7.12, 0], 0.05, stripe)
     part(new T.SphereGeometry(0.06, 8, 6), lamp, side * 1.92, 7.55, 0)
     for (const y of [1.53, -4.79]) {
       const x = side * (y > 0 ? 1.82 : 2.03)
       part(new T.BoxGeometry(0.67, 0.7, 0.84), ivory, x, y, 0)
-      part(new T.BoxGeometry(0.69, 0.16, 0.86), orange, x, y, 0)
+      part(new T.BoxGeometry(0.69, 0.16, 0.86), stripe, x, y, 0)
       plate((side * Math.PI) / 2, y + 0.245, Math.abs(x) + 0.336, 0.15, 0.065, 0.035, lamp)
       for (const z of [-0.19, 0.19]) {
         part(new T.CylinderGeometry(0.166, 0.087, 0.27, 12), basalt, x + 0.44 * side, y, z, [
@@ -281,7 +282,7 @@ export function ship() {
     mesh.castShadow = mesh.receiveShadow = true
     root.add(mesh)
   }
-  const beacon = paint(64, 64, (g) => {
+  const beacon = texture(64, 64, (g) => {
     const falloff = g.createRadialGradient(32, 32, 0, 32, 32, 32)
     falloff.addColorStop(0, '#fff')
     falloff.addColorStop(0.09, '#ff754a')
@@ -298,7 +299,7 @@ export function ship() {
     root.add(light)
   }
   const jets: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = []
-  const plume = paint(128, 128, (g) => {
+  const plume = texture(128, 128, (g) => {
     for (let x = 0; x < 128; x++) {
       const life = 1 - x / 128,
         w = 6 + x * 0.33
