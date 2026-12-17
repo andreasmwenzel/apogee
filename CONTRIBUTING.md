@@ -1,6 +1,6 @@
 # Contributing to Apogee
 
-A reproducible bug report, a clearer flight instruction or a small fix is a good first contribution. Browse [open issues](https://github.com/andreasmwenzel/apogee/issues) and the [roadmap](ROADMAP.md). For a larger change, describe the flight or workflow you want to improve in an issue so others can weigh in early. Please [report security issues privately](SECURITY.md).
+A reproducible bug report, a clearer flight instruction or a small fix is a good first contribution. Read the [vision](VISION.md), then browse [open issues](https://github.com/andreasmwenzel/apogee/issues) and the [roadmap](ROADMAP.md). For a larger change, describe the flight or workflow you want to improve in an issue so others can weigh in early. Please [report security issues privately](SECURITY.md).
 
 ## Run your own copy
 

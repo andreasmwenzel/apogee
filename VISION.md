@@ -1,0 +1,22 @@
+# Apogee
+
+Apogee is a spaceflight sandbox where players design spacecraft, learn to fly them and grow a space program capable of exploring an entire solar system.
+
+## Design principles
+
+- **Engineering is gameplay.** Give players design choices with consequences they can observe and explain.
+- **Complexity earns its place.** Add realism when it changes what players can discover or decide.
+- **Players are the pilots.** Keep manual flight possible throughout a mission. Let players choose their level of assistance.
+- **Make experimentation quick.** Let pilots diagnose a failure, change one part and fly again in seconds.
+- **Progress expands possibilities.** Research and infrastructure open up new missions. Players choose their goals.
+- **Preserve the player's work.** Protect designs, fleets, discoveries and mission history across sessions.
+- **Explore together.** Support a complete solo game and let friends fly separate ships on a shared mission.
+- **Share a calendar.** Each solar system advances independently. Everyone in it shares one clock.
+- **Preserve history early.** The future Global Flight Atlas needs to show which ships existed at any simulated instant, where they were and what they were doing.
+- **Develop through playtesting.** Try one playable improvement at a time with the developer. Revisit decisions as the game evolves.
+
+## Further reading
+
+[Engineering](docs/vision/engineering.md) · [Gameplay](docs/vision/gameplay.md) · [Multiplayer](docs/vision/multiplayer.md) · [Flight Atlas](docs/vision/atlas.md)
+
+See the [roadmap](ROADMAP.md) for current priorities and the [architecture guide](ARCHITECTURE.md) for implementation.
