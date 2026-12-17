@@ -1,0 +1,53 @@
+{
+  "autoReview": [],
+  "effort": "base",
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax"],
+  "ignorePatterns": "docs/screenshots/**\ndocs/design/**\nart/concepts/**\npublic/*.png\npackage-lock.json",
+  "rules": [
+    {
+      "id": "deterministic-flight",
+      "rule": "Simulation rules must be deterministic and run in Node. Flag dependencies on the browser clock, storage, rendering or unseeded randomness.",
+      "scope": [
+        "src/flight/**",
+        "src/vehicle/**",
+        "src/world/**",
+        "src/ascent/**",
+        "src/descent/**",
+        "src/approach/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "flight-units",
+      "rule": "Flight uses SI units and radians. Check that mission time (flight.t) and system time (epoch + flight.t) are not confused.",
+      "scope": [
+        "src/flight/**",
+        "src/vehicle/**",
+        "src/world/**",
+        "src/ascent/**",
+        "src/descent/**",
+        "src/approach/**"
+      ],
+      "severity": "high"
+    },
+    {
+      "id": "save-compatibility",
+      "rule": "Existing fleets, designs and saves must keep loading. Flag changed catalog indices, body IDs or storage keys. A missing equipment field can mean the ship predates that feature.",
+      "scope": ["src/app/**", "src/fleet/**", "src/flight/**", "src/vehicle/**"],
+      "severity": "high"
+    },
+    {
+      "id": "player-data-access",
+      "rule": "Check identity, session and ownership on every function that reads or changes player data. Flag tokens or secrets that reach logs, the browser or the repository. A delayed checkpoint must not overwrite a later one.",
+      "scope": ["convex/**", "server/**"],
+      "severity": "high"
+    },
+    {
+      "id": "render-fallback",
+      "rule": "Rendering changes must work in both WebGL and the Canvas fallback.",
+      "scope": ["src/render/**"],
+      "severity": "medium"
+    }
+  ]
+}

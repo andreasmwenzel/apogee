@@ -1,0 +1,10 @@
+{
+  "files": [
+    { "path": "AGENTS.md", "description": "Project rules for contributors and agents", "scope": ["**"] },
+    {
+      "path": "ARCHITECTURE.md",
+      "description": "Clocks, coordinates, units and save compatibility",
+      "scope": ["src/**", "server/**", "convex/**"]
+    }
+  ]
+}
