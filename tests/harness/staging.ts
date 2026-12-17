@@ -83,7 +83,7 @@ function moves(rows: Rows): Move[] {
 }
 
 const recovery = fit(
-  parts.chute.reduce((c, part) => fit(c, part), design()),
+  parts.chute.slice(0, 3).reduce((c, part) => fit(c, part), design()),
   parts.separator[0],
 )
 const [pod, upper, tank, engine] = spine(recovery)
@@ -93,6 +93,7 @@ const vehicles: Record<string, Design> = {
   'boosters, upper stage and three parachutes': recovery,
   'boosters before the core': design({ ...recovery, airStart: true }),
   'core lit before separation': design({ ...recovery, airStart: true, earlyCore: true }),
+  'intact starter stage': fit(bare, parts.chute[3]),
   'single stage with recovery': fit(fit(bare, parts.chute[0]), parts.separator[0]),
   'two small stages': fit(fit(bare, parts.upper[7]), parts.separator[0]),
   'four powered stages': compose(recovery, [pod, upper, structuredClone(upper), tank, engine]),

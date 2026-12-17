@@ -70,7 +70,27 @@ export function sockets(
   const add = (position: XY, point: Point, label: string, jointY?: number) =>
     targets.push({ ...position, point, label, jointY })
   const { slot } = part
+  const occupied = rows.some(({ n, i }) =>
+    n.sides.some(
+      (m, j) =>
+        (radial(m) || m.slot === 'separator') && !(source?.i === i && source.j === j && !source.engine),
+    ),
+  )
+  const lowest = (i: number) => !rows.slice(i + 1, -1).some((r) => ['engine', 'upper'].includes(r.n.slot))
   if (slot === 'separator') {
+    if (part.radial && !occupied) {
+      for (const { i, p, base } of rows) {
+        if (p.slot !== 'tank' || !lowest(i)) continue
+        for (const dir of [-1, 1]) {
+          const angle = s.camera.azimuth + (dir * Math.PI) / 2
+          add(
+            project(1.1 * Math.sin(angle), base + mountHeight(p, 0.5), 1.1 * Math.cos(angle)),
+            { host: i, at: 0.5, angle },
+            'Radial mount',
+          )
+        }
+      }
+    }
     for (const { host, branch, target } of mounts(
       rows.map((r) => r.n),
       part.radial,
@@ -115,19 +135,29 @@ export function sockets(
         if (n.slot === slot) add(project(0, (top + base) / 2), { replace: i }, 'Replace ' + partOf(n).name)
       }
   }
-  const hasSides = rows.some((r) => r.n.sides.some(radial))
   for (const { n, i, p, base } of rows) {
     if (!surfaceHost(n.slot, part) || !('length' in p)) continue
     const mid = base + 1.23 + p.length / 2
-    const lowest = !rows.slice(i + 1, -1).some((r) => ['engine', 'upper'].includes(r.n.slot))
-    const angle = s.camera.azimuth + Math.PI / 2
     if (
-      slot === 'tank' &&
+      (slot === 'tank' || (slot === 'boost' && part.index)) &&
       !source?.tail?.length &&
-      lowest &&
-      (!hasSides || source?.j != null) &&
-      !source?.part?.sides?.length
+      !source?.part?.sides?.length &&
+      lowest(i)
     ) {
+      for (const [branch, m] of n.sides.entries()) {
+        if (m.slot !== 'separator') continue
+        for (let k = 0; k < m.copies; k++) {
+          const a = m.angle + (2 * Math.PI * k) / m.copies
+          add(
+            project(1.1 * Math.sin(a), base + mountHeight(p, m.at), 1.1 * Math.cos(a)),
+            { host: i, branch },
+            'Radial separator',
+          )
+        }
+      }
+    }
+    const angle = s.camera.azimuth + Math.PI / 2
+    if (slot === 'tank' && !source?.tail?.length && lowest(i) && !occupied && !source?.part?.sides?.length) {
       for (const dir of [-1, 1])
         add(
           project(dir * 1.86 * Math.sin(angle), mid, dir * 1.86 * Math.cos(angle)),
@@ -151,7 +181,10 @@ export function sockets(
           )
         }
       }
-    if (['boost', 'fins', 'utility'].includes(slot) && (slot !== 'boost' || lowest)) {
+    if (
+      ['boost', 'fins', 'utility'].includes(slot) &&
+      (slot !== 'boost' || (lowest(i) && !n.sides.some((m) => m.slot === 'separator')))
+    ) {
       const at = slot === 'fins' ? 0.06 : 0.5
       for (const dir of [-1, 1])
         add(

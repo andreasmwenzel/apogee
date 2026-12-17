@@ -230,6 +230,16 @@ export function drawCanvasVehicle(
           region(cx, pos - parts.fins[m.index].height + 0.95, pos + 0.95, r / 2)
         } else if (Math.cos(angle) > -0.65) {
           const cx = Math.sin(angle) * 1.85
+          if (m.slot === 'separator' || (m.separator != null && m.separator >= 0)) {
+            const offset = cx * 0.6
+            shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
+            for (const k of [-0.35, 0, 0.35])
+              shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, safety.stripe)
+            if (m.slot === 'separator') {
+              region(offset, pos - 0.58, pos + 0.58, 0.2)
+              continue
+            }
+          }
           const end = length - Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length)
           const start =
             end -
@@ -241,12 +251,6 @@ export function drawCanvasVehicle(
           shell(cx, start - 1.65, start, 0.7, 0.04, paint)
           shell(cx, start, end - 0.78, 0.7)
           shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
-          if (m.separator != null && m.separator >= 0) {
-            const offset = cx * 0.6
-            shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
-            for (const k of [-0.35, 0, 0.35])
-              shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, safety.stripe)
-          }
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)

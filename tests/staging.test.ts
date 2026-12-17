@@ -29,13 +29,33 @@ function restore(s: Session) {
   return createSession({ checkpoint })
 }
 
+await test('radial separators accept tanks before engines and release the full symmetry group', () => {
+  for (const copies of [2, 4]) {
+    const point = { host: 1, angle: 1.3, at: 0.35 }
+    const open = mount(core, radial, point, copies)
+    assert.ok(!complete(open))
+    assert.deepEqual(removeSeparator(open, 1, 0).nodes, core.nodes)
+    const tanks = fit(design(open), parts.tank[8])
+    assert.equal(problem(tanks), 'Side tanks need engines')
+    const finished = fit(tanks, parts.engine[9])
+    const reverse = fit(fit(mount(core, parts.tank[8], point, copies), parts.engine[9]), radial)
+    assert.deepEqual(finished, reverse)
+    const s = fly(finished)
+    const f = required(s.state.f)
+    assert.equal(f.stages[0].copies, copies)
+    assert.ok(s.dispatch({ type: 'stage' }))
+    assert.equal(f.stages.length, 1)
+    assert.equal(stats(f.stages).mass, stats(build(core)).mass)
+  }
+})
+
 await test('joint types, tier gates, dry mass and saved drafts track installed hardware', () => {
   assert.deepEqual(
     parts.separator.map((p) => p.tier),
     [2, 3, 4],
   )
   assert.ok(complete(core))
-  assert.equal(install(core, radial), undefined)
+  assert.equal(install(core, radial)?.nodes?.[1].sides[0].slot, 'separator')
   assert.equal(install(recovery, pack), undefined)
   assert.equal(problem(removeSeparator(serial, 1)), 'Needs inline separator')
   assert.ok(complete(design(removeSeparator(recovery, 0))))

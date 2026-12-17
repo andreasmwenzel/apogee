@@ -77,10 +77,11 @@
 </p>
 <h3>Staging</h3>
 <p>
-  Start with a single powered stage. High altitude research unlocks inline separators and parachutes. Fit a
-  separator between powered stages. A separator under the pod lets it detach. A parachute can also fly with
-  the stack still attached, but the extra weight increases landing speed. Fit radial separators to boosters or
-  side tanks at tier 3.
+  Fit a Stage parachute for your first Terra landing. On a Scout with a T-6 or T-9 and Kite, press Space just
+  after apogee when deployment reads Safe. High altitude research unlocks inline separators and a lighter
+  parachute. Fit a separator between powered stages. A separator under the pod lets it detach. A parachute can
+  also fly with the stack still attached, but the extra weight increases landing speed. Fit radial separators
+  to boosters or side tanks at tier 3.
 </p>
 <p>
   Click the layers icon in Assembly, on the pad or in flight. The next group is highlighted at the bottom.

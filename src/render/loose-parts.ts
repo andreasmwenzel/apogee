@@ -54,6 +54,7 @@ export function figure({ node, tail }: Pick<Loose, 'node' | 'tail'>, paint: numb
   const config = { nodes: [host], paint, sideOnly: true }
   const tank = parts.tank[host.index]
   const mid = 1.23 + tank.length / 2
+  if (part.slot === 'separator') return { config, width: 0.6, height: 1.1, cx: 1.1, cy: mid }
   if (part.slot === 'fins')
     return {
       config,

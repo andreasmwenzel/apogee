@@ -49,7 +49,13 @@ export function looseNode(
 ): StackNode | Side | undefined {
   if (source && !source.engine) return source.part
   const { slot, index } = part
-  if (slot === 'fins' || slot === 'boost' || slot === 'utility' || slot === 'chute')
+  if (
+    (slot === 'separator' && part.radial) ||
+    slot === 'fins' ||
+    slot === 'boost' ||
+    slot === 'utility' ||
+    slot === 'chute'
+  )
     return required(
       restoreSide({ slot, index, at: 0.5, angle: 0, copies: symmetry }),
       'Invalid radial hardware',
@@ -59,7 +65,9 @@ export function looseNode(
 }
 
 export function canPark(part: Part) {
-  return part.slot !== 'separator' && !(['boost', 'fins'].includes(part.slot) && !part.index)
+  return (
+    (part.slot !== 'separator' || !!part.radial) && !(['boost', 'fins'].includes(part.slot) && !part.index)
+  )
 }
 
 export function restoreLoose(items: unknown, level: number): Loose[] {

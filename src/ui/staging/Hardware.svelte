@@ -4,7 +4,7 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { parts } from '../../vehicle/parts.ts'
-  import { mounts, parachutes, partOf, separatorOf, spine } from '../../vehicle/assembly.ts'
+  import { chuteMount, mounts, parachutes, partOf, separatorOf, spine } from '../../vehicle/assembly.ts'
   import { tier } from '../../progress/program.ts'
   import { canopyIcon } from './model.ts'
   let { s }: { s: AppState } = $props()
@@ -16,6 +16,11 @@
 <div class="jointList">
   {#if s.config.pod != null}{#each parts.chute as p}
       {@const pack = packs.find((m) => m.index === p.index)}
+      {@const action = pack
+        ? 'Remove'
+        : packs.some((m) => chuteMount(m.index) === chuteMount(p.index))
+          ? 'Swap'
+          : 'Add'}
       {@const copies = pack?.copies ?? (p.radial ? (s.symmetry === 4 ? 4 : 2) : 1)}
       <div>
         <Icon i={canopyIcon} size={16} />
@@ -32,9 +37,9 @@
           disabled={!pack && tier(s) < p.tier}
           i={pack ? X : Plus}
           size={14}
-          label={(pack ? 'Remove ' : 'Add ') + p.name}
+          label={action + ' ' + p.name}
         >
-          {pack ? 'Remove' : tier(s) < p.tier ? 'Tier ' + p.tier : 'Add · ' + p.dry * copies + ' kg'}
+          {pack ? 'Remove' : tier(s) < p.tier ? 'Tier ' + p.tier : action + ' · ' + p.dry * copies + ' kg'}
         </ActionButton>
       </div>
     {/each}{/if}

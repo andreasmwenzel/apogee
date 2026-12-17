@@ -112,7 +112,7 @@ await test('version 1 part indices still resolve to the same hardware', () => {
   check('fins', ['Clean', 'Swept', 'Delta', 'Canard', 'Vector wing', 'Strake', 'Glider'])
   check('upper', ['Meridian', 'Firefly', 'Argon', 'Artemis', 'Pulsar', 'Eclipse', 'Halo', 'Wisp', 'Vela'])
   check('separator', ['Inline separator', 'Radial separator', 'Light separator'])
-  check('chute', ['Parachute', 'Drogue', 'Radial parachute'])
+  check('chute', ['Parachute', 'Drogue', 'Radial parachute', 'Stage parachute'])
   check('utility', [
     'Survey camera',
     'Relay dish',

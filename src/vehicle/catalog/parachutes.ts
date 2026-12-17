@@ -39,4 +39,16 @@ export const chute: Definition<'chute'>[] = [
     radial: true,
     info: '40 kg each \u00b7 Pair or quartet',
   },
+  {
+    id: 'chute-stage-parachute',
+    name: 'Stage parachute',
+    tier: 1,
+    dry: 140,
+    area: 2500,
+    maxQ: 10000,
+    maxHeat: 12000,
+    openingLoad: 90000,
+    inflation: 0.14,
+    info: '140 kg · Recover a spent starter stage on Terra',
+  },
 ]

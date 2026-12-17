@@ -49,7 +49,8 @@ export function installedParts(config: Design, count = Infinity) {
       const part = partOf(m)
       for (let copy = 0; copy < m.copies; copy++) {
         const a = (m.slot === 'chute' ? Math.PI / 2 : m.angle) + (2 * Math.PI * copy) / m.copies
-        const r = radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
+        const r =
+          m.slot === 'separator' ? 1.1 : radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
         const pin = pins.find((t) => t.i === i && t.j === j && t.copy === copy)
         const key = m.ids?.[copy] ?? mountId(i, j, copy)
         const y =

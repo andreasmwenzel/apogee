@@ -169,7 +169,8 @@ export function createPartDrag({
     const root = source?.i === 0 && source.j == null
     const radius = d.touch ? 26 : 17
     const tip = held?.tip ?? { x, y: y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0) }
-    const surface = ['utility', 'boost', 'fins', 'chute'].includes(part.slot)
+    const surface =
+      ['utility', 'boost', 'fins', 'chute'].includes(part.slot) || (part.slot === 'separator' && part.radial)
     if (overBay && !free) {
       for (const t of d.targets) {
         const axial = d.section?.node.sides && t.jointY != null
@@ -179,7 +180,7 @@ export function createPartDrag({
           best = t
         }
       }
-      if (surface) {
+      if (surface && !best) {
         const hit = pickPart(s, p, view)
         if (hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
           best = {

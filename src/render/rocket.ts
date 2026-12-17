@@ -377,7 +377,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
     if (a.slot === 'fins') {
       const paired = row.n.sides.some(radial) && count >= layout.sideRank
       fin(0, y - 0.94, paired ? 2.46 : 1.04, 1, a)
-    } else {
+    } else if (a.slot !== 'separator') {
       const r = a.slot === 'tank' ? 0.74 : a.r,
         x = 1.12 + r
       const base = Math.max(0.06, row.base - 1.2 + (m.at - 0.5) * row.p.length)
@@ -416,10 +416,10 @@ export function rocket(config: ModelDesign, count = Infinity) {
         x,
       )
       for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
-      if (m.separator != null && m.separator >= 0) {
-        box(1.1, y, 0, 0.4, 1.1, 0.58, black)
-        for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, safety.stripe)
-      }
+    }
+    if (a.slot === 'separator' || (m.separator != null && m.separator >= 0)) {
+      box(1.1, y, 0, 0.4, 1.1, 0.58, black)
+      for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, safety.stripe)
     }
     for (const mesh of body.children.slice(start)) {
       mesh.position.applyAxisAngle(up, angle - Math.PI / 2)

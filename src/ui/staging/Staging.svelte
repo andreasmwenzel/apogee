@@ -37,8 +37,8 @@
 {#if plan?.chutes?.length === 1 && parts.chute[plan.chutes[0].index].drogue}<p class="needed">
     A drogue slows descent. Fit a main or radial parachutes for landing.
   </p>{/if}
-{#if plan?.parachute && !plan.podSeparator && !s.f?.capsule}<p class="needed">
-    The parachute will carry the attached stage. Fit a separator under the pod to release it.
+{#if plan?.parachute && !plan.podSeparator && !s.f?.capsule}<p>
+    The parachute will carry the attached stage. Extra mass increases landing speed.
   </p>{/if}
 {#if preflight}<Hardware {s} />{/if}
 <ActionButton a="close" class="primary wide">Done</ActionButton>

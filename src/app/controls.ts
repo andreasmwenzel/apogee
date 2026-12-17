@@ -38,13 +38,19 @@ export function bindControls({
     lastTap: (Point & { id: string | number; time: number }) | null = null,
     wheelPan = false,
     lastWheel = -Infinity
-  function inspect(point?: Point) {
+  function inspect(point?: Point, direction = 1) {
     if (s.clean || s.view === 'map' || s.f?.eva || s.f?.fieldTrip || document.getElementById('pipeTool'))
       return
     const config = s.f?.hull ?? s.f?.config ?? s.config
     const items = installedParts(config, s.f?.capsule ? 0 : s.f?.stages.length)
     const hit = point && (s.view === 'build' ? pickPart(s, point, view) : view?.pick(point.x, point.y))
-    s.partMenu = point ? hitPart(items, point, hit, !view && s.view === 'pad')?.key : items[0]?.key
+    const current = items.findIndex((p) => p.key === s.partMenu?.key)
+    const start = current < 0 && direction < 0 ? 0 : current
+    const item = point
+      ? hitPart(items, point, hit, !view && s.view === 'pad')
+      : items[(start + direction + items.length) % items.length]
+    if (point && item) skipClick = true
+    s.partMenu = item && { key: item.key, point: point && { x: point.x, y: point.y } }
     paint()
     dirty()
   }
@@ -78,6 +84,7 @@ export function bindControls({
     // a pointer still holds meshes borrowed from the current vehicle.
     if (drag.active) drag.cancel()
     if (a === 'inspectParts') return inspect()
+    if (a === 'previousPart') return inspect(undefined, -1)
     if (a === 'closeInspection') {
       delete s.partMenu
       return paint()
@@ -113,11 +120,6 @@ export function bindControls({
   )
   document.addEventListener('change', (e) => {
     if (!(e.target instanceof HTMLSelectElement)) return
-    if (e.target.id === 'installedPart') {
-      s.partMenu = e.target.value
-      if (s.view !== 'build') e.target.blur()
-      return paint()
-    }
     if (e.target.id === 'world') {
       action('inspect-' + e.target.value)
       e.target.blur()
@@ -145,7 +147,7 @@ export function bindControls({
       paint()
       return
     }
-    if (e.target.closest('.partInspector') && e.target.matches('input,select')) return
+    if (e.target.closest('.partInspector') && e.target.matches('input')) return
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if (
       document.querySelector('dialog')?.open ||
@@ -167,8 +169,7 @@ export function bindControls({
       return
     }
     if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.repeat) {
-      inspect()
-      if (s.view === 'build') document.getElementById('installedPart')?.focus()
+      inspect(undefined, e.shiftKey ? -1 : 1)
       return
     }
     if (k === ' ' && e.target.matches('button:focus-visible')) return

@@ -73,7 +73,7 @@ export function createWorkshop({
           ? 'Each command pod takes one main, one drogue and one radial set.'
           : part.slot === 'separator'
             ? part.radial
-              ? 'Add boosters or side tanks first.'
+              ? 'Fit a radial separator to a tank on the lowest stage.'
               : 'Fit a pod or stack another powered stage first.'
             : 'No compatible attachment point',
       )
@@ -186,7 +186,7 @@ export function createWorkshop({
   function editAssembly(a: string) {
     if (a.startsWith('tankFill-') && s.partMenu) {
       const [, value, scope] = a.split('-')
-      const next = setTankFill(s.config, s.partMenu, Number(value), scope === 'all')
+      const next = setTankFill(s.config, s.partMenu.key, Number(value), scope === 'all')
       if (next) {
         edit(next)
         s.trial = null
@@ -214,7 +214,8 @@ export function createWorkshop({
       }
       s.trial = null
     }
-    if (a === 'addPack') return fit(parts.chute[0])
+    if (a === 'addPack')
+      return fit(spine(s.config)[0]?.separator == null ? 'chute-stage-parachute' : 'chute-parachute')
     if (a.startsWith('unfit-') || a.startsWith('discard-')) delete s.partMenu
     if (a.startsWith('unfit-')) {
       const [, i, j] = a.split('-')

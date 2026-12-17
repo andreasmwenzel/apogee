@@ -104,7 +104,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   dragPart?: Part | null
   floating?: Loose | null
   bay?: Bay
-  partMenu?: string
+  partMenu?: { key: string; point?: { x: number; y: number } }
   evaMenu?: EvaMenu
   trial?: Rehearsal | { warning: string } | null
 }

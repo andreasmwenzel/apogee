@@ -8,6 +8,10 @@ import type { Design, Side, StackNode } from './parts.ts'
 import { parts } from './catalog.ts'
 
 export { fuelPump }
+export function chuteMount(index: number) {
+  const p = parts.chute[index]
+  return p.radial ? 'radial' : p.drogue ? 'drogue' : 'main'
+}
 function tankLoad(value: unknown, count: number) {
   if (!list(value) || value.length !== count || !value.every((v) => integer(v) && v >= 0 && v <= 100))
     return {}
@@ -60,7 +64,7 @@ export interface Point {
 const axis = ['pod', 'upper', 'tank', 'engine'] as const
 export const axial = (slot: unknown): slot is AxialSlot => axis.some((k) => k === slot)
 const surface = (slot: unknown): slot is SurfaceSlot =>
-  slot === 'fins' || slot === 'boost' || slot === 'utility' || slot === 'tank'
+  slot === 'separator' || slot === 'fins' || slot === 'boost' || slot === 'utility' || slot === 'tank'
 
 export function partOf<K extends Slot>(n: { slot: K; index: number }): Part<K>
 export function partOf(n: { slot: Slot; index: number }): Part {
@@ -127,6 +131,7 @@ export function restoreSide(m: unknown): Side | undefined {
       ...(integer(m.offset) && m.offset > 0 && { offset: m.offset }),
     }
   }
+  if (m.slot === 'separator' && !parts.separator[m.index]?.radial) return
   if (!surface(m.slot) || !parts[m.slot][m.index] || !finite(m.at) || !finite(m.angle)) return
   return {
     ...((m.slot === 'tank' || m.slot === 'boost') && joint(m.separator, true)),
@@ -161,7 +166,8 @@ export function restoreNodes(input: unknown): StackNode[] {
             .filter((m) => m !== undefined)
             .filter(
               (m, i, all) =>
-                m.slot !== 'chute' || all.findIndex((a) => a.index === m.index && a.slot === 'chute') === i,
+                m.slot !== 'chute' ||
+                all.findIndex((a) => a.slot === 'chute' && chuteMount(a.index) === chuteMount(m.index)) === i,
             )
             .filter((m) => surfaceHost(slot, partOf(m)))
         : [],
@@ -189,7 +195,7 @@ export function compose(c: Design, nodes: StackNode[]): Assembly {
       if (m.slot === 'utility') {
         for (let i = 0; i < m.copies; i++)
           result.mounts.push({ index: m.index, at: m.at, angle: m.angle + (2 * Math.PI * i) / m.copies })
-      } else if (m.slot !== 'tank' && m.slot !== 'chute') result[m.slot] = m.index
+      } else if (m.slot === 'boost' || m.slot === 'fins') result[m.slot] = m.index
     }
   }
   return result
@@ -205,6 +211,8 @@ export function problem(c: Design) {
     if (i && n.slot === 'pod') return 'Multiple command modules'
     if (n.slot === 'tank') {
       tanks++
+      if (n.sides.some((m) => m.slot === 'separator'))
+        return 'Attach side tanks or boosters to the radial separator'
       for (const m of n.sides.filter(radial)) {
         if (side) return 'Multiple radial propulsion groups'
         if (m.slot === 'tank' && m.engine == null) return 'Side tanks need engines'
@@ -241,7 +249,8 @@ export function hardware(c: Design) {
 export function removeSeparator(c: Design, i: number, j?: number) {
   const nodes = structuredClone(spine(c))
   const target = j == null ? nodes[i] : nodes[i].sides[j]
-  delete target.separator
+  if (j != null && target.slot === 'separator') nodes[i].sides.splice(j, 1)
+  else delete target.separator
   return compose(c, nodes)
 }
 export function drop(c: Design, i: number, j?: number, engine = false) {
@@ -268,12 +277,22 @@ export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
   const i = nodes.findLastIndex((n) => n.slot === p.slot)
   if (p.slot === 'separator') {
     const points = mounts(nodes, p.radial).reverse()
+    if (p.radial && !points.length) {
+      const host = nodes.findLastIndex((n) => n.slot === 'tank')
+      if (host >= 0) return { host, angle: angle + Math.PI / 2, at: 0.5 }
+    }
     return (
       points.find(({ target }) => target.separator == null && target.slot !== 'pod') ??
       points.find(({ target }) => target.separator == null) ??
       points.find(({ target }) => target.separator !== p.index) ??
       (!p.radial ? mounts(nodes, false, true).find(({ target }) => target.separator == null) : undefined)
     )
+  }
+  if (p.slot === 'tank' || (p.slot === 'boost' && p.index)) {
+    for (const [host, n] of nodes.entries()) {
+      const branch = n.sides.findIndex((m) => m.slot === 'separator')
+      if (branch >= 0) return { host, branch }
+    }
   }
   if (p.slot === 'chute') return { host: nodes.findIndex((n) => n.slot === 'pod') }
   if (['boost', 'utility', 'fins'].includes(p.slot)) {
@@ -310,7 +329,7 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
   if (!point) return
   const nodes = structuredClone(spine(c))
   const { slot, index } = p
-  if (slot === 'separator') {
+  if (slot === 'separator' && (!p.radial || point.branch != null)) {
     const pointOnShip = mounts(nodes, p.radial, true).find(
       (m) => m.host === point.host && m.branch === point.branch,
     )
@@ -332,25 +351,46 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
     if (point.host == null) return
     const n = nodes[point.host]
     if (slot === 'chute') {
-      if (n?.slot !== 'pod' || n.sides.some((m) => m.index === index)) return
-      if (moving && moving.slot !== 'chute') return
+      if (n?.slot !== 'pod' || (moving && moving.slot !== 'chute')) return
+      const fitted = n.sides.find((m) => m.slot === 'chute' && chuteMount(m.index) === chuteMount(index))
+      if (fitted) {
+        if (moving || fitted.index === index) return
+        const old = fitted.index
+        fitted.index = index
+        const result = compose(c, nodes)
+        if (c.stageOrder)
+          result.stageOrder = c.stageOrder.map((row) =>
+            row.map((id) => (id === 'c' + old ? 'c' + index : id)),
+          )
+        return result
+      }
       n.sides.push(moving ?? { slot, index, copies: p.radial ? (mode === 4 ? 4 : 2) : 1 })
       return compose(c, nodes)
     }
     if (!surfaceHost(n?.slot, p)) return
-    if (point.branch != null) {
-      const m = n.sides[point.branch]
-      if (slot !== 'engine' || m?.slot !== 'tank') return
-      m.engine = index
+    const socket = point.branch == null ? undefined : n.sides[point.branch]
+    if (slot === 'engine') {
+      if (socket?.slot !== 'tank') return
+      socket.engine = index
     } else {
-      if (!surface(slot) || point.angle == null || point.at == null || !n) return
+      if (!surface(slot)) return
+      // A bare separator owns the symmetry until its branch is installed.
+      // A finished branch has the same representation in either build order.
+      if (point.branch != null) {
+        if (socket?.slot !== 'separator' || !(slot === 'tank' || (slot === 'boost' && index))) return
+        n.sides.splice(point.branch, 1)
+        mode = socket.copies
+      }
+      const { angle, at } = socket?.slot === 'separator' ? socket : point
+      if (angle == null || at == null) return
       const previous = moving ?? n.sides.find((m) => m.slot === slot)
       if (slot === 'boost' || slot === 'fins') n.sides = n.sides.filter((m) => m.slot !== slot)
       if ((slot === 'boost' || slot === 'fins') && !index) return compose(c, nodes)
       if (n.sides.length >= 16) return
       const copies = mode === 4 ? 4 : slot === 'utility' && mode === 1 ? 1 : 2
-      const m: Surface = { slot, index, angle: point.angle, at: point.at, copies }
-      if (radial(m) && previous?.separator != null) m.separator = previous.separator
+      const m: Surface = { slot, index, angle, at, copies }
+      if (socket) m.separator = socket.index
+      else if (radial(m) && previous?.separator != null) m.separator = previous.separator
       if (slot === 'tank') {
         m.engine = moving?.engine ?? null
         if (moving?.copies && moving.tankId) m.tankId = moving.tankId
@@ -358,8 +398,8 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
           m.fills = Array.from({ length: copies }, (_, k) => moving.fills?.[k % moving.fills.length] ?? 100)
       }
       if (
-        radial(m) &&
-        (nodes.some((t) => t.sides.some(radial)) ||
+        (radial(m) || m.slot === 'separator') &&
+        (nodes.some((t) => t.sides.some((s) => radial(s) || s.slot === 'separator')) ||
           nodes.slice(point.host + 1, -1).some((t) => ['engine', 'upper'].includes(t.slot)))
       )
         return
@@ -378,7 +418,7 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
           }
         }
       }
-      n.sides.push(m)
+      n.sides.splice(point.branch ?? n.sides.length, 0, m)
     }
   }
   return compose(c, nodes)
@@ -440,7 +480,7 @@ export function compile(c: Design): Stage[] {
     if (p.slot === 'tank' || p.slot === 'upper') {
       const host = required(p.slot === 'tank' ? stage : stack.at(-1), 'Missing stage')
       for (const [j, m] of n.sides.entries()) {
-        if (m.slot === 'chute') continue
+        if (m.slot === 'chute' || m.slot === 'separator') continue
         const a = partOf(m),
           k = m.copies
         if (a.slot === 'tank' || a.slot === 'boost') {
@@ -464,7 +504,7 @@ export function compile(c: Design): Stage[] {
           if (!stage) throw Error('Fins must attach to a tank')
           stage.dry += (a.dry * k) / 2
           stage.lift += (a.lift * k) / 2
-        } else {
+        } else if (a.slot === 'utility') {
           host.dry += a.dry * k
           host.extraArea = (host.extraArea ?? 0) + a.area * k
           if (a.shape === 'rcs') {

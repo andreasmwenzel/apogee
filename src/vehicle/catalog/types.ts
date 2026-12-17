@@ -12,7 +12,7 @@ export const groups = {
 export type Slot = keyof typeof groups
 export const isSlot = (slot: unknown): slot is Slot => typeof slot === 'string' && Object.hasOwn(groups, slot)
 export type AxialSlot = 'pod' | 'tank' | 'upper' | 'engine'
-export type SurfaceSlot = 'boost' | 'tank' | 'fins' | 'utility'
+export type SurfaceSlot = 'separator' | 'boost' | 'tank' | 'fins' | 'utility'
 export interface Motor {
   force: number
   isp: number
