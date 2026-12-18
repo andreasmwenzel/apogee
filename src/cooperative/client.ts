@@ -147,11 +147,13 @@ export function connectMission(
         s.editingNode = false
         s.objectId = null
         if (s.f && modal.open) modal.close()
-        s.zoom = airborne ? 0.82 : s.f ? 0.32 : 0.42
+        const crash = msg.station?.kind === 'crash'
+        if (crash) status.tags = false
+        s.zoom = crash ? 1.55 : airborne ? 0.82 : s.f ? 0.32 : 0.42
         Object.assign(s.camera, {
           zoom: s.zoom,
-          azimuth: entry ? -0.32 : airborne ? -1.09 : 0,
-          tilt: entry ? 0.34 : airborne ? -0.49 : 0,
+          azimuth: crash ? -1.2 : entry ? -0.32 : airborne ? -1.09 : 0,
+          tilt: crash ? -0.5 : entry ? 0.34 : airborne ? -0.49 : 0,
         })
         if (s.f) s.config = s.f.config
       }

@@ -104,3 +104,27 @@ void test('suborbital P8 uses the workshop compiler and normal staging in air', 
   assert.ok(required(f.released).every((p) => (p.temperature ?? 0) > 285))
   assert.equal(room.station?.remaining, 0)
 })
+
+void test('a pilot can hit a mounted spoke or steer through the same station intact', () => {
+  for (const dodge of [false, true]) {
+    const room = new FlightRoom()
+    const pilot = room.join()
+    const run = stationRun(room, pilot, 'crash')
+    const field = () => room.debris.field(room.active())
+    assert.equal(field().size, 512)
+    const contacts: number[][] = []
+    room.onContact = (a, b) => contacts.push([a, b])
+    for (let i = 0; i < 1500; i++) {
+      if (dodge && (i === 120 || i === 300)) command(room, pilot, 'heave', i === 120 ? 1 : 0)
+      room.step(run)
+      if (!dodge && room.station?.remaining === 448 && room.debris.detached.length === 1) {
+        assert.deepEqual(contacts[0], [8, 1])
+        assert.ok(room.debris.detached[0].f.released?.some((p) => p.hit != null))
+      }
+    }
+    assert.equal(room.station?.remaining, dodge ? 512 : 0)
+    assert.equal([...field().values()].filter((p) => p.mount).length, dodge ? 512 : 0)
+    if (dodge) assert.deepEqual(contacts, [])
+    else assert.ok(contacts.some(([owner, target]) => owner < 0 && target === 1))
+  }
+})

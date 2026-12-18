@@ -11,7 +11,7 @@ export const roomKey = /^[a-f0-9]{32}$/
 export const rates = [1, 2, 3, 4, 10]
 export interface StationStatus {
   framingHeight?: number
-  kind?: 'entry' | 'impacts' | 'descent'
+  kind?: 'entry' | 'impacts' | 'descent' | 'crash'
   owner: number
   remaining: number
   armed: boolean

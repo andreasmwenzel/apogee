@@ -198,7 +198,7 @@ export class FlightRoom {
           ' m/s'
       },
       {
-        owners: this.debris.detached.length ? [...pilots, ...this.debris.detached] : pilots,
+        owners: this.debris.contactOwners(pilots),
         refresh: (id, f) => {
           this.onEvent?.(id, { type: f.end ? 'ended' : 'notice', message: f.event })
           this.refresh()

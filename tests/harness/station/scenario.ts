@@ -22,11 +22,12 @@ const formation = [
 export function stationRun(
   room: FlightRoom,
   pilot: Member,
-  mode: 'entry' | 'descent' | 'station' | 'impacts' = 'impacts',
+  mode: 'crash' | 'entry' | 'descent' | 'station' | 'impacts' = 'impacts',
 ) {
   const descent = mode === 'descent'
   const entry = mode === 'entry' || descent
-  const manual = mode === 'station'
+  const crash = mode === 'crash'
+  const manual = mode === 'station' || crash
   const crew = [pilot, ...formation.slice(1).map(() => room.join())]
   const surge = required(parts.utility.find((part) => part.shape === 'rcs' && part.force === 1500))
   const ships = crew.map((m, i) => {
@@ -50,11 +51,13 @@ export function stationRun(
     })
     const f = required(m.session.state.f)
     const [x, y, z] =
-      i === 7 && mode === 'entry'
-        ? [210, 30, -85]
-        : (manual || descent) && i === 7
-          ? [300, 0, 0]
-          : formation[i]
+      crash && i === 0
+        ? [-170, 20, 0]
+        : i === 7 && mode === 'entry'
+          ? [210, 30, -85]
+          : (manual || descent) && i === 7
+            ? [300, 0, 0]
+            : formation[i]
     Object.assign(f, {
       x,
       y: f.b.R + (entry ? 46000 : 200000) + y,
@@ -68,13 +71,13 @@ export function stationRun(
       orbit: !entry,
       phase: entry ? 'Descent' : 'In orbit',
     })
-    f.vx = entry ? 2100 : measure(f).circular
+    f.vx = entry ? 2100 : measure(f).circular + (crash && i === 0 ? 18 : 0)
     daylight(f, f)
     return f
   })
   // Setup commands predate the socket. The browser sends sequence 1 first.
   pilot.ack = 0
-  if (descent) return installStation(room, crew[7], ships[7], 6, true).step
+  if (crash || descent) return installStation(room, crew[7], ships[7], crash ? 8 : 6, mode).step
   if (entry) return entrySequence(room, crew[7])
   const step = manual ? installStation(room, crew[7], ships[7]).step : impactSequence(room, ships, pilot.id)
   // Wing pilots separate gently with the same RCS commands as a human.

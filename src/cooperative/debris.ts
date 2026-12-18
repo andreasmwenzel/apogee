@@ -17,6 +17,29 @@ export class RoomDebris {
     fragment.mount = { x: piece.x - f.x, y: piece.y - f.y, z: piece.z - f.z, separator }
     this.mounted.set(piece, fragment)
   }
+  // A mounted module follows the host until the contact solver transfers an
+  // impulse. The scenario must detach struck modules before the next tick.
+  collider?: { id: number; core: Flight; touched: Set<Released> }
+  contactOwners(pilots: Pilot[]) {
+    if (!this.collider || !this.mounted.size)
+      return this.detached.length ? [...pilots, ...this.detached] : pilots
+    const { id, core } = this.collider
+    const released: Released[] = []
+    for (const [p, fragment] of this.mounted) {
+      const offset = fragment.mount
+      if (!offset) continue
+      p.x = core.x + offset.x
+      p.y = core.y + offset.y
+      p.z = core.z + offset.z
+      p.vx = core.vx
+      p.vy = core.vy
+      p.vz = core.vz
+      p.age += dt
+      released.push(p)
+    }
+    return [...pilots, ...this.detached, { id, f: { b: core.b, t: core.t, released } }]
+  }
+
   private next = 1
   private records = new WeakMap<Released, { fragment: Fragment; hit?: number; force: number }>()
 
@@ -53,6 +76,7 @@ export class RoomDebris {
   }
 
   changed(piece: Released) {
+    if (this.mounted.has(piece)) this.collider?.touched.add(piece)
     const record = this.records.get(piece)
     if (record) record.fragment.revision++
   }

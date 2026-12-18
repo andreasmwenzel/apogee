@@ -11,6 +11,7 @@ const assets = sirv('dist')
 const briefing = readFileSync(new URL('briefing.html', import.meta.url), 'utf8')
 const game = readFileSync('dist/index.html', 'utf8')
 const modes = {
+  '/crash': ['cc', 'crash'],
   '/entry': ['aa', 'entry'],
   '/fly': ['00', 'impacts'],
   '/stress': ['ff', 'station'],

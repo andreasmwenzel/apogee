@@ -33,7 +33,15 @@ function connection(i: number) {
     : { parent: (i - Math.sign(side) + 32) % 32, separator: 2 }
 }
 
-export function installStation(room: FlightRoom, owner: Member, core: Flight, count = 6, explosive = false) {
+export function installStation(
+  room: FlightRoom,
+  owner: Member,
+  core: Flight,
+  count = 6,
+  mode: 'crash' | 'descent' | 'manual' = 'manual',
+) {
+  const crash = mode === 'crash',
+    explosive = mode === 'descent'
   const cache = new Map<string, ReturnType<typeof compileModule>>()
   const rings = Array.from({ length: count }, (_, bank) => {
     const i = bank % 3
@@ -58,8 +66,11 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
       return { p, parent, separator, nodes, offset: { x: p.x - core.x, y: p.y - core.y, z: p.z - core.z } }
     })
   })
+  const touched = new Set<Released>()
+  if (crash) room.debris.collider = { id: owner.id, core, touched }
   const status = {
     ...(explosive && { kind: 'descent' as const, framingHeight: 164 * localScale }),
+    ...(crash && { kind: 'crash' as const, framingHeight: 205 * localScale }),
     owner: owner.id,
     remaining: count * 64,
     armed: true,
@@ -75,6 +86,11 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
     const speed = room.impacts?.kick ?? impactDefaults.kick
     const pieces: Released[] = []
     for (const { p, nodes, offset, separator } of ring) {
+      if (touched.has(p)) {
+        // Preserve the contact point, recoil, spin and damage from the sweep.
+        pieces.push(p)
+        continue
+      }
       if (rebuild) {
         const template = compileModule(nodes)
         p.mass = template.mass + parts.separator[separator].dry
@@ -93,6 +109,7 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
     const remaining = attachedMass + massProperties(core).mass
     for (const { p, parent } of ring) {
       const other = parent < 0 ? core : ring[parent].p
+      if (p.hit != null || (parent >= 0 && ring[parent].p.hit != null)) continue
       const mass = parent < 0 ? remaining : ring[parent].p.mass
       const x = p.x - other.x,
         y = p.y - other.y,
@@ -135,8 +152,21 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
   let due = 0
   function step() {
     if (!next) detonate = !status.armed
-    // Hull loss frees the structure without arming the charges.
-    if (core.end) status.armed = false
+    if (touched.size) {
+      // A light touch trips only the bank it struck. A ruptured tank
+      // triggers the remaining banks in sequence.
+      for (const p of touched) if (p.hit != null) status.armed = false
+      for (let i = next; i < rings.length; i++) {
+        if (!rings[i].some(({ p }) => touched.has(p))) continue
+        const first = rings[next]
+        rings[next] = rings[i]
+        rings[i] = first
+        release()
+        due = room.tick + 18
+      }
+      touched.clear()
+    }
+    if (core.end || !status.remaining) status.armed = false
     if (!status.armed && status.remaining && room.tick >= due) {
       release()
       due = room.tick + 18
