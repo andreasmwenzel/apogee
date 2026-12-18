@@ -8,6 +8,10 @@ node scripts/four-boosters.ts > Quartet.json
 
 Open Sandbox and choose **Blueprints** in an empty assembly bay or **Flight plan** for a complete rocket. Click **Import**, choose the file and select **Quartet** under Saved designs. Import adds a copy to the library. Selecting it replaces the current stack and supports Undo. Use **Assembly** to edit it or **To launchpad** to fly. **Export** writes the current complete design, including edits. Career checks research and paint before accepting a file.
 
+![Quartet after loading the blueprint in the assembly bay](design/blueprint-rocket.webp)
+
+![The flight plan with the imported design and export controls](design/blueprint-plan.webp)
+
 ## Construction
 
 Use [available()](../src/vehicle/catalog.ts) to list catalogue IDs. Give each fitted part or symmetry group a unique local name. A function that accepts a craft and a host name can fit the same subassembly on different designs.

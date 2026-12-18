@@ -3,9 +3,9 @@ import test from 'node:test'
 import { fourBoosters } from '../scripts/four-boosters.ts'
 import { createSession } from '../src/flight/session.ts'
 import { Spacecraft, writeBlueprint, readBlueprint } from '../src/vehicle/blueprint.ts'
-import { compile, place, quickPoint } from '../src/vehicle/assembly.ts'
+import { compile, hardware, place, quickPoint } from '../src/vehicle/assembly.ts'
 import { emptyDesign, type Design } from '../src/vehicle/parts.ts'
-import { partById } from '../src/vehicle/catalog.ts'
+import { available, partById } from '../src/vehicle/catalog.ts'
 
 function fly(config: Design) {
   const session = createSession()
@@ -84,5 +84,30 @@ await test('malformed or silently repaired hardware cannot enter the library', (
   ]) {
     assert.notEqual(text, bad)
     assert.throws(() => readBlueprint(bad))
+  }
+})
+
+await test('every physical catalogue item survives construction and file exchange', () => {
+  const mount = { at: 0.5, angle: 0, copies: 4 }
+  for (const item of available()) {
+    const { slot, id } = item
+    if (id === 'fins-clean') continue // The editor uses Clean to remove fins.
+    const craft = new Spacecraft()
+      .stack('pod', slot === 'pod' ? id : 'pod-scout')
+      .stack('core', slot === 'tank' ? id : 'tank-t-64')
+      .stack('main', slot === 'engine' ? id : 'engine-vector')
+    if (slot === 'separator' && !item.radial) craft.attach('joint', id, 'pod')
+    else if (slot === 'separator' || slot === 'boost') {
+      craft
+        .attach('joint', slot === 'separator' ? id : 'separator-radial-separator', 'core', mount)
+        .attach('aux', slot === 'boost' ? id : 'boost-twin-18', 'joint')
+    } else if (slot === 'chute') craft.attach('recovery', id, 'pod', { copies: 4 })
+    else if (slot === 'utility' || slot === 'fins') craft.attach('accessory', id, 'core', mount)
+    const design = craft.build()
+    assert.ok(
+      hardware(design).some((p) => p.id === id),
+      id,
+    )
+    assert.deepEqual(readBlueprint(writeBlueprint(id, design)).config, design, id)
   }
 })
