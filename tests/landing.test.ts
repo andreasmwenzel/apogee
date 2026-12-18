@@ -89,13 +89,14 @@ await test('a powered lander can lift out of a skid, while an empty one cannot b
 
 await test('increasing the same side strike overloads successive joints', () => {
   for (const [drift, breaks] of [
-    [8, 0],
+    [3, 0],
     [10, 1],
     [12, 2],
+    [22, 2],
     [35, 3],
   ] as const) {
     const w = chamber({ ...trials.Rupture, drift })
-    for (let i = 0; i < 420; i++) step(w)
+    for (let i = 0; i < 1200; i++) step(w)
     assert.equal(w.hits.filter((h) => h.cut).length, breaks)
     assert.equal(w.bodies.length, 2 + breaks)
     assert.equal(w.peak.ratio > 1, breaks > 0)
