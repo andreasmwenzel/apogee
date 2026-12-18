@@ -1,3 +1,5 @@
+import { trailHistory } from './trails.ts'
+import { cameraSubject, groupFrame, pilotLabel } from './crew-camera.ts'
 import { crewOffset } from './crew-offset.ts'
 import { localScale } from '../world/ground.ts'
 import type { Companion } from '../cooperative/client.ts'
@@ -43,7 +45,7 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
-  shared?: { pad: number }
+  shared?: { pad: number; camera?: string; tags?: boolean }
   companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string
@@ -120,10 +122,16 @@ const ease = (x: number) => {
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let lastView: number | undefined
+const trails = trailHistory()
 export function draw(s: RenderState, time: number, pose?: Pose) {
   modelCanvas.hidden = s.view === 'map'
   if (!modelCanvas.hidden && canvas.style.cursor && !s.f?.eva) canvas.style.cursor = ''
   if (s.view === 'map') return chart.draw(g, s, view?.renderMap)
+  if (s.shared) {
+    for (const el of document.querySelectorAll<HTMLElement>('.pilotTag')) el.hidden = true
+    s = cameraSubject(s)
+  }
+  const group = groupFrame(s, w, h)
   if (view) setProjection(view.project)
   else setProjection(() => undefined)
   const f = s.f,
@@ -239,7 +247,9 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   const clearance = f && m ? Math.max(0, m.alt - terrainAt(b, m, f.t)) : 0
   const flightSize = ease(clearance / 28)
   const baseH =
-    Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
+    group && !view
+      ? group.units * Math.max(17.3, ship.height)
+      : Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
   const shipH = baseH * Math.min(1, ship.height / 17.3)
   // Fit the fixed-length lines and canopy above the vehicle, including short probes.
   const underCanopy = f?.chute && !f.landed
@@ -379,10 +389,25 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       h * (compact ? 0.065 : 0.092),
     )
   const flying = 0.35 * ease(clearance / 70) + 0.65 * ease(clearance / 1050),
-    height = underCanopy ? suspendedHeight : shipH * (1 - 0.285 * flying)
+    height = group ? shipH : underCanopy ? suspendedHeight : shipH * (1 - 0.285 * flying)
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
-  const center = underCanopy ? h * 0.64 : lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
+  const center = group
+    ? h / 2 + group.y * group.units
+    : underCanopy
+      ? h * 0.64
+      : lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
+  const focusX = w / 2 - (group ? group.x * group.units : 0)
+  const wakeScale = height / ship.height
+  trails(s, m ?? undefined, ship.height, (x, y, _z, size, alpha) => {
+    const px = focusX + x * wakeScale,
+      py = center - y * wakeScale,
+      r = (size * wakeScale) / 2
+    if (px < -r || px > w + r || py < -r || py > h + r) return
+    g.globalAlpha = alpha
+    glow(g, px, py, r, '#eadfce')
+  })
+  g.globalAlpha = 1
   if (s.shared)
     for (const peer of s.companions ?? []) {
       const other = peer.at()
@@ -390,12 +415,25 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       const { x, y } = crewOffset(peer, f, s.shared.pad)
       const unit = height / ship.height
       const offset = x * unit * localScale
-      if (Math.abs(offset) < height * 0.18 || Math.abs(offset) > w) continue
+      if (Math.abs(offset) > w * 2) continue
+      const range = Math.hypot(x, y)
+      if (s.shared.tags)
+        pilotLabel(
+          peer.id,
+          (focusX + offset) / w,
+          (center - y * localScale * unit - height * 0.55 - 8) / h,
+          range,
+          peer.stale,
+        )
+      if (range > 2000) {
+        glow(g, focusX + offset, center - y * unit * localScale, 5, '#fbf2db')
+        continue
+      }
       const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
       drawCanvasVehicle(
         g,
         { config: other.config, f: other },
-        w / 2 + offset,
+        focusX + offset,
         center + ((ship.height - otherHeight) / 2 - y * localScale) * unit,
         unit * otherHeight,
       )
@@ -416,6 +454,6 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         tag.style.top = center + 'px'
       }
     }
-  } else drawCanvasVehicle(g, s, w / 2, center, height)
+  } else drawCanvasVehicle(g, s, focusX, center, height)
   if (f && alt < 90 && f.thrust) smoke(padY + follow, t, Math.min(f.t * 5, 1), scale)
 }

@@ -19,9 +19,7 @@ export function crewOffset(peer: Companion, own: Flight | null, pad: number) {
     }
   }
   const here = own ? groundPoint(own) : { x: pads[pad - 1].x, z: 0 }
-  const there = peer.pad
-    ? { x: pads[peer.pad - 1].x, z: 0 }
-    : groundPoint({ ...other, t: other.t - (other.b.epoch ?? 0) })
+  const there = peer.pad ? { x: pads[peer.pad - 1].x, z: 0 } : groundPoint(other)
   const bottom = own ? measure(own).alt : pads[pad - 1].y / localScale
   const top = peer.pad ? pads[peer.pad - 1].y / localScale : measure(other).alt
   return { x: (there.x - here.x) / localScale, y: top - bottom, z: (there.z - here.z) / localScale }

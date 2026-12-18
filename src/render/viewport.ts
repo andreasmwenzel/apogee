@@ -1,3 +1,4 @@
+import { exhaust } from './plumes.ts'
 import { pads } from '../cooperative/pads.ts'
 import type { Paint, Models } from './palette.ts'
 import { discard, isMesh } from './resources.ts'
@@ -8,6 +9,9 @@ import type { RenderState } from './scene.ts'
 import type { Body } from '../world/system.ts'
 import { canopyColor, canopies } from './canopies.ts'
 import { engines } from '../flight/propulsion.ts'
+import { groupFrame } from './crew-camera.ts'
+import type { Flight } from '../flight/sim.ts'
+import type { rocket } from './rocket.ts'
 import { parallel } from '../vehicle/assembly.ts'
 import { terraLandscape } from './terra-landscape.ts'
 import { nearbyVessels } from './nearby.ts'
@@ -37,7 +41,7 @@ import { padSteam } from './exhaust.ts'
 import { assemblyBay } from './bay.ts'
 import { vehicleLayer } from './vehicle-layer.ts'
 import { random, terra } from './worlds.ts'
-import { clamp, tau, type Measurement } from '../flight/sim.ts'
+import { clamp, tau, measure, type Measurement } from '../flight/sim.ts'
 
 function turntable(paint: Paint) {
   const group = new T.Group()
@@ -73,6 +77,21 @@ function turntable(paint: Paint) {
   return group
 }
 
+function engineLight(ship: ReturnType<typeof rocket>, f: Flight | null, altitudeRatio: number) {
+  for (const [i, flame] of ship.flames.entries()) {
+    const booster = flame.userData.radial
+    flame.visible =
+      !!f?.thrust && (!parallel(f.stages[0]) || engines(f.stages).includes(f.stages[booster ? 0 : 1]))
+    const heat = flame.visible && f ? Math.sqrt(f.throttle) : 0
+    flame.userData.liner.emissive.setRGB(heat * 0.19, heat * 0.042, heat * 0.012)
+    if (flame.visible && f) {
+      const u = flame.uniforms
+      u.clock.value = (f.t % 60) * 8 + i * 2
+      u.power.value = f.throttle * (0.98 + 0.05 * Math.sin(f.t * 41 + i))
+      u.expansion.value = f.b.H ? 1 - Math.exp(-6 * altitudeRatio) : 1
+    }
+  }
+}
 export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Models) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!context) return null
@@ -112,10 +131,44 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   port.tower.material.transparent = true
   const extensions = new T.Group()
   port.site.add(extensions)
+  const trails = exhaust(scene)
+  const steam: ReturnType<typeof padSteam>[] = []
   const smoke = padSteam()
   const ignition = new T.PointLight(0xff873d, 0, 17)
   scene.add(smoke, ignition)
-  const updateNearby = nearbyVessels(scene, localScale, discard)
+  function renderCanopies(
+    ship: ReturnType<typeof rocket>,
+    f: Flight | null,
+    m: Measurement | undefined,
+    turn: number,
+  ) {
+    if (f && m)
+      for (const panel of canopies(f)) {
+        const color = canopyColor(panel.index, ship.models.paint.primary)
+        let canopy = canopyPool.find((c) => !c.visible && c.color === color)
+        if (!canopy) {
+          canopy = parachute(color)
+          canopyPool.push(canopy)
+          scene.add(canopy)
+        }
+        canopy.visible = true
+        const flow = surfaceMotion(f, m)
+        canopy.scale.set(panel.scale, panel.length, panel.scale)
+        canopy.position.set(0, ship.height * 0.46, 0).applyQuaternion(ship.root.quaternion)
+        canopy.quaternion.setFromUnitVectors(
+          new T.Vector3(0, 1, 0),
+          new T.Vector3(-flow.vt, -flow.vr, flow.vn).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn),
+        )
+        canopy.position.add(ship.root.position)
+        if (ship.root.parent && ship.root.parent !== scene) canopy.position.add(ship.root.parent.position)
+        canopy.rotateZ(panel.angle)
+      }
+  }
+  const updateNearby = nearbyVessels(scene, localScale, discard, camera, (ship, flight) => {
+    const info = measure(flight)
+    engineLight(ship, flight, info.alt / (flight.b.H || 2800))
+    renderCanopies(ship, flight, info, 0)
+  })
   const aftermath = breakup(scene)
   const skyLight = new T.HemisphereLight(0xd7e9ff, 0x788db8, 1)
   const sun = new T.DirectionalLight(0xffefd6, 3)
@@ -251,6 +304,12 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const upper = T.MathUtils.smoothstep(altitudeRatio, 0.055, 0.29)
     const stars = T.MathUtils.smoothstep(altitudeRatio, 0.3, 0.78)
     const followHorizon = T.MathUtils.smoothstep(altitudeRatio, 0, 0.58)
+    const group = groupFrame(s, w, h)
+    if (group) {
+      units = group.units
+      x = w / 2
+      y = h / 2
+    }
     const range = Math.max(5.5, h / (2 * units * Math.tan((camera.fov * Math.PI) / 360)))
     const deckHeight =
       (build ? required(s.bay).frameHeight : ship.height) / 2 +
@@ -342,7 +401,12 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       beacon.diamond.position.y = 1.45 + 0.12 * Math.sin(f.t * 3)
     }
     const aim = new T.Vector3()
-    const companion = updateNearby(s, m, ship.height)
+    for (const canopy of canopyPool) canopy.visible = false
+    const companion = updateNearby.update(s, m, ship.height)
+    if (group) {
+      aim.set(group.x, group.y, group.z)
+      camera.position.add(aim)
+    }
     if (companion) {
       aim.copy(companion.offset).multiplyScalar(localScale / 2)
       camera.position.add(aim)
@@ -399,6 +463,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       h,
     )
     camera.updateMatrixWorld()
+    updateNearby.labels(s, h)
     if (companion) {
       for (const [id, point] of [
         ['ownTag', new T.Vector3()],
@@ -437,19 +502,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       jet.position.copy(origin).addScaledVector(direction, 0.35 + 0.625 * jet.scale.y)
       jet.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction)
     }
-    for (const [i, flame] of ship.flames.entries()) {
-      const booster = flame.userData.radial
-      flame.visible =
-        !!f?.thrust && (!parallel(f.stages[0]) || engines(f.stages).includes(f.stages[booster ? 0 : 1]))
-      const heat = flame.visible && f ? Math.sqrt(f.throttle) : 0
-      flame.userData.liner.emissive.setRGB(heat * 0.19, heat * 0.042, heat * 0.012)
-      if (flame.visible && f) {
-        const u = flame.uniforms
-        u.clock.value = (f.t % 60) * 8 + i * 2
-        u.power.value = f.throttle * (0.98 + 0.05 * Math.sin(f.t * 41 + i))
-        u.expansion.value = f.b.H ? 1 - Math.exp(-6 * altitudeRatio) : 1
-      }
-    }
+    engineLight(ship, f, altitudeRatio)
     if (depot) depot.group.visible = false
     if (f && m && distanceToDock < 4000) {
       if (!depot) {
@@ -473,26 +526,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       depot.lights.color.setHex(f.docked ? 0x64ffc8 : 0xff962e)
       if (!f.docked && detached < 3) depot.lights.color.multiplyScalar(1 + 4 * Math.sin(f.t * 7) ** 2)
     }
-    for (const canopy of canopyPool) canopy.visible = false
-    if (f && m)
-      for (const panel of canopies(f)) {
-        const color = canopyColor(panel.index, ship.models.paint.primary)
-        let canopy = canopyPool.find((c) => !c.visible && c.color === color)
-        if (!canopy) {
-          canopy = parachute(color)
-          canopyPool.push(canopy)
-          scene.add(canopy)
-        }
-        canopy.visible = true
-        const flow = surfaceMotion(f, m)
-        canopy.scale.set(panel.scale, panel.length, panel.scale)
-        canopy.position.set(0, ship.height * 0.46, 0).applyQuaternion(ship.root.quaternion)
-        canopy.quaternion.setFromUnitVectors(
-          new T.Vector3(0, 1, 0),
-          new T.Vector3(-flow.vt, -flow.vr, flow.vn).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn),
-        )
-        canopy.rotateZ(panel.angle)
-      }
+    renderCanopies(ship, f, m, turn)
     wake.visible = !!f?.capsule && f.heatFlux > 15000
     if (wake.visible && f) {
       wake.quaternion.copy(ship.root.quaternion)
@@ -649,20 +683,39 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       },
       port.site.position,
     )
-    smoke.visible = !build && local && !!f?.thrust && alt < 100
-    if (smoke.visible && f) {
-      smoke.position.copy(platform.position)
-      if (stand) {
-        smoke.position.x += stand.x
-        smoke.position.y += stand.y
+    trails(s, m, ship.height, (h * renderer.getPixelRatio() * camera.projectionMatrix.elements[5]) / 2, day)
+    let used = 0
+    function steamAt(cloud: ReturnType<typeof padSteam>, deck: typeof stand, altitude: number, time: number) {
+      cloud.visible = true
+      cloud.position.copy(platform.position)
+      if (deck) {
+        cloud.position.x += deck.x
+        cloud.position.y += deck.y
       }
-      smoke.position.y += 0.72
-      const u = smoke.uniforms
+      cloud.position.y += 0.72
+      const u = cloud.uniforms
       u.size.value = h * renderer.getPixelRatio() * 4.45
       u.day.value = day
-      u.opacity.value = 1 - clamp((alt - 40) / 60)
-      u.t.value = f.t + 0.64
+      u.opacity.value = 1 - clamp((altitude - 40) / 60)
+      u.t.value = time + 0.64
     }
+    smoke.visible = false
+    if (!build && local && f?.thrust && alt < 100) steamAt(smoke, stand, alt, f.t)
+    if (home && local)
+      for (const peer of s.companions ?? []) {
+        const other = peer.at()
+        if (peer.pad || !other.thrust || other.b !== primary) continue
+        const deck = pads[Number(peer.id.slice(5)) - 1]
+        const clearance = measure(other).alt - deck.y / localScale
+        if (clearance >= 100 || Math.abs(groundPoint(other).x - deck.x) > 20) continue
+        if (!steam[used]) {
+          const cloud = padSteam()
+          scene.add(cloud)
+          steam.push(cloud)
+        }
+        steamAt(steam[used++], deck, clearance, other.t)
+      }
+    for (let i = used; i < steam.length; i++) steam[i].visible = false
     field.position.copy(camera.position)
     field.visible = !build && (stars > 0 || nightSky > 0.01)
     field.material.opacity = 0.75 * Math.max(stars, nightSky)

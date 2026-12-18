@@ -16,6 +16,7 @@ export interface Companion {
   at: () => Flight
   signature: string
   pad?: number
+  stale?: boolean
 }
 export function connectMission(
   key: string,
@@ -26,6 +27,7 @@ export function connectMission(
 ) {
   const status: SharedStatus = {
     pad: 1,
+    tags: true,
     ready: false,
     readyCount: 0,
     connected: false,
@@ -158,6 +160,7 @@ export function connectMission(
         advance(target)
       }
       if (!!before !== !!s.f) {
+        status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
         s.editingNode = false
@@ -221,19 +224,29 @@ export function connectMission(
         status.pilots.push(name + ' · Pad ' + id + ' · Preparing')
         continue
       }
-      const point = estimate(t, at / 60 + (elapsed * status.rate) / 1000, samples.previous.get(id))
+      // Compare both poses on the same simulation tick. A fractional tick
+      // of skew at orbital speed can exceed the entire separation.
+      const point = estimate(t, tick / 60, samples.previous.get(id))
       const f = obj.at()
-      const { stages: _count, ...motion } = point
+      const { stages: _count, packs, power, ...motion } = point
+      obj.stale = point.stale || elapsed > 500
       Object.assign(f, motion, {
         b: s.bodies[t.body],
         phase: t.status,
-        thrust: t.status === 'Powered flight' ? 1 : 0,
-        throttle: t.status === 'Powered flight' ? 1 : 0,
+        t: tick / 60 - runtime.session.state.epoch,
+        gear: t.gear,
+        landed: t.landed,
+        chutes: packs ?? [],
+        chute: packs?.reduce((max, p) => Math.max(max, p.open), 0) ?? 0,
+        thrust: obj.stale ? 0 : (power ?? 0),
+        throttle: power ?? 0,
+        yaw: t.yaw ?? 0,
+        bank: t.bank ?? 0,
       })
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
-      status.pilots.push(name + ' · ' + range + ' · ' + (point.stale ? 'Stale' : t.status))
-      if (!t.frozen) s.companions.push(obj)
+      status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
+      if (!t.frozen || t.landed) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,
         name,
@@ -245,6 +258,12 @@ export function connectMission(
         at: obj.at,
       })
     }
+    if (
+      status.camera &&
+      status.camera !== 'group' &&
+      !s.companions.some((o) => o.id === status.camera && !o.pad && !o.stale && o.b === s.f?.b)
+    )
+      status.camera = undefined
     runtime.dirty = true
   }
   ws.onmessage = (event: MessageEvent<string>) => {
@@ -253,6 +272,7 @@ export function connectMission(
   }
   ws.onclose = () => {
     readyDraft = undefined
+    status.camera = undefined
     status.ready = false
     status.readyCount = 0
     status.connected = false

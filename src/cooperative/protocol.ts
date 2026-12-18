@@ -23,6 +23,8 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  camera?: string
+  tags?: boolean
   pad: number
   ready: boolean
   readyCount: number

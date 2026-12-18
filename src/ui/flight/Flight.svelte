@@ -48,6 +48,34 @@
       {f.end || s.shared.pilots[0] || s.shared.reason}
     </ActionButton>
   {/if}
+  {#if s.shared && s.companions?.length}
+    <div class="crewCamera group">
+      <ActionButton a={s.shared.camera === 'group' ? 'camera-own' : 'camera-group'}>
+        {s.shared.camera === 'group' ? 'My rocket' : 'Group view'}
+      </ActionButton>
+      {#if s.shared.camera && s.shared.camera !== 'group'}<ActionButton a="camera-own">
+          My rocket
+        </ActionButton>{/if}
+      {#each s.companions as peer}
+        {#if !peer.pad && peer.b === f.b && !peer.stale}
+          <ActionButton
+            a={'camera-' + peer.id}
+            aria-pressed={s.shared.camera === peer.id}
+            label={'Follow pilot ' + peer.id.slice(5)}
+          >
+            P{peer.id.slice(5)}
+          </ActionButton>
+        {/if}
+      {/each}
+      <ActionButton a="crewTags" aria-pressed={s.shared.tags} label="Toggle pilot labels">Tags</ActionButton>
+    </div>
+    {#if s.shared.tags}
+      {#each s.companions as peer}
+        <span id={'tag-' + peer.id} class="pilotTag" hidden></span>
+      {/each}
+      <span id={'tag-crew-' + s.shared.pad} class="pilotTag" hidden></span>
+    {/if}
+  {/if}
   {#if partner}
     <span class="shipTag" id="ownTag">
       {s.name}
@@ -136,6 +164,28 @@
 {/if}
 
 <style>
+  .crewCamera {
+    position: absolute;
+    top: calc(var(--edge) + 3.5em);
+    left: var(--edge);
+    pointer-events: auto;
+    max-width: 34vw;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .pilotTag {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    color: var(--ap-ready);
+    font: 600 12px var(--mono);
+    white-space: nowrap;
+    background: #061526ce;
+    border-radius: 5px;
+    padding: 4px 7px;
+    pointer-events: none;
+  }
+
   :global(.crewTrack) {
     position: absolute;
     top: 14%;

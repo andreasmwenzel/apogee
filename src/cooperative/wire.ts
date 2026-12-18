@@ -111,6 +111,10 @@ export class Feed {
         prev.fins === t.fins &&
         prev.stages === t.stages &&
         prev.status === t.status &&
+        prev.power === t.power &&
+        prev.gear === t.gear &&
+        prev.landed === t.landed &&
+        !!prev.packs === !!t.packs &&
         distance(t, owner) > 200 + speed
       )
         return false
