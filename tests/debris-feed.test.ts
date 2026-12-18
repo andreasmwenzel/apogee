@@ -246,3 +246,26 @@ await test('replacing a pilot preserves room IDs and the new pilot receives ever
   assert.equal(view.size, 1024)
   assert.deepEqual(received, new Set(ids))
 })
+
+await test('only the current camera subject draws the room field across switches and removal', () => {
+  const view = new DebrisView()
+  const ships = [1, 2, 3].map(() => ({ ...pilot, released: undefined }))
+  const part = fragment(1, 50)
+  view.receive({ tick: 0, debris: { put: [part], remove: [] } })
+  for (const f of [...ships, ships[0]]) {
+    view.frame(f, 0)
+    assert.deepEqual(
+      ships.flatMap((ship) => visibleDebris(ship) ?? []),
+      [part.piece],
+    )
+    assert.equal(visibleDebris(f)?.[0], part.piece)
+  }
+  view.receive({ tick: 1, debris: { put: [], remove: [1] } })
+  view.frame(ships[1], 1)
+  assert.deepEqual(
+    ships.flatMap((ship) => visibleDebris(ship) ?? []),
+    [],
+  )
+  view.frame(undefined, 2)
+  assert.equal(visibleDebris(ships[1]), undefined)
+})

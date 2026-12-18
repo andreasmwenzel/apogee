@@ -272,7 +272,7 @@ export function connectMission(
       s.view === 'pad' && status.camera
         ? (s.companions.find((o) => o.id === status.camera && o.b === s.f?.b)?.at() ?? s.f)
         : s.f
-    s.mapDebris = subject ? debris.frame(subject, tick, s.view === 'map' && s.showDebris, core) : undefined
+    s.mapDebris = debris.frame(subject, tick, s.view === 'map' && s.showDebris, core)
     if (
       status.camera &&
       status.camera !== 'group' &&

@@ -11,6 +11,7 @@ export const visibleDebris = (f: Flight) => views.get(f) ?? f.released
 export const debrisSource = (piece: Released) => sources.get(piece)
 
 export class DebrisView {
+  private subject?: Flight
   private entries = new Map<number, { fragment: Fragment; tick: number }>()
   get size() {
     return this.entries.size
@@ -23,7 +24,12 @@ export class DebrisView {
       sources.set(fragment.piece, fragment)
     }
   }
-  frame(f: Flight, tick: number, map = false, core?: Flight) {
+  frame(f: Flight | null | undefined, tick: number, map = false, core?: Flight) {
+    // A previous camera target can still render as a nearby ship. Never
+    // let it draw an old copy of the room field alongside the new target.
+    if (this.subject && this.subject !== f) views.delete(this.subject)
+    this.subject = f ?? undefined
+    if (!f) return
     const mapped: Released[] | undefined = map ? [] : undefined
     const visible: Released[] = []
     views.set(f, visible)
