@@ -4,7 +4,7 @@
 
 ## Virtual transport
 
-Tested commit `9f07cbfc09a8f0c2cb9d014e85ae42f3e182ee40`, Node 24.22.1. From a clean checkout after `npm ci`, run `npm run --silent simulate --` with each row's arguments. Defaults are 8 ships, 30 seconds, 10 Hz, seed 42, 60 ms round trip, ±10 ms one-way jitter and 0.5% snapshot loss probability. See the [method and switches](../tests/harness/launch/README.md). Every row acknowledged 15 commands. Each remote position sample compares a single track with the authoritative position at the same tick.
+Tested commit `9f07cbfc09a8f0c2cb9d014e85ae42f3e182ee40`, Node 24.22.1. From a clean checkout after `npm ci`, run `npm run --silent simulate --` with each row's arguments. Defaults are 8 ships, 30 seconds, 10 Hz, seed 42, 60 ms round trip, ±10 ms one-way jitter and 0.5% snapshot loss probability. See the [method and switches](../tests/harness/launch/README.md). Every row acknowledged 15 commands. These 1× trials exclude browser clock estimation, local prediction and correction, and warp. Each remote position sample compares a single track with the authoritative position at the same tick.
 
 | Extra arguments                                    | JSON B/s | p95 ack ms | p95 error m | Stale / samples | Drops |
 | -------------------------------------------------- | -------: | ---------: | ----------: | --------------: | ----: |

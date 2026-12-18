@@ -26,6 +26,7 @@
     ackMs = $state(0),
     delay = $state(0),
     clock = $state(0)
+  let lead = $state(true)
   let disabled = $state<Switch[]>([])
   let status = $state('Connecting')
   let socket: WebSocket
@@ -67,7 +68,9 @@
       ackMs = 0
       disabled = switches.filter((k) => msg.options[k])
     }
-    received = now - delay / 2
+    // Predict to the likely arrival tick of a new input. Draw all ships
+    // at that same instant to keep range measurements meaningful.
+    received = now - delay / 2 - (lead && msg.rate === 1 ? delay / 2 : 0)
     if (reset) samples = new Samples()
     samples.receive(msg)
     packet = msg
@@ -252,6 +255,7 @@
           {#each [0, 20, 60, 150, 300] as ms}<option value={ms}>{ms} ms</option>{/each}
         </select>
       </label>
+      <label><input type="checkbox" bind:checked={lead} /> Predict through uplink delay at 1×</label>
       {#if host}
         <p>Disable for everyone on the next launch or formation start</p>
         <nav>

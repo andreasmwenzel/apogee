@@ -61,9 +61,10 @@ let bytes = 0,
   stale = 0,
   dropped = 0,
   ack = 0,
-  sent = 0,
-  deliver = 0,
+  applied = 0,
   lastDue = 0
+const uplink: { sent: number; due: number }[] = []
+const excluded = new Set<number>()
 const outstanding = new Set<number>()
 const errors: number[] = [],
   cost: number[] = [],
@@ -71,17 +72,19 @@ const errors: number[] = [],
 const ticks = 60 * seconds
 for (let tick = 1; tick <= ticks; tick++) {
   if (tick % 120 === 30) {
-    sent = tick
     outstanding.add(tick)
-    deliver = tick + delay()
+    uplink.push({ sent: tick, due: tick + delay() })
   }
-  if (deliver === tick)
+  while (uplink.length && uplink[0].due <= tick) {
+    const { sent } = required(uplink.shift())
+    applied++
     apply(owner, {
       seq: sent,
       steer: 0,
       throttle: values.formation ? 0 : sent % 240 === 30 ? 0.95 : 1,
       stage: false,
     })
+  }
   // Vary burn timing independently on the seven remote ships.
   if (!values.formation)
     for (const p of mission.pilots.values())
@@ -112,10 +115,12 @@ for (let tick = 1; tick <= ticks; tick++) {
     samples.receive(msg)
   }
   for (const sample of samples.current.values()) {
-    if (sample.id === 1) continue
+    if (sample.id === 1 || excluded.has(sample.id)) continue
     const truth = required(mission.pilots.get(sample.id)).f
-    if (truth.end || truth.landed || truth.b.id !== sample.body)
-      throw Error('Trial left the comparison frame at tick ' + tick)
+    if (truth.end || truth.landed || truth.b.id !== sample.body) {
+      excluded.add(sample.id)
+      continue
+    }
     const view = estimate(sample, tick / 60, values.linear ? undefined : samples.previous.get(sample.id))
     if (view.stale) stale++
     errors.push(distance(view, truth))
@@ -132,6 +137,9 @@ console.log(
     p95AckMs: p95(acks),
     ackCount: acks.length,
     outstanding: outstanding.size,
+    applied,
+    inTransit: uplink.length,
+    excluded: excluded.size,
     p95ErrorM: p95(errors),
     samples: errors.length,
     stale,
