@@ -260,7 +260,11 @@ function releasedContacts(
       const inertia = (p.mass * (p.length ** 2 + 3 * p.radius ** 2)) / 12
       const inverse =
         1 / p.mass + 1 / m + arm.inverse + (leverLength ** 2 * Math.max(0, 1 - axial ** 2)) / inertia
-      const closing = dot(sub({ x: p.vx, y: p.vy, z: p.vz }, velocity(f)), normal) - arm.speed
+      const pose = measure({ ...p, b: f.b })
+      const rightward = dot(normal, inertialForce(p, pose, { x: 1, y: 0, z: 0 }))
+      const northward = -dot(normal, inertialForce(p, pose, { x: 0, y: 0, z: 1 }))
+      const spin = leverLength * (rightward * p.rate + northward * p.yawRate)
+      const closing = dot(sub({ x: p.vx, y: p.vy, z: p.vz }, velocity(f)), normal) + spin - arm.speed
       if (closing <= 0) continue
       const j = normalImpulse(closing, inverse, restitution)
       const remaining = dt * (1 - time)
@@ -273,6 +277,8 @@ function releasedContacts(
       f.z += normal.z * dv * remaining
       f.rate += j * arm.pitch
       f.yawRate = (f.yawRate ?? 0) + j * arm.yaw
+      p.rate -= (j * leverLength * rightward) / inertia
+      p.yawRate -= (j * leverLength * northward) / inertia
       p.vx -= (normal.x * j) / p.mass
       p.vy -= (normal.y * j) / p.mass
       p.vz -= (normal.z * j) / p.mass

@@ -69,6 +69,7 @@ await test('the collapsing stack slows after each axial crush', () => {
   const w = required(f.wreck),
     [a, b, c] = required(w.crush)
   assert.ok((b.distance - a.distance) / (b.time - a.time) > (c.distance - b.distance) / (c.time - b.time))
+  assert.equal(w.pieces[0].destroy, c.time)
   assert.equal(crushDistance(w, b.time), b.distance)
   assert.equal(crushDistance(w, c.time), c.distance)
 })

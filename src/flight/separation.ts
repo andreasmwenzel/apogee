@@ -87,7 +87,8 @@ export function release(f: Flight) {
       seaIsp: stage.seaIsp,
       age: 0,
     }
-    ;(f.released ??= []).push(body)
+    f.released ??= []
+    f.released.push(body)
     if (kick && copies === 1) {
       const ratio = body.mass / f.stages.slice(1).reduce((sum, s) => sum + stageMass(s), 0)
       const recoil = inertialForce(f, m, { x: 5 * Math.sin(side ?? 0), y: 0, z: 5 * Math.cos(side ?? 0) })
@@ -124,13 +125,13 @@ export function release(f: Flight) {
   }
 }
 
-export function advanceReleased(f: Flight, dt: number) {
+export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
   if (!f.released) return
   const b = f.b
   f.released = f.released.filter((p) => {
     // Local debris has a bounded lifetime. Skip expired objects on rails.
     if (p.age + dt > 120) return false
-    const steps = Math.ceil(dt * 60)
+    const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))
     const h = dt / steps
     for (let i = 0; i < steps; i++) {
       p.age += h
@@ -166,7 +167,7 @@ export function advanceReleased(f: Flight, dt: number) {
       rotateBody(p, h)
       const next = measure({ ...p, b })
       const foot = (Math.abs(Math.cos(p.pitch)) * p.length) / 2 + Math.abs(Math.sin(p.pitch)) * p.radius
-      if (next.alt - foot <= terrainAt(b, next, f.t - dt + (i + 1) * h)) {
+      if (next.alt - foot <= terrainAt(b, next, start + (i + 1) * h)) {
         p.hit = p.age
         p.force = 0
         p.vx = p.vy = p.vz = 0

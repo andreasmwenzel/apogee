@@ -386,6 +386,9 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
   )
     return false
   if (
+    f.released?.some(
+      (p) => p.mass <= p.fuel || p.radius <= 0 || p.length <= 0 || (p.force > 0 && p.isp <= 0),
+    ) ||
     f.wreck?.pieces.some((p) =>
       p.nodes.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])),
     )

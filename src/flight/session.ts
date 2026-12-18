@@ -71,7 +71,9 @@ export function createSession(options: SessionOptions = {}) {
     // A ship held by a port or the ground turns in closed form at any rate.
     if (f.eva) state.warp = 1
     if (f.docked) {
-      dockedTick(f, Math.min(limit, state.warp / 60))
+      const dt = Math.min(limit, state.warp / 60)
+      dockedTick(f, dt)
+      advanceReleased(f, dt)
       return
     }
     if (f.landed) {

@@ -118,7 +118,11 @@ export function rotateBody(
 
 // Rotate body-frame forces through bank, pitch and heading, then the local
 // orbital basis. +Y is the nose, +X is pitch-right and +Z is navball right.
-export function inertialForce(f: Flight, m: Measurement, force: { x: number; y: number; z: number }) {
+export function inertialForce(
+  f: Pick<Flight, 'pitch' | 'bank' | 'yaw'>,
+  m: Measurement,
+  force: { x: number; y: number; z: number },
+) {
   const cb = Math.cos(f.bank),
     sb = Math.sin(f.bank)
   const right = cb * force.x + sb * force.z

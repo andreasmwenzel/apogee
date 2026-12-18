@@ -28,7 +28,8 @@ function cloud(n: number) {
       vy: 0,
       vz: 0,
     }))
-  let bytes = 0
+  let bytes = 0,
+    first = 0
   const costs = []
   for (let i = 0; i < 720; i++) {
     const start = performance.now()
@@ -37,6 +38,7 @@ function cloud(n: number) {
       () => true,
       (_, msg) => {
         const wire = JSON.stringify(msg)
+        if (i < 120) first = Math.max(first, Buffer.byteLength(wire))
         if (i >= 120) bytes += Buffer.byteLength(wire)
       },
     )
@@ -44,7 +46,7 @@ function cloud(n: number) {
   }
   const all = host.released ?? []
   if (all.length !== n) throw Error('lost bodies')
-  return { n, ...stats(costs), kBps: Math.round(bytes / 80000), ...pairs(all) }
+  return { n, first, ...stats(costs), kBps: Math.round(bytes / 80000), ...pairs(all) }
 }
 function stats(values: number[]) {
   values.sort((a, b) => a - b)

@@ -61,9 +61,9 @@ export function splitHull(
   const times = new Map<number, number>()
   if (upright && residual)
     for (let i = rows.length - 1; i >= keep; i--) {
+      times.set(i, duration)
       const v = residual.get(i)
       if (v == null) break
-      times.set(i, duration)
       const distance = i ? rows[i - 1].base : height
       duration += (distance - rows[i].base) / (localScale * v)
       crush.push({ time: duration, distance })

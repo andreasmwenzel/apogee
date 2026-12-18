@@ -10,6 +10,21 @@ export function collisions(w: World, time: number) {
   const { bodies, nx, ny, interval: dt } = w
   const pairs: [Assembly, Assembly][] = []
   const sets = bodies.map(probes)
+  // Bound whole assemblies once. A station-sized debris cloud can have
+  // thousands of pairs whose individual probes will never meet.
+  const bounds = sets.map((points) => {
+    let left = Infinity,
+      right = -Infinity,
+      low = Infinity,
+      high = -Infinity
+    for (const p of points) {
+      left = Math.min(left, p.x - p.r)
+      right = Math.max(right, p.x + p.r)
+      low = Math.min(low, p.y - p.r)
+      high = Math.max(high, p.y + p.r)
+    }
+    return { left, right, low, high }
+  })
   const constraints: (() => number)[] = [],
     collect: (() => void)[] = []
   const supported = new Set<Assembly>(),
@@ -76,6 +91,14 @@ export function collisions(w: World, time: number) {
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j]
         if (a.rest >= 120 && b.rest >= 120) continue
+        const box = bounds[j]
+        if (
+          p.x + p.r + 1e-9 < box.left ||
+          p.x - p.r - 1e-9 > box.right ||
+          p.y + p.r + 1e-9 < box.low ||
+          p.y - p.r - 1e-9 > box.high
+        )
+          continue
         for (const q of sets[j]) {
           const dx = p.x - q.x,
             dy = p.y - q.y,
