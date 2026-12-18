@@ -46,6 +46,18 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+  /* Keep the arrows easy to tap even where the flight bar is compact. */
+  @media (pointer: coarse) {
+    .warp {
+      gap: 2px;
+    }
+    .warp :global(button[data-do='warpDown']),
+    .warp :global(button[data-do='warpUp']) {
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+    }
+  }
   /* The label names the mode. Rails warp also takes the accent color. */
   [data-mode='warp'] :global(button[data-do='warp']) {
     color: var(--ap-accent);

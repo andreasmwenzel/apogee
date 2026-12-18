@@ -366,6 +366,7 @@ window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
   checkpointFlight()
+  vessels.saveClock()
   if (s.f) {
     s.best = Math.max(s.best, s.f.peak)
     save()

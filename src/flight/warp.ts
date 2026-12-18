@@ -2,6 +2,9 @@ import type { Flight, Measurement } from './sim.ts'
 import { measure, settle } from './sim.ts'
 import { drift, coast } from './kepler.ts'
 import { recharge } from './wheels.ts'
+import { loads } from './loads.ts'
+import { advanceFin } from './structure.ts'
+import { coastPumps } from './pump.ts'
 import { position } from './orbital-math.ts'
 
 // Physics warp repeats the full 1/60 s integrator step, so a flight follows
@@ -105,9 +108,22 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
     fallback(short)
     return short
   }
+  const sunlit = f.irradiance ?? 0
   f.t += used
-  Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0 })
+  Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0, heatFlux: 0 })
+  coastPumps(f.stages, used)
+  // Radiate in short pieces, as an ordinary coast would. The first piece
+  // samples sunlight at the end of the step.
+  const pieces = Math.ceil(used / 5)
+  for (let i = 0; i < pieces && !f.end; i++) {
+    loads(f, 0, 0, used / pieces)
+    for (const fin of Object.values(f.finState ?? {})) advanceFin(fin, 0, 0, 0, f.temperature, used / pieces)
+  }
+  // Charge with the mean sunlight at both ends of the step.
+  const after = f.irradiance
+  f.irradiance = (sunlit + (after ?? 0)) / 2
   recharge(f, used)
+  f.irradiance = after
   const n = measure(f)
   // A long step can pass the highest or the fastest point of the path.
   f.peak = Math.max(f.peak, n.alt, m.vr > 0 && n.vr <= 0 ? m.ap : 0)

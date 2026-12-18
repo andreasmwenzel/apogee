@@ -110,7 +110,9 @@ export function createSession(options: SessionOptions = {}) {
       const until = Math.min(remaining, Math.max(0, at - f.t))
       const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state)
       let dt = Math.min(until, 1 / 60)
-      if (coast && onRails(state.warp)) dt = railsStep(f, until, fly)
+      // A node already due is handled below without a zero-length step.
+      if (dt <= 0) dt = 0
+      else if (coast && onRails(state.warp)) dt = railsStep(f, until, fly)
       else fly(dt)
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt

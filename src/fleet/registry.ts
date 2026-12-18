@@ -287,7 +287,9 @@ export function registry(
     if (!clockKey || !storage || (!force && Date.now() - written < 1000)) return
     written = Date.now()
     try {
-      storage.setItem(clockKey, String(clock))
+      // Another tab may have moved the clock further. Never write an older time.
+      const stored = Number(storage.getItem(clockKey))
+      storage.setItem(clockKey, String(Number.isFinite(stored) ? Math.max(stored, clock) : clock))
     } catch {
       onFailure()
     }
@@ -480,6 +482,10 @@ export function registry(
       clock += seconds
       keepClock()
       return advance(clock)
+    },
+    // Write the pre-launch clock now, for example as the page closes.
+    saveClock() {
+      keepClock(true)
     },
     syncClock(now: number) {
       if (active || now <= clock) return false

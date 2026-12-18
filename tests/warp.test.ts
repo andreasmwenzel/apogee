@@ -302,3 +302,27 @@ await test('an offline time-of-day preset sets the hour at the pad at any system
       assert.equal(nearestTime(terra, presetOffset(terra, key, clock), clock)[0], key)
     }
 })
+
+await test('a hot ship keeps cooling on rails and an overdue node needs no zero-length step', () => {
+  const { session, f, send } = orbiting(400_000)
+  f.temperature = 900
+  for (let i = 0; i < 5; i++) send('warp', 'up')
+  assert.equal(session.state.warp, 1000)
+  for (let i = 0; i < 6; i++) session.tick()
+  assert.ok(!f.end, f.end)
+  // Ordinary coasting over the same 100 s cools by nearly the same amount.
+  const fine = orbiting(400_000)
+  fine.f.temperature = 900
+  fine.session.state.warp = 4
+  for (let i = 0; i < 1500; i++) fine.session.tick()
+  near(fine.f.t, f.t, 1e-6)
+  assert.ok(f.temperature < 850)
+  near(f.temperature, fine.f.temperature, 5)
+  const late = orbiting(400_000)
+  late.f.t = 50
+  late.f.node = { at: 10, prograde: 20, normal: 0, radial: 0, tracking: true }
+  late.session.tick()
+  // The due node is resolved instead of waiting at its past time.
+  assert.ok(!late.f.node || late.f.node.at > late.f.t)
+  assert.ok(Number.isFinite(late.f.gLoad) && Number.isFinite(late.f.peakG))
+})

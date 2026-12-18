@@ -300,6 +300,7 @@ export function mapCamera() {
   }
   function north() {
     transition = wheel = null
+    site = null
     changed = true
     orbitPivot(() => camera.quaternion.identity())
   }

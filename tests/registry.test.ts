@@ -268,3 +268,13 @@ await test('offline warp before launch keeps the system clock across reloads', (
   // Hosted systems take their clock from the server.
   assert.equal(registry(db, undefined, { id: 'hosted', systemTime: 10 }).clock, 10)
 })
+
+await test('a tab with an older clock never rewinds the saved offline clock', () => {
+  const db = storage()
+  const behind = registry(db)
+  const ahead = registry(db)
+  ahead.advanceClock(5000)
+  behind.advanceClock(10)
+  behind.saveClock()
+  assert.equal(registry(db).clock, 5000)
+})
