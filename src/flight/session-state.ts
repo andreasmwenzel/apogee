@@ -38,6 +38,7 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
     | null
 }
 export interface SessionOptions {
+  externalClock?: boolean
   canAutoExecute?: () => boolean
   offset?: number
   epoch?: number

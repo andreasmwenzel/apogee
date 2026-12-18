@@ -332,16 +332,30 @@ await test('rails charging sees the eclipse that ordinary coasting sees', () => 
   const config = required(install(design(), solar, { angle: 0.1, at: 0.5 }))
   // From just before the eclipse to inside it. A single long step that only
   // sampled its sunlit start would charge as if the ship never left the Sun.
+  const probe = orbiting(2e6, 1, config)
+  probe.session.state.warp = 100_000
+  const period = (2 * Math.PI * probe.f.y) / probe.f.vx
+  let eclipse = 0
+  for (let t = 0; t < 2 * period; t += 20) {
+    probe.session.tick(20)
+    const { f } = probe
+    if (!f.irradiance && sunlight(f.bodies, f.b, f.t, f).occluder === f.b) {
+      eclipse = f.t
+      break
+    }
+  }
+  assert.ok(eclipse > 0, 'Expected to cross Terra’s shadow')
   const charge = (warp: number) => {
     const { session, f } = orbiting(2e6, 1, config)
     const run = (end: number) => {
       for (let i = 0; i < 1e6 && f.t < end; i++) session.tick(end - f.t)
     }
     session.state.warp = 100_000
-    run(11_280)
+    run(eclipse - 80)
+    assert.ok(f.irradiance)
     f.wheelCharge = 0
     session.state.warp = warp
-    run(12_200)
+    run(eclipse + 300)
     return { charge: required(f.wheelCharge), t: f.t, dark: !f.irradiance }
   }
   const fine = charge(4),

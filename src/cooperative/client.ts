@@ -186,8 +186,7 @@ export function connectMission(
     if (!latest || !status.connected) return
     if (readyDraft && readyDraft !== s.config) ready(false)
     const elapsed = Math.max(0, now - received)
-    const target = at + Math.floor(Math.min(500, elapsed) * 0.06 * status.rate)
-    if (target - prediction.tick < 600) prediction.advance(target)
+    prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
     status.pilots = []
     s.companions = []
@@ -209,10 +208,10 @@ export function connectMission(
       }
       // Compare both poses on the same simulation tick. A fractional tick
       // of skew at orbital speed can exceed the entire separation.
-      const point = estimate(t, tick / 60, samples.previous.get(id))
+      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
       const f = obj.at()
       const { stages: _count, packs, power, ...motion } = point
-      obj.stale = point.stale || elapsed > 500
+      obj.stale = point.stale
       Object.assign(f, motion, {
         b: s.bodies[t.body],
         phase: t.status,

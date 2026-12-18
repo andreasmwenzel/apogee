@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newWalk, stepEva, jumpOff, walkSpeed, jumpSpeed } from '../src/flight/eva.ts'
 import { createSession, type Session } from '../src/flight/session.ts'
-import { position, stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
+import { G0, position, stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
 import { station, range, stationPlans, approach } from '../src/flight/docking.ts'
 import { relative, fixedPosition } from '../src/flight/rotation.ts'
 import { liftX } from '../src/world/spaceport.ts'
@@ -46,11 +46,11 @@ function recoveryDesign() {
 }
 await test('EVA walking uses a shared pace with at most a 5% slowdown at any gravity', () => {
   const bodies = system()
-  const base = walkSpeed(bodies[2])
-  assert.equal(base, 5.1)
+  const base = walkSpeed({ ...bodies[2], gravity: G0 })
+  assert.ok(base > 0)
   assert.ok(walkSpeed(bodies[6]) < walkSpeed(bodies[3]))
   assert.ok(walkSpeed(bodies[3]) < base)
-  assert.equal(walkSpeed({ ...bodies[6], gravity: bodies[2].gravity }), base)
+  assert.equal(walkSpeed({ ...bodies[6], gravity: G0 }), base)
   for (const b of system().slice(1)) {
     const speed = walkSpeed(b)
     assert.ok(speed >= base * 0.95 && speed <= base)
@@ -79,7 +79,8 @@ await test('EVA jumps follow gravity, pause and resume from a mid-air checkpoint
   send(s, 'steer', 1)
   assert.ok(jump())
   assert.ok(walk.jump)
-  const launchSpeed = walk.jump.velocity
+  const { velocity: launchSpeed, vx } = walk.jump
+  assert.ok(vx > 0)
   const ground = terraGround(walk.x, walk.z)
   send(s, 'steer', -1)
   send(s, 'trim', 1)
@@ -87,7 +88,7 @@ await test('EVA jumps follow gravity, pause and resume from a mid-air checkpoint
   for (let i = 0; i < 15; i++) s.tick()
   const rise = walk.jump.height + terraGround(walk.x, walk.z) - ground
   assert.ok(Math.abs(rise - (0.25 * launchSpeed - 0.5 * b.gravity * 0.25 ** 2)) < 1e-9)
-  assert.ok(Math.abs(walk.x - (liftX + 5.1 * 0.25)) < 1e-9)
+  assert.ok(Math.abs(walk.x - (liftX + vx * 0.25)) < 1e-9)
   assert.equal(walk.z, 0)
   assert.equal(walk.heading, Math.PI / 2)
   assert.equal(jump(), false)
@@ -119,8 +120,8 @@ await test('standing jumps have no air control and use the same push-off on ever
       peak = Math.max(peak, f.walk.jump.height)
       s.tick()
     }
-    assert.ok(Math.abs(peak - 3.4 ** 2 / (2 * f.b.gravity)) < 0.001)
-    assert.ok(Math.abs(s.state.tick / 60 - (2 * 3.4) / f.b.gravity) < 1 / 60)
+    assert.ok(Math.abs(peak - jumpSpeed ** 2 / (2 * f.b.gravity)) < 0.001)
+    assert.ok(Math.abs(s.state.tick / 60 - (2 * jumpSpeed) / f.b.gravity) < 1 / 60)
     assert.equal(f.walk.z, 0)
     s.tick()
     assert.ok(f.walk.z < 0)

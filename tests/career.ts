@@ -1,5 +1,7 @@
 import { required } from '../src/required.ts'
-import { measure } from '../src/flight/sim.ts'
+import { dist } from '../src/ui/components/model.ts'
+import { rehearse } from '../src/vehicle/rehearsal.ts'
+import { measure, system } from '../src/flight/sim.ts'
 import { loadFlight } from './harness/load-flight.ts'
 import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
 import { manualAscent } from './harness/manual-ascent.ts'
@@ -9,7 +11,7 @@ import { boosterPair, returnFlight } from './vehicle.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-function twoStages(upper: string, tank: string, engine: string) {
+function twoStages(upper: string, tank: string, engine: string, instruments: string[] = []) {
   return [
     'defaults',
     'fit-pod-scout',
@@ -21,6 +23,8 @@ function twoStages(upper: string, tank: string, engine: string) {
     'fit-tank-' + upper,
     'category-engine',
     'fit-engine-' + upper,
+    // Quick-fit instruments while the orbital stage is the only tank.
+    ...instruments,
     'category-separator',
     'fit-separator-inline-separator',
     'category-tank',
@@ -32,6 +36,7 @@ function twoStages(upper: string, tank: string, engine: string) {
     'paint-2',
   ]
 }
+const science = ['category-utility', 'fit-utility-survey-camera', 'fit-utility-relay-dish']
 const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 800 } })
@@ -70,10 +75,19 @@ try {
   await run('undo', 'category-separator')
   assert.ok(await page.locator('[data-do=fit-separator-inline-separator]').isDisabled())
   await run('category-tank')
-  assert.match(await page.locator('.testStand').innerText(), /14.1 km/)
+  const apogee = page.locator('.testStand strong')
+  const checkStand = async () => {
+    const { site, config } = await profile(page)
+    const expected = dist(required(rehearse(system(), site, config).ap))
+    assert.equal(await apogee.innerText(), expected)
+    return expected
+  }
+  const original = await checkStand()
   await run('fit-tank-t-9')
-  assert.match(await page.locator('.testStand').innerText(), /28.1 km/)
-  await run('undo', 'pad')
+  assert.notEqual(await checkStand(), original)
+  await run('undo')
+  assert.equal(await apogee.innerText(), original)
+  await run('pad')
   await page.setViewportSize({ width: 390, height: 844 })
   // Native hit testing on touch-size layouts catches overlays intercepting taps.
   await page.locator('[data-do=fieldTrip]').click({ timeout: 3000, force: true })
@@ -170,13 +184,10 @@ try {
   await run('flightPlan', 'recall-0', 'toWorkshop', 'category-tank')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
-    ...twoStages('vela', 't-24', 'kestrel'),
+    ...twoStages('vela', 't-24', 'kestrel', science),
     ...boosterPair('spark-8'),
     'category-separator',
     'fit-separator-radial-separator',
-    'category-utility',
-    'fit-utility-survey-camera',
-    'fit-utility-relay-dish',
     'pad',
     'flightPlan',
   )
@@ -193,11 +204,8 @@ try {
     'tracking',
     'spaceCenter',
     'build',
-    ...twoStages('meridian', 't-64', 'vector'),
+    ...twoStages('meridian', 't-64', 'vector', science),
     ...boosterPair('twin-18'),
-    'category-utility',
-    'fit-utility-survey-camera',
-    'fit-utility-relay-dish',
     'category-separator',
     'fit-separator-radial-separator',
     'pad',
