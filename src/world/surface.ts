@@ -10,6 +10,7 @@ export function localElevation(b: Body, lon: number, lat: number, x: number, z: 
   return localScale * elevation(b, lon + x / (radius * Math.max(0.02, Math.cos(lat))), lat + z / radius)
 }
 
+export const terrainCeiling = 5500
 export const hasTerrain = (b: Pick<Body, 'id'>) => ![0, 4].includes(b.id)
 // Periodic in longitude. Samples are in metres, shared by mesh generation,
 // radar altitude and collision, with a graded area at the launch meridian.
@@ -66,7 +67,7 @@ export function elevation(b: Body, lon: number, lat: number) {
 }
 
 export function terrainAt(b: Body, m: Measurement, t = 0) {
-  if (!hasTerrain(b) || m.alt > 5500) return 0
+  if (!hasTerrain(b) || m.alt > terrainCeiling) return 0
   const fixed = groundPoint({ b, t, x: m.ux, y: m.uy, z: m.uz })
   return elevation(b, fixed.lon, fixed.lat)
 }

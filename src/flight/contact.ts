@@ -224,36 +224,55 @@ function releasedContacts(
   report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
   refresh: (id: number, f: Flight) => void,
 ) {
+  if (!owners.some((owner) => owner.f.released?.length)) return
+  const targets = ships.map((ship) => ({ ship, reach: reachOf(ship.f) }))
+  function reachOf(f: Flight) {
+    const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
+    // Short, wide hulls reduce to a sphere centred halfway up the hull.
+    let reach = layout.height
+    for (const row of layout.rows) reach = Math.max(reach, layout.height / 2 + partRadius(row.p))
+    return reach / localScale
+  }
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
       if (p.hit != null || !p.age) continue
-      const axis = noseDirection({ ...p, b: owner.f.b })
-      const length = Math.max(0, p.length - 2 * p.radius)
-      const shape = {
-        axis,
-        length,
-        height: p.length,
-        radius: p.radius,
-        center: length / 2,
-        base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
-      }
-      const start = shift(p, { x: p.vx, y: p.vy, z: p.vz }, -dt)
+      const radius = Math.max(p.length / 2, p.radius)
+      const x = p.x - p.vx * dt,
+        y = p.y - p.vy * dt,
+        z = p.z - p.vz * dt
+      let shape: Core | undefined
       let first
-      for (const target of ships) {
+      for (const candidate of targets) {
+        const target = candidate.ship
         if (target.id === owner.id || target.f.end || target.f.b.id !== owner.f.b.id) continue
-        const delta = sub(target.start, start)
+        // Reject only if both ends of the relative sweep lie beyond the
+        // same face. A fast crossing can start and finish outside the box.
+        const reach = radius + candidate.reach
+        if (
+          outside(target.start.x - x, target.f.x - p.x, reach) ||
+          outside(target.start.y - y, target.f.y - p.y, reach) ||
+          outside(target.start.z - z, target.f.z - p.z, reach)
+        )
+          continue
+        if (!shape) {
+          const axis = noseDirection({ ...p, b: owner.f.b })
+          const length = Math.max(0, p.length - 2 * p.radius)
+          shape = {
+            axis,
+            length,
+            height: p.length,
+            radius: p.radius,
+            center: length / 2,
+            base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
+          }
+        }
+        const delta = sub(target.start, { x, y, z })
         const travel = sub(sub(target.f, p), delta)
-        const reach =
-          Math.max(p.length / 2, p.radius) +
-          resolvedGeometry(target.f.hull ?? target.f.config, target.f.capsule ? 0 : target.f.stages.length)
-            .height /
-            localScale +
-          Math.sqrt(dot(travel, travel))
-        if (dot(delta, delta) > reach * reach) continue
         const hit = sweep(shape, core(target.f), delta, travel)
-        if (hit && (!first || hit.time < first.time)) first = { ...hit, target }
+        if (hit && (!first || hit.time < first.time)) first = { ...hit, target, candidate }
       }
-      if (!first) continue
+      if (!first || !shape) continue
+      const { axis } = shape
       const { target, normal, time, left, right } = first
       const f = target.f,
         m = massProperties(f).mass
@@ -308,8 +327,13 @@ function releasedContacts(
         )
       ) {
         target.start = shift(target.start, sub(f, old), 1)
+        first.candidate.reach = reachOf(f)
         refresh(target.id, f)
       }
       report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce')
     }
+}
+
+function outside(a: number, b: number, reach: number) {
+  return (a > reach && b > reach) || (a < -reach && b < -reach)
 }

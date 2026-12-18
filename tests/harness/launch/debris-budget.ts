@@ -3,6 +3,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { FlightRoom } from '../../../src/cooperative/room.ts'
 import { Replication } from '../../../src/cooperative/replication.ts'
+import { snapshot as checkpoint } from '../../../src/flight/session-state.ts'
 import { required } from '../../../src/required.ts'
 import { crossing } from './crossing.ts'
 import { command, launch } from './mission.ts'
@@ -12,6 +13,7 @@ for (let i = 0; i < 180; i++) source.step()
 const fragment = required(source.b.released)[0]
 const now = () => performance.now()
 const paced = process.argv.includes('--paced')
+const events = process.argv.includes('--events')
 const trace = process.argv.includes('--trace')
 const ticks = 300,
   period = 1000 / 60
@@ -35,6 +37,13 @@ async function trial(count: number) {
   const members = Array.from({ length: 8 }, () => room.join())
   const ships = members.map((member) => {
     const f = launch(room, member, true)
+    // Lower bound only. Send the initial release, then assume clients retain
+    // the debris independently through pilot corrections. No contacts here.
+    if (events) {
+      const state = member.session.state
+      member.session.snapshot = () =>
+        room.tick <= 6 ? checkpoint(state) : checkpoint({ ...state, f: { ...f, released: undefined } })
+    }
     const tick = member.session.tick
     member.session.tick = (...args) => {
       const start = now()
@@ -130,6 +139,7 @@ async function trial(count: number) {
   console.log(
     JSON.stringify({
       count,
+      events,
       burst,
       burstMs: +burstMs.toFixed(2),
       kBps: Math.round(bytes / 40000),

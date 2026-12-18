@@ -116,3 +116,52 @@ await test('recoil changes the separation after a strike without moving first co
   })
   assert.ok(distances[0] < distances[1] && distances[1] < distances[2])
 })
+
+await test('spent orbital debris follows the full force calculation through atmospheric entry', () => {
+  const { b, step } = crossing()
+  for (let i = 0; i < 180; i++) step()
+  const engine = required(b.released)[0]
+  Object.assign(engine, {
+    x: 0,
+    y: b.b.R + b.b.H + 100,
+    z: 0,
+    vx: 500,
+    vy: -100,
+    vz: 5,
+    fuel: 0,
+    force: 0,
+    rate: 0.7,
+    yawRate: 0.4,
+    rollRate: 0.1,
+  })
+  const control = structuredClone(engine)
+  const reference = { ...b, released: [control] }
+  for (let i = 0; i < 120; i++) {
+    // Request thrust with an empty tank to exercise the general path at zero burn.
+    control.force = 1
+    advanceReleased(reference, 1 / 60)
+    advanceReleased(b, 1 / 60)
+    assert.deepEqual(engine, control)
+  }
+  assert.ok(measure({ ...engine, b: b.b }).alt < b.b.H)
+})
+
+await test('a fragment can cross both sides of the rejection box in one tick', () => {
+  const { b, room, step } = crossing()
+  for (let i = 0; i < 180; i++) step()
+  const engine = required(b.released)[0]
+  const c = launch(room, room.join(), true)
+  const m = measure({ ...engine, b: b.b })
+  Object.assign(c, {
+    x: engine.x - 12 * m.ux,
+    y: engine.y - 12 * m.uy,
+    z: 100,
+    vx: engine.vx,
+    vy: engine.vy,
+    vz: -12000,
+  })
+  const hits: number[][] = []
+  room.onContact = (a, b) => hits.push([a, b])
+  step()
+  assert.ok(hits.some(([a, b]) => a === 2 && b === 3))
+})
