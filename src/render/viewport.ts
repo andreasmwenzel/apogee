@@ -683,7 +683,14 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       },
       port.site.position,
     )
-    trails(s, m, ship.height, (h * renderer.getPixelRatio() * camera.projectionMatrix.elements[5]) / 2, day)
+    trails(
+      s,
+      m,
+      ship.height,
+      (h * renderer.getPixelRatio() * camera.projectionMatrix.elements[5]) / 2,
+      day,
+      turn,
+    )
     let used = 0
     function steamAt(cloud: ReturnType<typeof padSteam>, deck: typeof stand, altitude: number, time: number) {
       cloud.visible = true

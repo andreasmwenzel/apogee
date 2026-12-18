@@ -93,3 +93,20 @@ await test('the wake develops beyond the flame at both local and remote sample r
   assert.equal(remote.length, local.length)
   for (const [i, size] of local.entries()) assert.ok(Math.abs(size - remote[i]) < 0.1)
 })
+
+await test('a hovering engine vents beyond the flame in the local surface frame', () => {
+  const { f } = pilot(1),
+    history = trailHistory()
+  const sample = (t: number, turn: number) => {
+    Object.assign(f, rotate(f.b, { x: 0, y: f.b.R + 700, z: 0 }, t), { t, pitch: Math.PI / 4, thrust: 1 })
+    const points: number[][] = []
+    history({ view: 'pad', f }, measure(f), 10, (x, y, z) => points.push([x, y, z]), turn)
+    return points
+  }
+  sample(0, 0)
+  assert.equal(sample(0.5, 0).length, 0)
+  const [x, y, z] = required(sample(2, 0)[0])
+  assert.ok(y < -10)
+  const [a, b, c] = required(sample(2, Math.PI / 2)[0])
+  assert.ok(Math.abs(a - z) + Math.abs(b - y) + Math.abs(c + x) < 1e-6)
+})

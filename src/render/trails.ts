@@ -103,7 +103,7 @@ export type TrailState = Pick<RenderState, 'f' | 'view' | 'shared' | 'companions
 type Draw = (x: number, y: number, z: number, size: number, alpha: number, seed: number) => void
 export function trailHistory() {
   const wakes = new Map<string, Wake>()
-  return (s: TrailState, m: Measurement | undefined, height: number, draw: Draw) => {
+  return (s: TrailState, m: Measurement | undefined, height: number, draw: Draw, turn = 0) => {
     const own = s.f
     if (!own || !m || s.view !== 'pad' || !own.b.H) {
       wakes.clear()
@@ -119,6 +119,9 @@ export function trailHistory() {
         wakes.set(id, wake)
       }
       wake.sample(f, stale)
+      const angle = f === own ? turn : 0
+      const cos = Math.cos(angle),
+        sin = Math.sin(angle)
       const ship = f === own ? origin : local(f.x, f.y, f.z)
       const points = wake.points
       for (let i = 0; i < points.length; i++) {
@@ -136,7 +139,10 @@ export function trailHistory() {
           ry = p.y - ship.y,
           rz = p.z - ship.z
         const range = Math.sqrt(rx * rx + ry * ry + rz * rz)
-        const bloom = Math.min(1, (range - 32) / 36, age * 6)
+        // Slow burns still expel gas. Let it drift down the exhaust axis
+        // while preserving the clear gap and original spacing at speed.
+        const jet = Math.max(0, Math.min(60, age * 32) - range)
+        const bloom = Math.min(1, (range + jet - 32) / 36, age * 6)
         if (bloom <= 0) continue
         const spread = (1 - p.air) ** 2
         const size = (11 + 11 * Math.sqrt(age) + spread * 110) * p.width
@@ -145,10 +151,13 @@ export function trailHistory() {
         if (alpha < 0.004) continue
         const wind = age * (1.8 + 1.5 * p.drift)
         const roll = size * Math.min(0.16, age * 0.092)
+        const offset = nozzle + jet * localScale
+        const px = (x + wind + roll * p.curl) * localScale - offset * p.east
+        const pz = (z + roll * p.drift) * localScale - offset * p.south
         draw(
-          (x + wind + roll * p.curl) * localScale - nozzle * p.east,
-          y * localScale - nozzle * p.up,
-          (z + roll * p.drift) * localScale - nozzle * p.south,
+          px * cos + pz * sin,
+          y * localScale - offset * p.up,
+          pz * cos - px * sin,
           size * localScale,
           alpha,
           p.seed + age * 0.32,

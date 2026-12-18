@@ -429,9 +429,9 @@ export function drawField(
       const own = pads[pad.crewPad - 1]
       const east = f ? origin.x : own.x
       for (const deck of pads) {
-        const left = cx + (deck.x - east) * unit
+        const left = cx + (deck.x - east) * origin.stretch * unit
         if (left < -11 * unit || left > w + 40 * unit) continue
-        drawApron(paint, g, left, cy + (own.y - deck.y) * unit, unit, deck.id !== 1)
+        drawApron(paint, g, left, cy + (own.y - deck.y - origin.z * depth) * unit, unit, deck.id !== 1)
       }
     } else if (port) drawApron(paint, g, cx + port.x * unit, cy + port.z * unit * depth, unit)
   } else if (f && !terra) {

@@ -82,12 +82,25 @@ export function plumeLayer(scene: T.Scene) {
   cloud.frustumCulled = false
   cloud.renderOrder = 1
   scene.add(cloud)
-  return (s: TrailState, m: Measurement | undefined, height: number, pixels: number, day: number) => {
+  return (
+    s: TrailState,
+    m: Measurement | undefined,
+    height: number,
+    pixels: number,
+    day: number,
+    turn = 0,
+  ) => {
     let n = 0
-    history(s, m, height, (x, y, z, size, alpha, seed) => {
-      position.setXYZ(n, x, y, z)
-      puff.setXYZ(n++, size, alpha, seed)
-    })
+    history(
+      s,
+      m,
+      height,
+      (x, y, z, size, alpha, seed) => {
+        position.setXYZ(n, x, y, z)
+        puff.setXYZ(n++, size, alpha, seed)
+      },
+      turn,
+    )
     cloud.visible = n > 0
     if (!n) return
     uniforms.pixels.value = pixels

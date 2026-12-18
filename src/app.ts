@@ -301,7 +301,7 @@ function action(a: string): void {
       runtime.shared.launchTogether()
       return
     }
-    if (a === 'build' && !s.f) runtime.shared.ready(false)
+    if (!s.f && (a === 'build' || (a === 'closeMap' && s.mapFrom === 'build'))) runtime.shared.ready(false)
     if (a === 'crewStop') {
       runtime.shared.stop()
       return
