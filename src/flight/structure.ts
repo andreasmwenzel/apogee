@@ -1,3 +1,4 @@
+import { emission, hullCapacity, thermalLimit } from './thermal.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { measure, type Flight } from './sim.ts'
 import { massProperties, inertialForce } from './rcs.ts'
@@ -93,7 +94,9 @@ export function compileStructure(config: Design, retained: number) {
     moments.set(fin.rank, m)
   }
   for (const [rank, m] of moments) if (Math.hypot(m.x, m.z) < 1e-10) moments.delete(rank)
-  return { config, retained, ids, fins, moments }
+  // Treat the core as a 2.08 m cylinder and fin lift area as exposed area.
+  const hullArea = Math.PI * 2.08 * (layout.height + 1.04)
+  return { config, retained, ids, fins, moments, hullArea }
 }
 
 const models = new WeakMap<Flight, ReturnType<typeof compileStructure>>()
@@ -155,17 +158,35 @@ export function flex(s: FinState, pressure: number, dt: number, stiffness: numbe
     s.rate *= Math.exp(-22 * dt)
   }
 }
-export function heatFin(s: FinState, heat: number, skin: number, dt: number) {
-  // Interplanetary coasts can advance 120 s at once. Re-evaluate radiative
-  // conductance as the fin cools and relax toward equilibrium without overshoot.
+const finCapacity = 900 // J/(m² K)
+const contact = 32 // W/(m² K)
+
+// Hold the hull fixed during one local update, linearize emission at the
+// initial temperature and integrate the contact flux over that same curve.
+// Return J/m² taken from the skin. The caller commits all reactions together.
+export function heatFin(
+  s: FinState,
+  heat: number,
+  skin: number,
+  dt: number,
+  environment = emission * 285 ** 4,
+) {
   const steps = Math.max(1, Math.ceil(dt / 5))
+  const h = dt / steps
+  let exchange = 0
   for (let i = 0; i < steps; i++) {
     const t = s.temperature
-    const radiation = 4e-8 * (t + 285) * (t * t + 285 * 285)
-    const conductance = 32 + radiation
-    const net = heat + 32 * (skin - t) + radiation * (285 - t)
-    s.temperature = Math.max(3, t - (net / conductance) * Math.expm1((-conductance * dt) / (900 * steps)))
+    const loss = emission * t * t * t
+    const slope = contact + 4 * loss
+    const scale = (slope * h) / finCapacity
+    const net = heat + environment + contact * (skin - t) - loss * t
+    const delta = net / slope
+    const fraction = -Math.expm1(-scale)
+    const average = scale < 1e-6 ? scale / 2 : 1 - fraction / scale
+    exchange += contact * h * (skin - t - delta * average)
+    s.temperature = Math.max(3, t + delta * fraction)
   }
+  return exchange
 }
 export function jointFailure(s: FinState, pressure: number, dt: number) {
   // Retain a quarter of cold strength so a routine climb survives.
@@ -183,12 +204,14 @@ export function advanceFin(
   skin: number,
   dt: number,
   stiffness = 1,
+  environment?: number,
 ) {
   const incidence = clamp(side - s.bend, -1, 1)
   const pressure = q * Math.max(0.05, 1 + 1.6 * incidence)
   flex(s, pressure, dt, stiffness)
-  heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt)
-  return jointFailure(s, pressure, dt)
+  const exchange = heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt, environment)
+  jointFailure(s, pressure, dt)
+  return exchange
 }
 
 // First moment of axial fin drag. The existing vehicle drag already includes
@@ -218,21 +241,56 @@ function survivingCopies(m: Side, failed: Set<string>): Side[] {
   )
 }
 
-export function advanceStructure(f: Flight, pitchFlow: number, dt: number, lateralFlow = 0) {
+export function advanceStructure(
+  f: Flight,
+  pitchFlow: number,
+  dt: number,
+  lateralFlow = 0,
+  incidence?: Float64Array,
+  environment?: number,
+) {
   if (!f.finState) return
   const model = structure(f)
   let failed: Set<string> | undefined
+  const vacuum = !f.q && !f.heatFlux
+  const bendDecay = vacuum ? Math.exp(-12 * dt) : 0,
+    rateDecay = vacuum ? Math.exp(-22 * dt) : 0
   const cos = Math.cos(f.bank),
     sin = Math.sin(f.bank)
   const right = pitchFlow * cos - lateralFlow * sin
   const sideFlow = pitchFlow * sin + lateralFlow * cos
-  for (const fin of model.fins) {
+  let previous = NaN,
+    next = 0,
+    exchange = 0,
+    energy = 0
+  for (let i = 0; i < model.fins.length; i++) {
+    const fin = model.fins[i]
     const state = f.finState[fin.id]
-    const side = right * fin.nx + sideFlow * fin.nz
-    if (advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt)) {
+    if (vacuum) {
+      // Identical temperatures have identical solutions in the same bath.
+      state.bend *= bendDecay
+      state.rate *= rateDecay
+      if (state.temperature === previous) state.temperature = next
+      else {
+        previous = state.temperature
+        exchange = heatFin(state, 0, f.temperature, dt, environment)
+        next = state.temperature
+      }
+    } else {
+      const side = incidence?.[i] ?? right * fin.nx + sideFlow * fin.nz
+      exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment)
+    }
+    energy += exchange * 5 * fin.lift
+    if (state.damage >= 1) {
       failed ??= new Set()
       failed.add(fin.id)
     }
+  }
+  f.temperature = Math.max(3, f.temperature - energy / (model.hullArea * hullCapacity(f)))
+  f.peakHeat = Math.max(f.peakHeat, f.temperature)
+  if (f.temperature > thermalLimit(f) && !f.end) {
+    f.end = 'Thermal failure'
+    f.throttle = 0
   }
   if (!failed) return
   const before = massProperties(f)
