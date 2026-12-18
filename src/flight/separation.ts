@@ -251,7 +251,11 @@ export function freeStep(p: Released, b: Flight['b'], h: number, dragScale: numb
   const flow = relative(state)
   const along = flow.x * axis.x + flow.y * axis.y + flow.z * axis.z
   const side = Math.sqrt(Math.max(0, flow.v ** 2 - along ** 2))
-  const areaSpeed = Math.PI * p.radius ** 2 * Math.abs(along) + 2 * p.radius * p.length * side
+  // Collision envelopes are enlarged to world scale at release. Restore
+  // catalogue metres on both axes before computing aerodynamic area.
+  const radius = p.radius * localScale
+  const length = p.length * localScale
+  const areaSpeed = Math.PI * radius ** 2 * Math.abs(along) + 2 * radius * length * side
   const drag = Math.min(1, (0.5 * rho * areaSpeed * dragScale * h) / p.mass)
   const burn = p.force && p.isp ? Math.min(p.fuel, (p.force * h) / (G0 * p.isp)) : 0
   const dv = burn ? G0 * p.isp * efficiency(p, rho) * Math.log(p.mass / (p.mass - burn)) : 0
