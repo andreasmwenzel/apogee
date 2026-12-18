@@ -1,3 +1,4 @@
+import { distantLight } from './orbital-light.ts'
 import type { ScenarioAction } from '../cooperative/protocol.ts'
 import { visibleDebris } from '../flight/debris-view.ts'
 import { canvasReleased } from './released.ts'
@@ -446,7 +447,10 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
           peer.stale,
         )
       if (range > 2000) {
-        glow(g, focusX + offset, center - y * unit * localScale, 5, '#fbf2db')
+        g.save()
+        g.globalAlpha = f ? distantLight(f, other) : 1
+        glow(g, focusX + offset, center - y * unit * localScale, 3, other.thrust ? '#ffdf94' : '#c6e6ff')
+        g.restore()
         continue
       }
       const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
