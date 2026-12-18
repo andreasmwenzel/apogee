@@ -1,7 +1,8 @@
 import type { Body } from '../world/system.ts'
 import type { Design } from './parts.ts'
-import { start, stage, step, stats, measure } from '../flight/sim.ts'
-import { performanceAt } from '../flight/propulsion.ts'
+import { start, step, stats, measure } from '../flight/sim.ts'
+import { engines, fireStageGroup, performanceAt } from '../flight/propulsion.ts'
+import { stageSequence } from './staging.ts'
 
 // Simulate a separate flight at full throttle with separation at burnout.
 // No UI clock, campaign events or player checkpoint are mutated.
@@ -43,14 +44,22 @@ export function rehearse(bodies: Body[], site: number, config: Design): Rehearsa
   )
 
   for (let i = 0; i < 60 * 600 && !f.end; i++) {
-    const powered = f.stages[0].fuel > 0
+    const active = f.stages[0].waiting ? f.stages[1] : f.stages[0]
+    const powered = !!active?.fuel
     step(f, 1 / 60)
     const m = measure(f)
     if (i % 60 === 0) result.samples.push(m.alt)
     result.peakQ = Math.max(result.peakQ, f.q)
-    if (powered && !f.stages[0].fuel) {
-      mark(f.stages[0].name + ' cutoff')
-      if (f.stages.length > 1) stage(f)
+    if (powered && !active.fuel && !f.end) {
+      mark(active.name + ' cutoff')
+      // At burnout, advance through the planned propulsion actions until
+      // a motor is firing again. Leave capsule recovery out of the climb.
+      for (const group of stageSequence(f)) {
+        const actions = group.filter((a) => !a.skipped && a.kind !== 'deploy' && a.rank > 0)
+        if (!actions.length) continue
+        fireStageGroup(f, actions)
+        if (engines(f.stages).length) break
+      }
     }
     if (m.vr < 0) break
   }

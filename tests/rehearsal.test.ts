@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rehearse } from '../src/vehicle/rehearsal.ts'
+import { install, parts } from '../src/vehicle/parts.ts'
 import { system, start, defaults, stats, spendDeltaV, build } from '../src/flight/sim.ts'
 
 await test('rehearsal measures a vertical climb on an independent vehicle', () => {
@@ -14,6 +15,29 @@ await test('rehearsal measures a vertical climb on an independent vehicle', () =
   assert.ok(trial.peakQ > 0)
   assert.ok(trial.steps.some((step) => step.name.endsWith('cutoff')))
   assert.ok(trial.samples.length > 1)
+})
+await test('a core-only vertical test burns delayed boosters unless separated first', () => {
+  const trial = (sequence: string) =>
+    rehearse(system(), 2, { ...defaults, stageOrder: sequence.split('/').map((row) => row.split('+')) })
+  const delayed = trial('i2/i3/d2/d1+i1')
+  const discarded = trial('i2/d2/i3/d1+i1')
+  assert.deepEqual(
+    delayed.steps.slice(0, 4).map((s) => s.name),
+    ['Ignite core', 'Core stage cutoff', 'Boosters cutoff', 'Upper stage cutoff'],
+  )
+  assert.equal(delayed.steps.at(-1)?.dv, 0)
+  assert.ok(!discarded.steps.some((s) => s.name === 'Boosters cutoff'))
+  assert.ok(delayed.steps[3].t > discarded.steps[2].t)
+})
+await test('the vertical test coasts when pod separation precedes the last ignition', () => {
+  const vehicle = install(defaults, parts.separator[0])
+  assert.ok(vehicle)
+  const trial = rehearse(system(), 2, {
+    ...vehicle,
+    stageOrder: [['i3', 'i2'], ['d2'], ['d1'], ['d0'], ['i1']],
+  })
+  assert.ok(trial.ap)
+  assert.ok(!trial.steps.some((s) => s.name === 'Upper stage cutoff'))
 })
 await test('fuel loading and ignition order change weight and launch thrust', () => {
   const stack = build({ ...defaults, fill: 50 })

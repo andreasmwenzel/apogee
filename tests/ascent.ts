@@ -76,6 +76,7 @@ try {
   await click('atAp')
   await click('circularize')
   await p.screenshot({ path: '/tmp/plan-mobile.jpg', quality: 93 })
+  assert.equal(await p.locator('.burnHeading span:visible, .burnTitle > svg:visible').count(), 0)
   assert.ok(
     await p.locator('.planner').evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     'mobile planner fits',
