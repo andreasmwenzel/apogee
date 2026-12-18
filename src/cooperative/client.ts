@@ -63,6 +63,12 @@ export function connectMission(
     seq++
     return true
   }
+  let readyDraft: typeof s.config | undefined
+  function ready(enabled: boolean) {
+    if (!status.connected || (!enabled && !readyDraft)) return
+    if (sendCommand({ type: 'ready', value: enabled ? s.config : null }))
+      readyDraft = enabled ? s.config : undefined
+  }
   const send: Send = (...[type, value]) => {
     if (type === 'warp') {
       if (!status.host) {
@@ -124,6 +130,7 @@ export function connectMission(
       rate: msg.rate,
     })
     Object.assign(s.fleet, { status: 'online', count: msg.roster.length, callsign: status.name })
+    if (msg.ack === seq && !status.ready) readyDraft = undefined
     if (msg.message) notify(msg.message)
     // Only the authority plays flight events. Prediction can replay a command several times.
     if (s.sound) for (const cue of msg.cues ?? []) runtime.sound?.cue(cue)
@@ -192,6 +199,7 @@ export function connectMission(
   let lastReason = ''
   function frame(now: number) {
     if (!latest || !status.connected) return
+    if (readyDraft && readyDraft !== s.config) ready(false)
     const elapsed = Math.max(0, now - received)
     const target = at + Math.floor(Math.min(500, elapsed) * 0.06 * status.rate)
     if (target - tick < 600) advance(target)
@@ -244,6 +252,9 @@ export function connectMission(
     if (isUpdate(data)) receive(data)
   }
   ws.onclose = () => {
+    readyDraft = undefined
+    status.ready = false
+    status.readyCount = 0
     status.connected = false
     status.name = 'Disconnected'
     status.pilots = []
@@ -260,7 +271,7 @@ export function connectMission(
     frame,
     send,
     time: () => tick / 60,
-    ready: (enabled: boolean) => sendCommand({ type: 'ready', value: enabled ? s.config : null }),
+    ready,
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),

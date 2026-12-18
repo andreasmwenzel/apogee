@@ -42,6 +42,15 @@ try {
   await guest.getByText(/Terra · Pad 2/).waitFor()
   await click(guest, 'crewReady')
   await host.getByText(/P2 · Pad 2 · Ready/).waitFor()
+  if (!process.argv.includes('--gl')) {
+    await click(guest, 'close')
+    await click(guest, 'build')
+    await host.getByText(/P2 · Pad 2 · Preparing/).waitFor()
+    await click(guest, 'pad')
+    await click(guest, 'room')
+    await click(guest, 'crewReady')
+    await host.getByText(/P2 · Pad 2 · Ready/).waitFor()
+  }
   await click(host, 'crewReady')
   await guest.getByText(/P1 · Host · Pad 1 · Ready/).waitFor()
   assert.equal(await guest.locator('[data-do=crewLaunch]').count(), 0)

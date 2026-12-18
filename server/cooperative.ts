@@ -99,6 +99,8 @@ export class FlightRoom {
         if (!m.ready) return
         delete m.ready
       } else {
+        // A pilot must withdraw before submitting a different draft.
+        if (m.ready) return
         const check = createSession()
         if (!check.dispatch({ type: 'launch', value: { site: 2, config: c.value } })) {
           m.notice = 'Check the vehicle and liftoff thrust before joining'

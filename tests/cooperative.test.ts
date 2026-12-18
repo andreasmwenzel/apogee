@@ -141,6 +141,9 @@ await test('invalid drafts cannot join and independent launch consumes readiness
   host.command('ready', {})
   assert.equal(host.peer.ready, undefined)
   host.command('ready', design())
+  const submitted = host.peer.ready
+  host.command('ready', design({ paint: 4 }))
+  assert.equal(host.peer.ready, submitted)
   host.launch()
   assert.equal(host.peer.ready, undefined)
   assert.equal(room.clock.pilots.size, 1)
