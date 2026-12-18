@@ -1,0 +1,11 @@
+# Future ideas
+
+These are far-reaching goals: where Apogee could go at its best, well beyond the current roadmap. They are ideas, not commitments or schedules. Nothing here should shape today's code beyond the "keep the door open" notes in each file. The [roadmap](../../ROADMAP.md) decides what gets built.
+
+| Idea                                    | Summary                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [Steam release](steam.md)               | Ship the browser game as a desktop app on Steam, with optional co-op hosting from the player's machine. |
+| [Offline play](offline-play.md)         | Fly offline in local systems on any platform. Uploaded flights stay marked as player-reported.          |
+| [Verified flights](verified-flights.md) | Re-run an uploaded flight on the server and accept it only if the same events happen at the same ticks. |
+
+When an idea is scheduled, move its decisions into the relevant guide or plan and delete the file here.
