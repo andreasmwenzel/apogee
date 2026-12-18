@@ -77,7 +77,10 @@ export function fireRcs(
 
 // Rotate the thrust vector by body rates without dividing by sin(pitch) at
 // vertical launch. Carry the transverse frame along the same great-circle arc.
-export function rotateBody(f: Flight, dt: number) {
+export function rotateBody(
+  f: Pick<Flight, 'rate' | 'pitch' | 'yaw' | 'bank' | 'yawRate' | 'rollRate'>,
+  dt: number,
+) {
   const cb = Math.cos(f.bank),
     sb = Math.sin(f.bank)
   const right = f.rate * cb - (f.yawRate ?? 0) * sb

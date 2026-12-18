@@ -146,6 +146,7 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
   delete nodes[nodes.length - 1].separator
   const original = nodes.slice()
   const destroyed = new Set<number>()
+  const residual = new Map<number, number>()
   function record(keep: number) {
     splitHull(
       f,
@@ -157,6 +158,7 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
       speed,
       Math.sqrt(Math.max(0, speed ** 2 - vertical ** 2)),
       f.rate,
+      residual,
     )
   }
   const pod = nodes[0]
@@ -208,6 +210,7 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
         if (line.fails(joint.impact)) crush(joint)
         else lose(joint.name, 'Detached')
       }
+      residual.set(nodes.length, remaining)
       delete above.separator
     }
   }

@@ -1,3 +1,4 @@
+import { release } from './separation.ts'
 import { advancePipes, cloneSupply, pipeFlow, plumbed } from './pipe-flow.ts'
 import type { StageAction } from '../vehicle/staging.ts'
 import type { Body } from '../world/system.ts'
@@ -111,6 +112,7 @@ export function stage(f: Flight) {
     f.throttle = 0
   }
   if (f.stages.length < 2) return
+  release(f)
   const spent = required(f.stages.shift())
   bindStructure(f)
   if (spent.rcs) {

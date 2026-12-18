@@ -63,7 +63,7 @@ function gap(a: Core, b: Core, delta: Vector) {
 
 // Move to the earliest possible contact along the separating normal.
 // Re-evaluate at each candidate time as the closest features can change.
-function sweep(a: Core, b: Core, start: Vector, travel: Vector) {
+export function sweep(a: Core, b: Core, start: Vector, travel: Vector) {
   let time = 0
   for (let i = 0; i < 24 && time <= 1; i++) {
     const { d, s, t } = gap(a, b, shift(start, travel, time))
@@ -124,6 +124,7 @@ export function resolveContacts(
 ) {
   if (ships.length < 2) return
   ships.sort((a, b) => a.id - b.id)
+  if (damage) releasedContacts(ships, dt, report, damage.refresh)
   const cores = ships.map((s) => core(s.f))
   // Bound work for pathological piles of overlapping vehicles.
   for (let pass = 0; pass < ships.length * 2; pass++) {
@@ -210,4 +211,96 @@ function lever(f: Flight, n: Vector, along: number) {
     inverse: h * (x * pitch + z * yaw),
     speed: h * (x * f.rate + z * (f.yawRate ?? 0)),
   }
+}
+
+// A free stage has no pilot or controls. Sweep its centerline against the
+// other live hulls, using the same normal convention as a ship pair.
+function releasedContacts(
+  ships: Sweep[],
+  dt: number,
+  report: (a: number, b: number, speed: number) => void,
+  refresh: (id: number, f: Flight) => void,
+) {
+  for (const owner of ships)
+    for (const p of owner.f.released ?? []) {
+      if (p.hit != null) continue
+      const axis = noseDirection({ ...p, b: owner.f.b })
+      const length = Math.max(0, p.length - 2 * p.radius)
+      const shape = {
+        axis,
+        length,
+        height: p.length,
+        radius: p.radius,
+        center: length / 2,
+        base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
+      }
+      const start = shift(p, { x: p.vx, y: p.vy, z: p.vz }, -dt)
+      let first
+      for (const target of ships) {
+        if (target === owner || target.f.end || target.f.b.id !== owner.f.b.id) continue
+        const delta = sub(target.start, start)
+        const travel = sub(sub(target.f, p), delta)
+        const reach =
+          p.length / 2 +
+          resolvedGeometry(target.f.hull ?? target.f.config, target.f.capsule ? 0 : target.f.stages.length)
+            .height /
+            localScale +
+          Math.sqrt(dot(travel, travel))
+        if (dot(delta, delta) > reach * reach) continue
+        const hit = sweep(shape, core(target.f), delta, travel)
+        if (hit && (!first || hit.time < first.time)) first = { ...hit, target }
+      }
+      if (!first) continue
+      const { target, normal, time, left, right } = first
+      const f = target.f,
+        m = massProperties(f).mass
+      const arm = lever(f, normal, right)
+      const axial = dot(axis, normal)
+      const leverLength = left - p.length / 2
+      const inertia = (p.mass * (p.length ** 2 + 3 * p.radius ** 2)) / 12
+      const inverse =
+        1 / p.mass + 1 / m + arm.inverse + (leverLength ** 2 * Math.max(0, 1 - axial ** 2)) / inertia
+      const closing = dot(sub({ x: p.vx, y: p.vy, z: p.vz }, velocity(f)), normal) - arm.speed
+      if (closing <= 0) continue
+      const j = normalImpulse(closing, inverse, restitution)
+      const remaining = dt * (1 - time)
+      const dv = j / m
+      f.vx += normal.x * dv
+      f.vy += normal.y * dv
+      f.vz += normal.z * dv
+      f.x += normal.x * dv * remaining
+      f.y += normal.y * dv * remaining
+      f.z += normal.z * dv * remaining
+      f.rate += j * arm.pitch
+      f.yawRate = (f.yawRate ?? 0) + j * arm.yaw
+      p.vx -= (normal.x * j) / p.mass
+      p.vy -= (normal.y * j) / p.mass
+      p.vz -= (normal.z * j) / p.mass
+      p.x -= ((normal.x * j) / p.mass) * remaining
+      p.y -= ((normal.y * j) / p.mass) * remaining
+      p.z -= ((normal.z * j) / p.mass) * remaining
+      if (j / p.mass > p.impact) {
+        p.hit = p.age
+        p.force = 0
+        p.x += axis.x * leverLength
+        p.y += axis.y * leverLength
+        p.z += axis.z * leverLength
+      }
+      const old = { x: f.x, y: f.y, z: f.z }
+      if (
+        strike(
+          f,
+          arm.at,
+          j * arm.axial,
+          j * arm.side,
+          closing,
+          (j * closing * (1 - restitution) * p.mass) / (2 * (m + p.mass)),
+        )
+      ) {
+        target.start = shift(target.start, sub(f, old), 1)
+        refresh(target.id, f)
+      }
+      refresh(owner.id, owner.f)
+      report(owner.id, target.id, closing)
+    }
 }

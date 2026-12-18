@@ -169,7 +169,7 @@ export function nearbyVessels(
         models.set(id, entry)
       }
       const { root, layer } = entry
-      const craft = layer.model({ config: flight.config, f: flight }, object.mode === 'shared')
+      const craft = layer.model({ config: flight.config, f: flight })
       root.position.copy(offset).multiplyScalar(scale)
       if (flight.landed || object.mode === 'shared')
         root.position.y += centerHeight(flight, craft.height) - height / 2
@@ -183,7 +183,6 @@ export function nearbyVessels(
           stale: object.stale,
         })
         effects(craft, flight)
-        layer.updateDebris(flight)
       }
     }
     if (f?.orbit) return visible.find((item) => item.object.mode === 'coast' && item.distance <= 100)

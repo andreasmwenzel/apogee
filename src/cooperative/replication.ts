@@ -100,6 +100,7 @@ export class Replication {
               id,
               design: f.hull ?? f.config,
               capsule: !!f.capsule,
+              released: f.released,
               wreck: f.wreck && {
                 ...f.wreck,
                 time: f.wreck.time + required(clock.members.get(id)).session.state.epoch,

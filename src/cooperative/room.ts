@@ -182,13 +182,21 @@ export class FlightRoom {
       before = f.stages.length,
       hull = f.hull,
       wreck = f.wreck,
+      free = f.released?.filter((p) => p.hit == null).length,
       end = f.end
     const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
     m.session.tick(Infinity, this.experiment)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
-    if (wreck !== f.wreck || body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end)
+    if (
+      free !== f.released?.filter((p) => p.hit == null).length ||
+      wreck !== f.wreck ||
+      body !== f.b ||
+      before !== f.stages.length ||
+      hull !== f.hull ||
+      end !== f.end
+    )
       this.refresh()
   }
 

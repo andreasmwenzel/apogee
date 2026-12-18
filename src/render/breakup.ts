@@ -1,5 +1,3 @@
-import { isMesh } from './resources.ts'
-import type { Flight } from '../flight/sim.ts'
 import type { rocket } from './rocket.ts'
 import type { RenderState } from './scene.ts'
 import * as T from 'three'
@@ -8,8 +6,7 @@ import { random } from './worlds.ts'
 // A terminal flight freezes the trajectory. Continue the visual aftermath in
 // local space at normal speed, independent of the warp used before impact.
 export function breakup(scene: T.Scene) {
-  const group = new T.Group(),
-    flash = new T.PointLight(0xff983d, 0, 55)
+  const flash = new T.PointLight(0xff983d, 0, 55)
   const rng = random(182),
     count = 340
   const seeds = Array.from({ length: count }, (_, i) => {
@@ -63,61 +60,17 @@ export function breakup(scene: T.Scene) {
     }),
   )
   smoke.frustumCulled = false
-  scene.add(group, flash, smoke)
-  let source: Flight | null = null,
-    shards: {
-      piece: T.Mesh
-      p: T.Vector3
-      q: T.Quaternion
-      velocity: T.Vector3
-      axis: T.Vector3
-      rate: number
-    }[] = []
+  scene.add(flash, smoke)
   return function update(s: RenderState, ship: ReturnType<typeof rocket>, height: number) {
     const active = s.breakup != null && !!s.f?.end && !s.f.wreck
-    group.visible = smoke.visible = flash.visible = active
+    smoke.visible = flash.visible = active
     ship.root.visible = !active
     if (!s.f?.end || s.breakup == null || s.f.wreck) {
-      if (source) {
-        group.clear()
-        source = null
-        shards = []
-      }
       return
     }
     const t = s.breakup
     const nearGround = ['Impact', 'Landing gear failure'].includes(s.f.end)
     const air = s.f.b.H > 0 && s.f.q > 0
-    if (source !== s.f) {
-      source = s.f
-      group.clear()
-      ship.root.updateMatrixWorld(true)
-      // Borrow the actual geometry and paint from the failed stack.
-      shards = ship.body.children.filter(isMesh).map((o) => {
-        const piece = new T.Mesh(o.geometry, o.material)
-        o.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale)
-        group.add(piece)
-        const velocity = new T.Vector3(
-          rng() - 0.5,
-          nearGround ? rng() * 0.7 : rng() - 0.5,
-          rng() - 0.5,
-        ).multiplyScalar(7 + rng() * 14)
-        return {
-          piece,
-          velocity,
-          p: piece.position.clone(),
-          q: piece.quaternion.clone(),
-          axis: velocity.clone().normalize(),
-          rate: 3 + rng() * 5,
-        }
-      })
-    }
-    for (const { piece, velocity, p, q, axis, rate } of shards) {
-      piece.position.copy(p).addScaledVector(velocity, t)
-      if (nearGround) piece.position.y = Math.max(-ship.height * 0.45, piece.position.y - 5 * t * t)
-      piece.quaternion.copy(q)
-      piece.rotateOnWorldAxis(axis, t * rate)
-    }
     flash.intensity = 1600 * Math.exp(-t * 5)
     uniform.age.value = t
     uniform.pixels.value = height * 1.75

@@ -1,0 +1,130 @@
+import * as T from 'three'
+import { measure, type Flight } from '../flight/sim.ts'
+import type { Released } from '../flight/separation.ts'
+import { localScale } from '../world/ground.ts'
+import { rocket, RocketPiece } from './rocket.ts'
+import { discard } from './resources.ts'
+import { drawBurst, type Burst } from './impact-burst.ts'
+
+function offset(f: Flight, p: Released, height: number) {
+  const m = measure(f),
+    x = p.x - f.x,
+    y = p.y - f.y,
+    z = p.z - f.z
+  return {
+    x: (x * m.ex + y * m.ey) * localScale,
+    y: (x * m.ux + y * m.uy + z * m.uz) * localScale - height / 2,
+    z: -(x * m.nx + y * m.ny + z * m.nz) * localScale,
+  }
+}
+
+function burst(f: Flight, p: Released, pos: { x: number; y: number; z: number }): Burst {
+  const alt = Math.hypot(p.x, p.y, p.z) - f.b.R
+  return {
+    x: pos.x,
+    y: pos.y,
+    z: pos.z,
+    age: p.age - (p.hit ?? 0),
+    radius: p.radius * localScale,
+    seed: p.rank,
+    air: f.b.H ? Math.exp((-8 * Math.max(0, alt)) / f.b.H) : 0,
+  }
+}
+
+// Reconstruct once per cut, including when joining after separation.
+function model(f: Flight, p: Released) {
+  const ship = rocket(f.config, p.rank)
+  for (const piece of ship.body.children)
+    piece.visible =
+      piece instanceof RocketPiece && piece.userData.rank === p.rank && piece.userData.side === p.side
+  ship.body.position.set(-p.anchor.x, -p.anchor.y, -p.anchor.z)
+  const flames = ship.flames.filter(
+    (flame) =>
+      flame.userData.radial &&
+      Math.hypot(flame.position.x - p.anchor.x, flame.position.z - p.anchor.z) < p.radius * localScale,
+  )
+  for (const flame of flames) {
+    flame.position.x -= p.anchor.x
+    flame.position.y += ship.height / 2 - p.anchor.y
+    flame.position.z -= p.anchor.z
+  }
+  return { root: ship.root, flames }
+}
+
+export function releasedLayer(scene: T.Scene) {
+  const models = new Map<string, ReturnType<typeof model>>()
+  const seen = new Set<string>()
+  const up = new T.Vector3(0, 1, 0)
+  function draw(ship: ReturnType<typeof rocket>, f: Flight, turn: number, bursts: Burst[]) {
+    for (const p of f.released ?? []) {
+      const key = [ship.root.id, p.rank, p.side].join('/')
+      const pos = new T.Vector3().copy(offset(f, p, ship.height)).applyAxisAngle(up, turn)
+      if (ship.root.parent && ship.root.parent !== scene) pos.add(ship.root.parent.position)
+      if (p.hit != null) {
+        bursts.push(burst(f, p, pos))
+        continue
+      }
+      seen.add(key)
+      let item = models.get(key)
+      if (!item) {
+        item = model(f, p)
+        models.set(key, item)
+        scene.add(item.root)
+      }
+      item.root.position.copy(pos)
+      item.root.rotation.set(0, p.yaw + turn, -p.pitch, 'YZX')
+      item.root.rotateY(p.bank)
+      for (const flame of item.flames) {
+        flame.visible = p.force > 0
+        flame.uniforms.clock.value = p.age * 8
+        flame.uniforms.power.value = 1
+        flame.uniforms.expansion.value = f.b.H ? 1 - Math.exp((-6 * Math.max(0, measure(f).alt)) / f.b.H) : 1
+      }
+    }
+  }
+  function flush() {
+    for (const [key, item] of models)
+      if (!seen.has(key)) {
+        discard(item.root)
+        models.delete(key)
+      }
+    seen.clear()
+  }
+  return { draw, flush }
+}
+
+export function canvasReleased(
+  g: CanvasRenderingContext2D,
+  f: Flight,
+  x: number,
+  y: number,
+  height: number,
+  unit: number,
+) {
+  for (const p of f.released ?? []) {
+    const pos = offset(f, p, height)
+    g.save()
+    g.translate(x + unit * pos.x, y - unit * pos.y)
+    if (p.hit != null) drawBurst(g, burst(f, p, pos), unit)
+    else {
+      g.rotate(Math.atan2(Math.sin(p.pitch) * Math.cos(p.yaw), Math.cos(p.pitch)))
+      const r = p.radius * localScale * unit,
+        h = p.length * localScale * unit
+      g.fillStyle = '#e2e6e9'
+      g.beginPath()
+      g.roundRect(-r, -h / 2, 2 * r, h, [r, r, 0, 0])
+      g.fill()
+      g.fillStyle = '#334354'
+      g.fillRect(-r, h * 0.32, 2 * r, h * 0.12)
+      if (p.force) {
+        g.fillStyle = '#ffd694'
+        g.beginPath()
+        g.moveTo(-r * 0.65, h / 2)
+        g.lineTo(0, h / 2 + 6 * r)
+        g.lineTo(r * 0.65, h / 2)
+        g.fill()
+      }
+    }
+    g.restore()
+  }
+}
