@@ -47,8 +47,10 @@ await test('staging discards mass and protects the last stage', () => {
   assert.equal(f.stages.length, 1)
 })
 await test('lift changes cross-range velocity and vanishes in vacuum', () => {
-  const vx = (id: number, fins: number) => {
+  const vx = (id: number, fins: number, bank = Math.PI / 2) => {
     const f = start(system(), id, { ...defaults, fins }, false)
+    // Roll the stock left/right pair to expose its faces to pitch flow.
+    f.bank = bank
     f.y += 123
     f.vy = 100
     f.pitch = 0.2
@@ -57,6 +59,7 @@ await test('lift changes cross-range velocity and vanishes in vacuum', () => {
     return f.vx
   }
   assert.ok(vx(2, 2) > vx(2, 0))
+  assert.ok(vx(2, 2) > vx(2, 2, 0))
   assert.equal(vx(6, 2), vx(6, 0))
 })
 await test('coasting through multiple periods preserves the apsides', () => {

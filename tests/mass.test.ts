@@ -3,10 +3,11 @@ import { test } from 'node:test'
 import { impact } from '../src/flight/impact.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import { start, stage, step, system, stats, type Flight } from '../src/flight/sim.ts'
-import { advanceStructure } from '../src/flight/structure.ts'
+import { advanceStructure, structure } from '../src/flight/structure.ts'
 import { required } from '../src/required.ts'
 import {
   accessoryPosition,
+  compose,
   fuelPump,
   geometry,
   partOf,
@@ -142,5 +143,27 @@ await test('a crushed engine leaves the mass and inertia of the stranded tank', 
   assert.ok(impact(f, 7.1, 7.1))
   assert.equal(f.stages[0].force, 0)
   assert.ok(f.stages[0].fuel > 0)
+  check(f)
+})
+
+await test('an engineless core keeps its tank but sheds the staged radial motors and fins', () => {
+  const boosters = fit(
+    mount(testCore(), parts.boost[1], { host: 1, at: 0.5, angle: 1 }, 2),
+    parts.separator[1],
+  )
+  const craft = mount(boosters, parts.fins[2], { host: 1, onRadial: true, angle: 0, at: 0.2 }, 2)
+  // Both motor types currently fail at the same speed. Construct the damaged
+  // hull directly to exercise the compiler independently of impact thresholds.
+  const f = start(system(), 2, compose(craft, craft.nodes.slice(0, -1)))
+  assert.deepEqual(
+    structure(f).fins.map((fin) => fin.rank),
+    [2, 2],
+  )
+  check(f)
+  stage(f)
+  assert.equal(f.stages.length, 1)
+  assert.equal(f.stages[0].force, 0)
+  assert.ok(f.stages[0].fuel > 0)
+  assert.equal(structure(f).fins.length, 0)
   check(f)
 })

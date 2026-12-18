@@ -13,7 +13,6 @@ import {
   advanceStructure,
   structure,
   compileStructure,
-  finMoment,
   type FinState,
 } from '../src/flight/structure.ts'
 import { design } from '../src/vehicle/parts.ts'
@@ -46,7 +45,7 @@ await test('off-axis flow breaks the exposed root and the alternate feed isolate
   assert.equal(mirror.f.finLosses?.[0].id, '3-0-1')
   assert.equal(backed.f.finLosses?.[0].time, event.time)
   assert.equal(single.f.finLosses?.length, 1)
-  near(required(finMoment(single.f, 2)).x, -required(finMoment(mirror.f, 2)).x)
+  near(structure(single.f).fins[0].x, -structure(mirror.f).fins[0].x)
   assert.ok(backed.f.rate * mirror.f.rate < 0)
   assert.deepEqual(single.f.config, design({ boost: 0 }))
   assert.equal(structure(single.f).fins.length, 1)
@@ -149,7 +148,7 @@ await test('multiple failures commit once, preserve the remaining IDs and never 
 
 await test('checkpoints around failure replay the same events and reject corrupted state', () => {
   const s = createSession()
-  const trial = run('load', 42)
+  const trial = run('load', 56)
   s.state.f = trial.f
   const before = s.snapshot()
   const prediction = structuredClone(trial.f)

@@ -51,8 +51,9 @@ export function compileStructure(config: Design, retained: number) {
     y: number
     z: number
     angle: number
-    nx: number
-    nz: number
+    area: number
+    spanX: number
+    spanZ: number
     mass: number
     lift: number
   }> = []
@@ -74,8 +75,9 @@ export function compileStructure(config: Design, retained: number) {
           id,
           rank: m.onRadial ? layout.sideRank : rank,
           angle: pos.angle,
-          nx: Math.sin(pos.angle),
-          nz: Math.cos(pos.angle),
+          area: (5 * part.lift) / 2,
+          spanX: Math.sin(pos.angle),
+          spanZ: Math.cos(pos.angle),
           x: pos.x,
           z: pos.z,
           y: pos.y - layout.height,
@@ -85,18 +87,9 @@ export function compileStructure(config: Design, retained: number) {
       }
     }
   }
-  // A complete ring cancels exactly. Broken rings keep the original azimuths.
-  const moments = new Map<number, { x: number; z: number }>()
-  for (const fin of fins) {
-    const m = moments.get(fin.rank) ?? { x: 0, z: 0 }
-    m.x += fin.x * fin.lift
-    m.z += fin.z * fin.lift
-    moments.set(fin.rank, m)
-  }
-  for (const [rank, m] of moments) if (Math.hypot(m.x, m.z) < 1e-10) moments.delete(rank)
   // Treat the core as a 2.08 m cylinder and fin lift area as exposed area.
   const hullArea = Math.PI * 2.08 * (layout.height + 1.04)
-  return { config, retained, ids, fins, moments, hullArea }
+  return { config, retained, ids, fins, hullArea }
 }
 
 const models = new WeakMap<Flight, ReturnType<typeof compileStructure>>()
@@ -146,7 +139,22 @@ export function bindStructure(f: Flight) {
   return model
 }
 
-// A damped root hinge in radians. The previous bend changes the incidence at
+// Binding replaces the state table on staging, damage and restore. Resolve
+// IDs once per binding, so both solvers can read the same roots by index.
+// Keep references outside the serializable flight, including on rehearsals.
+const bindings = new WeakMap<
+  ReturnType<typeof structure>,
+  { table: Record<string, FinState>; roots: FinState[] }
+>()
+export function finRoots(model: ReturnType<typeof structure>, table: Record<string, FinState>) {
+  const old = bindings.get(model)
+  if (old?.table === table) return old.roots
+  const roots = model.fins.map((fin) => table[fin.id])
+  bindings.set(model, { table, roots })
+  return roots
+}
+
+// A damped root hinge in radians. The previous bend changes projected area at
 // the next substep. Heat flux is W/m² and the exposed skin stores J/(m² K).
 export function flex(s: FinState, pressure: number, dt: number, stiffness: number) {
   const h = Math.min(dt, 1 / 60)
@@ -188,9 +196,12 @@ export function heatFin(
   }
   return exchange
 }
-export function jointFailure(s: FinState, pressure: number, dt: number) {
+export function jointStrength(s: FinState) {
   // Retain a quarter of cold strength so a routine climb survives.
-  const strength = 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
+  return 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
+}
+export function jointFailure(s: FinState, pressure: number, dt: number) {
+  const strength = jointStrength(s)
   const overload = pressure / strength - 1
   if (overload > 0) s.damage = clamp(s.damage + dt * overload * 4)
   return s.damage >= 1
@@ -205,22 +216,16 @@ export function advanceFin(
   dt: number,
   stiffness = 1,
   environment?: number,
+  face = clamp(side, -1, 1) * Math.cos(s.bend),
 ) {
-  const incidence = clamp(side - s.bend, -1, 1)
-  const pressure = q * Math.max(0.05, 1 + 1.6 * incidence)
+  // A root supports a baseline axial load plus the magnitude of the
+  // transverse face load. Heating depends on windward exposure instead.
+  const incidence = clamp(side, -1, 1) * Math.cos(s.bend)
+  const pressure = q * (1 + 1.6 * Math.abs(face))
   flex(s, pressure, dt, stiffness)
   const exchange = heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt, environment)
   jointFailure(s, pressure, dt)
   return exchange
-}
-
-// First moment of axial fin drag. The existing vehicle drag already includes
-// the area of all retained fins. Apply only its offset moment here.
-export function finMoment(f: Flight, rank: number) {
-  const moments = structure(f).moments
-  const main = moments.get(rank)
-  const side = parallel(f.stages[0]) && rank === f.stages.length - 1 && moments.get(rank + 1)
-  return side ? { x: side.x + (main?.x ?? 0), z: side.z + (main?.z ?? 0) } : main
 }
 
 function survivingCopies(m: Side, failed: Set<string>): Side[] {
@@ -246,11 +251,12 @@ export function advanceStructure(
   pitchFlow: number,
   dt: number,
   lateralFlow = 0,
-  incidence?: Float64Array,
+  flow?: { sides: Float64Array; faces: Float64Array },
   environment?: number,
 ) {
   if (!f.finState) return
   const model = structure(f)
+  const roots = finRoots(model, f.finState)
   let failed: Set<string> | undefined
   const vacuum = !f.q && !f.heatFlux
   const bendDecay = vacuum ? Math.exp(-12 * dt) : 0,
@@ -265,7 +271,7 @@ export function advanceStructure(
     energy = 0
   for (let i = 0; i < model.fins.length; i++) {
     const fin = model.fins[i]
-    const state = f.finState[fin.id]
+    const state = roots[i]
     if (vacuum) {
       // Identical temperatures have identical solutions in the same bath.
       state.bend *= bendDecay
@@ -277,10 +283,12 @@ export function advanceStructure(
         next = state.temperature
       }
     } else {
-      const side = incidence?.[i] ?? right * fin.nx + sideFlow * fin.nz
-      exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment)
+      const side = flow?.sides[i] ?? right * fin.spanX + sideFlow * fin.spanZ
+      const face =
+        flow?.faces[i] ?? clamp(right * fin.spanZ - sideFlow * fin.spanX, -1, 1) * Math.cos(state.bend)
+      exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment, face)
     }
-    energy += exchange * 5 * fin.lift
+    energy += exchange * fin.area
     if (state.damage >= 1) {
       failed ??= new Set()
       failed.add(fin.id)
