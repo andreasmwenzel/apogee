@@ -1,3 +1,4 @@
+import { EntryForecasts } from '../flight/entry-forecast.ts'
 import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
 import { railTarget } from '../flight/debris-rails.ts'
@@ -23,6 +24,7 @@ export type Member = {
   stop: boolean
 }
 export class FlightRoom {
+  private forecasts = new EntryForecasts()
   readonly debris = new RoomDebris()
   experiment?: FlightExperiment
   tick = 0
@@ -249,9 +251,10 @@ export class FlightRoom {
           if (i) return
         }
       }
+      this.forecasts.begin()
       const experiment =
         this.debris.detached.length || pilots.some((p) => p.f.released)
-          ? { ...this.experiment, observers: pilots.map((p) => railTarget(p.f)) }
+          ? { forecasts: this.forecasts, ...this.experiment, observers: pilots.map((p) => railTarget(p.f)) }
           : this.experiment
       this.debris.advance(experiment)
       for (const p of pilots) {

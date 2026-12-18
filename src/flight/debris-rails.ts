@@ -33,7 +33,6 @@ function floorRadius(p: Released, b: Body) {
 
 export function canRail(p: Released, b: Body, dt: number, players: readonly RailTarget[]) {
   if (p.force || p.hit != null) return false
-  const size = p.length / 2 + p.radius
   const floor = floorRadius(p, b)
   const r = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
   if (r <= floor) return false
@@ -44,6 +43,12 @@ export function canRail(p: Released, b: Body, dt: number, players: readonly Rail
   if (clearance <= 0 || clearance * clearance <= dt * dt * (p.vx * p.vx + p.vy * p.vy + p.vz * p.vz)) {
     if (measure({ ...p, b }).pe + b.R <= floor) return false
   }
+  return clearOfPilots(p, b, dt, players)
+}
+
+export function clearOfPilots(p: Released, b: Body, dt: number, players: readonly RailTarget[]) {
+  const size = p.length / 2 + p.radius,
+    gravity = b.gravity * dt * dt
   // A ship may already have stepped. Expand the box on each axis by
   // both distances travelled so a fast approach wakes before contact.
   const buffer = 50 + size + gravity

@@ -86,3 +86,7 @@ node tests/harness/launch/debris-drift.ts
 - Drift requires local Chrome and Playwright Firefox (`npx playwright install firefox`). It opens disposable browser contexts and compares orbital positions with Node and an analytic circular orbit. It runs for two simulated hours with production settings.
 
 See the [persistent room results](../../../research/2026-12-18-room-debris.md) and the [earlier stress report](../../../research/2026-12-18-debris-stress.md) for the workload, units, limitations and results.
+
+## Incremental entry forecasts
+
+Run `node tests/harness/launch/forecast.ts` in Node 24. Pin the process to one logical CPU for timing. The first trial advances 1,024 dispersed fragments for 300 ticks after 90 warmup ticks, with eight observer positions. It times propagation and clearance checks only. Zero grants forces local physics. The drop trials compare peak separation and temperature error until the first failure or 120 seconds. The exposure sweep assumes steady sunlight, a starting temperature of 285 K and an unshielded hull without radiators.

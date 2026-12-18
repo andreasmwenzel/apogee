@@ -4,7 +4,7 @@ import { absorbedRadiation, emission, hullCapacity, stagnationFlux, thermalLimit
 
 // Retain the game's internal waste heat per square metre of hull. Alone it
 // holds a bare craft near 198 K in deep space. No battery draw is modeled.
-const internalHeat = 72
+export const internalHeat = 72
 
 // Simplified stagnation heating and lumped shield energy balance. Calibrated
 // for this game's compact worlds, not an engineering or safety model.
