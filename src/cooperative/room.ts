@@ -69,8 +69,12 @@ export class FlightRoom {
   input(m: Member, data: unknown) {
     if (this.members.get(m.id) !== m || !record(data) || !integer(data.seq) || data.seq !== m.ack + 1) return
     m.ack = data.seq
-    const c = data.command
-    if (!record(c)) return
+    this.apply(m, data.command)
+  }
+
+  // Server-authored actions share command validation without consuming a client sequence number.
+  apply(m: Member, c: unknown) {
+    if (this.members.get(m.id) !== m || !record(c)) return
 
     if (c.type === 'triggerScenario') {
       if (m.id === this.host && this.scenario?.armed) this.scenario.armed = false

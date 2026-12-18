@@ -21,12 +21,11 @@ export class Scenario {
     this.host = host
     setup(this)
     if (!this.actors.size) throw Error('Scenario needs a pilot')
-    host.ack = 0
   }
   spawn(name: string, design: Design, place: Placement, site = 2) {
     if (!name.trim() || this.actors.has(name)) throw Error('Expected a unique pilot name: ' + name)
     const pilot = this.actors.size ? this.room.join() : this.host
-    command(this.room, pilot, 'launch', { site, config: design })
+    this.room.apply(pilot, { type: 'launch', value: { site, config: design } })
     const flight = required(pilot.session.state.f)
     place(flight)
     const actor = { pilot, flight }
@@ -34,7 +33,7 @@ export class Scenario {
     return actor
   }
   send(actor: Actor, type: string, value?: unknown) {
-    command(this.room, actor.pilot, type, value)
+    this.room.apply(actor.pilot, { type, value })
   }
   at(tick: number, event: () => void) {
     if (!Number.isSafeInteger(tick) || tick <= this.room.tick) throw Error('Expected a future physics tick')

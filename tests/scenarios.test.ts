@@ -30,6 +30,9 @@ void test('a shared recipe creates independent actors and can only be triggered 
   run.room.rate = 4
   run.step()
   assert.deepEqual(events, [3])
+  assert.equal(run.host.ack, 1)
+  run.room.input(run.host, { seq: 2, command: { type: 'throttle', value: 0.5 } })
+  assert.equal(run.host.session.state.f?.throttle, 0.5)
   assert.throws(() => run.at(3, () => {}))
   run.trigger()
   run.step()
