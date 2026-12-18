@@ -82,7 +82,8 @@ export function track({ f, id }: Pilot) {
     body: f.b.id,
     stages: f.stages.length,
     fins: f.finLosses?.length ?? 0,
-    status: f.end || f.phase,
+    status: f.end || (f.landed ? 'Landed' : f.phase),
+    frozen: f.end || f.landed ? true : undefined,
   }
 }
 export type Track = ReturnType<typeof track>
@@ -99,7 +100,7 @@ export function estimate(s: Track, time: number, previous?: Track) {
     s.t - previous.t <= 0.5
       ? previous
       : s
-  const age = Math.max(0, time - s.t)
+  const age = s.frozen ? 0 : Math.max(0, time - s.t)
   const h = Math.min(age, 0.5)
   const scale = before === s ? 0 : (h * h) / (2 * (s.t - before.t))
   return {
@@ -136,10 +137,9 @@ export class Mission {
     for (const { f, id } of active)
       if (horizon(f, measure(f)) <= railsMinimum && measure(f).alt > f.b.H + 1000)
         return 'P' + id + ' · orbital boundary'
-    for (const { f, id, pauseAt } of active) {
+    for (const { f, id } of active) {
       if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
       if (railsLimit(f) < 10) return 'P' + id + ' · atmosphere or low orbit'
-      if (pauseAt !== undefined && pauseAt <= f.t + dt + 1e-8) return 'P' + id + ' · maneuver'
       for (const other of active)
         if (
           other.id < id &&
@@ -149,6 +149,9 @@ export class Mission {
         )
           return 'P' + id + ' · proximity'
     }
+    for (const p of this.pilots.values())
+      if (p.pauseAt !== undefined && p.pauseAt <= (this.tick + 1) * dt + 1e-8)
+        return 'P' + p.id + ' · maneuver'
     return ''
   }
   frame() {
@@ -163,7 +166,7 @@ export class Mission {
       }
       for (const p of this.pilots.values()) {
         advance(p, this.options)
-        if (p.pauseAt !== undefined && p.f.t + 1e-8 >= p.pauseAt) {
+        if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {
           delete p.pauseAt
           this.rate = 1
           this.reason = 'P' + p.id + ' · maneuver'

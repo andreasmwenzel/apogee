@@ -1,3 +1,4 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { createServer } from 'vite'
@@ -10,6 +11,8 @@ import { Feed, packet, isCommand } from './wire.ts'
 // One loopback-only, disposable mission per process. No hosted routes or saves.
 export async function lab(port = 0) {
   const vite = await createServer({
+    configFile: false,
+    plugins: [svelte({ configFile: false })],
     server: { host: '127.0.0.1', port, strictPort: true, open: false },
     logLevel: 'error',
   })
@@ -68,7 +71,7 @@ export async function lab(port = 0) {
             apply(current, msg.input)
             peer.dirty = true
           } else if (room.running && msg.kind === 'pause') {
-            current.pauseAt = msg.enabled ? current.f.t + 30 : undefined
+            current.pauseAt = msg.enabled ? room.tick / 60 + 30 : undefined
           }
         } catch {
           client.close(1008)

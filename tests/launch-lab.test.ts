@@ -105,3 +105,24 @@ await test('distant deltas preserve the last track, but staging and departures p
   publish()
   assert.equal(samples.current.has(8), false)
 })
+
+await test('ended and landed pilots stay fixed while the shared warp deadline still fires', () => {
+  const m = room(true)
+  const p = required(m.pilots.get(1))
+  p.pauseAt = 0.1
+  p.f.end = 'Impact'
+  required(m.pilots.get(2)).f.landed = true
+  for (const id of [1, 2]) {
+    const t = track(required(m.pilots.get(id)))
+    const view = estimate(t, 20)
+    assert.equal(distance(t, view), 0)
+    assert.equal(view.stale, false)
+  }
+  m.rate = 10
+  m.frame()
+  assert.equal(m.rate, 1)
+  assert.match(m.reason, /P1.*maneuver/)
+  m.frame()
+  assert.equal(p.pauseAt, undefined)
+  assert.equal(p.f.t, 0)
+})

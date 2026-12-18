@@ -28,6 +28,9 @@ const players = Number(values.players),
   hz = Number(values.hz)
 let seed = Number(values.seed)
 if (
+  [values.players, values.seconds, values.latency, values.jitter, values.loss, values.hz, values.seed].some(
+    (s) => !s.trim(),
+  ) ||
   !Number.isInteger(players) ||
   players < 2 ||
   players > 8 ||
