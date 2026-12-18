@@ -27,7 +27,7 @@ A system starts on its creation date and pauses while away. The last confirmed t
 
 The [static SvelteKit app](../web/src/routes) uses one authenticated Convex client per tab. The [Node server](../server/hosted.ts) owns the HttpOnly session cookie and keeps the WorkOS refresh token in process memory. `GET /session` returns the public Convex URL and a random ID for this login. The [client](../web/src/lib/Session.svelte) includes that ID when requesting a short-lived access token from `POST /token`. A tab from a previous login cannot fetch a token for the next pilot.
 
-The profile and picker use Convex directly. During play the Node server confirms the selected system, checkpoints its clock, and forwards pilot preference edits to Convex. [Player admission](../convex/players.ts) checks the verified identity and session ID. [System functions](../convex/systems.ts) check ownership. On logout, Node closes the local session and asks Convex to revoke the session ID. This invalidates sibling tabs while preserving independent logins. If Convex is unavailable during sign-out, an issued access token may remain usable until expiry. Deploy the matching schema and functions before switching the hosted app.
+The profile and picker use Convex directly. During play the Node server confirms the selected system, renews presence and forwards pilot preference edits to Convex. Solo uploads go straight to Convex File Storage. [Player admission](../convex/players.ts) checks the verified identity and session ID. [System functions](../convex/systems.ts) check ownership. On logout, Node closes the local session and asks Convex to revoke the session ID. This invalidates sibling tabs while preserving independent logins. If Convex is unavailable during sign-out, an issued access token may remain usable until expiry. Deploy the matching schema and functions before switching the hosted app.
 
 ### Keep Svelte updates small
 
@@ -60,7 +60,13 @@ Run `npm run build` then `npm run dev:hosted` to test a coordinated deployment. 
 2. With the owner's authorization, invite their player email in **WorkOS → Users → Invites**. This is a real application invitation. Accept it in a browser that can reach the callback and verify the address. Expect admission to be denied until the next step.
 3. Find that verified user in the same WorkOS environment. Set the Convex dev environment variable `APOGEE_OWNER_ID` to their exact `user_…` ID. Use the application user ID, never a team member ID or an email. When unset, nobody can join. The first verified sign-in for this ID creates the administrator record. Repeating it preserves the Apogee ID, role and name.
 4. Sign in, create a system and open **Pilot menu → Account & preferences**. Change the display name and interface theme, close the panel and play the selected system. Use the pilot menu to change the theme in place. Leave the system, sign out and confirm the private page and fleet connection no longer work in that session.
-5. Restart the Node server. Sign in from a separate browser profile or device and compare the display name and Convex player ID. Expect one matching row. Progress and craft still live in browser storage until the save tasks land.
+5. Restart the Node server. Sign in from a separate browser profile or device and compare the display name and Convex player ID. Expect one matching row. Sync a Solo flight in Mission control and check that the other device opens it paused.
+
+### Persistent Host rooms
+
+Use the same randomly generated secret for `APOGEE_ROOM_KEY` in Convex and the Node process. Keep it out of browser configuration. The picker offers Host for new Career and Sandbox systems when Convex has the key. Route `/host-flight` WebSocket upgrades to the process serving the login. To admit additional verified pilots, set `APOGEE_GUEST_IDS` in Convex to a comma-separated list of approved WorkOS user IDs. Each gets a player account. The default remains owner-only. Send the room link only to invited pilots.
+
+The disposable hosted test uses generated credentials and two synthetic accounts. Test a server restart by closing the host tab, waiting for the final save, restarting Node, signing in again and opening the system. A process crash can lose changes since the most recent confirmed revision. Wait for an abandoned 30-second lease to expire before retrying. Back up both the deployment data and storage objects.
 
 Hosted sessions last up to eight hours and live in one server process. A restart requires signing in again. Run `npm run ci` to build and check both the game and the hosted app. These tests use synthetic identities and send no invitations.
 

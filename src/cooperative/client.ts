@@ -27,6 +27,7 @@ export function connectMission(
   runtime: Runtime,
   render: () => void,
   notify: (message: string) => void,
+  durable = '',
 ) {
   const status: SharedStatus = {
     pad: 1,
@@ -43,7 +44,7 @@ export function connectMission(
   }
   s.shared = status
   s.showTraffic = true
-  const url = new URL('/cooperative?' + key, location.href)
+  const url = new URL(durable ? '/host-flight?' + durable : '/cooperative?' + key, location.href)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = new WebSocket(url)
   const samples = new Samples()
@@ -52,14 +53,26 @@ export function connectMission(
     at = 0,
     received = 0,
     latest: Update | undefined
-  const prediction = new Prediction()
-  const debris = new DebrisView()
+  let prediction = new Prediction()
+  let debris = new DebrisView()
   function sendCommand(command: Command) {
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
       return false
     }
-    const data = JSON.stringify({ seq: seq + 1, command })
+    const a = status.authority
+    if (
+      durable &&
+      (!a ||
+        (a.frozen && !['confirmRestore', 'cancelRestore'].includes(command.type)) ||
+        (a.own !== 1 && a.controlled === a.own))
+    )
+      return false
+    const data = JSON.stringify({
+      seq: seq + 1,
+      generation: a?.generation,
+      command: durable && command.type === 'launch' ? { ...command, name: s.name } : command,
+    })
     if (new TextEncoder().encode(data).length > 32768) {
       notify('Vehicle too large for shared flight')
       return false
@@ -106,6 +119,22 @@ export function connectMission(
   }
   function receive(msg: Update) {
     const before = s.f
+    if (msg.authority && msg.authority.generation !== status.authority?.generation) {
+      prediction = new Prediction()
+      debris = new DebrisView()
+      samples.current.clear()
+      samples.previous.clear()
+      shapes.clear()
+      seq = 0
+    }
+    if (msg.authority?.frozen && !status.authority?.frozen && !msg.authority.warning)
+      notify('All ships paused')
+    if (msg.authority && !msg.authority.frozen && status.authority?.frozen) notify('Crew flight resumed')
+    if (msg.authority) {
+      s.career = !!msg.authority.lab
+      if (msg.authority.lab) Object.assign(s.lab, msg.authority.lab)
+    }
+    status.authority = msg.authority
     prediction.receive(msg)
     debris.receive(msg)
     const replaced = prediction.vessel !== status.vessel
@@ -120,7 +149,7 @@ export function connectMission(
       ready: msg.ready?.includes(msg.id) ?? false,
       readyCount: msg.ready?.length ?? 0,
       connected: true,
-      host: msg.host === msg.id,
+      host: msg.authority ? msg.authority.own === 1 : msg.host === msg.id,
       name: 'P' + msg.id,
       reason: msg.reason,
       stop: msg.stop,
@@ -146,7 +175,7 @@ export function connectMission(
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
-        if (s.f && modal.open) modal.close()
+        if (s.f && modal.open && !msg.authority?.warning) modal.close()
         if (shot?.tags != null) status.tags = shot.tags
         s.zoom = shot?.zoom ?? (airborne ? 0.82 : s.f ? 0.32 : 0.42)
         Object.assign(s.camera, {
@@ -204,7 +233,7 @@ export function connectMission(
   function frame(now: number) {
     if (!latest || !status.connected) return
     if (readyDraft && readyDraft !== s.config) ready(false)
-    const elapsed = Math.max(0, now - received)
+    const elapsed = status.authority?.frozen ? 0 : Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
 
@@ -284,7 +313,8 @@ export function connectMission(
     const data: unknown = JSON.parse(event.data)
     if (isUpdate(data)) receive(data)
   }
-  ws.onclose = () => {
+  ws.onclose = (event) => {
+    if (durable && event.code === 4000) return location.assign('/systems')
     readyDraft = undefined
     status.camera = undefined
     status.ready = false
@@ -303,6 +333,7 @@ export function connectMission(
   window.addEventListener('pagehide', () => ws.close())
   return {
     frame,
+    manage: (type: string, value?: unknown) => sendCommand({ type, value }),
     send,
     time: () => prediction.tick / 60,
     ready,

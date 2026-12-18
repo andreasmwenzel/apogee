@@ -32,7 +32,7 @@
     aria-label={primaryColor ? primaryColor + ' rocket trim' : 'Unpainted rocket'}
   ></span>
   <span class="label">
-    {name}<small>{mode}</small>
+    {name}<small>{mode}{system.host ? ' · Host' : ''}</small>
   </span>
   {#if selected}<Icon i={Check} />{/if}
 </button>

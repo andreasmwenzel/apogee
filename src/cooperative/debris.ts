@@ -1,6 +1,7 @@
 import { advanceDetached, obstacles, type Detached } from '../flight/debris-field.ts'
 import { type Released } from '../flight/separation.ts'
 import type { Flight, FlightExperiment } from '../flight/sim.ts'
+import { system, type Body } from '../world/system.ts'
 import type { Fragment } from './debris-feed.ts'
 import { dt, type Pilot } from './model.ts'
 
@@ -76,6 +77,35 @@ export class RoomDebris {
     }
   }
 
+  snapshot() {
+    return structuredClone(
+      this.detached.map(({ id, f }) => ({
+        id,
+        body: f.b.id,
+        t: f.t,
+        impacts: f.impacts,
+        pieces: (f.released ?? []).map((piece) => {
+          const fragment = this.records.get(piece)?.fragment
+          if (!fragment) throw Error('Missing detached hardware')
+          return fragment
+        }),
+      })),
+    )
+  }
+  restore(groups: ReturnType<RoomDebris['snapshot']>, bodies: Body[] = system()) {
+    for (const group of structuredClone(groups)) {
+      const released = group.pieces.map((fragment) => {
+        const { piece } = fragment
+        this.next = Math.max(this.next, fragment.id + 1)
+        this.records.set(piece, { fragment, hit: piece.hit, force: piece.force })
+        return piece
+      })
+      this.detached.push({
+        id: group.id,
+        f: { b: bodies[group.body], t: group.t, impacts: group.impacts, released },
+      })
+    }
+  }
   changed(piece: Released) {
     if (this.mounted.has(piece)) this.collider?.touched.add(piece)
     const record = this.records.get(piece)

@@ -45,7 +45,7 @@ A disconnect is not a choice, so it can leave a ship in any state. What happens 
 
 The browser runs the simulation. Closing the browser freezes the whole system. The pilot returns to a paused flight at the moment they left.
 
-A pilot can revert to the start of the mission or the start of the current segment. A segment begins whenever the pilot takes control of a ship: at launch, on switching ships or on resuming from Fleet. Revert restores a system snapshot, so the clock and every other ship go back with it. Named saves can use the same snapshots.
+**Revert to launch** returns to the pad just before the current launch. **Revert to segment start** returns to the first instant of control, before the ship advances. Switching ships or boarding from Fleet starts a new segment and clears the launch option. Reloading an interrupted flight keeps the same targets. Every revert moves the clock and all ships together.
 
 ### Host
 

@@ -9,7 +9,8 @@ import type * as systems from '../../convex/systems.ts'
 
 // Both clients use the same public references. Type-only imports keep the
 // handlers out of the browser and let clean builds run without a deployment.
-type Api = ApiFromModules<{ players: typeof players; systems: typeof systems }>
+import type * as snapshots from '../../convex/snapshots.ts'
+type Api = ApiFromModules<{ snapshots: typeof snapshots; players: typeof players; systems: typeof systems }>
 export const current: Api['players']['current'] = makeFunctionReference('players:current')
 export const rename: Api['players']['rename'] = makeFunctionReference('players:rename')
 export const signIn: Api['players']['signIn'] = makeFunctionReference('players:signIn')
@@ -24,5 +25,9 @@ export const openSystem: Api['systems']['open'] = makeFunctionReference('systems
 export const checkpoint: Api['systems']['checkpoint'] = makeFunctionReference('systems:checkpoint')
 export type SystemColor = Create['primaryColor']
 type Opened = Extract<FunctionReturnType<typeof openSystem>, { id: string }>
-export type SolarSystem = Omit<Opened, 'id' | 'transfer'> & { id: string }
+export type SolarSystem = Omit<Opened, 'id' | 'transfer' | 'revision' | 'head' | 'playerId'> & { id: string }
 export type PilotChange = FunctionArgs<typeof rename> | FunctionArgs<typeof setTheme>
+
+export const beginUpload: Api['snapshots']['begin'] = makeFunctionReference('snapshots:begin')
+export const commitUpload: Api['snapshots']['commit'] = makeFunctionReference('snapshots:commit')
+export const readSnapshot: Api['snapshots']['read'] = makeFunctionReference('snapshots:read')

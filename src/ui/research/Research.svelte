@@ -7,7 +7,7 @@
   import { paintTier, paintNames, partsAtTier } from '../../vehicle/catalog.ts'
   import { autoExecuteTier, ranks, projects, research } from '../../progress/career.ts'
   import { untrack } from 'svelte'
-  let { s }: { s: AppState } = $props()
+  let { s, crew = false }: { s: Pick<AppState, 'lab' | 'system' | 'f'>; crew?: boolean } = $props()
   const { lab } = $derived(s)
   const next = $derived(research(lab))
   let level = $state(untrack(() => lab.level))
@@ -91,7 +91,7 @@
           .join(' · ')}
       </div>
     </div>{/if}
-  {#if field && !s.f}<ActionButton a="fieldTrip" i={Mountain} class="soft wide">
+  {#if field && !s.f && !crew}<ActionButton a="fieldTrip" i={Mountain} class="soft wide">
       Explore Terra
     </ActionButton>{/if}
   {#if next}<div class="labNext">

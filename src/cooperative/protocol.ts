@@ -1,3 +1,4 @@
+import type { Laboratory } from '../progress/career.ts'
 import type { ImpactSettings } from '../flight/impact-settings.ts'
 import type { DebrisDelta } from './debris-feed.ts'
 import type { Wreck } from '../flight/wreck.ts'
@@ -19,7 +20,22 @@ export interface ScenarioAction {
   remaining: number
   armed: boolean
 }
+export interface HostStatus {
+  lab?: Laboratory
+  generation: number
+  frozen: boolean
+  own: number
+  controlled: number
+  online: number[]
+  ships: { seat: number; pilot: string; name: string }[]
+  invite?: string
+  warning?: { token: string; message: string }
+  launch: boolean
+  segment: boolean
+  saved: boolean
+}
 export interface Update {
+  authority?: HostStatus
   scenario?: ScenarioAction
   id: number
   host: number
@@ -41,6 +57,7 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  authority?: HostStatus
   scenario?: ScenarioAction
   wreckAge?: number
   impacts?: ImpactSettings

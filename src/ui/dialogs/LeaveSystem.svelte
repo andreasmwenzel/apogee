@@ -2,7 +2,7 @@
   import ActionButton from '../components/ActionButton.svelte'
 </script>
 
-<p>You’ll return to the solar system picker. Ships and designs stay in this browser.</p>
+<p>You’ll return to the solar system picker. Your system will sync before you leave.</p>
 <div class="choices">
   <ActionButton a="close">Stay</ActionButton>
   <a class="primary" href="/systems">Leave system</a>

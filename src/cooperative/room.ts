@@ -1,3 +1,4 @@
+import { credit, beginTest, type Laboratory } from '../progress/career.ts'
 import { EntryForecasts } from '../flight/entry-forecast.ts'
 import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
@@ -152,16 +153,25 @@ export class FlightRoom {
       this.reason = 'P' + m.id + ' · flight control'
     }
   }
-  private nextVessel = 1
+  lab?: Laboratory
+  watch(m: Member, session: Session) {
+    session.subscribe((e) => {
+      const f = session.state.f
+      if (this.lab && f && e.type === 'staged') credit(this.lab, f, e)
+      this.onEvent?.(m.id, e)
+    })
+  }
+  nextVessel = 1
   private launch(m: Member, config: unknown) {
-    const session = roomSession({ epoch: this.tick / 60 })
+    const session = roomSession({ epoch: this.tick / 60, lab: this.lab })
     if (this.impacts) session.dispatch({ type: 'impacts', value: this.impacts })
-    session.subscribe((e) => this.onEvent?.(m.id, e))
-    if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
+    this.watch(m, session)
+    if (!session.dispatch({ type: 'launch', value: { site: 2, config, tier: this.lab?.level } })) {
       this.onEvent?.(m.id, { type: 'notice', message: 'Launch rejected · Check the vehicle and thrust' })
       return
     }
     const f = required(session.state.f)
+    if (this.lab) beginTest(this.lab, f)
     // Give each vehicle a separate launch site in the rotating Terra frame.
     rotateLanded(f, pads[m.id - 1].metres / (f.b.R * f.b.spin))
     const h = terrainAt(f.b, measure(f), 0) + 1
@@ -178,7 +188,7 @@ export class FlightRoom {
     this.refresh()
   }
   private moving: Sweep[] = []
-  private lastTouch = new Map<string, number>()
+  readonly lastTouch = new Map<string, number>()
   private resolveContacts = (pilots: Pilot[]) => {
     resolveContacts(
       this.moving,
@@ -225,6 +235,10 @@ export class FlightRoom {
         ? { x: f.x, y: f.y, z: f.z }
         : undefined
     m.session.tick(Infinity, experiment)
+    if (this.lab && f.testFlight) {
+      const sample = measure(f)
+      credit(this.lab, f, { altitude: sample.alt, spread: sample.ap - sample.pe })
+    }
     if (body !== f.b) this.debris.retain(f, m.vessel, body, released)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))

@@ -75,7 +75,12 @@ export function createFrame({
     } else if (!s.f?.eva && !(s.f?.end && s.f.released)) runtime.credit = 0
     // Before launch the pad and the map share the system clock. Like a
     // flight, count at most a quarter second of a delayed frame.
-    if (!runtime.shared && !s.f && s.view !== 'build' && !modal.open && !document.hidden) {
+    if (
+      !runtime.shared &&
+      !s.f &&
+      ((s.system && s.view === 'build') || (s.view !== 'build' && !modal.open)) &&
+      !document.hidden
+    ) {
       if (vessels.advanceClock(dt * s.warp)) s.owned = vessels.objects(s.bodies, runtime.session.state.epoch)
       if (s.warp > 1) runtime.dirty = true
       if (now - lastHUD > (s.warp > 1 ? 100 : 1000)) {

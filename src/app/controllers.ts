@@ -17,6 +17,8 @@ import type { createSound } from './sound.ts'
 import type { createWorkshop } from './workshop.ts'
 
 export interface Runtime {
+  snapshot?: () => void
+  boarded?: () => void
   shared?: ReturnType<typeof connectMission>
   session: Session
   workshop: Workshop | null

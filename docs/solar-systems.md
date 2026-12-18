@@ -1,6 +1,6 @@
 # Hosted solar systems
 
-The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) opens the selected system with its saved clock and mode. Ships and designs still use browser storage.
+The first milestone is a single invited pilot who can build on a laptop, leave a ship in orbit and resume it on a second device after a server restart. Research, designs, drafts and fleet history should follow the player. The [picker](convex.md#try-the-hosted-app-locally) opens the selected system with its saved clock and mode. The browser keeps a local checkpoint and uploads the Solo fleet and workshop to Convex File Storage.
 
 ## Phase 1
 
@@ -25,7 +25,7 @@ Use the issues below for acceptance checks and current status. Start the local w
 Use [Svelte 5 for the game controls and SvelteKit for the hosted SPA](../ARCHITECTURE.md#frontend-decision). Keep the deterministic TypeScript simulation separate from UI updates. The [flight session](../src/flight/session.ts) can run in Node or in an offline browser.
 
 - WorkOS verifies the identity. Convex handles admission, player records, system metadata, catalog entries and confirmed save references.
-- One game server advances the clock for an active solar system. Commands and live state travel directly between the pilot and that server.
+- The Solo browser advances the clock and checkpoints the fleet. Host rooms use one server clock and sequenced commands. See [system snapshots](../ARCHITECTURE.md#system-snapshots).
 - Large saves belong in private storage. Write and verify each candidate before publishing a new revision in Convex. A stale writer must never overwrite another device's work. Back up the referenced objects and database together.
 
 The [cooperative launch experiment](../ROADMAP.md#next--fly-a-cooperative-launch) can run independently with disposable ships before Phase 1. It grants no access to hosted saves.

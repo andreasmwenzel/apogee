@@ -69,6 +69,7 @@ export function createFlightEvents({
   }
   function checkpointFlight() {
     vessels.store(runtime.session)
+    runtime.snapshot?.()
     runtime.autosave = performance.now() + 5000
   }
   function newSession(checkpoint?: Checkpoint) {
@@ -103,6 +104,7 @@ export function createFlightEvents({
           required(f).findings = surveyed(lab)
         }
         vessels.begin('Meridian field team', runtime.session)
+        runtime.boarded?.()
         checkpointFlight()
       }
       if (e.type === 'landed' && f?.b.id === 2 && s.career) required(f).findings = surveyed(lab)

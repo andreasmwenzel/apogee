@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Research from '../research/Research.svelte'
   import type { SharedStatus } from '../../cooperative/protocol.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
@@ -50,23 +51,72 @@
 <p id="roomStatus">{label}</p>
 {#if shared}
   <p>Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason || 'Host controls time'}</p>
-  <p>Leaving removes your ship.</p>
-  {#if !flying && shared.connected}
-    <p>Join to let the host launch your rocket with the group. You can still launch alone from the pad.</p>
-    <ActionButton a="crewReady" class="soft wide">
-      {shared.ready ? 'Leave group launch' : 'Ready for group launch'}
-    </ActionButton>
+  {#if shared.authority}
+    {@const a = shared.authority}
+    <p>{a.frozen ? 'All ships paused' : a.saved ? 'Server connected' : 'Saving on server…'}</p>
+    <p>
+      {shared.host
+        ? 'If you disconnect, all ships pause and the server saves.'
+        : 'If you disconnect, your ship continues at its last throttle.'}
+    </p>
+    {#if a.lab && !a.warning}
+      {#if shared.host}<Research crew s={{ lab: a.lab, f: null }} />
+      {:else}<p>Career · Level {a.lab.level} · {a.lab.balance} science</p>{/if}
+    {/if}
+    {#if a.warning}
+      <p role="alert">{a.warning.message}</p>
+      <ActionButton a="crewConfirm" class="primary wide">Revert all ships</ActionButton>
+      <ActionButton a="crewCancel" class="soft wide">Cancel</ActionButton>
+    {:else}
+      {#each a.ships as ship}
+        <p>
+          {ship.pilot} · {ship.name || 'On pad'}{a.online.includes(ship.seat)
+            ? ''
+            : ' · Offline'}{a.controlled === ship.seat ? ' · Host controls' : ''}
+        </p>
+        {#if shared.host && ship.seat !== 1 && ship.name && ship.seat !== a.controlled}
+          <ActionButton a={'crewControl-' + ship.seat} class="soft wide">
+            Take control of {ship.name}
+          </ActionButton>
+        {/if}
+      {/each}
+      {#if shared.host}
+        {#if a.controlled !== 1}<ActionButton a="crewControl-1" class="soft wide">
+            Hand back control
+          </ActionButton>{/if}
+        {#if a.launch}<ActionButton a="crewLaunchRestore" class="soft wide">
+            Revert to launch
+          </ActionButton>{/if}
+        {#if a.segment}<ActionButton a="crewSegment" class="soft wide">
+            Revert to segment start
+          </ActionButton>{/if}
+      {/if}
+      {#if flying && (shared.host ? a.controlled === 1 : a.controlled !== a.own)}
+        <ActionButton a="crewRetire" class="soft wide">Retire my ship and return to pad</ActionButton>
+      {/if}
+    {/if}
+    <ActionButton a="leaveCrew" class="soft wide">Leave system</ActionButton>
+  {:else}
+    <p>Leaving removes your ship.</p>
+    {#if !flying && shared.connected}
+      <p>Join to let the host launch your rocket with the group. You can still launch alone from the pad.</p>
+      <ActionButton a="crewReady" class="soft wide">
+        {shared.ready ? 'Leave group launch' : 'Ready for group launch'}
+      </ActionButton>
+    {/if}
+    {#if shared.host && shared.readyCount >= 2}
+      <ActionButton a="crewLaunch" class="primary wide">
+        Launch {shared.readyCount} ready rockets
+      </ActionButton>
+    {/if}
+    {#each shared.pilots as pilot}<p class="crewPilot">{pilot}</p>{/each}
+    {#if node}<ActionButton a="crewStop" class="soft wide">
+        {shared.stop ? 'Cancel warp stop' : 'Stop warp at maneuver'}
+      </ActionButton>{/if}
+    {#if flying}<ActionButton a="crewRetire" class="soft wide">
+        Retire my ship and return to pad
+      </ActionButton>{/if}
   {/if}
-  {#if shared.host && shared.readyCount >= 2}
-    <ActionButton a="crewLaunch" class="primary wide">Launch {shared.readyCount} ready rockets</ActionButton>
-  {/if}
-  {#each shared.pilots as pilot}<p class="crewPilot">{pilot}</p>{/each}
-  {#if node}<ActionButton a="crewStop" class="soft wide">
-      {shared.stop ? 'Cancel warp stop' : 'Stop warp at maneuver'}
-    </ActionButton>{/if}
-  {#if flying}<ActionButton a="crewRetire" class="soft wide">
-      Retire my ship and return to pad
-    </ActionButton>{/if}
 {:else}
   {#if local && location.protocol !== 'file:'}<ActionButton onclick={createMission} class="primary wide">
       Start shared flight
@@ -80,22 +130,24 @@
   <p>Earn 15 science together. Match orbital periods within 1% around the same world.</p>{/if}
 {#if location.protocol === 'file:'}
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
-{:else}
+{:else if !shared?.authority || shared.host}
   <h3>Invite a pilot</h3>
   <p>
-    {shared
-      ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
-      : 'Anyone with this link can join your room.'}
+    {shared?.authority
+      ? 'Only signed-in pilots with this link can join your crew.'
+      : shared
+        ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
+        : 'Anyone with this link can join your room.'}
   </p>
   <input bind:this={link} readonly aria-label="Invite link" value={invite} />
   <ActionButton onclick={copyInvite} label="Copy invite link" class="primary wide" disabled={!invite}>
     {copied?.url === invite ? copied.message : 'Copy invite link'}
   </ActionButton>
-  {#if shared}
+  {#if shared && !shared.authority}
     <ActionButton class="soft wide" onclick={() => location.assign('/index.html')}>
       Leave shared flight
     </ActionButton>
-  {:else}
+  {:else if !shared}
     <h3>Switch rooms</h3>
     <form
       onsubmit={(e) => {

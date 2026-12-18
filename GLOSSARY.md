@@ -58,7 +58,7 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Segment** — Part of a flight that begins when a pilot takes control of a ship: at launch, on switching ships or on resuming from Fleet.
 
-**Revert** — Restoring the system snapshot from the start of a mission or segment. The clock and every ship go back with it.
+**Revert** — Restoring the whole system to the pad before launch or to the start of the current segment. A reload keeps both available targets. Taking control from Fleet or switching ships replaces the segment target and clears the launch target.
 
 **Safe to leave** — A ship in a stable orbit, landed or docked, with its engines off. Pilots can only leave a flight from this state.
 

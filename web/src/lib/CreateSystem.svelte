@@ -9,8 +9,12 @@
   import RocketPreview from './RocketPreview.svelte'
   import { suggestStar } from './star-names'
 
-  let { systems, connected, back }: { systems: Catalog['systems']; connected: boolean; back: () => void } =
-    $props()
+  let {
+    systems,
+    connected,
+    back,
+    hosting,
+  }: { hosting?: boolean; systems: Catalog['systems']; connected: boolean; back: () => void } = $props()
   const suggestion = untrack(() => suggestStar(systems))
   const client = useConvexClient()
   const colors: SystemColor[] = ['red', 'blue', 'green']
@@ -21,6 +25,7 @@
   let name = $state('')
   let mode = $state<'Career' | 'Sandbox'>('Career')
   let color = $state<SystemColor | null>(null)
+  let host = $state(false)
   let busy = $state(false)
   let error = $state('')
   const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
@@ -36,6 +41,7 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
+          ...(hosting && host && { host: true }),
         })
       )
         back()
@@ -82,6 +88,9 @@
         {/each}
       </div>
     </fieldset>
+    {#if hosting}<label>
+        <input type="checkbox" bind:checked={host} /> Host multiplayer flights
+      </label>{/if}
     <button class="primary" disabled={!canSubmit}>Create solar system <Icon i={ArrowRight} /></button>
     {#if !connected}<p role="status">Reconnecting…</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}

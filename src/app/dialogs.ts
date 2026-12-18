@@ -13,7 +13,7 @@ import Guide from '../ui/dialogs/Guide.svelte'
 import Report from '../ui/dialogs/Report.svelte'
 import { dialog, modal } from './markup.ts'
 
-export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
+export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>, status?: () => string | undefined) {
   const showProgram = dialog(Program, 'program')
   const showSettings = dialog(Settings, 'settings')
   const showGuide = dialog(Guide)
@@ -22,6 +22,7 @@ export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
     showProgram('Mission control', {
       s: displayState(s),
       count: vessels.entries.length,
+      status: status?.(),
       checkpoint: savedFlight(s.system),
     })
     modal.scrollTop = 0

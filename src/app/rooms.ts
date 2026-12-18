@@ -38,7 +38,11 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
   function flightRoom() {
     const { status, count, callsign, room } = s.fleet
     const label = s.shared
-      ? s.shared.name + (s.shared.host ? ' · Host' : '') + ' · ' + count + ' online'
+      ? s.shared.name +
+        (s.shared.host ? ' · Host' : '') +
+        ' · ' +
+        (s.shared.authority?.online.length ?? count) +
+        ' online'
       : status === 'online'
         ? callsign + ' · ' + count + ' online · ' + room
         : status === 'offline'
@@ -52,7 +56,13 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
       shared: s.shared && { ...s.shared },
       flying: !!s.f,
       node: !!s.f?.node,
-      invite: s.shared ? location.href : room ? inviteURL(room) : '',
+      invite: s.shared?.authority?.invite
+        ? location.origin + '/index.html?invite=' + s.shared.authority.invite
+        : s.shared
+          ? location.href
+          : room
+            ? inviteURL(room)
+            : '',
       join: joinRoom,
     })
   }

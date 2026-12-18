@@ -11,6 +11,7 @@ const deployment = env.VITE_CONVEX_URL || env.CONVEX_URL
 assert.ok(deployment)
 export const url = deployment
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname))
+process.env.APOGEE_ROOM_KEY = readFileSync('room-key', 'utf8')
 const key = readFileSync('test.pem')
 export const clientId = 'client_apogee_isolated_test'
 

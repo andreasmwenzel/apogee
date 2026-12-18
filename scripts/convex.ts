@@ -104,7 +104,13 @@ else if (mode === 'play') {
   }
   execFileSync(process.execPath, ['server/start.ts'], {
     cwd: root,
-    env: { ...reports, PATH: process.env.PATH, WORKOS_CLIENT_ID: clientId, CONVEX_URL: url },
+    env: {
+      ...reports,
+      APOGEE_ROOM_KEY: process.env.APOGEE_ROOM_KEY,
+      PATH: process.env.PATH,
+      WORKOS_CLIENT_ID: clientId,
+      CONVEX_URL: url,
+    },
     stdio: 'inherit',
   })
 } else throw new Error('Expected mcp, status, dev or play')

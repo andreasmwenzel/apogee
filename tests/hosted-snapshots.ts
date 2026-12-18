@@ -1,0 +1,81 @@
+import { launchChrome, collectErrors } from './browser-helpers.ts'
+import { origin, server } from './hosted-fixture.ts'
+import { assemble } from './vehicle.ts'
+import type { Page } from 'playwright'
+import assert from 'node:assert/strict'
+
+const browser = await launchChrome('canvas')
+async function login(page: Page, code = 'owner') {
+  page.setDefaultTimeout(12000)
+  const start = await page.request.get(origin + '/login', { maxRedirects: 0 })
+  await page.goto(origin + start.headers().location.replace('code=owner', 'code=' + code))
+  await page.getByRole('button', { name: 'New solar system' }).waitFor()
+}
+const selected = (page: Page, name: string) =>
+  page.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
+async function create(page: Page, name: string, host = false) {
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  await page.getByRole('radio', { name: 'Sandbox' }).check()
+  if (host) await page.getByLabel('Host multiplayer flights').check()
+  await page.getByRole('radio', { name: 'Green' }).check()
+  await page.getByLabel('Solar system name').fill(name)
+  await page.getByRole('button', { name: 'Create solar system' }).click()
+  await selected(page, name)
+}
+try {
+  const laptop = await browser.newPage()
+  const phone = await browser.newPage()
+  const errors = [collectErrors(laptop, 'page'), collectErrors(phone, 'page')]
+  await login(laptop)
+  await login(phone)
+  await create(laptop, 'Horizon', true)
+  await laptop.getByRole('link', { name: 'Play Horizon' }).click()
+  const room = laptop.locator('header [data-do=room]')
+  await room.click()
+  const link = laptop.getByLabel('Invite link', { exact: true })
+  await laptop.getByText('Server connected', { exact: true }).waitFor()
+  const guest = await browser.newPage()
+  await login(guest, 'guest')
+  await guest.goto(await link.inputValue())
+  await guest.locator('header [data-do=room]').click()
+  await guest.getByText('Server connected', { exact: true }).waitFor()
+  await laptop.getByRole('button', { name: 'Close', exact: true }).click()
+  await assemble(laptop)
+  await laptop.locator('#hud [data-do=stage]').first().click()
+  await laptop.locator('body.flying').waitFor()
+  await laptop.goto(origin + '/systems')
+  await guest.locator('dialog').getByText('All ships paused').waitFor()
+  await selected(laptop, 'Horizon')
+  await laptop.getByRole('link', { name: 'Play Horizon' }).click()
+  await laptop.locator('body.flying').waitFor()
+  await guest.getByText('Server connected', { exact: true }).waitFor()
+  await room.click()
+  await laptop.getByText('Revert to launch', { exact: true }).click()
+  await laptop.getByText('Revert all ships', { exact: true }).click()
+  await laptop.locator('body.flying').waitFor({ state: 'detached' })
+  await guest.close()
+  console.log('Authenticated room froze and restored all ships on host return.')
+  await laptop.goto(origin + '/systems')
+  await selected(laptop, 'Horizon')
+  await create(laptop, 'Gemini')
+  await laptop.getByRole('link', { name: 'Play Gemini' }).click()
+  await assemble(laptop)
+  await laptop.locator('#hud [data-do=stage]').first().click()
+  await laptop.locator('body.flying').waitFor()
+  await laptop.locator('header [data-do=program]').click()
+  await laptop.locator('[data-do=syncSystem]').click()
+  await laptop.getByText('System saved', { exact: true }).waitFor({ state: 'attached' })
+  await selected(phone, 'Gemini')
+  await phone.getByRole('link', { name: 'Play Gemini' }).click()
+  await phone.getByRole('button', { name: 'Transfer control', exact: true }).click()
+  await phone.getByRole('button', { name: 'Resume', exact: true }).waitFor()
+  await phone.locator('[data-do=revert]').click()
+  await phone.getByText('Revert to segment start', { exact: true }).waitFor()
+  await phone.getByText('Revert to launch', { exact: true }).click()
+  await phone.locator('body.flying').waitFor({ state: 'detached' })
+  console.log('A second device resumed a paused Solo flight and restored its launch.')
+  assert.deepEqual(errors, [[], []])
+} finally {
+  await browser.close()
+  server.close()
+}

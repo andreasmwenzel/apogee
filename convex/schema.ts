@@ -22,7 +22,45 @@ export default defineSchema({
     displayName: v.string(),
     role: v.union(v.literal('admin'), v.literal('player')),
   }).index('by_workos_id', ['workosId']),
+  uploads: defineTable({
+    system: v.id('systems'),
+    player: v.id('players'),
+    run: v.string(),
+    base: v.number(),
+    operation: v.string(),
+    bytes: v.number(),
+    digest: v.string(),
+    expires: v.number(),
+  }).index('by_run', ['player', 'run']),
+  snapshots: defineTable({
+    system: v.id('systems'),
+    operation: v.string(),
+    revision: v.number(),
+    time: v.number(),
+    file: v.id('_storage'),
+    sha256: v.string(),
+    digest: v.string(),
+    intent: v.id('uploads'),
+    restoredFrom: v.optional(v.string()),
+  })
+    .index('by_operation', ['system', 'operation'])
+    .index('by_file', ['file'])
+    .index('by_revision', ['system', 'revision']),
+  roomFiles: defineTable({
+    system: v.id('systems'),
+    revision: v.number(),
+    file: v.id('_storage'),
+    sha256: v.string(),
+    operation: v.string(),
+    rewind: v.boolean(),
+  })
+    .index('by_revision', ['system', 'revision'])
+    .index('by_file', ['file']),
   systems: defineTable({
+    host: v.optional(v.boolean()),
+    generation: v.optional(v.number()),
+    lease: v.optional(v.object({ writer: v.string(), expires: v.number() })),
+    head: v.optional(v.string()),
     owner: v.id('players'),
     name: v.string(),
     // Systems created before color selection keep their original appearance.

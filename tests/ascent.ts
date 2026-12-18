@@ -54,6 +54,8 @@ try {
       assert.ok(sky < 20 && planet > 60, 'unexpected sky and surface brightness ' + sky + ' / ' + planet)
     }
   }
+  await run('revert', 'restoreLaunch')
+  await p.locator('dialog[open]').waitFor({ state: 'hidden' })
   await loadFlight(p, parkingOrbit())
   // Pause in orbit and check that a one-finger orbit still
   // works with the small-screen flight controls around the map.

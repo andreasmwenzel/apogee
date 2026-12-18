@@ -15,7 +15,8 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const mode = process.argv[2]
-if (mode && mode !== '--hosted' && mode !== '--demo') throw Error('Expected --hosted or --demo')
+if (mode && mode !== '--hosted' && mode !== '--demo' && mode !== '--snapshots')
+  throw Error('Expected --hosted, --snapshots or --demo')
 
 // Convex writes deployment selection, generated code and database files beside the project.
 // Give each test run its own project, even when a developer has configured hosted dev here.
@@ -33,6 +34,7 @@ try {
 
   for (const file of ['package.json', 'convex.json']) copyFileSync(file, join(cwd, file))
   symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'junction')
+  symlinkSync(resolve('src'), join(cwd, 'src'), 'junction')
   cpSync('convex', join(cwd, 'convex'), { recursive: true })
   copyFileSync('tests/convex-smoke.ts', join(cwd, 'convex', 'smoke.ts'))
 
@@ -53,7 +55,7 @@ try {
   const migrate = () => convex('run', 'smoke:check').trim()
   const initial = migrate()
   assert.ok(initial.length > 2)
-  if (mode !== '--demo') {
+  if (!mode || mode === '--hosted') {
     assert.equal(convex('run', 'players:current').trim(), '')
     assert.equal(
       convex(
@@ -94,6 +96,11 @@ try {
   }
 
   if (mode) {
+    convex('env', 'set', 'APOGEE_GUEST_IDS', 'user_test_guest')
+    convex('run', 'players:migrateOwner', JSON.stringify({ workosId: 'user_test_guest', verified: true }))
+    const roomKey = crypto.randomUUID()
+    convex('env', 'set', 'APOGEE_ROOM_KEY', roomKey)
+    writeFileSync(join(cwd, 'room-key'), roomKey, { mode: 0o600 })
     // Only the disposable project trusts this run's synthetic WorkOS tokens.
     const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
     const keys = [{ ...publicKey.export({ format: 'jwk' }), alg: 'RS256', use: 'sig', kid: 'test' }]
@@ -105,7 +112,12 @@ try {
     )
     writeFileSync(join(cwd, 'test.pem'), privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
     symlinkSync(resolve('tests'), join(cwd, 'tests'), 'junction')
-    const script = mode === '--demo' ? 'node tests/hosted-fixture.ts' : 'node tests/hosted.ts'
+    const script =
+      mode === '--demo'
+        ? 'node tests/hosted-fixture.ts'
+        : mode === '--snapshots'
+          ? 'node tests/hosted-snapshots.ts'
+          : 'node tests/hosted.ts && node tests/hosted-snapshots.ts'
     console.log(convex('dev', '--once', '--start', script))
   }
 } finally {

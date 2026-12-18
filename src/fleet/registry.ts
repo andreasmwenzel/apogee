@@ -17,6 +17,13 @@ import { createSession } from '../flight/session.ts'
 import { isCheckpoint, isDebrisSave, type DebrisSave } from '../flight/checkpoint.ts'
 import { restoreFlight, type Checkpoint } from '../flight/session-state.ts'
 
+export interface FleetState {
+  clock: number
+  serial: number
+  entries: Vessel[]
+  active?: string
+}
+
 export type Registry = ReturnType<typeof registry>
 const archiveModes = ['lost', 'recovered', 'retired'] as const
 export type ArchiveMode = (typeof archiveModes)[number]
@@ -82,7 +89,7 @@ function isMode(value: unknown): value is VesselMode {
       value === 'impact')
   )
 }
-function isVessel(value: unknown): value is Vessel {
+export function isVessel(value: unknown): value is Vessel {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -268,6 +275,7 @@ export function registry(
   storage: Store | undefined,
   onFailure = () => {},
   system?: { id: string; systemTime: number },
+  initial?: FleetState,
 ) {
   const prefix = localKey('apogee-vessel-v1-', system)
   // Offline, the system clock also moves before launch. Keep it across reloads.
@@ -297,9 +305,9 @@ export function registry(
       onFailure()
     }
   }
-  read()
+  if (!initial) read()
   const debris = new FleetDebris()
-  for (const entry of entries.values()) debris.restore(entry)
+  if (!initial) for (const entry of entries.values()) debris.restore(entry)
   let written = 0
   function keepClock(force = false) {
     if (!clockKey || !storage || (!force && Date.now() - written < 1000)) return
@@ -425,7 +433,44 @@ export function registry(
       trafficChanged = true
     },
   })
-  advance(clock)
+  if (initial) restore(initial)
+  else advance(clock)
+  function restore(saved: FleetState) {
+    const snapshot = structuredClone(saved)
+    const current = snapshot.entries.find((e) => e.id === snapshot.active)
+    if (snapshot.active && !current) throw Error('Missing active vessel')
+    pilots.clear()
+    dirty.clear()
+    trafficChanged = false
+    entries.clear()
+    debris.clear()
+    clock = snapshot.clock
+    serial = snapshot.serial
+    active = current ?? null
+    base = current?.checkpoint.epoch ?? clock
+    for (const entry of snapshot.entries) {
+      entries.set(entry.id, entry)
+      debris.restore(entry, entry === active)
+    }
+    return current
+  }
+  function capture(session: Session): FleetState {
+    const f = session.state.f
+    const now = active && f ? base + f.t : clock
+    if (active && f) {
+      advance(now)
+      entries.set(
+        active.id,
+        Object.assign(active, {
+          mode: vesselMode(f),
+          savedAt: now,
+          updated: Date.now(),
+          checkpoint: flightSnapshot(session),
+        }),
+      )
+    }
+    return structuredClone({ clock: now, serial, entries: [...entries.values()], active: active?.id })
+  }
   function flushBackground(db: Store) {
     // Include the field when the pre-launch clock is saved. Replaying
     // a long catch-up as one step can differ from several short burns.
@@ -533,6 +578,8 @@ export function registry(
   return {
     traffic,
     debris,
+    capture,
+    restore,
     begin,
     park,
     take,

@@ -10,11 +10,19 @@ Use Svelte 5 for the pilot interface and game controls. There are two browser en
 
 [The private server](server/start.ts) requires a configured identity provider. [Vite](vite.config.ts) serves the game directly for development and local previews. Both use the [fleet relay](server/fleet.ts) for visible orbits and room scores. The hosted server passes a session check and disconnects sockets on sign-out. Vite explicitly enables local play. Hosted solar systems start outside the public relay.
 
-On **Play**, [Convex](convex/systems.ts) checks ownership and selection and grants one active session per pilot. The [game server](server/clock.ts) measures foreground time between check-ins in the workshop and on the pad. During flight the browser supplies elapsed simulation time including warp. A checkpoint carries a session identifier and sequence so a delayed write cannot undo a later one. Reopening starts from the last confirmed checkpoint with no offline catch-up. Before launch the browser also reports warped time from the pad and the map.
+## System snapshots
+
+On **Play**, [Convex](convex/systems.ts) checks ownership and selection. A recent session on another device requires confirmation. The heartbeat maintains presence. Only a published system revision advances the saved clock once the system has a snapshot.
+
+For Solo, [capture](src/app/snapshots.ts) includes the fleet, active session, detached hardware, clock and research. The current workshop and blueprints follow the pilot across a rewind. [IndexedDB](src/app/journal.ts) commits the local head and queue together. The [browser](src/hosted/cloud.ts) uploads directly to Convex File Storage. [Publication](convex/snapshots.ts) checks the active run, upload intent, digest, file ownership, format, system and base revision. Retrying a committed operation returns its original revision. Ordinary saves require no Atlas replay.
+
+A successful launch pins the pre-launch pad and the first controlled tick. The only optional target IDs are `launchSnapshot` and `segmentSnapshot`. A ship switch or Fleet boarding clears the first and replaces the second. Reload restores the active checkpoint paused without boarding. Revert preserves the outgoing state and publishes a new revision at the target time. Normal ticks keep moving forward. A competing writer must reopen and resolve any local divergence.
+
+A persistent [Host room](src/cooperative/host.ts) has a server writer with a renewable [lease](convex/rooms.ts). It saves the room tick, sessions, debris, contact history, control assignments and revert targets. Disconnect freezes the system when the owner leaves. A guest's ship continues at its last throttle. Handoff and revert invalidate prior commands and client predictions. See [Host configuration](docs/convex.md#persistent-host-rooms).
 
 [Failure reports](docs/failure-reports.md) exist only in hosted play. The server passes their configuration to signed-in pages. One [shared module](src/hosted/report.ts) decides what a report may contain and how many leave each day. Report a failure where the app handles it. Never call the reporter from the simulation.
 
-[Local save keys](src/app/storage.ts) include the confirmed system ID during hosted play. The standalone game and **Open local saves** retain their original keys. Authoritative flight physics and cross-device ship storage are [planned separately](docs/solar-systems.md).
+[Local save keys](src/app/storage.ts) include the confirmed system ID during hosted play. The standalone game and **Open local saves** retain their original keys.
 
 ## Cooperative flight design
 
