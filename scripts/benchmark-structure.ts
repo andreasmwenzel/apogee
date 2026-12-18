@@ -104,7 +104,7 @@ for (const size of [10, 100, 500, 1000]) {
   )
 }
 
-// Keep the compiled geometry and aggregate drag in both runs. In the
+// Keep the compiled geometry and aerodynamic loads in both runs. In the
 // comparison run only, omit local integration as on a pre-binding flight.
 const stock = design()
 for (const mode of ['ascent', 'coast', 'warp'] as const) {

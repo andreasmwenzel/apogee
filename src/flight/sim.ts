@@ -1,5 +1,13 @@
 import { aerodynamicLoads } from './aerodynamics.ts'
-import { advanceStructure, bindStructure, structure, type FinState, type FinLoss } from './structure.ts'
+import {
+  advanceStructure,
+  bindStructure,
+  structure,
+  finRoots,
+  jointStrength,
+  type FinState,
+  type FinLoss,
+} from './structure.ts'
 import type { Touchdown } from './impact.ts'
 import type { Body } from '../world/system.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -222,7 +230,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     dt > 1 / 240 &&
     f.q >= 25000 &&
     roots &&
-    structure(f).fins.some((fin) => roots[fin.id].damage > 0)
+    finRoots(structure(f), roots).some((root) => root.damage > 0 && jointStrength(root) <= f.q * 2.6)
   ) {
     const steps = Math.ceil(dt * 240)
     for (let i = 0; i < steps && !f.end && !f.landed; i++)

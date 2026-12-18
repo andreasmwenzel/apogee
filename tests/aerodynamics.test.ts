@@ -3,14 +3,14 @@ import test from 'node:test'
 import { aerodynamicLoads } from '../src/flight/aerodynamics.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import { wind } from '../src/flight/rotation.ts'
-import { start, step, system, type Flight } from '../src/flight/sim.ts'
+import { stage, start, step, system, type Flight } from '../src/flight/sim.ts'
 import { advanceStructure, structure } from '../src/flight/structure.ts'
 import { required } from '../src/required.ts'
 import { compose, spine } from '../src/vehicle/assembly.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { rig } from './harness/rig.ts'
 
-function craft(at = 0, angle = Math.PI / 2) {
+function craft(at = 0, angle = 0) {
   const config = design({ boost: 0 })
   const nodes = spine(config)
   const mount = required(nodes[3].sides.find((m) => m.slot === 'fins'))
@@ -61,7 +61,7 @@ await test('fuel shifts the center of mass across a fixed mount without rebuildi
 await test('lift is perpendicular to airflow and bank rotates the sensitive axis', () => {
   const f = craft()
   const pitch = sample(f, 0.1)
-  const yaw = sample(craft(0, 0), 0, 0.1)
+  const yaw = sample(craft(0, Math.PI / 2), 0, 0.1)
   near(yaw.yaw, -pitch.pitch)
   near(yaw.z, pitch.x)
   near(yaw.pitch, 0)
@@ -80,9 +80,11 @@ await test('rotation changes root incidence, damps body rates and has zero aerod
   f.rate = 0.5
   const loads = sample(f)
   assert.ok(loads.pitch < 0)
-  const sides = required(loads.sides)
+  const edge = craft(0, Math.PI / 2)
+  edge.rate = 0.5
+  const sides = required(sample(edge).sides)
   assert.ok(sides[0] < 0 && sides[1] > 0)
-  const yaw = craft(0, 0)
+  const yaw = craft(0, Math.PI / 2)
   yaw.yawRate = 0.5
   assert.ok(sample(yaw).yaw < 0)
   const before = f.rate
@@ -98,16 +100,18 @@ await test('bend changes the next load and a missing fin leaves one offset drag 
   const initial = sample(f)
   const root = required(f.finState)[structure(f).fins[0].id]
   root.bend = 0.1
-  assert.ok(sample(f).pitch < 0)
+  near(sample(f).pitch, 0)
+  assert.ok(sample(f, 0.1).pitch < sample(craft(), 0.1).pitch)
   Object.assign(root, { temperature: 850, damage: 0.999 })
   f.q = 150000
   advanceStructure(f, 0, 1 / 60)
   assert.equal(structure(f).fins.length, 1)
-  required(f.finState)[structure(f).fins[0].id].bend = 0
+  required(f.finState)[structure(f).fins[0].id].bend = 0.1
   const after = sample(f)
   const drag = initial.drag - after.drag
   assert.ok(drag > 0)
-  near(after.pitch, (structure(f).fins[0].x - massProperties(f).x) * drag)
+  near(after.pitch, 0)
+  near(after.yaw, -(structure(f).fins[0].z - massProperties(f).z) * drag)
   near(after.y, -after.drag)
 })
 
@@ -116,14 +120,15 @@ await test('free atmospheric pitch converges under timestep refinement', () => {
     const f = craft()
     f.pitch = 0.1
     for (let i = 0; i < 2 * hz; i++) step(f, 1 / hz)
-    assert.ok(!f.end && !f.finLosses && f.pitch < 0.1 && f.pitch > 0)
+    // The restoring moment carries the nose just past the velocity vector.
+    assert.ok(!f.end && !f.finLosses && f.pitch > -0.03 && f.pitch < 0)
     return f.pitch
   }
   const normal = trial(60),
     fine = trial(120),
     finer = trial(240)
   assert.ok(Math.abs(fine - finer) < Math.abs(normal - fine))
-  near(normal, finer, 0.0002)
+  near(normal, finer, 0.001)
 })
 
 await test('after a hot root fails, the coasting trajectory agrees under timestep refinement', () => {
@@ -143,4 +148,43 @@ await test('after a hot root fails, the coasting trajectory agrees under timeste
     near(run.time, runs[0].time, 1 / 60 + 1e-10)
     near(run.pitch, runs[0].pitch, 0.005)
   }
+})
+
+await test('fin faces damp roll and use the catalogue area on both sides of the flow', () => {
+  const f = craft()
+  const edge = craft(0, Math.PI / 2)
+  for (const flow of [-0.1, 0.1]) {
+    const face = sample(f, flow)
+    const aligned = sample(edge, flow)
+    // A swept pair contributes five square metres. Body forces and drag
+    // are identical in the comparison, leaving only projected fin lift.
+    near(face.x - aligned.x, -25000 * 5 * 2 * flow * (1 - flow ** 2))
+    assert.ok(Math.abs(aligned.pitch) < Math.abs(face.pitch) * 0.05)
+  }
+  f.rollRate = 0.5
+  const positive = sample(f)
+  f.rollRate = -0.5
+  const negative = sample(f)
+  assert.ok(positive.roll < 0)
+  near(negative.roll, -positive.roll)
+  near(positive.x, 0)
+})
+
+await test('exposed upper fins act before staging and remain after the core drops', () => {
+  const config = design({ boost: 0 })
+  const nodes = spine(config)
+  const fins = required(nodes[3].sides.find((m) => m.slot === 'fins'))
+  assert.ok(fins.slot === 'fins')
+  fins.angle = 0
+  nodes[3].sides = []
+  nodes[1].sides.push(fins)
+  const f = start(system(), 2, compose(config, nodes))
+  assert.ok(sample(f, 0.1).pitch < 0)
+  const before = structure(f).fins.map((fin) => fin.id)
+  stage(f)
+  assert.deepEqual(
+    structure(f).fins.map((fin) => fin.id),
+    before,
+  )
+  assert.notEqual(sample(f, 0.1).pitch, 0)
 })

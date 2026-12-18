@@ -51,8 +51,9 @@ export function compileStructure(config: Design, retained: number) {
     y: number
     z: number
     angle: number
-    nx: number
-    nz: number
+    area: number
+    spanX: number
+    spanZ: number
     mass: number
     lift: number
   }> = []
@@ -74,8 +75,9 @@ export function compileStructure(config: Design, retained: number) {
           id,
           rank: m.onRadial ? layout.sideRank : rank,
           angle: pos.angle,
-          nx: Math.sin(pos.angle),
-          nz: Math.cos(pos.angle),
+          area: (5 * part.lift) / 2,
+          spanX: Math.sin(pos.angle),
+          spanZ: Math.cos(pos.angle),
           x: pos.x,
           z: pos.z,
           y: pos.y - layout.height,
@@ -137,6 +139,21 @@ export function bindStructure(f: Flight) {
   return model
 }
 
+// Binding replaces the state table on staging, damage and restore. Resolve
+// IDs once per binding, so both solvers can read the same roots by index.
+// Keep references outside the serializable flight, including on rehearsals.
+const bindings = new WeakMap<
+  ReturnType<typeof structure>,
+  { table: Record<string, FinState>; roots: FinState[] }
+>()
+export function finRoots(model: ReturnType<typeof structure>, table: Record<string, FinState>) {
+  const old = bindings.get(model)
+  if (old?.table === table) return old.roots
+  const roots = model.fins.map((fin) => table[fin.id])
+  bindings.set(model, { table, roots })
+  return roots
+}
+
 // A damped root hinge in radians. The previous bend changes the incidence at
 // the next substep. Heat flux is W/m² and the exposed skin stores J/(m² K).
 export function flex(s: FinState, pressure: number, dt: number, stiffness: number) {
@@ -179,9 +196,12 @@ export function heatFin(
   }
   return exchange
 }
-export function jointFailure(s: FinState, pressure: number, dt: number) {
+export function jointStrength(s: FinState) {
   // Retain a quarter of cold strength so a routine climb survives.
-  const strength = 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
+  return 260000 * (1 - 0.75 * clamp((s.temperature - 390) / 320))
+}
+export function jointFailure(s: FinState, pressure: number, dt: number) {
+  const strength = jointStrength(s)
   const overload = pressure / strength - 1
   if (overload > 0) s.damage = clamp(s.damage + dt * overload * 4)
   return s.damage >= 1
@@ -233,6 +253,7 @@ export function advanceStructure(
 ) {
   if (!f.finState) return
   const model = structure(f)
+  const roots = finRoots(model, f.finState)
   let failed: Set<string> | undefined
   const vacuum = !f.q && !f.heatFlux
   const bendDecay = vacuum ? Math.exp(-12 * dt) : 0,
@@ -247,7 +268,7 @@ export function advanceStructure(
     energy = 0
   for (let i = 0; i < model.fins.length; i++) {
     const fin = model.fins[i]
-    const state = f.finState[fin.id]
+    const state = roots[i]
     if (vacuum) {
       // Identical temperatures have identical solutions in the same bath.
       state.bend *= bendDecay
@@ -259,10 +280,10 @@ export function advanceStructure(
         next = state.temperature
       }
     } else {
-      const side = incidence?.[i] ?? right * fin.nx + sideFlow * fin.nz
+      const side = incidence?.[i] ?? right * fin.spanX + sideFlow * fin.spanZ
       exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment)
     }
-    energy += exchange * 5 * fin.lift
+    energy += exchange * fin.area
     if (state.damage >= 1) {
       failed ??= new Set()
       failed.add(fin.id)

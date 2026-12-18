@@ -2,7 +2,7 @@ import { parallel } from '../vehicle/assembly.ts'
 import { clamp } from './orbital-math.ts'
 import type { massProperties } from './rcs.ts'
 import type { Flight } from './sim.ts'
-import { structure } from './structure.ts'
+import { structure, finRoots } from './structure.ts'
 
 function dragCoefficient(mach: number, dot: number) {
   return (
@@ -53,6 +53,7 @@ export function aerodynamicLoads(
     roll = 0
   const model = structure(f)
   if (!model.fins.length) return { x, y, z, pitch, yaw, roll, drag }
+  const roots = f.finState && finRoots(model, f.finState)
   let sides = incidence.get(model)
   if (!sides) {
     sides = new Float64Array(model.fins.length)
@@ -67,18 +68,27 @@ export function aerodynamicLoads(
     // on a pitching craft can see very different angles of attack.
     const localX = (f.rate * ry + rollRate * rz) / speed
     const localZ = (-yawRate * ry - rollRate * rx) / speed
-    const normal = right * fin.nx + side * fin.nz
-    sides[i] = normal + localX * fin.nx + localZ * fin.nz
-    const bend = f.finState?.[fin.id]?.bend ?? 0
-    const load = -q * fin.lift * clamp(sides[i] - bend, -1, 1)
+    // Span points out from the tank. The face normal is perpendicular to
+    // both span and the longitudinal axis. Windward heating depends on
+    // position around the hull, even when the fin flies edge-on.
+    const nx = fin.spanZ,
+      nz = -fin.spanX
+    const normal = right * nx + side * nz
+    const face = normal + localX * nx + localZ * nz
+    sides[i] = (right + localX) * fin.spanX + (side + localZ) * fin.spanZ
+    // The catalogue gives 5 m² per lift unit. A slope of two per radian
+    // preserves the original small-angle response of a face-on pair.
+    // Unsigned root flex reduces projected area symmetrically.
+    const bend = roots?.[i]?.bend ?? 0
+    const load = -q * fin.area * 2 * clamp(face, -1, 1) * Math.cos(bend)
     // Project lift perpendicular to airspeed. Account for drag here at the
     // point of application and once in the vehicle's total drag reading.
     const resistance = q * cd * 0.65 * fin.lift
     drag += resistance
     const along = load * normal + resistance
-    const fx = load * fin.nx - along * right
+    const fx = load * nx - along * right
     const fy = -along * axial
-    const fz = load * fin.nz - along * side
+    const fz = load * nz - along * side
     x += fx
     y += fy
     z += fz

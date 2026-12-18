@@ -36,3 +36,7 @@ For timing comparisons, run on the same machine while idle and record the revisi
 ## Timestep sensitivity in actual flight
 
 Run `node tests/harness/aero-sweep.ts` to coast an inclined vehicle for four seconds at 251 initial speeds. Compare lost root IDs, first failure times and final pitch at 60, 120 and 240 Hz. The production solver can refine intervals when a damaged root is loaded. The sweep reports discrepancies near the boundary rather than assuming every possible starting speed must yield the same loss count at the cutoff.
+
+## Production flight cost
+
+Run `node tests/harness/flight-cost-runner.ts` for Node or append `--chrome` for an isolated desktop browser. Both run the same session clock without rendering. The table reports median microseconds per tick over 15 batches after six warmups. Air and orbital coast batches run 120 ticks each. Maximum warp batches run two ticks and assert that each advanced 100,000/60 simulated seconds on average. A 664-fin stack is a synthetic 1,000-part stress case. Costs include thermal sampling and fuel burn where applicable, but exclude craft construction, saves and drawing.
