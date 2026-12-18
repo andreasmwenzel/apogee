@@ -3,7 +3,7 @@ import { measure, settle } from './sim.ts'
 import { drift, coast } from './kepler.ts'
 import { recharge } from './wheels.ts'
 import { loads } from './loads.ts'
-import { advanceFin } from './structure.ts'
+import { advanceStructure } from './structure.ts'
 import { coastPumps } from './pump.ts'
 import { position } from './orbital-math.ts'
 
@@ -85,7 +85,7 @@ export function horizon(f: Flight, m: Measurement) {
 // Shortest step the rails integrator takes. Closer to a boundary the
 // ordinary step handles the crossing.
 export const railsMinimum = 0.5
-const chargingStep = 10
+const thermalStep = 5
 
 // Advance a coasting ship on rails by at most dt. Returns the time used.
 export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void) {
@@ -102,9 +102,9 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
       Number.isFinite(m.ap) &&
       (!b.soi || m.ap + b.R < b.soi) &&
       (m.ap - m.pe) / (m.ap + m.pe + 2 * b.R) < 0.99
-  // A battery fills within minutes. While it charges, keep steps short so
-  // sunlight and shadow are sampled as often as in an ordinary coast.
-  const used = Math.min(dt, safe, (f.wheelCharge ?? 1) < 1 ? chargingStep : Infinity)
+  // Advance the conic before each thermal sample, including at full
+  // charge. An eclipse can start and finish inside one high-warp tick.
+  const used = Math.min(dt, safe, thermalStep)
   if (closed) drift(f, m, used)
   else if (!coast(f, m, used)) {
     const short = Math.min(dt, railsMinimum)
@@ -115,14 +115,9 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
   f.t += used
   Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0, heatFlux: 0 })
   coastPumps(f.stages, used)
-  // Radiate in short pieces, as an ordinary coast would. The first piece
-  // samples sunlight at the end of the step.
   f.solarSample = undefined
-  const pieces = Math.ceil(used / 5)
-  for (let i = 0; i < pieces && !f.end; i++) {
-    loads(f, 0, 0, used / pieces)
-    for (const fin of Object.values(f.finState ?? {})) advanceFin(fin, 0, 0, 0, f.temperature, used / pieces)
-  }
+  const radiation = loads(f, 0, 0, used)
+  advanceStructure(f, 0, used, 0, undefined, radiation)
   // Charge with the mean sunlight at both ends of the step.
   const after = f.irradiance
   f.irradiance = (sunlit + (after ?? 0)) / 2
