@@ -1,6 +1,7 @@
 import type { Paint } from './palette.ts'
 import type { Body } from '../world/system.ts'
 import * as T from 'three'
+import { geology, surfaceRocks } from '../world/geology.ts'
 import { elevation } from '../world/surface.ts'
 import { random } from './worlds.ts'
 
@@ -64,14 +65,20 @@ export function parachute(color: string) {
   return Object.assign(g, { color })
 }
 
-export function landscapePatch(b: Body, m: { angle: number; latitude: number }, scale: number) {
+// Snap to a body-fixed grid. Rebuilding after a reload or from a
+// different flight must give the same neighbourhood at the same point.
+export function landscapePatch(b: Body, m: { lon: number; lat: number }, scale: number, close: boolean) {
   const g = new T.Group(),
     radius = 1200,
     count = 128
-  const lon = m.angle,
-    lat = m.latitude
-  const surface = (x: number, z: number) =>
-    elevation(b, lon + x / (b.R * Math.max(0.02, Math.cos(lat))), lat + z / b.R)
+  const spacing = close ? 48 : 480
+  const lat = (Math.round((m.lat * b.R) / spacing) * spacing) / b.R
+  const east = b.R * Math.max(0.02, Math.cos(lat))
+  const lon = (Math.round((m.lon * east) / spacing) * spacing) / east
+  const surface = (x: number, z: number) => elevation(b, lon + x / east, lat + z / b.R)
+  const base = geology(b, lon, lat)
+  const dark = new T.Color(b.colors[0]),
+    bright = new T.Color(b.colors[1])
   const geometry = new T.PlaneGeometry(2, 2, count, count).rotateX(-Math.PI / 2)
   const pos = geometry.attributes.position
   const colors = []
@@ -82,9 +89,14 @@ export function landscapePatch(b: Body, m: { angle: number; latitude: number }, 
       z = v * (65 + v * v * (radius - 65))
     const h = surface(x, z) - (x * x + z * z) / (2 * b.R)
     pos.setXYZ(i, x * scale, h * scale, z * scale)
+    const px = x + lon * east,
+      pz = z + lat * b.R
     const tone =
-      0.26 + 0.08 * Math.sin(0.53 * x + z) * Math.sin(0.62 * z) + 0.09 * Math.sin(0.034 * x + 0.042 * z)
-    const color = new T.Color(b.colors[0]).lerp(new T.Color(b.colors[1]), tone)
+      0.12 +
+      0.62 * base +
+      0.08 * Math.sin(0.53 * px + pz) * Math.sin(0.62 * pz) +
+      0.09 * Math.sin(0.034 * px + 0.042 * pz)
+    const color = dark.clone().lerp(bright, tone)
     colors.push(color.r, color.g, color.b, 1 - T.MathUtils.smoothstep(Math.hypot(x, z), 700, radius))
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 4))
@@ -103,35 +115,35 @@ export function landscapePatch(b: Body, m: { angle: number; latitude: number }, 
   dust.magFilter = T.LinearFilter
   dust.minFilter = T.LinearMipMapLinearFilter
   dust.needsUpdate = true
-  for (let i = 0; i < pos.count; i++) geometry.attributes.uv.setXY(i, pos.getX(i) / 4, pos.getZ(i) / 4)
+  for (let i = 0; i < pos.count; i++)
+    geometry.attributes.uv.setXY(
+      i,
+      (pos.getX(i) + ((lon * east * scale) % 4)) / 4,
+      (pos.getZ(i) + ((lat * b.R * scale) % 4)) / 4,
+    )
   const plane = new T.Mesh(
     geometry,
     new T.MeshLambertMaterial({ vertexColors: true, transparent: true, map: dust }),
   )
   plane.receiveShadow = true
   g.add(plane)
-  const rng = random(b.id * 871)
   const rocks = new T.InstancedMesh(
     new T.DodecahedronGeometry(1, 0),
     new T.MeshLambertMaterial({ color: b.colors[0], transparent: true, flatShading: true }),
-    420,
+    21 * 21,
   )
   const transform = new T.Object3D()
-  for (let i = 0; i < rocks.count; i++) {
-    const a = rng() * Math.PI * 2,
-      r = 9 + Math.pow(rng(), 2) * 310,
-      x = r * Math.cos(a),
-      z = r * Math.sin(a)
+  rocks.count = 0
+  for (const { x, z, r, rotation } of surfaceRocks(b, lon, lat)) {
     transform.position.set(x * scale, (surface(x, z) - (x * x + z * z) / (2 * b.R)) * scale, z * scale)
-    transform.rotation.set(rng(), rng() * 6, rng())
-    const size = (0.01 + r * 0.004) * (0.4 + rng())
-    transform.scale.set(size * 1.4, size * 0.68, size)
+    transform.rotation.set(...rotation)
+    transform.scale.set(r * 1.4, r * 0.68, r)
     transform.updateMatrix()
-    rocks.setMatrixAt(i, transform.matrix)
+    rocks.setMatrixAt(rocks.count++, transform.matrix)
   }
   rocks.castShadow = rocks.receiveShadow = true
   g.add(rocks)
-  return Object.assign(g, { lon, lat, close: false })
+  return Object.assign(g, { lon, lat, close, spacing, east })
 }
 
 export function surveyMarker() {

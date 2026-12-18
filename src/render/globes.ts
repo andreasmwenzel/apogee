@@ -1,10 +1,9 @@
 import type { RenderState } from './scene.ts'
-import type { Measurement } from '../flight/sim.ts'
 import type { Body } from '../world/system.ts'
 import * as T from 'three'
 import { globe } from './worlds.ts'
 import { planetLight, setShadow, geographicMatrix, type Point } from './planet-light.ts'
-import { direction, localVector, sunlight } from '../world/ephemeris.ts'
+import { direction, launchSite, sunlight } from '../world/ephemeris.ts'
 
 // Reuse meshes and textures in each view. Flight uses the local tangent frame,
 // and the map uses the inertial frame. Globe normals follow that same basis.
@@ -118,7 +117,6 @@ export function skyWorlds(scene: T.Scene, terra: HTMLImageElement) {
   return function update(
     s: RenderState,
     camera: T.PerspectiveCamera,
-    m: Measurement | undefined,
     primary: Body,
     points: Point[],
     t: number,
@@ -127,13 +125,13 @@ export function skyWorlds(scene: T.Scene, terra: HTMLImageElement) {
   ) {
     globesInSky.hide()
     if (s.view === 'build') return
-    const observer = new T.Vector3().copy(points[primary.id]).add(s.f || { x: 0, y: primary.R, z: 0 })
+    const observer = new T.Vector3().copy(points[primary.id]).add(s.f ?? launchSite(primary, t))
     for (const b of s.bodies.slice(1)) {
       if (b === primary) continue
       const ray = direction(observer, points[b.id])
       const radius = b.R / ray.distance
       if (radius < 0.00065) continue
-      const local = localVector(ray, m)
+      const local = new T.Vector3().copy(ray).applyMatrix3(basis.clone().transpose())
       if (local.y + radius < limb) continue
       // Compress depth only, preserving angular size and the ordering of
       // nearby moons. Stay inside the star field and beyond local geometry.

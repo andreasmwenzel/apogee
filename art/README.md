@@ -58,3 +58,7 @@ const tower = systemModels('green').create(meridianTower)
 console.log(tower.geometry.attributes.position.count)
 JS
 ```
+
+## Terra coastline
+
+After changing [Terra’s globe](../public/terra.png), run `python3 art/terra-coast.py` with Pillow installed. Commit the resulting [land coverage](../src/world/terra-coast.json) so the horizon and headless flight sample the same coastline. The launch valley adds finer shoreline detail at Meridian.

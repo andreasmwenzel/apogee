@@ -1,3 +1,5 @@
+import { coverage, coastWidth, coastHeight } from '../world/coast.ts'
+import { afloat } from '../world/terra.ts'
 import type { sunlight } from '../world/ephemeris.ts'
 import type { RenderState } from './scene.ts'
 import { planetLight, setShadow, geographicMatrix } from './planet-light.ts'
@@ -49,9 +51,14 @@ export function horizon(images: Scenery & { terra: HTMLImageElement }) {
   noise.minFilter = T.LinearMipMapLinearFilter
   noise.generateMipmaps = true
   noise.needsUpdate = true
+  const land = new T.DataTexture(coverage, coastWidth, coastHeight, T.RedFormat)
+  land.wrapS = T.RepeatWrapping
+  land.minFilter = land.magFilter = T.LinearFilter
+  land.needsUpdate = true
   const albedo: T.IUniform<T.Texture | null> = { value: null }
   const u = {
     relief: { value: noise },
+    landMask: { value: land },
     albedo,
     basis: { value: new T.Matrix3() },
     inertial: { value: new T.Matrix3() },
@@ -98,7 +105,7 @@ export function horizon(images: Scenery & { terra: HTMLImageElement }) {
       fragmentShader: `
   varying vec3 ray;
   uniform sampler2D coast,clouds,rock,relief;
-  uniform sampler2D albedo;
+  uniform sampler2D albedo,landMask;
   uniform float radius,clock;
   uniform mat3 basis,inertial;
   uniform vec3 sunlight;
@@ -143,17 +150,18 @@ export function horizon(images: Scenery & { terra: HTMLImageElement }) {
   vec3 coastSurface(vec3 d,float azimuth,float below,float travel){
     vec2 p=ground.xz+d.xz*travel;
     float r=length(p);
-    float deep=terrain(p*.0027);
+    vec3 normal=normalize(vec3(eye.x,radius+ground.y,eye.y)+d*travel);
+    vec2 uv=sphereUV(basis*normal);
+    float landFraction=texture2D(landMask,vec2(uv.x,1.-uv.y)).r;
     float ridges=terrain(p*.015+27.);
     float fine=sampleField(p*.55);
-    float shoal=deep+.42*ridges-.095;
+    float shoal=landFraction-.35+.18*ridges*smoothstep(.22,.65,landFraction);
     // Match the northern beach in the air as the terrain mesh fades.
     float inland=p.y+154.+.24*p.x-12.*sin(p.x*.04);
     float beach=clamp(inland*.007,-.19,.135)+.15*ridges*smoothstep(0.,65.,abs(inland));
-    shoal=mix(beach,shoal,smoothstep(520.,1100.,r));
+    shoal=mix(beach,shoal,smoothstep(420.,960.,r));
     vec2 nearPoint=eye+d.xz*travel;
     float distanceToPod=length(nearPoint);
-    if(recovery)shoal=mix(-.19,shoal,smoothstep(26.,90.,distanceToPod));
     float surf=shoal+.012*(fine-.5);
     vec3 water=mix(vec3(.026,.16,.36),vec3(.055,.44,.62),smoothstep(-.33,-.055,shoal));
     water=mix(water,vec3(.24,.79,.77),smoothstep(-.085,.0,shoal));
@@ -392,7 +400,7 @@ export function horizon(images: Scenery & { terra: HTMLImageElement }) {
       u.tint.value.set(body.colors[1]).convertLinearToSRGB()
     }
     mesh.visible = s.view !== 'build'
-    u.recovery.value = !!s.f?.capsule && alt < 50
+    u.recovery.value = !!s.f && afloat(s.f)
     u.eye.value.set(camera.position.x, camera.position.z)
     u.ground.value.copy(camera.position).sub(deck)
     u.ground.value.y = layers.distanceFromSurface

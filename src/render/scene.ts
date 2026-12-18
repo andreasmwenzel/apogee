@@ -18,7 +18,7 @@ import { clamp, measure, tau, type Flight } from '../flight/sim.ts'
 import { baySpace, looseFigures, type Bay } from './loose-parts.ts'
 import { viewport } from './viewport.ts'
 import { mapCamera } from '../map/camera.ts'
-import { space, planet, landscape, random, atlas } from './worlds.ts'
+import { space, planet, landscape, drawPlatform, random, atlas } from './worlds.ts'
 
 export interface Camera {
   zoom: number
@@ -273,7 +273,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     view.render(s, w, h, x, y, cam.framing * scale * h, alt, m ?? undefined, pose)
     return
   }
-  const skyFade = ease((alt - 50) / 470)
+  const skyFade = ease((clearance - 50) / 470)
   const ratio = alt / (b.H || 2800)
   const clearAir = ease((ratio - 0.055) / 0.235)
   const spaceFade = ease((ratio - 0.3) / 0.48)
@@ -324,28 +324,28 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     return
   }
   if (f?.landed) {
-    landscape(g, b, w, h, false)
+    landscape(g, b, w, h)
     if (b.parent) planet(g, s.bodies[b.parent], w * 0.63, h * 0.2, h * 0.07)
     fieldPick = drawField(paint, g, f, w, h, null, s.explorer, zoom, pose, drawVehicle)
     return
   }
-  const lift = (alt * shipH) / 49,
+  const lift = (clearance * shipH) / 49,
     follow = Math.max(0, lift - h * 0.022)
   if (skyFade < 1) {
     const H = Math.max(h * scale, padY / 0.835)
     const y = padY - H * 0.835 + Math.min(follow, h * 1.12)
     g.save()
     g.globalAlpha = 1 - skyFade
-    if (b.id === 2) {
-      const unit = baseH / Math.max(17.3, ship.height)
-      drawField(paint, g, null, w, h, { launch: true, unit, y: padY + follow })
-    } else {
+    if (b.id !== 2) {
       g.translate(w / 2, y)
       g.scale(scale, scale)
       g.translate(-w / (2 * scale), 0)
       landscape(g, b, w / scale, h)
       g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
     }
+    const unit = baseH / Math.max(17.3, ship.height)
+    if (f || b.id === 2) drawField(paint, g, f, w, h, { launch: true, unit, y: padY + follow })
+    else drawPlatform(g, w / 2, padY + follow, 11 * unit)
     glow(g, w / 2, padY + follow, shipH * 0.128, '#1320387d')
     g.fillStyle = '#0a1023bf'
     g.beginPath()

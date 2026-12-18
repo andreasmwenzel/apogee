@@ -2,11 +2,11 @@ import type { Body } from '../world/system.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
 import { clamp, G0 } from './orbital-math.ts'
-import { fixedPosition } from './rotation.ts'
+import { groundPoint } from '../world/ground.ts'
 import { localElevation } from '../world/surface.ts'
 import { crewed } from '../vehicle/parts.ts'
-import { padVehicle, portOffset } from '../world/spaceport.ts'
-import { closestSite, terraGround, walkTerra } from '../world/terra.ts'
+import { padVehicle } from '../world/spaceport.ts'
+import { closestSite, walkTerra } from '../world/terra.ts'
 import { fieldTarget } from '../world/survey.ts'
 
 const dt = 1 / 60
@@ -92,13 +92,10 @@ export function jumpOff(f: { walk?: Walk; b: Body }, controls: WalkControls) {
 
 // A jump is ballistic in the local tangent plane. Keep the vertical displacement
 // independent of the terrain, then measure clearance over the new ground.
-function groundChange(f: Flight, x: number, z: number, port?: ReturnType<typeof portOffset>) {
+function groundChange(f: Flight, x: number, z: number) {
   const w = required(f.walk)
   if (x === w.x && z === w.z) return 0
-  if (f.b.id === 2) return terraGround(w.x, w.z, port) - terraGround(x, z, port)
-  const p = fixedPosition(f)
-  const lon = Math.atan2(p.x, p.y)
-  const lat = Math.atan2(p.z, Math.hypot(p.x, p.y))
+  const { lon, lat } = groundPoint(f)
   return localElevation(f.b, lon, lat, w.x, w.z) - localElevation(f.b, lon, lat, x, z)
 }
 
@@ -144,9 +141,8 @@ export function stepEva(f: Flight, controls: WalkControls) {
   const extent = f.b.id === 2 ? Infinity : 96
   let x = clamp(w.x + (vx + 0.5 * (jet?.x ?? 0) * dt) * dt, -extent, extent)
   let z = clamp(w.z + (vz + 0.5 * (jet?.z ?? 0) * dt) * dt, -extent, extent)
-  const port = f.b.id === 2 && f.landed ? portOffset(f) : null
   if (f.b.id === 2) {
-    const next = walkTerra(f, x, z, port)
+    const next = walkTerra(f, x, z)
     if (jump && next.x !== x) jump.vx = 0
     if (jump && next.z !== z) jump.vz = 0
     x = next.x
@@ -155,7 +151,7 @@ export function stepEva(f: Flight, controls: WalkControls) {
   if (jump) {
     const previous = jump.height
     const acceleration = (jet?.y ?? 0) - f.b.gravity
-    jump.height += (jump.velocity + 0.5 * acceleration * dt) * dt + groundChange(f, x, z, port)
+    jump.height += (jump.velocity + 0.5 * acceleration * dt) * dt + groundChange(f, x, z)
     jump.velocity += acceleration * dt
     if (jet) {
       jump.vx += jet.x * dt

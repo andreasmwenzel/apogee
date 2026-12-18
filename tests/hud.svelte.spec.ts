@@ -8,8 +8,37 @@ import { system } from '../src/world/system.ts'
 import { displayState, surface } from '../src/ui/surface.svelte.ts'
 import Assembly from '../src/ui/assembly/Assembly.svelte'
 import Chart from '../src/ui/map/Chart.svelte'
+import Conditions from '../src/ui/light/Conditions.svelte'
+import { createSession } from '../src/flight/session.ts'
+import { epochs, spinPeriod, launchSite, sunlight, dot } from '../src/world/ephemeris.ts'
 
 vi.mock('../src/flight/propulsion.ts', { spy: true })
+
+test('the Sun marker follows the rotating launch horizon through a full day', () => {
+  const { state: s } = loadProfile(undefined)
+  s.site = 2
+  s.conditions = true
+  const view = surface(Conditions)
+  const period = spinPeriod(system()[2])
+  try {
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+      s.bodies = createSession({ epoch: fraction * period, offset: epochs.noon }).state.bodies
+      const b = s.bodies[2]
+      const pad = launchSite(b, 0)
+      const light = sunlight(s.bodies, b, 0, pad)
+      const up = dot(light, pad) / b.R
+      view.paint(document.body, { s: displayState(s) })
+      const position = document.querySelector('.sunPath g')?.getAttribute('transform') ?? ''
+      const [x, y] = position.slice(10, -1).split(' ').map(Number)
+      expect(y < 72).toBe(up > 0)
+      expect(y).toBeLessThan(96)
+      if (fraction === 0.25) expect(x).toBeGreaterThan(180)
+      if (fraction === 0.75) expect(x).toBeLessThan(56)
+    }
+  } finally {
+    view.clear()
+  }
+})
 
 test('the workshop computes performance once per design and launch body', () => {
   const { state: s } = loadProfile(undefined, new URLSearchParams('mode=sandbox'))

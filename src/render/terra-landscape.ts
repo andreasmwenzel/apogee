@@ -9,7 +9,7 @@ import type { rocket } from './rocket.ts'
 import { required } from '../required.ts'
 import * as T from 'three'
 import { egress, liftPose } from './crew-lift.ts'
-import { clearing, valleyFloor, terraGround, seaLevel } from '../world/terra.ts'
+import { clearing, valleyFloor, terraGround, seaLevel, terraSites } from '../world/terra.ts'
 import { liftX, padVehicle } from '../world/spaceport.ts'
 import { random } from './worlds.ts'
 import { clamp, tau } from '../flight/orbital-math.ts'
@@ -54,6 +54,7 @@ function terrain(scene: T.Object3D, map: T.Texture, height: Ground) {
     foam = new T.Color(0xc3f5ed)
   const color = new T.Color()
   const water = new T.Mesh(sea, new T.MeshPhongMaterial({ vertexColors: true, shininess: 54 }))
+  water.receiveShadow = true
   scene.add(ground, water)
   const step = (i: number) => 2 * i + Math.sign(i) * Math.max(0, Math.abs(i) - 56) ** 2
   // Mirror only the outer grass margin. The five painted paths never repeat.
@@ -412,18 +413,14 @@ function forest(root: T.Object3D, height: Ground, clear: Ground, discard: (root:
   }
 }
 
-// The launch camera, ascent and EVA share this patch and its five trails.
-// Recovery fields are centred on the landing point instead.
-export function terraLandscape(
-  paint: Paint,
-  sites: Site[],
-  pad: Point2 | null,
-  discard: (root: T.Object3D) => void,
-) {
+// The lattice, trails and forest cells stay in Meridian coordinates. Only
+// the visible window follows the vehicle, then the crew.
+export function terraLandscape(paint: Paint, discard: (root: T.Object3D) => void) {
   const root = new T.Group(),
     rng = random(1918)
-  const clear = (x: number, z: number) => (pad ? clearing(x - pad.x, z - pad.z) : Infinity)
-  const height = (x: number, z: number) => valleyFloor(x, z, pad)
+  const sites = terraSites(null),
+    clear = clearing,
+    height = valleyFloor
   const { routes, updateGround } = meadow(root, sites, rng, height)
   scatter(root, sites, routes, rng, height, clear)
   const updateForest = forest(root, height, clear, discard)
@@ -449,7 +446,8 @@ export function terraLandscape(
     const { x, z } = pose
     const progress = ride ? ride.follow : 1
     const lift = ride?.height || 0
-    const ground = (x: number, z: number) => terraGround(x, z, pad) - deckHeight
+    const ground = (x: number, z: number) =>
+      terraGround((x - root.position.x) / root.scale.x, z - root.position.z) - deckHeight
     const walking = liftPose(pose, ride)
     crew.root.position.set(walking.x, ground(x, z) + lift, z)
     crew.walk(walking, ground)
@@ -485,7 +483,7 @@ export function terraLandscape(
       ship.root.updateMatrixWorld()
       sight.set(aim, camera.position.clone().sub(aim).normalize())
       sight.far = camera.position.distanceTo(aim)
-      const obstacles: T.Object3D[] = pad ? [port.tower, port.yard] : []
+      const obstacles: T.Object3D[] = port.site.visible ? [port.tower, port.yard] : []
       if (!f.fieldTrip || padVehicle(f)) obstacles.push(ship.body)
       const hit = sight.intersectObjects(obstacles)[0]
       if (hit)
@@ -493,9 +491,7 @@ export function terraLandscape(
     }
   }
   const indicators = sites.map((site) => landmark(paint, root, site, height))
-  const camp = landmark(paint, root, { x: 0, z: 0, kind: 'camp', id: 'home' }, (x, z) =>
-    terraGround(x, z, pad),
-  ).root
+  const camp = landmark(paint, root, { x: 0, z: 0, kind: 'camp', id: 'home' }, terraGround).root
   const flags = indicators.map((i) => i.root)
   let lastFade = 0
   return {
@@ -515,11 +511,13 @@ export function terraLandscape(
         ),
       })),
     update(findings: string[] | undefined, fade: number, showCamp: boolean, walk: Point2 | undefined) {
-      updateGround(walk?.x ?? 0, walk?.z ?? 0)
-      updateForest(walk?.x ?? 0, walk?.z ?? 0)
-      updateGrass(walk?.x ?? 0, walk?.z ?? 0)
+      const x = ((walk?.x ?? 0) - root.position.x) / root.scale.x
+      const z = (walk?.z ?? 0) - root.position.z
+      updateGround(x, z)
+      updateForest(x, z)
+      updateGrass(x, z)
       camp.visible = showCamp
-      if (lastFade !== fade) {
+      if (lastFade !== fade || fade > 0) {
         root.traverse((node) => {
           if (!isDrawable(node)) return
           const { material } = node

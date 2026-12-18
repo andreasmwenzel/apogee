@@ -11,7 +11,7 @@ import type {
   MapView,
 } from './types.ts'
 import { drawTraffic } from './traffic-layer.ts'
-import { fixedPosition } from '../flight/rotation.ts'
+import { rotate } from '../flight/rotation.ts'
 import { orbitGeometry, period, coast, canPlan, sequence, cost } from '../flight/maneuvers.ts'
 import { MathUtils, Vector3 } from 'three'
 import { measure, noseDirection, tau } from '../flight/sim.ts'
@@ -276,7 +276,7 @@ export function drawMap(
         // Sample future subpoints then undo only the extra spin since now.
         for (let i = 0; i <= 192; i++) {
           const dt = (i * orbitalPeriod) / 192
-          const q = surface(fixedPosition({ ...coast(f, dt), t: dt }))
+          const q = surface(rotate(b, coast(f, dt), -dt))
           if (q) {
             if (connected) g.lineTo(q.x, q.y)
             else g.moveTo(q.x, q.y)

@@ -5,7 +5,8 @@
   import Icon from '../components/Icon.svelte'
   import { num } from '../components/model.ts'
   import { epochs, sunlight, launchSite } from '../../world/ephemeris.ts'
-  import { rad } from '../../flight/sim.ts'
+  import { fixedPosition } from '../../flight/rotation.ts'
+  import { clamp, rad } from '../../flight/sim.ts'
   import { times } from './model.ts'
   let { s }: { s: AppState } = $props()
 </script>
@@ -13,8 +14,9 @@
 {#if s.site === 2}
   {@const selected = times.find(([key]) => epochs[key] === s.offset) ?? times[0]}
   {@const b = s.bodies[s.site]}
-  {@const light = sunlight(s.bodies, b, 0, launchSite(b, 0))}
-  {@const h = Math.asin(light.y) / rad}
+  {@const pad = launchSite(b, 0)}
+  {@const light = fixedPosition({ b, t: 0, ...sunlight(s.bodies, b, 0, pad) })}
+  {@const h = Math.asin(clamp(light.y, -1, 1)) / rad}
   <div class={'conditions ' + (s.conditions ? 'open panel' : 'group')}>
     <ActionButton
       a="conditions"
@@ -41,7 +43,7 @@
             transform={'translate(' +
               (118 - 110 * light.x) +
               ' ' +
-              (72 - 65 * light.y * light.y * Math.sign(h)) +
+              (72 - (h >= 0 ? 65 : -23) * light.y * light.y) +
               ')'}
           >
             <circle r="11" fill="#ffe1aa" opacity=".15" />

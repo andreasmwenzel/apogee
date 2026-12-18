@@ -1,6 +1,7 @@
 import type { Measurement } from '../flight/sim.ts'
 import type { Body } from '../world/system.ts'
-import { Matrix3, type Vector3, type Vector3Like } from 'three'
+import { groundEast } from '../world/ground.ts'
+import { Matrix3, Matrix4, MathUtils, Vector3, type Vector3Like } from 'three'
 import { shadowCaster, geographic, type sunlight } from '../world/ephemeris.ts'
 
 export type Point = Vector3Like
@@ -25,6 +26,17 @@ export function inertialBasis(m?: Measurement | null) {
   if (m) basis.set(m.ex, m.ux, -m.nx, m.ey, m.uy, -m.ny, 0, m.uz, -m.nz)
   return basis
 }
+// Near the surface, orient the local camera axes along the body-fixed
+// terrain grid. Tilt makes these differ from inertial east and south.
+export function surfaceBasis(basis: Matrix3, b: Body, t: number, lon: number, radar: number) {
+  if (radar >= 2600) return 0
+  const east = groundEast(b, t, lon)
+  const local = new Vector3().copy(east).applyMatrix3(basis.clone().transpose())
+  const turn = Math.atan2(local.z, local.x) * (1 - MathUtils.smoothstep(radar, 1300, 2600))
+  basis.multiply(new Matrix3().setFromMatrix4(new Matrix4().makeRotationY(-turn)))
+  return turn
+}
+
 export function setShadow(
   u: ShadowUniforms,
   bodies: Body[],

@@ -9,7 +9,7 @@ import { required } from '../required.ts'
 import { canExchange, pump } from './rendezvous.ts'
 import { coast, orbitGeometry, period } from '../flight/maneuvers.ts'
 import { measure, stableOrbit, step, tau } from '../flight/sim.ts'
-import { rotateLanded } from '../flight/rotation.ts'
+import { rotate, rotateLanded } from '../flight/rotation.ts'
 import { dockedTick } from '../flight/docking.ts'
 import { createSession } from '../flight/session.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
@@ -145,6 +145,14 @@ function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   return f
 }
 
+// A parked low approach or a replay joins a different epoch. Carry both
+// position and velocity with the ground so the same ridge stays underneath.
+function moveWithGround(f: Pick<Flight, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>, b: Body, elapsed: number) {
+  if (!elapsed || Math.hypot(f.x, f.y, f.z) - b.R > 5500) return
+  const v = rotate(b, { x: f.vx, y: f.vy, z: f.vz }, elapsed)
+  Object.assign(f, rotate(b, f, elapsed), { vx: v.x, vy: v.y, vz: v.z })
+}
+
 // Coast from the saved state on demand. Transfers have already been integrated
 // to world time. Suspended controls retain mission time but adopt today's sky.
 export function vesselSnapshot(entry: Vessel, now: number) {
@@ -152,6 +160,8 @@ export function vesselSnapshot(entry: Vessel, now: number) {
   const { state } = session
   const flight = required(state.f)
   if (moving.has(entry.mode)) propagate(flight, entry.mode, Math.max(0, now - entry.savedAt))
+  else if (entry.mode === 'suspended' || entry.mode === 'impact')
+    moveWithGround(flight, flight.b, now - entry.savedAt)
   state.steer = state.trim = state.yaw = state.bank = 0
   state.slide = state.heave = state.surge = state.lift = 0
   delete flight.jets
@@ -171,8 +181,10 @@ export function replaySnapshot(checkpoint: Checkpoint, clock: number) {
   const snapshot = structuredClone(checkpoint)
   const f = required(snapshot.flight, 'No flight to replay')
   const epoch = clock - f.t
+  const bodies = createSession({ checkpoint }).state.bodies
+  if (!f.orbit && !f.transfer) moveWithGround(f, bodies[f.body], epoch - snapshot.epoch)
   if (f.transfer && ['Cruise', 'Solar'].includes(f.transfer.leg)) {
-    const target = createSession({ checkpoint }).state.bodies[f.transfer.target]
+    const target = bodies[f.transfer.target]
     const angle = target.rate * (epoch - (snapshot.epoch ?? 0))
     const c = Math.cos(angle),
       s = Math.sin(angle)
@@ -205,13 +217,16 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
         flight = entry.checkpoint.flight
         seed = restoreFlight(flight, bodies)
       }
-      if (!moving.has(entry.mode)) return { ...seed }
       const elapsed = Math.max(0, worldStart + time - entry.savedAt)
       const f = { ...seed }
+      if (!moving.has(entry.mode)) {
+        if (entry.mode === 'suspended' || entry.mode === 'impact') moveWithGround(f, b, elapsed)
+        return f
+      }
       // Map samples share a seed and can be requested out of time order.
       if (entry.mode === 'coast' && plumbed(seed.stages)) f.stages = cloneSupply(seed.stages)
-      if (entry.mode === 'docked') {
-        // Meridian uses the current flight's epoch on the map.
+      if (entry.mode === 'docked' || entry.mode === 'surface') {
+        // Both station and surface samples use the observing flight's clock.
         f.t = time - elapsed
       }
       return propagate(f, entry.mode, elapsed)

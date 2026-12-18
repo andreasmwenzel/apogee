@@ -11,7 +11,7 @@ import { createSession, type Session } from '../src/flight/session.ts'
 import { stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
 import { station, range, stationPlans, approach } from '../src/flight/docking.ts'
 import { relative, fixedPosition } from '../src/flight/rotation.ts'
-import { liftX, portOffset } from '../src/world/spaceport.ts'
+import { liftX } from '../src/world/spaceport.ts'
 import { terraGround } from '../src/world/terra.ts'
 import { terrainAt, localElevation } from '../src/world/surface.ts'
 import { loads } from '../src/flight/loads.ts'
@@ -92,12 +92,12 @@ await test('EVA jumps follow gravity, pause and resume from a mid-air checkpoint
   assert.ok(jump())
   assert.ok(walk.jump)
   const launchSpeed = walk.jump.velocity
-  const ground = terraGround(walk.x, walk.z, portOffset(flight))
+  const ground = terraGround(walk.x, walk.z)
   send(s, 'steer', -1)
   send(s, 'trim', 1)
   walk.bearing = Math.PI / 2
   for (let i = 0; i < 15; i++) s.tick()
-  const rise = walk.jump.height + terraGround(walk.x, walk.z, portOffset(flight)) - ground
+  const rise = walk.jump.height + terraGround(walk.x, walk.z) - ground
   assert.ok(Math.abs(rise - (0.25 * launchSpeed - 0.5 * b.gravity * 0.25 ** 2)) < 1e-9)
   assert.ok(Math.abs(walk.x - (liftX + 5.1 * 0.25)) < 1e-9)
   assert.equal(walk.z, 0)
