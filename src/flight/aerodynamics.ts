@@ -12,7 +12,7 @@ function dragCoefficient(mach: number, dot: number) {
 
 // Scratch belongs to the current hull and is overwritten before advancing
 // the roots. It never crosses a geometry change or becomes part of a save.
-const incidence = new WeakMap<ReturnType<typeof structure>, Float64Array>()
+const incidence = new WeakMap<ReturnType<typeof structure>, { sides: Float64Array; faces: Float64Array }>()
 
 // Take one snapshot of air-relative motion before attitude, fuel and damage
 // change. X and Z span the transverse plane; Y points toward the nose.
@@ -54,10 +54,10 @@ export function aerodynamicLoads(
   const model = structure(f)
   if (!model.fins.length) return { x, y, z, pitch, yaw, roll, drag }
   const roots = f.finState && finRoots(model, f.finState)
-  let sides = incidence.get(model)
-  if (!sides) {
-    sides = new Float64Array(model.fins.length)
-    incidence.set(model, sides)
+  let flow = incidence.get(model)
+  if (!flow) {
+    flow = { sides: new Float64Array(model.fins.length), faces: new Float64Array(model.fins.length) }
+    incidence.set(model, flow)
   }
   for (let i = 0; i < model.fins.length; i++) {
     const fin = model.fins[i]
@@ -75,12 +75,13 @@ export function aerodynamicLoads(
       nz = -fin.spanX
     const normal = right * nx + side * nz
     const face = normal + localX * nx + localZ * nz
-    sides[i] = (right + localX) * fin.spanX + (side + localZ) * fin.spanZ
+    flow.sides[i] = (right + localX) * fin.spanX + (side + localZ) * fin.spanZ
     // The catalogue gives 5 m² per lift unit. A slope of two per radian
     // preserves the original small-angle response of a face-on pair.
     // Unsigned root flex reduces projected area symmetrically.
     const bend = roots?.[i]?.bend ?? 0
-    const load = -q * fin.area * 2 * clamp(face, -1, 1) * Math.cos(bend)
+    flow.faces[i] = clamp(face, -1, 1) * Math.cos(bend)
+    const load = -q * fin.area * 2 * flow.faces[i]
     // Project lift perpendicular to airspeed. Account for drag here at the
     // point of application and once in the vehicle's total drag reading.
     const resistance = q * cd * 0.65 * fin.lift
@@ -96,5 +97,5 @@ export function aerodynamicLoads(
     yaw += rz * fy - ry * fz
     roll += rz * fx - rx * fz
   }
-  return { x, y, z, pitch, yaw, roll, drag, sides }
+  return { x, y, z, pitch, yaw, roll, drag, flow }
 }

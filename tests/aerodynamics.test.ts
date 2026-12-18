@@ -82,7 +82,7 @@ await test('rotation changes root incidence, damps body rates and has zero aerod
   assert.ok(loads.pitch < 0)
   const edge = craft(0, Math.PI / 2)
   edge.rate = 0.5
-  const sides = required(sample(edge).sides)
+  const sides = required(sample(edge).flow).sides
   assert.ok(sides[0] < 0 && sides[1] > 0)
   const yaw = craft(0, Math.PI / 2)
   yaw.yawRate = 0.5
@@ -187,4 +187,22 @@ await test('exposed upper fins act before staging and remain after the core drop
     before,
   )
   assert.notEqual(sample(f, 0.1).pitch, 0)
+})
+
+await test('broadside loads bend both roots equally while windward exposure heats one edge', () => {
+  function load(angle: number) {
+    const f = craft(0, angle)
+    const aero = sample(f, 0.5)
+    f.q = 25000
+    f.heatFlux = 100000
+    advanceStructure(f, 0.5, 1 / 60, 0, aero.flow, 0)
+    return Object.values(required(f.finState))
+  }
+  const [a, b] = load(0)
+  const [hot, cool] = load(Math.PI / 2)
+  near(a.bend, b.bend)
+  near(a.temperature, b.temperature)
+  near(hot.bend, cool.bend)
+  assert.ok(a.bend > hot.bend)
+  assert.ok(hot.temperature > a.temperature && cool.temperature < a.temperature)
 })

@@ -154,7 +154,7 @@ export function finRoots(model: ReturnType<typeof structure>, table: Record<stri
   return roots
 }
 
-// A damped root hinge in radians. The previous bend changes the incidence at
+// A damped root hinge in radians. The previous bend changes projected area at
 // the next substep. Heat flux is W/m² and the exposed skin stores J/(m² K).
 export function flex(s: FinState, pressure: number, dt: number, stiffness: number) {
   const h = Math.min(dt, 1 / 60)
@@ -216,9 +216,12 @@ export function advanceFin(
   dt: number,
   stiffness = 1,
   environment?: number,
+  face = clamp(side, -1, 1) * Math.cos(s.bend),
 ) {
-  const incidence = clamp(side - s.bend, -1, 1)
-  const pressure = q * Math.max(0.05, 1 + 1.6 * incidence)
+  // A root supports a baseline axial load plus the magnitude of the
+  // transverse face load. Heating depends on windward exposure instead.
+  const incidence = clamp(side, -1, 1) * Math.cos(s.bend)
+  const pressure = q * (1 + 1.6 * Math.abs(face))
   flex(s, pressure, dt, stiffness)
   const exchange = heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt, environment)
   jointFailure(s, pressure, dt)
@@ -248,7 +251,7 @@ export function advanceStructure(
   pitchFlow: number,
   dt: number,
   lateralFlow = 0,
-  incidence?: Float64Array,
+  flow?: { sides: Float64Array; faces: Float64Array },
   environment?: number,
 ) {
   if (!f.finState) return
@@ -280,8 +283,10 @@ export function advanceStructure(
         next = state.temperature
       }
     } else {
-      const side = incidence?.[i] ?? right * fin.spanX + sideFlow * fin.spanZ
-      exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment)
+      const side = flow?.sides[i] ?? right * fin.spanX + sideFlow * fin.spanZ
+      const face =
+        flow?.faces[i] ?? clamp(right * fin.spanZ - sideFlow * fin.spanX, -1, 1) * Math.cos(state.bend)
+      exchange = advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt, 1, environment, face)
     }
     energy += exchange * fin.area
     if (state.damage >= 1) {

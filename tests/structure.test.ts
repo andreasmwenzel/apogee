@@ -148,7 +148,7 @@ await test('multiple failures commit once, preserve the remaining IDs and never 
 
 await test('checkpoints around failure replay the same events and reject corrupted state', () => {
   const s = createSession()
-  const trial = run('load', 42)
+  const trial = run('load', 56)
   s.state.f = trial.f
   const before = s.snapshot()
   const prediction = structuredClone(trial.f)
