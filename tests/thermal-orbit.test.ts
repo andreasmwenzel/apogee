@@ -83,6 +83,7 @@ await test('the hull limit uses the temperature after fin contact', () => {
     assert.ok(f.temperature > 960)
     advanceStructure(f, 0, 0.001, 0, undefined, light)
     assert.equal(f.peakHeat, f.temperature)
+    assert.equal(f.temperature > 960, initial === 970)
     assert.equal(f.end === 'Thermal failure', initial === 970)
   }
 })
