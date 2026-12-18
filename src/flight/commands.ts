@@ -1,3 +1,4 @@
+import { validImpactSettings } from './impact-settings.ts'
 import { balance } from './pipe-flow.ts'
 import { required } from '../required.ts'
 import { clamp, wrap } from './orbital-math.ts'
@@ -58,6 +59,12 @@ export function createDispatch({
   }
   return function dispatch({ type, value }: Command): boolean {
     const f = state.f
+    if (type === 'impacts') {
+      if (!validImpactSettings(value)) return false
+      state.impacts = { ...value }
+      if (f) f.impacts = state.impacts
+      return true
+    }
     if (type === 'fieldTrip') {
       if (f) return false
       if (!value || typeof value !== 'object' || !('config' in value)) return false
@@ -95,6 +102,7 @@ export function createDispatch({
         return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
       state.f = start(bodies, value.site, config)
+      if (state.impacts) state.f.impacts = state.impacts
       state.warp = 1
       emit('launch')
       return true

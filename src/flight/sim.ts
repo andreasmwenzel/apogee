@@ -1,3 +1,4 @@
+import type { ImpactSettings } from './impact-settings.ts'
 import { advanceReleased, type Released } from './separation.ts'
 import { lifetime, type Wreck } from './wreck.ts'
 import { aerodynamicLoads } from './aerodynamics.ts'
@@ -105,6 +106,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   rcs?: boolean
   jets?: Record<string, [number, number, number]>
   chute?: number
+  impacts?: ImpactSettings
   released?: Released[]
   wreck?: Wreck
   landing?: Landing

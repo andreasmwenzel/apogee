@@ -62,7 +62,7 @@ export type Readings = ReturnType<typeof legReadings>
 // Positive depth compresses the leg along the local normal. Two parallel
 // struts share the full spring and damper. Implicit damping remains stable
 // even when a light stack lands with just one foot in contact.
-function support(body: Pose, stance: Stance, plane: Plane, dt: number, readings: Readings) {
+function support(body: Pose, stance: Stance, plane: Plane, dt: number, readings: Readings, bounce: number) {
   const { nx, ny, grip } = plane
   const omega = gearFrequency(body.mass)
   const k = (body.mass * omega ** 2) / 2,
@@ -79,7 +79,7 @@ function support(body: Pose, stance: Stance, plane: Plane, dt: number, readings:
     readings[key] = Math.max(readings[key], Math.min(stroke, depth))
     const bottom = depth >= stroke
     if (bottom) readings.residual = Math.max(c.closing, readings.residual)
-    const target = bottom ? restitution * c.closing : (depth * k) / (damping + dt * k)
+    const target = bottom ? bounce * c.closing : (depth * k) / (damping + dt * k)
     contacts.push({
       x,
       y,
@@ -126,11 +126,12 @@ export function advanceGear(
   gravity: number,
   dt: number,
   legs: Readings,
+  bounce = restitution,
 ) {
   const vx = body.vx,
     vy = body.vy
   drift(body, gravity, dt)
-  const contacts = support(body, stance, plane, dt, legs)
+  const contacts = support(body, stance, plane, dt, legs, bounce)
   const acceleration = Math.hypot(body.vx - vx, body.vy - vy + dt * gravity) / dt
   return { contacts, acceleration, result: outcome(body, plane, legs) }
 }

@@ -156,7 +156,7 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   // two feet see exactly the same tangent, even across a terrain seam.
   body.x = 0
   for (let i = 0; i < steps; i++) {
-    const contact = advanceGear(body, stance, plane, f.b.gravity, h, legs)
+    const contact = advanceGear(body, stance, plane, f.b.gravity, h, legs, f.impacts?.restitution)
     f.gLoad = Math.max(f.gLoad, contact.acceleration / G0)
     result = contact.result
     if (result) break

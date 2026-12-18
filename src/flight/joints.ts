@@ -16,9 +16,11 @@ function rating(a: Mount, b: Mount) {
   return { force, work: (force * travel) / 2 }
 }
 
-export function mountLoad(a: Mount, b: Mount, axial: number, shear: number, bend: number) {
+export function mountLoad(a: Mount, b: Mount, axial: number, shear: number, bend: number, strength = 1) {
   const radius = Math.min(partRadius(a), partRadius(b))
-  const { force, work } = rating(a, b)
+  const base = rating(a, b),
+    force = base.force * strength,
+    work = base.work * strength
   const components = [Math.abs(axial), 1.4 * Math.abs(shear), Math.abs(bend) / radius]
   const mode = ['Axial', 'Shear', 'Bending'][components.indexOf(Math.max(...components))]
   const ratio = Math.hypot(...components) / (force * pulse)

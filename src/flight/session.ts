@@ -1,4 +1,4 @@
-import { advanceReleased } from './separation.ts'
+import { advanceReleased, advanceWreckOrigin } from './separation.ts'
 import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
@@ -71,6 +71,7 @@ export function createSession(options: SessionOptions = {}) {
       if (f.released) {
         const dt = Math.min(limit, 1 / 60)
         f.t += dt
+        advanceWreckOrigin(f, dt)
         advanceReleased(f, dt)
       }
       return

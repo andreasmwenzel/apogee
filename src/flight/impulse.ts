@@ -1,4 +1,5 @@
-export const restitution = 0.2
+import { impactDefaults } from './impact-settings.ts'
+export const restitution = impactDefaults.restitution
 
 // Positive speed closes the gap. A fixed surface contributes no inverse mass.
 export function normalImpulse(closing: number, inverseMass: number, restitution: number) {

@@ -1,3 +1,4 @@
+import type { ImpactSettings } from './flight/impact-settings.ts'
 import { connectMission } from './cooperative/client.ts'
 import { roomKey } from './cooperative/protocol.ts'
 import type { Runtime, Send } from './app/controllers.ts'
@@ -259,7 +260,16 @@ function paint() {
 }
 function paintDebug() {
   const root = $('#diagnostics')
-  if (s.debug) debugView.paint(root, { s: displayState(s), span: chart.span })
+  if (s.debug)
+    debugView.paint(root, {
+      s: displayState(s),
+      span: chart.span,
+      impacts: s.shared?.impacts ?? s.f?.impacts ?? runtime.session.state.impacts,
+      tune: (value: ImpactSettings) => {
+        send('impacts', value)
+        paintDebug()
+      },
+    })
   else debugView.clear()
 }
 function layout() {

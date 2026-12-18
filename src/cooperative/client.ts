@@ -1,4 +1,4 @@
-import { advanceReleased } from '../flight/separation.ts'
+import { advanceReleased, advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
@@ -74,6 +74,7 @@ export function connectMission(
       readyDraft = enabled ? s.config : undefined
   }
   const send: Send = (...[type, value]) => {
+    if (type === 'impacts') return status.host && sendCommand({ type, value })
     if (type === 'warp') {
       if (!available(status, 'warp')) {
         notify('The host controls time')
@@ -145,6 +146,7 @@ export function connectMission(
       if (s.f?.end && !before?.end) notify(s.f.end + ' · Open Crew to return to the pad')
     }
     if (msg.shapes) {
+      status.impacts = msg.impacts
       const active = msg.shapes.map((shape) => shape.id)
       for (const id of shapes.keys())
         if (!active.includes(id)) {
@@ -156,9 +158,10 @@ export function connectMission(
         const t = msg.tracks.find((t) => t.id === shape.id)
         const pad = msg.ready?.includes(shape.id) ? shape.id : undefined
         if (!pad && !t) continue
-        const signature = JSON.stringify([shape, t?.vessel, t?.stages, t?.body, pad])
+        const signature = JSON.stringify([msg.impacts, shape, t?.vessel, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
+        f.impacts = msg.impacts
         f.released = shape.released
         f.t = msg.tick / 60 - runtime.session.state.epoch
         if (shape.wreck) f.wreck = { ...shape.wreck, time: shape.wreck.time - runtime.session.state.epoch }
@@ -238,7 +241,10 @@ export function connectMission(
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
-      if (t.frozen && !t.landed) f.end = t.status
+      if (t.frozen && !t.landed) {
+        f.end = t.status
+        if (f.released && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
+      }
       if (f.released || !t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,

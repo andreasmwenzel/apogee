@@ -1,3 +1,4 @@
+import type { ImpactSettings } from './impact-settings.ts'
 import { bindStructure, restoreMounts } from './structure.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { system, type Body } from '../world/system.ts'
@@ -5,6 +6,7 @@ import { packFuel, type Walk } from './eva.ts'
 import type { Flight } from './sim.ts'
 
 interface SessionData {
+  impacts?: ImpactSettings
   epoch: number
   offset: number
   tick: number
@@ -94,6 +96,7 @@ export function createSessionState({ offset = 0, epoch = 0, checkpoint }: Sessio
     offset,
     // Only restore persisted fields. Live bodies and flight references belong to this session.
     tick: saved?.tick ?? 0,
+    ...(saved?.impacts && { impacts: saved.impacts }),
     f: saved?.flight ? restoreFlight(saved.flight, bodies) : null,
     pause: saved?.pause ?? false,
     warp: saved?.warp ?? 1,

@@ -1,3 +1,4 @@
+import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
 import { pads } from './pads.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -56,12 +57,21 @@ export class FlightRoom {
     }
     this.refresh()
   }
+  impacts?: ImpactSettings
   input(m: Member, data: unknown) {
     if (this.members.get(m.id) !== m || !record(data) || !integer(data.seq) || data.seq !== m.ack + 1) return
     m.ack = data.seq
     const c = data.command
     if (!record(c)) return
 
+    if (c.type === 'impacts') {
+      if (this.host !== m.id || !validImpactSettings(c.value)) return
+      this.impacts = { ...c.value }
+      for (const pilot of this.members.values())
+        pilot.session.dispatch({ type: 'impacts', value: this.impacts })
+      this.refresh()
+      return
+    }
     if (c.type === 'rate') {
       if (this.host === m.id && integer(c.value) && rates.includes(c.value)) {
         this.rate = c.value
@@ -127,6 +137,7 @@ export class FlightRoom {
   private nextVessel = 1
   private launch(m: Member, config: unknown) {
     const session = roomSession({ epoch: this.tick / 60 })
+    if (this.impacts) session.dispatch({ type: 'impacts', value: this.impacts })
     session.subscribe((e) => this.onEvent?.(m.id, e))
     if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
       this.onEvent?.(m.id, { type: 'notice', message: 'Launch rejected · Check the vehicle and thrust' })
@@ -166,7 +177,7 @@ export class FlightRoom {
         if (!first) return
         if (release) this.refresh()
         this.reason =
-          'P' + a + (release ? ' stage and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+          'P' + a + (release ? ' debris and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
       },
       {
         owners: pilots,

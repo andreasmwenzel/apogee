@@ -1,0 +1,118 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { crossing } from './harness/launch/crossing.ts'
+import { command, launch } from './harness/launch/mission.ts'
+import { impactDefaults } from '../src/flight/impact-settings.ts'
+import { required } from '../src/required.ts'
+import { measure } from '../src/flight/sim.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { createSession } from '../src/flight/session.ts'
+import { FlightRoom } from '../src/cooperative/room.ts'
+import { advanceReleased } from '../src/flight/separation.ts'
+import { descent } from './harness/chamber/flight.ts'
+import { fixedPosition } from '../src/flight/rotation.ts'
+import { impact } from '../src/flight/impact.ts'
+
+await test('a detached engine transfers momentum to a third pilot after the original wreck expires', () => {
+  const { room, step, b } = crossing()
+  for (let i = 0; i < 490; i++) step()
+  assert.equal(b.wreck, undefined)
+  const engine = required(b.released)[0]
+  assert.equal(engine.nodes?.[0].slot, 'engine')
+  const c = launch(room, room.join(), true)
+  const m = measure({ ...engine, b: b.b })
+  // Cross the actual trajectory from out of plane. No kick is applied to the engine.
+  Object.assign(c, {
+    x: engine.x - 12 * m.ux,
+    y: engine.y - 12 * m.uy,
+    z: 12,
+    vx: engine.vx,
+    vy: engine.vy,
+    vz: -40,
+  })
+  const hits: number[][] = []
+  room.onContact = (a, b, first) => {
+    if (first) hits.push([a, b])
+  }
+  const vz = engine.vz
+  for (let i = 0; i < 22; i++) step()
+  assert.deepEqual(hits, [[2, 3]])
+  assert.ok(engine.hit && engine.vz < vz)
+  assert.ok(c.vz > -39.9)
+})
+
+await test('impact settings are bounded, local to a room and inherited by late launches', () => {
+  const room = new FlightRoom(),
+    host = room.join(),
+    guest = room.join()
+  const f = launch(room, host)
+  const settings = { ...impactDefaults, kick: 9, drag: 0 }
+  command(room, guest, 'impacts', settings)
+  command(room, host, 'impacts', { ...settings, kick: Infinity })
+  command(room, host, 'impacts', { ...settings, drag: -1 })
+  assert.equal(f.impacts, undefined)
+  command(room, host, 'impacts', settings)
+  assert.deepEqual(f.impacts, settings)
+  assert.deepEqual(launch(room, guest).impacts, settings)
+  assert.equal(new FlightRoom().impacts, undefined)
+  command(room, host, 'impacts', impactDefaults)
+  assert.deepEqual(guest.session.state.f?.impacts, impactDefaults)
+})
+
+await test('debris rebound runs in the moving ground frame and respects saved tuning', () => {
+  for (const restitution of [0, 0.75]) {
+    const s = descent(2, 0),
+      f = required(s.state.f)
+    assert.ok(s.dispatch({ type: 'impacts', value: { ...impactDefaults, restitution, lifetime: 5 } }))
+    f.gear = false
+    f.pitch = Math.PI
+    impact(f, 25, -25)
+    const body = required(f.released)[0]
+    body.y = f.b.R + body.length / 2 + 0.01
+    body.vy = -2
+    const checkpoint: unknown = JSON.parse(JSON.stringify(s.snapshot()))
+    assert.ok(isCheckpoint(checkpoint))
+    const restored = createSession({ checkpoint })
+    restored.tick()
+    const live = required(restored.state.f),
+      p = required(live.released)[0]
+    assert.ok(Math.abs(measure({ ...p, b: f.b }).vr - 2.16 * restitution) < 0.02)
+    advanceReleased(live, 5)
+    assert.equal(live.released, undefined)
+    if (checkpoint.flight?.impacts) checkpoint.flight.impacts.restitution = 2
+    assert.ok(!isCheckpoint(checkpoint))
+  }
+})
+
+await test('a terminal ground strike keeps the camera and secondary burst over the rotating site', () => {
+  const s = descent(2, 0),
+    f = required(s.state.f)
+  f.pitch = Math.PI
+  f.gear = false
+  impact(f, 25, -25)
+  const site = fixedPosition(f),
+    p = required(f.released)[0]
+  for (let i = 0; i < 100; i++) s.tick()
+  assert.ok(p.groundHit)
+  const point = () => fixedPosition({ ...p, b: f.b, t: f.t })
+  const first = point()
+  for (let i = 0; i < 30; i++) s.tick()
+  assert.ok(Math.abs(fixedPosition(f).x - site.x) < 1e-6)
+  assert.ok(Math.abs(point().x - first.x) < 1e-6)
+})
+
+await test('recoil changes the separation after a strike without moving first contact', () => {
+  const distances = [0, 0.05, 0.2].map((recoil) => {
+    const { room, b, step } = crossing()
+    command(room, required(room.members.get(1)), 'impacts', { ...impactDefaults, recoil })
+    let hit: number | undefined
+    room.onContact = () => {
+      hit ??= room.tick
+    }
+    for (let i = 0; i < 468; i++) step()
+    assert.equal(hit, 168)
+    const p = required(b.released)[0]
+    return Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z)
+  })
+  assert.ok(distances[0] < distances[1] && distances[1] < distances[2])
+})

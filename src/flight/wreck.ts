@@ -1,20 +1,18 @@
+import { sectionFactory } from './debris.ts'
 import { geometry } from '../vehicle/assembly.ts'
 import type { StackNode } from '../vehicle/parts.ts'
 import { measure, type Flight } from './sim.ts'
 import { localScale } from '../world/ground.ts'
 import { partRadius } from './joints.ts'
-import { contactPoint, restitution } from './impulse.ts'
-import { point, drift, converge, contactStep, friction } from './landing.ts'
 
-// A short local initial-value problem. Store the split once, never a mesh
-// or per-frame particles. Distances are in the same units as assembly rows.
+// Only crushed rows belong to the short visual event. Surviving hardware
+// leaves the stack as a physical body during this same traversal.
 export interface Fragment {
   nodes: StackNode[]
   center: number
   height: number
   radius: number
-  destroy?: number
-  axial?: number
+  destroy: number
 }
 export interface Wreck {
   time: number
@@ -22,10 +20,6 @@ export interface Wreck {
   pitch: number
   yaw: number
   bank: number
-  spin: number
-  sideways: number
-  vertical: number
-  gravity: number
   air: number
   height: number
   duration: number
@@ -44,13 +38,13 @@ export function splitHull(
   destroyed: Set<number>,
   cuts: Set<number>,
   ground: boolean,
-  speed: number,
-  sideways: number,
-  spin: number,
-  residual?: Map<number, number>,
+  options: { residual?: Map<number, number>; axial?: (index: number) => number },
 ) {
+  const { residual, axial } = options
   if (keep >= nodes.length) return
-  const { rows, height } = geometry({ nodes })
+  const layout = geometry({ nodes }),
+    { rows, height } = layout
+  let release: ReturnType<typeof sectionFactory> | undefined
   const origin = ground || !keep ? height / 2 : (height + rows[keep - 1].base) / 2
   const pieces: Fragment[] = []
   let duration = 0
@@ -77,15 +71,22 @@ export function splitHull(
     const last = group[group.length - 1]
     group[group.length - 1] = { ...last }
     delete group[group.length - 1].separator
-    const destroy = destroyed.has(first) ? (times.get(first) ?? 0) : undefined
-    pieces.push({
+    const section = {
       nodes: group,
-      center: (base + top) / 2 - origin,
       height: top - base,
       radius: Math.max(...rows.slice(first, end).map((r) => partRadius(r.p))),
-      destroy,
-    })
+    }
+    if (destroyed.has(first))
+      pieces.push({ ...section, center: (base + top) / 2 - origin, destroy: times.get(first) ?? 0 })
+    else {
+      release ??= sectionFactory(f, layout, ground)
+      release(first, section, axial?.(first) ?? 0)
+    }
     first = end
+  }
+  if (!pieces.length) {
+    delete f.wreck
+    return
   }
   f.wreck = {
     time: f.t,
@@ -93,10 +94,6 @@ export function splitHull(
     pitch: f.pitch,
     yaw: f.yaw,
     bank: f.bank,
-    spin,
-    sideways: sideways * localScale,
-    vertical: ground ? -Math.sqrt(Math.max(0, speed ** 2 - sideways ** 2)) * localScale : 0,
-    gravity: ground ? f.b.gravity * localScale : 0,
     air: f.b.H > 0 ? Math.exp((-Math.max(0, Math.hypot(f.x, f.y, f.z) - f.b.R) * 8) / f.b.H) : 0,
     height,
     duration,
@@ -131,53 +128,4 @@ export function coastOffset(f: Flight, w: Wreck, age: number) {
     y: localScale * (x * m.ux + y * m.uy + z * m.uz),
     z: -localScale * (x * m.nx + y * m.ny + z * m.nz),
   }
-}
-
-// Sample from time zero on rewind. Cache only the last completed fixed step.
-// A short aftermath can keep running after the parent flight clock stops.
-const history = new WeakMap<Fragment, ReturnType<typeof initial>>()
-function initial(w: Wreck, p: Fragment) {
-  const dx = p.center * Math.sin(w.pitch),
-    dy = p.center * Math.cos(w.pitch)
-  const h = p.height / 2
-  const floor = (Math.abs(Math.cos(w.pitch)) * w.height) / 2 + Math.abs(Math.sin(w.pitch)) * p.radius
-  return {
-    x: dx,
-    y: dy + (w.ground ? floor : 0),
-    vx: w.sideways + w.spin * dy + (p.axial ?? 0) * Math.sin(w.pitch),
-    vy: w.vertical - w.spin * dx + (p.axial ?? 0) * Math.cos(w.pitch),
-    angle: -w.pitch,
-    spin: -w.spin,
-    mass: 1,
-    inertia: (4 * h * h + 3 * p.radius ** 2) / 12,
-    tick: 0,
-  }
-}
-export function fragmentPose(w: Wreck, p: Fragment, age: number, grip: keyof typeof friction) {
-  const target = Math.floor(Math.min(lifetime, Math.max(0, age)) / contactStep)
-  let body = history.get(p)
-  if (!body || body.tick > target) {
-    body = initial(w, p)
-    history.set(p, body)
-  }
-  while (body.tick < target) {
-    body.tick++
-    drift(body, w.gravity, contactStep)
-    if (!w.ground) continue
-    const contacts = []
-    let depth = 0
-    for (const x of [-p.radius, p.radius])
-      for (const y of [-p.height / 2, p.height / 2]) {
-        const tip = point(body, x, y)
-        if (tip.y > 0) continue
-        depth = Math.max(depth, -tip.y)
-        const c = contactPoint(body, undefined, tip.x, tip.y, 0, 1)
-        contacts.push(() => c.solve(c.closing > 0.5 ? restitution * c.closing : 0, friction[grip]))
-      }
-    if (depth) {
-      converge(contacts)
-      body.y += depth
-    }
-  }
-  return { x: body.x, y: body.y, pitch: -body.angle }
 }

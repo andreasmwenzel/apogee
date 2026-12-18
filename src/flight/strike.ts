@@ -1,3 +1,5 @@
+import { rowMasses } from './debris.ts'
+import { impactDefaults } from './impact-settings.ts'
 import { geometry, partOf } from '../vehicle/assembly.ts'
 import { massProperties } from './mass.ts'
 import { liveNodes, bindStructure } from './structure.ts'
@@ -6,14 +8,20 @@ import { splitHull } from './wreck.ts'
 import { rebuild } from './impact.ts'
 import { localScale } from '../world/ground.ts'
 import { inertialForce } from './rcs.ts'
-import { measure, noseDirection, type Flight } from './sim.ts'
+import type { Flight } from './sim.ts'
+import { retainNose } from './separation.ts'
 
 // Redirect a small share of the dissipated energy into axial separation.
 // The two sides get opposite impulses. Include the destroyed row as ejecta
 // when a strike takes out an end cap. No impulse comes from the flash.
-export function ruptureImpulse(above: number, below: number, energy: number) {
+export function ruptureImpulse(
+  above: number,
+  below: number,
+  energy: number,
+  fraction = impactDefaults.recoil,
+) {
   if (above <= 0 || below <= 0 || energy <= 0) return 0
-  return Math.sqrt((2 * energy * 0.05) / (1 / above + 1 / below))
+  return Math.sqrt((2 * energy * fraction) / (1 / above + 1 / below))
 }
 
 // A contact impulse acts on one row. Balance the impulse needed to
@@ -43,12 +51,7 @@ export function strike(
   if (shock < struck.p.impact / 2) return false
   if (shock > struck.p.impact) destroyed.add(index)
   const spin = (transverse * (at - center)) / mass.pitch
-  const weights = rows.map((r) => {
-    const stage = f.stages[f.stages.length - r.rank]
-    if (r.p.slot !== 'tank' || !stage?.full) return r.p.dry
-    const id = (r.n.tankId ?? -(2 * r.i + 1)) * 4
-    return r.p.dry + (stage.tanks?.find((t) => t.id === id)?.fuel ?? (r.p.fuel * stage.fuel) / stage.full)
-  })
+  const weights = rowMasses(f, rows)
   const scale = mass.mass / weights.reduce((a, b) => a + b, 0)
   const loads = []
   for (let i = 1; i < rows.length; i++) {
@@ -65,7 +68,7 @@ export function strike(
       shear += impulse
       bend += impulse * (h - above.base) + (spin * m * r.size ** 2) / 12
     }
-    const load = mountLoad(above.p, below.p, normal, shear, bend)
+    const load = mountLoad(above.p, below.p, normal, shear, bend, f.impacts?.strength)
     if (load.ratio > 1 && !destroyed.has(i) && !destroyed.has(i - 1)) loads.push({ i, ...load })
   }
   for (const load of loads.sort((a, b) => b.ratio - a.ratio)) {
@@ -75,21 +78,18 @@ export function strike(
   }
   const keep = Math.min(nodes.length, ...destroyed, ...cuts)
   if (keep === nodes.length) return false
-  splitHull(f, nodes, keep, destroyed, cuts, false, 0, 0, f.rate)
-  let recoil = 0
-  if (f.wreck && destroyed.size) {
+  let recoil = 0,
+    aft = 0
+  if (destroyed.size) {
     const above = weights.slice(0, index).reduce((a, b) => a + b, 0) * scale
     const below = weights.slice(index + 1).reduce((a, b) => a + b, 0) * scale
     const front = above || weights[index] * scale,
       back = below || weights[index] * scale
-    const impulse = ruptureImpulse(front, back, budget)
+    const impulse = ruptureImpulse(front, back, budget, f.impacts?.recoil)
     recoil = impulse / front
-    let row = keep
-    for (const p of f.wreck.pieces) {
-      if (p.destroy == null) p.axial = localScale * (row < index ? recoil : -impulse / back)
-      row += p.nodes.length
-    }
+    aft = -impulse / back
   }
+  splitHull(f, nodes, keep, destroyed, cuts, false, { axial: (row) => (row < index ? recoil : aft) })
   f.throttle = f.thrust = 0
   delete f.node
   delete f.manualBurn
@@ -106,15 +106,10 @@ export function strike(
   bindStructure(f)
   // Keep the surviving nose in place as the model shrinks around a new
   // midpoint. Its new center inherits the old rigid velocity field.
-  const m = measure(f),
-    axis = noseDirection(f, m),
-    retained = massProperties(f)
-  const shift = (mass.length - retained.length) / (2 * localScale)
+  const retained = massProperties(f)
+  const { m, axis } = retainNose(f, mass.length, retained.length)
   const distance = (retained.y - mass.y) / localScale
   const v = inertialForce(f, m, { x: f.rate * distance, y: 0, z: -(f.yawRate ?? 0) * distance })
-  f.x += shift * (m.ux + axis.x)
-  f.y += shift * (m.uy + axis.y)
-  f.z += shift * (m.uz + axis.z)
   if (f.wreck) f.wreck.coast = { body: f.b.id, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz }
   f.vx += v.x + axis.x * recoil
   f.vy += v.y + axis.y * recoil

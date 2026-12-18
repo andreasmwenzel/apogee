@@ -1,3 +1,4 @@
+import type { ImpactSettings } from '../flight/impact-settings.ts'
 import type { Released } from '../flight/separation.ts'
 import type { Wreck } from '../flight/wreck.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
@@ -13,6 +14,7 @@ export interface Update {
   host: number
   roster: number[]
   ready?: number[]
+  impacts?: ImpactSettings
   tick: number
   rate: number
   ack: number
@@ -27,6 +29,7 @@ export interface Update {
 }
 export interface SharedStatus {
   wreckAge?: number
+  impacts?: ImpactSettings
   vessel?: number
   camera?: string
   tags?: boolean

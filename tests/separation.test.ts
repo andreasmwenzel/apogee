@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import { stage, stageMass } from '../src/flight/propulsion.ts'
 import { crossing } from './harness/launch/crossing.ts'
 import { required } from '../src/required.ts'
-import { ruptureImpulse } from '../src/flight/strike.ts'
+import { geometry } from '../src/vehicle/assembly.ts'
+import { localScale } from '../src/world/ground.ts'
+import { measure, noseDirection } from '../src/flight/sim.ts'
+import { strike, ruptureImpulse } from '../src/flight/strike.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { createSession } from '../src/flight/session.ts'
 import { descent } from './harness/chamber/flight.ts'
@@ -53,7 +56,10 @@ await test('a detached B-18 strikes another pilot, leaving its twin in powered f
   const [hit, free] = required(a.released)
   assert.ok(hit.hit && hit.fuel > 0 && !hit.force)
   assert.ok(free.force && free.fuel < hit.fuel)
-  assert.ok(b.wreck.pieces.some((p) => p.axial && p.axial < 0))
+  const engine = required(b.released)[0]
+  assert.equal(engine.nodes?.[0].slot, 'engine')
+  assert.ok(engine.age > 0 && engine.mass > 0)
+  assert.ok(b.wreck.pieces.every((p) => p.destroy != null))
 })
 await test('opposite impulses conserve momentum and leave most dissipated energy as heat', () => {
   const j = ruptureImpulse(100, 300, 4000)
@@ -95,5 +101,48 @@ await test('released boosters can still strike after the carrier is lost', () =>
   assert.ok(b.wreck && required(a.released)[0].hit)
   assert.ok(required(a.released)[1].fuel < fuel)
   assert.deepEqual(notices, [])
-  assert.match(room.reason, /stage and P2/)
+  assert.match(room.reason, /debris and P2/)
+})
+
+await test('an airborne strike and an inline separation preserve the original hardware positions', () => {
+  for (const pitch of [0, Math.PI / 2, -0.65])
+    for (const mode of ['strike', 'stage']) {
+      const f = required(descent(2, 0).state.f)
+      f.y = f.b.R + 200000
+      f.pitch = pitch
+      f.yaw = 0.7
+      f.podSeparator = true
+      const { rows, height } = geometry(f.config)
+      // At the launch meridian local up is +y and north is -z.
+      const point = (along: number) => {
+        const d = (along - height / 2) / localScale
+        return [
+          f.x + d * Math.sin(pitch) * Math.cos(f.yaw),
+          f.y + height / (2 * localScale) + d * Math.cos(pitch),
+          f.z - d * Math.sin(pitch) * Math.sin(f.yaw),
+        ]
+      }
+      const engine = required(rows.at(-1))
+      const expected = point(mode === 'stage' ? rows[1].top / 2 : engine.base + engine.size / 2)
+      const nose = point(height)
+      if (mode === 'stage') stage(f)
+      else assert.ok(strike(f, rows[1].base + rows[1].size / 2, 1e7, 0, 100, 1e8))
+      const body = required(f.released)[0]
+      assert.ok(
+        Math.hypot(body.x - expected[0], body.y - expected[1], body.z - expected[2]) < 1e-7,
+        mode + ' center ' + pitch,
+      )
+      const h = geometry(f.hull ?? f.config, 0).height / (2 * localScale)
+      const m = measure(f),
+        axis = noseDirection(f, m)
+      // Re-evaluating the radial basis after the shift adds a small curvature error.
+      assert.ok(
+        Math.hypot(
+          f.x + h * (m.ux + axis.x) - nose[0],
+          f.y + h * (m.uy + axis.y) - nose[1],
+          f.z + h * (m.uz + axis.z) - nose[2],
+        ) < 0.001,
+        mode + ' nose ' + pitch,
+      )
+    }
 })
