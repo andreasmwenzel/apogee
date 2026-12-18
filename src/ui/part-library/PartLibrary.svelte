@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { AppState } from '../../app/profile.ts'
-  import { isSlot, parts, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
-  import { surfaceHost, hardware, quickPoint, place } from '../../vehicle/assembly.ts'
+  import { isSlot, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
+  import { hardware, quickPoint, place } from '../../vehicle/assembly.ts'
   import { paintTier } from '../../vehicle/catalog.ts'
-  import { Check, Lock, RotateCcw, GripVertical, Search } from 'lucide'
+  import { Check, Lock, RotateCcw, GripVertical, Search, Trash2 } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { tier } from '../../progress/program.ts'
@@ -15,12 +15,30 @@
   const filtered = $derived(
     s.search
       ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
-      : [...parts[s.category]],
+      : all.filter((p) => p.slot === s.category),
   )
   const list = $derived(s.career ? filtered.toSorted((a, b) => a.tier - b.tier) : filtered)
 </script>
 
 <div class="panel library" style:--trim-color={paints[s.config.paint]}>
+  {#if s.dragSource && s.dragPart}
+    {@const source = s.dragSource}
+    {@const copies = source.part.copies ?? 1}
+    <div class="removeDrop">
+      <Icon i={Trash2} size={26} />
+      <strong>Drop here to remove</strong>
+      <span>
+        {#if source.i === 0 && source.j == null}
+          Entire vehicle
+        {:else if source.tail?.length}
+          {s.dragPart.name} and everything below
+        {:else}
+          {copies > 1 ? copies + '× ' : ''}{s.dragPart.name}
+        {/if}
+      </span>
+      <small>Delete</small>
+    </div>
+  {/if}
   <div class="title">
     <h2>
       Parts{' '}
@@ -74,14 +92,15 @@
                 ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
                 : '') +
               (p.slot === 'pod' ? ' · ' + p.torque / 1000 + ' kN·m wheels · ' + p.battery + ' EC' : '') +
-              (surfaceHost('upper', p)
-                ? ' · Mount on a tank or orbital stage'
-                : ' · Drag to mount or click to fit')}
+              ' · Drag to mount or click to fit'}
           >
             <Mini part={p} />
             <span>
               <strong>{p.name}</strong>
               <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+              {#if p.slot === 'boost' && p.tier <= tier(s)}<small>
+                  {p.dry.toLocaleString('en-US')} kg dry
+                </small>{/if}
               {#if alt && stats}<small class="delta">
                   {change(alt.dv - stats.dv, 0)} m/s · {change(alt.ratio - stats.ratio, 2)} TWR
                 </small>{/if}
@@ -115,3 +134,40 @@
     {/each}
   </div>
 </div>
+
+<style>
+  .removeDrop {
+    position: absolute;
+    inset: 5px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    padding: 12px;
+    text-align: center;
+    border: 1px dashed #ffb1a1;
+    border-radius: var(--ap-radius);
+    background: #101c2fee;
+    color: #ffb1a1;
+    pointer-events: none;
+  }
+  .removeDrop:global(.active) {
+    background: #49252cf5;
+    border-style: solid;
+  }
+  .removeDrop span {
+    font-size: 14px;
+    color: var(--ap-text);
+  }
+  .removeDrop small {
+    font: 12px var(--ap-mono);
+    color: var(--ap-muted);
+  }
+  @media (pointer: coarse) {
+    .removeDrop small {
+      display: none;
+    }
+  }
+</style>

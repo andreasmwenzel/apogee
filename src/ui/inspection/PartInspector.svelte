@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Link2, Unlink, X, Fuel, Wrench, Rows3 } from 'lucide'
+  import { ChevronLeft, ChevronRight, Link2, Unlink, X, Fuel, Wrench, Rows3, Trash2 } from 'lucide'
   import type { AppState } from '../../app/profile.ts'
   import { installedParts } from '../../vehicle/inspection.ts'
   import { projectPart } from '../../render/part-inspection.ts'
   import Icon from '../components/Icon.svelte'
-  import { readings, kg, label } from './model.ts'
+  import { readings, kg, label, removal } from './model.ts'
   let { s }: { s: AppState } = $props()
   let width = $state(0),
     height = $state(0),
@@ -20,7 +20,7 @@
   let group = $state<string>()
   const config = $derived(s.f?.hull ?? s.f?.config ?? s.config)
   const items = $derived(installedParts(config, s.f?.capsule ? 0 : s.f?.stages.length))
-  const item = $derived(items.find((t) => t.key === s.partMenu))
+  const item = $derived(items.find((t) => t.key === s.partMenu?.key))
   const mirror = $derived(
     linked ?? !items.some((t) => t.port != null && t.i === item?.i && t.j === item.j && t.fill !== item.fill),
   )
@@ -33,41 +33,54 @@
       .map(projectPart),
   )
   const clamp = (x: number, max: number) => Math.max(6, Math.min(max - 6, x))
-  const x = $derived(anchor?.x ?? width / 2),
-    y = $derived(anchor?.y ?? height / 2)
-  const side = $derived(x + w + 38 < width || x > w + 38)
-  const left = $derived(clamp(side ? (x + w + 38 < width ? x + 32 : x - w - 32) : x - w / 2, width - w))
-  const top = $derived(clamp(side ? y - h / 2 : y + h + 38 < height ? y + 32 : y - h - 32, height - h))
-  const tab = $derived(
-    !data?.full
-      ? 'All'
-      : (group ??
-          (data && data.full && (data.routes.length > 4 || height < 340 || w > 260) ? 'Fuel' : 'All')),
-  )
+  const origin = $derived(s.partMenu?.point ?? anchor)
+  const x = $derived(origin?.x ?? width / 2),
+    y = $derived(origin?.y ?? height / 2)
+  // Leave the tap clear of the controls, including the touch-generated click.
+  const beside = $derived(x + w + 18 <= width || x >= w + 18)
+  const left = $derived(clamp(beside ? (x + w + 18 <= width ? x + 12 : x - w - 12) : x - w / 2, width - w))
+  const top = $derived(clamp(beside ? y - 16 : y + h + 18 <= height ? y + 12 : y - h - 12, height - h))
+  // Measure both sections even while one is folded so tabs disappear as soon as everything fits.
+  let titleHeight = $state(0),
+    removeHeight = $state(0),
+    fuelHeight = $state(0),
+    specsHeight = $state(0)
+  const grouped = $derived(data?.full && titleHeight + removeHeight + fuelHeight + specsHeight + 26 > height)
+  const tab = $derived(grouped ? (group ?? 'Fuel') : 'All')
 </script>
 
 <div class="inspectionLayer" bind:clientWidth={width} bind:clientHeight={height}>
   {#if item && data}
     {#if anchor}
       <svg width="100%" height="100%" aria-hidden="true">
-        <line x1={x} y1={y} x2={left + clamp(x - left, w)} y2={top + clamp(y - top, h)} />
+        <line
+          x1={anchor.x}
+          y1={anchor.y}
+          x2={left + clamp(anchor.x - left, w)}
+          y2={top + clamp(anchor.y - top, h)}
+        />
         {#each points as point}{#if point}<circle cx={point.x} cy={point.y} r="7" />{/if}{/each}
       </svg>
     {/if}
     <section
       class="partInspector"
+      data-part={item.key}
       aria-label="Part inspection"
       bind:offsetWidth={w}
       bind:offsetHeight={h}
       style:left={left + 'px'}
       style:top={top + 'px'}
     >
-      <div class="partTitle">
-        <select id="installedPart" aria-label="Installed part" title={item.part.info}>
-          {#each items as t, k}<option value={t.key} selected={t === item}>
-              {label(t)}{t.port == null ? ' · #' + (k + 1) : ''}
-            </option>{/each}
-        </select>
+      <div class="partTitle" bind:offsetHeight={titleHeight}>
+        {#if !s.partMenu?.point && items.length > 1}
+          <button data-do="previousPart" aria-label="Previous part" title="Previous part · Shift+G">
+            <Icon i={ChevronLeft} size={14} />
+          </button>
+          <button data-do="inspectParts" aria-label="Next part" title="Next part · G">
+            <Icon i={ChevronRight} size={14} />
+          </button>
+        {/if}
+        <strong title={item.part.info}>{label(item)}</strong>
         {#if edit && item.copies > 1}
           <button
             class="scope"
@@ -83,7 +96,7 @@
           <Icon i={X} size={15} />
         </button>
       </div>
-      {#if data.full}
+      {#if grouped}
         <div class="tabs" role="group" aria-label="Reading groups">
           {#each groups as [icon, name]}
             <button title={name} aria-label={name} aria-pressed={tab === name} onclick={() => (group = name)}>
@@ -93,35 +106,52 @@
         </div>
       {/if}
       <div class="partRows">
-        {#if data.full && tab !== 'Specs'}
-          {@const percent = preview ?? Math.round((data.fuel / data.full) * 100)}
-          <div class="reading propellant"><span>Propellant</span><b>{percent}%</b></div>
-          {#if edit}
-            <input
-              id="partFill"
-              type="range"
-              aria-label="Initial propellant percentage"
-              min="0"
-              max="100"
-              step="1"
-              value={percent}
-              data-scope={mirror ? 'all' : 'one'}
-              oninput={(e) => (preview = +e.currentTarget.value)}
-              onchange={() => (preview = undefined)}
-            />
-          {:else}
-            <meter min="0" max={data.full} value={data.fuel} aria-label="Propellant"></meter>
-          {/if}
-          <div class="reading">
-            <span>{kg(preview == null ? data.fuel : (data.full * preview) / 100)}</span><b>
-              / {kg(data.full)}
-            </b>
+        <div class:folded={tab === 'Specs'} inert={tab === 'Specs'}>
+          <div bind:offsetHeight={fuelHeight}>
+            {#if data.full}
+              {@const percent = preview ?? Math.round((data.fuel / data.full) * 100)}
+              <div class="reading propellant"><span>Propellant</span><b>{percent}%</b></div>
+              {#if edit}
+                <input
+                  id="partFill"
+                  type="range"
+                  aria-label="Initial propellant percentage"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={percent}
+                  data-scope={mirror ? 'all' : 'one'}
+                  oninput={(e) => (preview = +e.currentTarget.value)}
+                  onchange={() => (preview = undefined)}
+                />
+              {:else}
+                <meter min="0" max={data.full} value={data.fuel} aria-label="Propellant"></meter>
+              {/if}
+              <div class="reading">
+                <span>{kg(preview == null ? data.fuel : (data.full * preview) / 100)}</span><b>
+                  / {kg(data.full)}
+                </b>
+              </div>
+            {/if}
+            {#each data.routes as [key, value, hint]}
+              <div class="reading" title={hint}><span>{key}</span><b>{value}</b></div>
+            {/each}
           </div>
-        {/if}
-        {#each [...(tab === 'Specs' ? [] : data.routes), ...(tab === 'Fuel' ? [] : data.specs)] as [key, value, hint]}
-          <div class="reading" title={hint}><span>{key}</span><b>{value}</b></div>
-        {/each}
+        </div>
+        <div class:folded={tab === 'Fuel'} inert={tab === 'Fuel'}>
+          <div bind:offsetHeight={specsHeight}>
+            {#each data.specs as [key, value, hint]}
+              <div class="reading" title={hint}><span>{key}</span><b>{value}</b></div>
+            {/each}
+          </div>
+        </div>
       </div>
+      {#if s.view === 'build'}
+        {@const remove = removal(item, items)}
+        <button class="removePart" bind:offsetHeight={removeHeight} data-do={remove.action}>
+          <Icon i={Trash2} size={14} />{remove.label}
+        </button>
+      {/if}
     </section>
   {/if}
 </div>
@@ -142,6 +172,8 @@
     filter: drop-shadow(0 1px 2px #07101b);
   }
   .partInspector {
+    margin: 0;
+    padding: 0;
     position: absolute;
     pointer-events: auto;
     width: min(17.67em, calc(100% - 12px));
@@ -169,8 +201,7 @@
     padding: 2px 4px;
     gap: 2px;
   }
-  button,
-  select {
+  button {
     font: inherit;
     color: inherit;
     min-height: 25px;
@@ -181,7 +212,9 @@
     cursor: pointer;
     background: transparent;
   }
-  select {
+  strong {
+    padding: 0 4px;
+    overflow-wrap: anywhere;
     min-width: 0;
     flex: 1;
     font-weight: 700;
@@ -204,6 +237,27 @@
   .tabs button {
     flex: 1;
     min-height: 20px;
+  }
+  .removePart {
+    border-top: 1px solid var(--ap-line);
+    border-radius: 0;
+    min-height: 32px;
+    color: #ffb1a1;
+    gap: 6px;
+  }
+  .removePart:hover {
+    background: #49252c;
+    color: var(--ap-text);
+  }
+  .folded {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .partTitle,
+  .tabs,
+  .removePart {
+    flex-shrink: 0;
   }
   .partRows {
     padding: 5px 10px 7px;
@@ -240,8 +294,8 @@
   }
   @media (pointer: coarse) {
     button,
+    .removePart,
     .tabs button,
-    select,
     input {
       min-height: 44px;
     }

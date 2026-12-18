@@ -1,7 +1,9 @@
-import { fit, mount, testCore } from './assembly-helpers.ts'
+import { insertStage, fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { StageAction, StageMove, Reorder } from '../src/vehicle/staging.ts'
 import type { Design } from '../src/vehicle/parts.ts'
+import { installedParts } from '../src/vehicle/inspection.ts'
+import { readings } from '../src/ui/inspection/model.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,7 +18,7 @@ const [ring, radial, light] = parts.separator
 const [pack] = parts.chute
 const core = testCore()
 const recovery = fit(fit(core, pack), ring)
-const serial = fit(fit(core, parts.upper[7]), ring)
+const serial = fit(insertStage(core, parts.tank[17], parts.engine[18]), ring)
 const later = (index: number) => ({ index, direction: 1 })
 function fly(config: Design) {
   const s = createSession()
@@ -29,23 +31,69 @@ function restore(s: Session) {
   return createSession({ checkpoint })
 }
 
+await test('one booster per mount, with grouped ignition and separation at every symmetry setting', () => {
+  const point = { host: 1, angle: 0.7, at: 0.5 }
+  for (const booster of parts.boost.slice(1)) {
+    for (const copies of [1, 2, 4]) {
+      const c = fit(mount(core, booster, point, copies), radial)
+      const first = mount(core, radial, point, copies)
+      assert.deepEqual(fit(design(first), booster), c)
+      assert.deepEqual(design(JSON.parse(JSON.stringify(c))), c)
+      const [group] = build(c)
+      assert.equal(group.copies, copies)
+      assert.equal(group.dry, (booster.dry + radial.dry) * copies)
+      assert.equal(group.full, booster.fuel * copies)
+      assert.equal(group.force, booster.force * copies)
+      const items = installedParts(c)
+      const motors = items.filter((item) => item.part === booster)
+      assert.equal(motors.length, copies)
+      assert.equal(items.filter((item) => item.part === radial).length, copies)
+      const s = restore(fly(c))
+      const f = required(s.state.f)
+      assert.equal(readings(motors[0], items, c, f).fuel, booster.fuel)
+      assert.ok(s.dispatch({ type: 'stage' }))
+      assert.equal(f.stages.length, 1)
+      assert.equal(stats(f.stages).mass, stats(build(core)).mass)
+    }
+  }
+})
+await test('radial separators accept tanks before engines and release the full symmetry group', () => {
+  for (const copies of [1, 2, 4]) {
+    const point = { host: 1, angle: 1.3, at: 0.35 }
+    const open = mount(core, radial, point, copies)
+    assert.ok(!complete(open))
+    assert.deepEqual(removeSeparator(open, 1, 0).nodes, core.nodes)
+    const tanks = fit(design(open), parts.tank[8])
+    assert.equal(problem(tanks), 'Side tanks need engines')
+    const finished = fit(tanks, parts.engine[9])
+    const reverse = fit(fit(mount(core, parts.tank[8], point, copies), parts.engine[9]), radial)
+    assert.deepEqual(finished, reverse)
+    const s = fly(finished)
+    const f = required(s.state.f)
+    assert.equal(f.stages[0].copies, copies)
+    assert.ok(s.dispatch({ type: 'stage' }))
+    assert.equal(f.stages.length, 1)
+    assert.equal(stats(f.stages).mass, stats(build(core)).mass)
+  }
+})
+
 await test('joint types, tier gates, dry mass and saved drafts track installed hardware', () => {
   assert.deepEqual(
     parts.separator.map((p) => p.tier),
     [2, 3, 4],
   )
   assert.ok(complete(core))
-  assert.equal(install(core, radial), undefined)
+  assert.equal(install(core, radial)?.nodes?.[1].sides[0].slot, 'separator')
   assert.equal(install(recovery, pack), undefined)
-  assert.equal(problem(removeSeparator(serial, 1)), 'Needs inline separator')
+  assert.equal(problem(removeSeparator(serial, 2)), 'Needs inline separator')
   assert.ok(complete(design(removeSeparator(recovery, 0))))
   assert.ok(!unlocked(serial, 1) && unlocked(serial, 2))
   assert.ok(!unlocked(fit(core, light), 3))
-  const boosters = mount(serial, parts.boost[3], { host: 2, angle: 0, at: 0.5 }, 4)
+  const boosters = mount(serial, parts.boost[3], { host: 3, angle: 0, at: 0.5 }, 4)
   assert.equal(problem(boosters), 'Needs radial separator')
   const full = fit(boosters, radial)
   assert.ok(complete(full) && unlocked(full, 3))
-  assert.equal(build(full)[0].dry, 2 * parts.boost[3].dry + 4 * radial.dry)
+  assert.equal(build(full)[0].dry, 4 * parts.boost[3].dry + 4 * radial.dry)
   assert.equal(build(full)[1].dry, parts.tank[8].dry + parts.engine[9].dry + ring.dry)
   assert.deepEqual(design(JSON.parse(JSON.stringify(full))), full)
   assert.equal(stats(build(recovery)).mass - stats(build(core)).mass, pack.dry + ring.dry)
@@ -53,12 +101,12 @@ await test('joint types, tier gates, dry mass and saved drafts track installed h
 })
 
 await test('old designs retain existing release joints and removal survives reload', () => {
-  const old = removeSeparator(serial, 1)
+  const old = removeSeparator(serial, 2)
   delete old.joints
   const saved = design(old)
   assert.ok(complete(saved) && unlocked(saved, 1))
   assert.equal(build(saved)[0].dry, build(serial)[0].dry - ring.dry)
-  assert.ok(!complete(design(removeSeparator(saved, 1))))
+  assert.ok(!complete(design(removeSeparator(saved, 2))))
   const checkpoint = fly(core).snapshot()
   const { parachute: _pack, chuteArmed: _armed, ...legacy } = required(checkpoint.flight)
   const oldSave = { ...checkpoint, flight: legacy }
@@ -68,7 +116,7 @@ await test('old designs retain existing release joints and removal survives relo
 
 await test('manual split ignition coasts across a checkpoint and locks prevent repeated separation', () => {
   const split = editStaging(serial, later(1))
-  assert.ok(!serial.nodes[1].split)
+  assert.ok(!serial.nodes[2].split)
   let s = fly(design(split))
   for (let i = 0; i < 60; i++) s.tick()
   assert.ok(s.dispatch({ type: 'stageLock' }))
@@ -109,7 +157,7 @@ await test('in-flight edits affect only pending actions on this vessel', () => {
 })
 
 await test('pod and pack stage independently, including under thrust and without an atmosphere', () => {
-  const bare = fly(fit(core, ring))
+  const bare = fly(mount(core, ring, { host: 0 }))
   const f = required(bare.state.f)
   Object.assign(f, { pitch: 0.6, rate: 0.4, vy: 140, y: f.b.R + 1000 })
   assert.ok(bare.dispatch({ type: 'stage' }))
@@ -257,7 +305,7 @@ await test('in-flight drag can arm a covered engine or split ignition without fi
 })
 
 await test('skipped hardware cannot pull a later chute into a different group or accept a stale drop', () => {
-  const vehicle = fit(fit(fit(serial, ring), pack), parts.chute[1])
+  const vehicle = fit(fit(fit(serial, pack), ring), parts.chute[1])
   let s = fly(vehicle)
   assert.equal(order(s), 'd1+i1/d0/c1/c0')
   const move = drag(stageSequence(required(s.state.f)), 0, 2, undefined, true)

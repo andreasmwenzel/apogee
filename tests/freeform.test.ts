@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parts, emptyDesign, design, complete, build, crewed } from '../src/vehicle/parts.ts'
 import { drop, geometry, quickPoint, spine, compose } from '../src/vehicle/assembly.ts'
-import { assembleAt } from '../src/vehicle/attachment.ts'
+import { assembleAt, snapAngle } from '../src/vehicle/attachment.ts'
 import { lift, looseNode, restoreLoose, stackSource } from '../src/vehicle/loose.ts'
 import { unlocked } from '../src/progress/program.ts'
 import { start, system, stage, stats, spendDeltaV } from '../src/flight/sim.ts'
@@ -31,6 +31,31 @@ await test('saved command pod indices retain their crew access, height and impac
     const height = geometry(config).rows[0].size
     assert.deepEqual([crewed(config), Number(height.toFixed(4)), pod.impact], row, pod.name)
   }
+})
+await test('a stage can mix tank and engine families, reload, then separate with its own fuel', () => {
+  const meridian = parts.tank[10]
+  const halo = parts.engine[17]
+  const top = fit(fit(fit(emptyDesign(), pod), meridian), halo)
+  const staged = fit(fit(fit(top, parts.separator[0]), small), engine)
+  assert.deepEqual(
+    staged.nodes.map((n) => n.slot),
+    ['pod', 'tank', 'engine', 'tank', 'engine'],
+  )
+  assert.equal(staged.nodes[2].separator, 0)
+  assert.ok(complete(staged))
+  assert.ok(!unlocked(staged, 5) && unlocked(staged, 6))
+  staged.nodes[1].fills = [50]
+  const restored = design(JSON.parse(JSON.stringify(staged)))
+  assert.deepEqual(restored, staged)
+  const f = start(system(), 2, restored, false)
+  assert.equal(f.stages[0].force, engine.force)
+  stage(f)
+  const [remaining] = f.stages
+  assert.equal(remaining.fuel, meridian.fuel / 2)
+  assert.equal(remaining.dry, pod.dry + meridian.dry + halo.dry)
+  assert.equal(remaining.force, halo.force)
+  assert.equal(remaining.isp, halo.isp)
+  assert.equal(remaining.seaIsp, halo.seaIsp)
 })
 await test('tanks share fuel until the next engine and serial stages fire independently', () => {
   const c = fit(
@@ -90,7 +115,13 @@ await test('a parked tank retains its mounted parts and is excluded from the act
   const original = mount(stack(pod, small, engine), parts.utility[3], { host: 1, at: 0.25, angle: 0 }, 4)
   const source = stackSource(original, 1)
   const bare = lift(original, source)
-  const parked = { node: looseNode(small, source), tail: source.tail, x: 0.2, y: 0.3 }
+  const parked = {
+    node: looseNode(small, source),
+    tail: source.tail,
+    x: 0.2,
+    y: 0.3,
+    position: { x: -2, y: 0.5, z: 3 },
+  }
   assert.deepEqual(bare, stack(pod))
   const [item] = restoreLoose(JSON.parse(JSON.stringify([parked])), 1)
   assert.deepEqual(item, parked)
@@ -127,4 +158,14 @@ await test('loose parts restore only valid positions and researched hardware', (
     item,
   ])
   assert.deepEqual(restoreLoose([advanced], Infinity), [advanced])
+  assert.deepEqual(restoreLoose([{ ...item, position: { x: 0, y: NaN, z: 3 } }], 1), [item])
+})
+
+await test('hull snaps round either side of the seam and free mode preserves the hit', () => {
+  for (const sign of [-1, 1]) {
+    const angle = (sign * 23.2 * Math.PI) / 180
+    assert.equal(Math.round((snapAngle(angle, 15) * 180) / Math.PI), sign * 30)
+    assert.equal(Math.round((snapAngle(angle, 5) * 180) / Math.PI), sign * 25)
+    assert.equal(snapAngle(angle, 0), angle)
+  }
 })

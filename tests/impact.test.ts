@@ -1,4 +1,4 @@
-import { fit, mount, testCore } from './assembly-helpers.ts'
+import { insertStage, fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { Flight } from '../src/flight/sim.ts'
 import type { Design } from '../src/vehicle/parts.ts'
@@ -6,7 +6,7 @@ import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { impact, suspension } from '../src/flight/impact.ts'
-import { start, system, stats, step, stage } from '../src/flight/sim.ts'
+import { start, system, stats, step, stage, measure } from '../src/flight/sim.ts'
 import { createSession, type Session } from '../src/flight/session.ts'
 import { canopyArea, deploymentSafety } from '../src/flight/parachute.ts'
 import { install, parts, design, build } from '../src/vehicle/parts.ts'
@@ -15,9 +15,9 @@ import { editStaging, stageSequence, stageHardware } from '../src/vehicle/stagin
 import { unlocked } from '../src/progress/program.ts'
 
 const core = testCore()
-const serial = fit(fit(core, parts.upper[7]), parts.separator[0])
+const serial = fit(insertStage(core, parts.tank[17], parts.engine[18]), parts.separator[0])
 const [main, drogue, radial] = parts.chute
-const pod = fit(core, parts.separator[0])
+const pod = mount(core, parts.separator[0], { host: 0 })
 const full = mount(fit(fit(pod, drogue), main), radial, { host: 0 }, 4)
 const bodies = system()
 const spawn = (c: Design = core) => start(bodies, 2, c, false)
@@ -69,7 +69,7 @@ await test('damage stops at a surviving upper stage, preserves fuel on reload an
   const g = required(s.state.f)
   assert.equal(g.stages.length, 1)
   assert.equal(g.stages[0].fuel, fuel)
-  assert.equal(g.hull?.nodes?.length, 2)
+  assert.equal(g.hull?.nodes?.length, 3)
   assert.deepEqual(g.config, serial)
   assert.ok(s.dispatch({ type: 'relaunch', value: false }))
   s.tick()
@@ -113,8 +113,32 @@ await test('suspension absorbs vertical kinetic energy, bottoms out under load a
   assert.equal(fast.end, 'Landing gear failure')
 })
 
+await test('the first Career flight can recover the entire spent stage on Terra', () => {
+  const pack = parts.chute[3]
+  for (const tank of [parts.tank[8], parts.tank[9]]) {
+    const config = fit(fit(mount(core, tank, { replace: 1 }), parts.fins[1]), pack)
+    assert.ok(unlocked(config, 1))
+    const session = createSession()
+    assert.ok(session.dispatch({ type: 'launch', value: { site: 2, config: design(config), auto: false } }))
+    const f = required(session.state.f)
+    for (let i = 0; i < 180000 && !f.landed && !f.end; i++) {
+      if (!f.chuteDeployed && measure(f).vr < -3 && deploymentSafety(f, pack.index).state === 'Safe')
+        assert.ok(session.dispatch({ type: 'stage' }))
+      step(f, 1 / 60)
+    }
+    assert.ok(f.chuteDeployed && !f.chuteTorn && f.landed && !f.capsule)
+    assert.deepEqual(lost(f), [])
+  }
+})
+
 await test('packs have independent timing, symmetry, research gates and mass across saves', () => {
   assert.equal(install(full, radial), undefined)
+  const swapped = fit({ ...full, stageOrder: [['i1'], ['c0', 'c2'], ['d0'], ['c1']] }, parts.chute[3])
+  assert.deepEqual(swapped.stageOrder?.[1], ['c3', 'c2'])
+  assert.deepEqual(
+    stageHardware(design(swapped)).chutes.map((p) => p.index),
+    [1, 3, 2],
+  )
   assert.ok(unlocked(fit(pod, drogue), 3) && !unlocked(full, 3) && unlocked(full, 4))
   assert.equal(capsuleMass(full), parts.pod[0].dry + main.dry + drogue.dry + 4 * radial.dry)
   assert.equal(stats(build(full)).mass - stats(build(pod)).mass, 255)

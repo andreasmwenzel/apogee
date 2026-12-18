@@ -16,6 +16,7 @@ try {
   await click('inspect-7')
   await click('site')
   await click('build')
+  await click('resetZoom')
   // The last swatch sits next to the undo controls on smaller laptops.
   await p.setViewportSize({ width: 1152, height: 768 })
   await click('paint-7')
@@ -91,8 +92,8 @@ try {
   await click('remove-0')
   assert.equal((await saved()).mounts.length, 0)
   await p.fill('#search', 'Halo')
-  await click('fit-upper-halo')
-  assert.equal((await saved()).upper, 6)
+  await click('fit-engine-halo')
+  assert.equal((await saved()).engine, 17)
   await click('map')
   const pixels = () =>
     p.locator('#scene').evaluate((el) => {

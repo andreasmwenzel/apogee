@@ -4,7 +4,7 @@
   import Progress from '../research/Progress.svelte'
   import PipeTool from './PipeTool.svelte'
   import { matchingPipes, tankPorts } from '../../vehicle/plumbing.ts'
-  import { fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
+  import { radial, fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
   import StageToggle from '../staging/StageToggle.svelte'
   import { canopyIcon } from '../staging/model.ts'
   import {
@@ -12,11 +12,12 @@
     ArrowLeftRight,
     Fuel,
     Mountain,
-    Plus,
     Copy,
+    Magnet,
     SlidersHorizontal,
+    Scan,
     ClipboardList,
-    Check,
+    Rocket,
     Flame,
     GripVertical,
     Undo2,
@@ -28,7 +29,6 @@
   import Zoom from '../components/Zoom.svelte'
   import { num } from '../components/model.ts'
   import { parts } from '../../vehicle/parts.ts'
-  import { tier } from '../../progress/program.ts'
   import { draftPerformance } from '../../flight/propulsion.ts'
   import StageList from '../flight/StageList.svelte'
   import VehicleSummary from '../vehicle-summary/VehicleSummary.svelte'
@@ -93,80 +93,82 @@
   {/if}
 {/snippet}
 {#if !editing}<PartLibrary {s} {stats} />{/if}
-<div class="panel summary">
-  <VehicleSummary {s} {stats} build />
-  {#if s.config.pod != null}<ActionButton
-      a={parachute(s.config) ? 'staging' : 'addPack'}
-      class="soft wide jointButton"
-      i={canopyIcon}
-      disabled={tier(s) < parts.chute[0].tier}
-    >
-      {parachute(s.config)
-        ? 'Parachute fitted'
-        : tier(s) < parts.chute[0].tier
-          ? 'Parachute · Tier 2'
-          : 'Add parachute'}
-    </ActionButton>{/if}
-  {#if stats && s.career && s.site === 2 && s.lab.level < 3}<Stand {s} />{/if}
-  {#if s.career}<Progress {s} />{/if}
-  <h3>Assembly · {partCount}</h3>
-  <div class="stackParts">
-    {#each nodes as n, i}
-      <div>
-        <ActionButton data-source={String(i)} a={'category-' + n.slot} i={symbols[n.slot]}>
-          <span>{partOf(n).name}</span>
-          <Icon i={GripVertical} size={14} />
-        </ActionButton>
-        <ActionButton a={'discard-' + i} label={'Remove ' + partOf(n).name} i={X} size={14} />
-      </div>
-      {#each n.sides as m, j}
-        <div class="branch">
-          <ActionButton data-source={i + '-' + j} a={'category-' + m.slot} i={symbols[m.slot]}>
-            {m.copies > 1 ? m.copies + '× ' : ''}
-            {partOf(m).name}
+<div class="buildSide">
+  <div class="panel summary">
+    <VehicleSummary {s} {stats} build />
+    {#if s.config.pod != null}<ActionButton
+        a={parachute(s.config) ? 'staging' : 'addPack'}
+        class="soft wide jointButton"
+        i={canopyIcon}
+      >
+        {parachute(s.config)
+          ? 'Parachute fitted'
+          : nodes[0]?.separator == null
+            ? 'Add stage parachute'
+            : 'Add parachute'}
+      </ActionButton>{/if}
+    {#if stats && s.career && s.site === 2 && s.lab.level < 3}<Stand {s} />{/if}
+    {#if s.career}<Progress {s} />{/if}
+    <h3>Assembly · {partCount}</h3>
+    <div class="stackParts">
+      {#each nodes as n, i}
+        <div>
+          <ActionButton data-source={String(i)} a={'category-' + n.slot} i={symbols[n.slot]}>
+            <span>{partOf(n).name}</span>
+            <Icon i={GripVertical} size={14} />
           </ActionButton>
-          <ActionButton
-            a={m.slot === 'utility' ? 'remove-' + utilities.indexOf(m) : 'discard-' + i + '-' + j}
-            label={'Remove ' + partOf(m).name}
-            i={X}
-            size={14}
-          />
+          <ActionButton a={'discard-' + i} label={'Remove ' + partOf(n).name} i={X} size={14} />
         </div>
-        <JointRow target={m} {i} {j} />
-        {#if m.slot === 'tank'}
+        {@const parent = n.sides.find(radial)}
+        {#each n.sides as m, j}
           <div class="branch">
-            <ActionButton
-              data-source={m.engine != null ? i + '-' + j + '-engine' : undefined}
-              a="category-engine"
-              i={Flame}
-            >
-              {m.engine == null ? 'Open engine mount' : parts.engine[m.engine].name}
+            <ActionButton data-source={i + '-' + j} a={'category-' + m.slot} i={symbols[m.slot]}>
+              {m.copies > 1 ? m.copies + '× ' : ''}
+              {partOf(m).name}{m.onRadial && parent ? ' · ' + partOf(parent).name : ''}
             </ActionButton>
-            {#if m.engine != null}<ActionButton
-                a={'discard-' + i + '-' + j + '-engine'}
-                label="Remove side engines"
-                i={X}
-                size={14}
-              />{/if}
-          </div>{/if}
+            <ActionButton
+              a={m.slot === 'utility' ? 'remove-' + utilities.indexOf(m) : 'discard-' + i + '-' + j}
+              label={'Remove ' + partOf(m).name}
+              i={X}
+              size={14}
+            />
+          </div>
+          <JointRow target={m} {i} {j} />
+          {#if m.slot === 'tank'}
+            <div class="branch">
+              <ActionButton
+                data-source={m.engine != null ? i + '-' + j + '-engine' : undefined}
+                a="category-engine"
+                i={Flame}
+              >
+                {m.engine == null ? 'Open engine mount' : parts.engine[m.engine].name}
+              </ActionButton>
+              {#if m.engine != null}<ActionButton
+                  a={'discard-' + i + '-' + j + '-engine'}
+                  label="Remove side engines"
+                  i={X}
+                  size={14}
+                />{/if}
+            </div>{/if}
+        {/each}
+        <JointRow target={n} {i} />
       {/each}
-      <JointRow target={n} {i} />
-    {/each}
+    </div>
+    {#if !editing}{@render pipeList()}{/if}
+    {#if stats}
+      <h3>Propellant</h3>
+      <StageList stack={stats.stack} />
+    {/if}
+    {#if !stats && s.site === 2}<ActionButton a="fieldTrip" class="soft wide" i={Mountain}>
+        Explore Terra
+      </ActionButton>{/if}
   </div>
-  {#if !editing}{@render pipeList()}{/if}
-  {#if stats}
-    <h3>Propellant</h3>
-    <StageList stack={stats.stack} />
-  {/if}
-  {#if !stats && s.site === 2}<ActionButton a="fieldTrip" class="soft wide" i={Mountain}>
-      Explore Terra
-    </ActionButton>{/if}
+  {#if !s.dragPart}<StageToggle {s} {moveStage} {stats} />{/if}
 </div>
 {#if !nodes.length && !s.dragPart}<div class="emptyBay">
-    <Icon i={Plus} size={28} />
-    <span>Drop here to start a stack</span>
+    Drag a pod, tank or engine anywhere in the bay
   </div>{/if}
-{#if !s.dragPart}<StageToggle {s} {moveStage} {stats} />{/if}
+
 {#if editing}
   <PipeTool {s} {ports} pipes={config.pipes ?? []} {pipeList} bind:mirror close={() => (routing = false)} />
 {:else}
@@ -182,12 +184,26 @@
       </ActionButton>{/if}
     <ActionButton
       a="symmetry"
-      label="Auto pairs propulsion and fins, single equipment · X"
+      aria-keyshortcuts="X"
+      label="Cycle symmetry · X · 1×, 2× or 4× · Fins and radial parachutes start in pairs"
       i={Copy}
       size={15}
     >
-      <span>Symmetry</span>
-      {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
+      <span>{s.mountPreview?.linked ? 'Linked' : 'Symmetry'}</span>
+      {s.mountPreview?.linked
+        ? s.mountPreview.linked + '×'
+        : s.symmetry === 1 && ['fins', 'chute'].includes(s.dragPart?.slot ?? s.category)
+          ? 'Auto'
+          : s.symmetry + '×'}<kbd>X</kbd>
+    </ActionButton>
+    <ActionButton
+      a="angleSnap"
+      aria-keyshortcuts="C"
+      label="Cycle angle snap · C · 15°, 5° or free"
+      i={Magnet}
+      size={15}
+    >
+      <span>Snap</span>{s.angleSnap ? s.angleSnap + '°' : 'Free'}<kbd>C</kbd>
     </ActionButton>
     {#if nodes.length > 0 && !s.dragPart}<ActionButton
         a="staging"
@@ -210,6 +226,7 @@
 {/if}
 <div class="buildBottom">
   <div class="group">
+    <ActionButton a="resetZoom" class="compactFit" i={Scan} label="Reset camera" />
     <ActionButton a="undo" i={Undo2} disabled={!s.past.length} label="Undo" />
     <ActionButton a="redo" i={Redo2} disabled={!s.future.length} label="Redo" />
     {#if nodes.length && !s.dragPart}<ActionButton
@@ -233,7 +250,7 @@
       TWR <b>{num(stats.ratio, 2)}</b>
     {:else}{partCount + (partCount === 1 ? ' part' : ' parts')}{/if}
   </span>
-  <ActionButton a="pad" i={Check} class="primary" disabled={!stats}>To launchpad</ActionButton>
+  <ActionButton a="pad" label="To launchpad" i={Rocket} class="primary">To launchpad</ActionButton>
 </div>
 <div id="mount-target" hidden></div>
 <div id="attachmentNodes"></div>

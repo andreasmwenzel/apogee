@@ -3,7 +3,7 @@ import type { PickResult } from '../vehicle/attachment.ts'
 import type { RenderState } from './scene.ts'
 import type { Flight } from '../flight/sim.ts'
 import * as T from 'three'
-import { mountHeight } from '../vehicle/assembly.ts'
+import { mountHeight, radial, radialBody } from '../vehicle/assembly.ts'
 import { rocket, RocketPiece } from './rocket.ts'
 import { legs } from './hardware.ts'
 import { groundPoint } from '../world/ground.ts'
@@ -30,7 +30,6 @@ export function vehicleLayer(
     key: string,
     debris: Debris[] = [],
     lastFlight: Flight | null,
-    lastLifted = false,
     lastTime = 0
   function separate(old: Craft, t: number) {
     const angles = new Set<number | undefined>(
@@ -105,20 +104,6 @@ export function vehicleLayer(
       scene.add(ship.root)
       key = id
     }
-    const source = s.view === 'build' ? s.dragSource : undefined
-    if (source || lastLifted) {
-      for (const mesh of ship.body.children) {
-        if (!(mesh instanceof RocketPiece)) continue
-        const { node, sideIndex, branchEngine } = mesh.userData
-        mesh.visible = !(
-          source?.i != null &&
-          (source.j == null
-            ? node != null && node >= source.i
-            : source.i === node && source.j === sideIndex && (!source.engine || branchEngine))
-        )
-      }
-      lastLifted = !!source
-    }
     lastFlight = s.f
     lastTime = s.f?.t ?? 0
     return ship
@@ -140,12 +125,26 @@ export function vehicleLayer(
   function pick(x: number, y: number, W: number, H: number): PickResult | undefined {
     if (!ship) return
     ray.setFromCamera(new T.Vector2((x / W) * 2 - 1, 1 - (y / H) * 2), camera)
-    const hit = ray.intersectObject(ship.body, true).find((h) => h.object.visible)
+    const hit = ray.intersectObjects(ship.body.children, false).find((h) => h.object.visible)
     if (!(hit?.object instanceof RocketPiece)) return
     const local = ship.body.worldToLocal(hit.point)
     const { node, slot, sideIndex, branchEngine } = hit.object.userData
     if (node == null) return
     const row = ship.layout.rows[node]
+    const m = sideIndex == null ? undefined : row.n.sides[sideIndex]
+    const axis = hit.object.userData.side
+    if (axis != null && m && radial(m) && row.p.slot === 'tank' && !branchEngine) {
+      const body = radialBody(row.p.length, row.base, m)
+      const x = local.x - body.distance * Math.sin(axis)
+      const z = local.z - body.distance * Math.cos(axis)
+      return {
+        node,
+        slot: m.slot,
+        sideIndex,
+        angle: Math.atan2(x, z) - axis,
+        at: clamp((local.y - body.start) / body.length, 0.06, 0.94),
+      }
+    }
     return {
       node,
       slot,

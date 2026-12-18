@@ -64,7 +64,7 @@ try {
       await stage.tap()
       await page.locator('#clock').waitFor()
       assert.equal(await page.locator('#percent').innerText(), '100%')
-      assert.equal(await page.locator('.stageNext').innerText(), 'Separate Twin 18')
+      assert.equal(await page.locator('.stageNext').innerText(), 'Separate 2× B-18')
       await stage.tap()
       await page.locator('.stageRow').nth(2).waitFor({ state: 'detached' })
       assert.equal(await page.locator('.stageRow').count(), 2)
@@ -87,7 +87,19 @@ try {
     await page.locator('.stageSequence [data-insert="5"]').click()
     await drag('.stageGroup [data-move="c0"]', '.stageGroup .stageBlank')
     assert.ok(await page.locator('.stageGroup[data-stage="5"] .deploy').count())
-    await run('close', 'stageList', 1)
+    await run('close', 1)
+    const toggle = page.locator('[data-do=stageList]')
+    const corner = await bounds(toggle)
+    assert.ok(width - corner.x - corner.width < 42 && 844 - corner.y - corner.height < 42)
+    await toggle.click()
+    await page.locator('#stageRail').waitFor()
+    assert.deepEqual(await bounds(toggle), corner)
+    const rail = await bounds(page.locator('#stageRail'))
+    assert.ok(Math.abs(rail.x + rail.width - corner.x - corner.width) < 1)
+    if (!touch) {
+      const summary = await bounds(page.locator('.summary'))
+      assert.ok(summary.y + summary.height <= rail.y)
+    }
     const rows = page.locator('.stageStrip')
     assert.equal(await rows.count(), 6)
     assert.ok((await bounds(rows.first())).y > (await bounds(rows.last())).y)
@@ -149,9 +161,9 @@ try {
     assert.match(await page.locator('#speed').innerText(), /^0 m\/s$/)
     await page.keyboard.down('Space')
     await page.keyboard.down('Space')
-    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    assert.equal(await next.textContent(), 'Ignite 2× B-18')
     await run(2)
-    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    assert.equal(await next.textContent(), 'Ignite 2× B-18')
     await page.keyboard.up('Space')
     await page.keyboard.press('Space')
     await run(1, 'stageLock', 1)
@@ -203,8 +215,10 @@ try {
         'fit-chute-radial-parachute',
         'category-separator',
         'fit-separator-inline-separator',
-        'category-upper',
-        'fit-upper-wisp',
+        'category-tank',
+        'fit-tank-wisp',
+        'category-engine',
+        'fit-engine-wisp',
         'category-separator',
         'fit-separator-inline-separator',
         'category-tank',

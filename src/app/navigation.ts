@@ -4,7 +4,7 @@ import { localVector, sunlight, epochs } from '../world/ephemeris.ts'
 import { mapTarget } from '../map/sandbox.ts'
 import { canPlan } from '../flight/maneuvers.ts'
 import { clamp, measure } from '../flight/sim.ts'
-import { chart } from '../render/scene.ts'
+import { chart, w, h } from '../render/scene.ts'
 
 export function createNavigation({
   s,
@@ -16,6 +16,7 @@ export function createNavigation({
 }: Host<'s' | 'send' | 'save' | 'paint' | 'invalidate' | 'newSession'>) {
   function resetCamera() {
     s.zoom = 1
+    delete s.camera.bayFocus
     Object.assign(s.camera, { zoom: 1, azimuth: 0, tilt: 0 })
   }
   function selectTarget(value: string | number, mode: string, instant = false) {
@@ -84,6 +85,10 @@ export function createNavigation({
       }
       return
     }
+    // Pick one focal point when zooming in from the full view. Keep it
+    // through the return trip so reversing the gesture restores the framing.
+    if (s.view === 'build' && s.zoom <= 1.0001 && s.zoom * ratio > 1.0001)
+      s.camera.bayFocus = x == null || y == null ? undefined : { x: x / w, y: y / h }
     s.zoom = clamp(s.zoom * ratio, s.f ? 0.12 : 0.3, s.f ? 4 : 2.1)
     invalidate()
     paint()
@@ -148,7 +153,10 @@ export function createNavigation({
     }
     if (a === 'details') s.details = !s.details
     if (a === 'resetZoom') {
-      if (s.view === 'build') s.bayFrame = null
+      if (s.view === 'build') {
+        s.bayFrame = null
+        save()
+      }
       if (s.view === 'map') {
         chart.north()
         focus(s.f ? 'track' : 'system')

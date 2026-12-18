@@ -2,22 +2,32 @@ import { pathToFileURL } from 'node:url'
 import { collectErrors } from './browser-helpers.ts'
 import { installFlightDriver, flightClock } from './flight-driver.ts'
 import type { Browser, Page } from 'playwright'
+// Fit a pair and return to single placement for the next part.
+export const boosterPair = (id: string) => [
+  'category-boost',
+  'symmetry',
+  'fit-boost-' + id,
+  'symmetry',
+  'symmetry',
+]
 // Assemble the reference vehicle through the real controls for flight tests.
 export const referenceStack = [
   'category-pod',
   'fit-pod-scout',
   'category-tank',
+  'fit-tank-meridian',
+  'category-engine',
+  'fit-engine-meridian',
+  'category-separator',
+  'fit-separator-inline-separator',
+  'category-tank',
   'fit-tank-t-64',
   'category-engine',
   'fit-engine-vector',
-  'category-boost',
-  'fit-boost-twin-18',
+  ...boosterPair('twin-18'),
   'category-fins',
   'fit-fins-swept',
-  'category-upper',
-  'fit-upper-meridian',
   'category-separator',
-  'fit-separator-inline-separator',
   'fit-separator-radial-separator',
 ]
 export async function assemble(page: Page) {

@@ -3,9 +3,8 @@ import type { Loose } from '../vehicle/loose.ts'
 import type { PickResult } from '../vehicle/attachment.ts'
 import { required } from '../required.ts'
 import type { RenderState } from './scene.ts'
-import * as T from 'three'
 import { geometry, partOf } from '../vehicle/assembly.ts'
-import { rocket, type ModelDesign } from './rocket.ts'
+import type { ModelDesign } from './rocket.ts'
 
 interface Figure {
   config: ModelDesign
@@ -19,11 +18,11 @@ export interface Bay {
   pickPort?: (x: number, y: number) => number
   ports?: { x: number; y: number }[]
   config: Design
+  origin: { x: number; y: number }
   x: number
   y: number
-  dx: number
-  dy: number
   frameHeight: number
+  offsetY: number
   unit: number
   space: ReturnType<typeof baySpace>
   figures: LooseFigure[]
@@ -32,7 +31,10 @@ export interface Bay {
 
 // Draw a single example of a detached radial group at a neutral angle. The
 // original mount and copy count stay on the loose node for reattachment.
-function figure({ node, tail }: Loose, paint: number): Figure {
+export function figure(
+  { node, tail, children }: Pick<Loose, 'node' | 'tail' | 'children'>,
+  paint: number,
+): Figure {
   if (node.sides) {
     const nodes = [node, ...(tail ?? [])]
     const config = { nodes, paint, pod: node.slot === 'pod' ? node.index : null }
@@ -51,10 +53,16 @@ function figure({ node, tail }: Loose, paint: number): Figure {
   }
   const part = partOf(node)
   const side = { ...node, at: 0.5, angle: Math.PI / 2, copies: 1 }
-  const host: StackNode = { slot: 'tank', index: 0, sides: [side] }
+  delete side.onRadial
+  const host: StackNode = {
+    slot: 'tank',
+    index: 0,
+    sides: [side, ...(children ?? []).map((m) => ({ ...m, copies: 1 }))],
+  }
   const config = { nodes: [host], paint, sideOnly: true }
   const tank = parts.tank[host.index]
   const mid = 1.23 + tank.length / 2
+  if (part.slot === 'separator') return { config, width: 0.6, height: 1.1, cx: 1.1, cy: mid }
   if (part.slot === 'fins')
     return {
       config,
@@ -110,47 +118,19 @@ export function looseFigures(s: RenderState): LooseFigure[] {
   const items = (s.loose ?? []).filter((item) => item !== s.dragSource?.loose)
   if (s.floating) items.push(s.floating)
   return items.map((item) => {
-    const x = item === s.floating ? item.x : space.left + item.x * space.width
-    const y = item === s.floating ? item.y : space.top + item.y * space.height
+    const x =
+      item === s.floating
+        ? item.x
+        : item.position
+          ? bay.origin.x + item.position.x * bay.unit
+          : space.left + item.x * space.width
+    const y =
+      item === s.floating
+        ? item.y
+        : item.position
+          ? bay.origin.y - item.position.y * bay.unit
+          : space.top + item.y * space.height
     const size = figureSize(item, bay, s.config.paint)
     return { item, x, y, ...size, height: Math.max(36, size.height) }
   })
-}
-
-export function looseLayer(renderer: T.WebGLRenderer, discard: (root: T.Object3D) => void) {
-  const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(0, 1, 0, -1, 1, 3000)
-  camera.position.z = 1500
-  const key = new T.DirectionalLight(0xfff4de, 2.4)
-  key.position.set(4, 6, 5)
-  scene.add(new T.HemisphereLight(0xdcefff, 0x8394bd, 1.9), key)
-  const models = new Map<string, ReturnType<typeof rocket>>()
-  return (figures: LooseFigure[], w: number, h: number, azimuth: number) => {
-    const used = new Set<string>()
-    camera.right = w
-    camera.bottom = -h
-    camera.updateProjectionMatrix()
-    renderer.autoClear = false
-    for (const { config, scale, cx, cy, x, y } of figures) {
-      const id = JSON.stringify(config)
-      used.add(id)
-      if (!models.has(id)) models.set(id, rocket(config, Infinity))
-      const model = required(models.get(id))
-      scene.add(model.root)
-      model.body.position.set(-cx, -cy, 0)
-      model.root.position.set(x, -y, 0)
-      model.root.scale.setScalar(scale)
-      model.root.rotation.set(0.105, config.sideOnly ? 0 : -azimuth, 0)
-      renderer.clearDepth()
-      renderer.render(scene, camera)
-      scene.remove(model.root)
-    }
-    renderer.autoClear = true
-    for (const [id, model] of models) {
-      if (!used.has(id)) {
-        discard(model.root)
-        models.delete(id)
-      }
-    }
-  }
 }

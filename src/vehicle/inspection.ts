@@ -1,5 +1,7 @@
 import {
   anchors,
+  accessoryPosition,
+  radialBody,
   compose,
   geometry,
   mountId,
@@ -31,7 +33,7 @@ export function installedParts(config: Design, count = Infinity) {
   const { rows, sideRank } = geometry(config, count)
   const pins = anchors(config, count)
   const result: Installed[] = []
-  const main = rows.findLast(({ n }) => n.slot === 'tank' || n.slot === 'upper')?.rank
+  const main = rows.findLast(({ n }) => n.slot === 'tank')?.rank
   for (const { n, p, i, base, size, rank } of rows) {
     const axial = pins.find((t) => t.i === i && t.j < 0)
     const root = { i, j: -1, copy: 0, copies: 1, rank, x: 0, y: base + size / 2, z: 0 }
@@ -45,11 +47,12 @@ export function installedParts(config: Design, count = Infinity) {
     const joint = separatorOf(n)
     if (joint && i < rows.length - 1) result.push({ ...root, key: i + '-joint', part: joint, y: base })
     for (const [j, m] of n.sides.entries()) {
-      if (radial(m) && count < sideRank) continue
+      if ((radial(m) || m.onRadial) && count < sideRank) continue
       const part = partOf(m)
       for (let copy = 0; copy < m.copies; copy++) {
         const a = (m.slot === 'chute' ? Math.PI / 2 : m.angle) + (2 * Math.PI * copy) / m.copies
-        const r = radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
+        const r =
+          m.slot === 'separator' ? 1.1 : radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
         const pin = pins.find((t) => t.i === i && t.j === j && t.copy === copy)
         const key = m.ids?.[copy] ?? mountId(i, j, copy)
         const y =
@@ -57,15 +60,17 @@ export function installedParts(config: Design, count = Infinity) {
           (m.slot === 'chute'
             ? base + size - (m.copies > 1 ? 0.95 : part.slot === 'chute' && part.drogue ? 1.04 : 0.42)
             : base + mountHeight(p, m.at))
+        const pos = m.onRadial && m.slot !== 'chute' ? accessoryPosition(n, base, m, copy) : undefined
+        const body = radial(m) && p.slot === 'tank' ? radialBody(p.length, base, m) : undefined
         const side = {
           i,
           j,
           copy,
           copies: m.copies,
-          x: r * Math.sin(a),
-          y,
-          z: r * Math.cos(a),
-          rank: radial(m) ? sideRank : rank,
+          x: pos?.x ?? (body?.distance ?? r) * Math.sin(a),
+          y: pos?.y ?? (body ? body.start + body.length / 2 : y),
+          z: pos?.z ?? (body?.distance ?? r) * Math.cos(a),
+          rank: radial(m) || m.onRadial ? sideRank : rank,
         }
         result.push({ ...side, key, part, port: pin?.id, fill: pin ? (m.fills?.[copy] ?? 100) : undefined })
         if (m.engine != null && part.slot === 'tank')
@@ -101,6 +106,6 @@ export function setTankFill(c: Design, key: string, percent: number, mirror: boo
 // The flight plan preset replaces individual loads only on the main stack.
 export function mainTanks(c: Design) {
   const { rows } = geometry(c)
-  const rank = rows.findLast(({ n }) => n.slot === 'tank' || n.slot === 'upper')?.rank
-  return rows.filter((r) => r.rank === rank && (r.n.slot === 'tank' || r.n.slot === 'upper')).map((r) => r.n)
+  const rank = rows.findLast(({ n }) => n.slot === 'tank')?.rank
+  return rows.filter((r) => r.rank === rank && r.n.slot === 'tank').map((r) => r.n)
 }

@@ -8,6 +8,10 @@ import type { Design, Side, StackNode } from './parts.ts'
 import { parts } from './catalog.ts'
 
 export { fuelPump }
+export function chuteMount(index: number) {
+  const p = parts.chute[index]
+  return p.radial ? 'radial' : p.drogue ? 'drogue' : 'main'
+}
 function tankLoad(value: unknown, count: number) {
   if (!list(value) || value.length !== count || !value.every((v) => integer(v) && v >= 0 && v <= 100))
     return {}
@@ -17,6 +21,7 @@ const tankKey = (id: unknown) =>
   integer(id) && id > 0 && Number.isSafeInteger(id * 4 + 3) ? { tankId: id } : {}
 
 export interface Jet {
+  angle?: number
   id: string
   index: number
   fuel: number
@@ -50,6 +55,7 @@ export interface Stage {
 }
 
 export interface Point {
+  onRadial?: boolean
   host?: number
   branch?: number
   insert?: number
@@ -57,10 +63,10 @@ export interface Point {
   at?: number
   angle?: number
 }
-const axis = ['pod', 'upper', 'tank', 'engine'] as const
+const axis = ['pod', 'tank', 'engine'] as const
 export const axial = (slot: unknown): slot is AxialSlot => axis.some((k) => k === slot)
 const surface = (slot: unknown): slot is SurfaceSlot =>
-  slot === 'fins' || slot === 'boost' || slot === 'utility' || slot === 'tank'
+  slot === 'separator' || slot === 'fins' || slot === 'boost' || slot === 'utility' || slot === 'tank'
 
 export function partOf<K extends Slot>(n: { slot: K; index: number }): Part<K>
 export function partOf(n: { slot: Slot; index: number }): Part {
@@ -69,10 +75,59 @@ export function partOf(n: { slot: Slot; index: number }): Part {
 export const parallel = (s?: Pick<Stage, 'airStart'>) => s?.airStart !== undefined
 export const radial = (n: Side): n is Surface & { slot: 'boost' | 'tank' } =>
   n.slot === 'boost' || n.slot === 'tank'
+export function radialBody(length: number, base: number, m: Surface) {
+  const part = partOf(m)
+  if (part.slot !== 'tank' && part.slot !== 'boost') throw Error('Expected a side tank or booster')
+  const radius = part.slot === 'tank' ? 0.74 : part.r
+  const bottom = Math.max(0.06, base - 1.2 + (m.at - 0.5) * length)
+  return {
+    radius,
+    distance: 1.12 + radius,
+    bottom,
+    start: bottom + 1.56,
+    length: part.slot === 'tank' ? part.length : Math.max(1.2, length + part.offset),
+  }
+}
+
+// The origin and normal of a fitting rotate with its own parent copy.
+export function mountFrame(n: StackNode, base: number, m: Surface, copy: number) {
+  const length = parts.tank[n.index].length
+  const parent = m.onRadial && n.sides.find(radial)
+  if (!parent)
+    return {
+      x: 0,
+      z: 0,
+      radius: 1.04,
+      y: base + 1.23 + length * m.at,
+      angle: m.angle + (2 * Math.PI * copy) / m.copies,
+    }
+  const body = radialBody(length, base, parent)
+  const axis = parent.angle + (2 * Math.PI * (m.radialCopy ?? copy)) / parent.copies
+  return {
+    x: body.distance * Math.sin(axis),
+    z: body.distance * Math.cos(axis),
+    radius: body.radius,
+    y: body.start + body.length * m.at,
+    angle: axis + m.angle,
+    axis,
+  }
+}
+export function accessoryPosition(n: StackNode, base: number, m: Surface, copy: number) {
+  const f = mountFrame(n, base, m, copy)
+  const r = f.radius + 0.31
+  return { x: f.x + r * Math.sin(f.angle), z: f.z + r * Math.cos(f.angle), y: f.y, angle: f.angle }
+}
+
 export function spine(c: Partial<Design>): StackNode[] {
   if (c.nodes) return c.nodes
   const nodes: StackNode[] = []
   for (const slot of axis) {
+    if (slot === 'tank' && c.upper) {
+      nodes.push(
+        { slot: 'tank', index: c.upper.tank, sides: [] },
+        { slot: 'engine', index: c.upper.engine, sides: [] },
+      )
+    }
     const index = c[slot]
     if (index == null) continue
     const n: StackNode = { slot, index, sides: [] }
@@ -88,7 +143,7 @@ export function spine(c: Partial<Design>): StackNode[] {
 // Only pre-separator blueprints have built-in, massless release joints.
 export function legacyJoints(nodes: StackNode[]) {
   for (const [i, n] of nodes.entries()) {
-    if (['upper', 'engine'].includes(n.slot) && i < nodes.length - 1) n.separator ??= -1
+    if (n.slot === 'engine' && i < nodes.length - 1) n.separator ??= -1
     for (const m of n.sides.filter(radial)) m.separator ??= -1
   }
   return nodes
@@ -109,12 +164,18 @@ export function mounts(nodes: StackNode[], side = false, allowOpen = false): Joi
     if (side) {
       for (const [branch, m] of n.sides.entries()) if (radial(m)) points.push({ host, branch, target: m })
     } else if (
-      ['engine', 'upper', 'pod'].includes(n.slot) &&
+      ['engine', 'pod'].includes(n.slot) &&
       (allowOpen || host < nodes.length - 1 || n.slot === 'pod' || n.separator != null)
     )
       points.push({ host, target: n })
   }
   return points
+}
+// Fins and radial parachutes are still fitted in pairs by default.
+export function mountCopies(slot: Slot, mode: unknown) {
+  if (mode === 4) return 4
+  if (mode === 2 || slot === 'fins' || slot === 'chute') return 2
+  return 1
 }
 export function restoreSide(m: unknown): Side | undefined {
   if (!record(m) || !integer(m.index)) return
@@ -122,21 +183,24 @@ export function restoreSide(m: unknown): Side | undefined {
     return {
       slot: 'chute',
       index: m.index,
-      copies: parts.chute[m.index].radial ? (m.copies === 4 ? 4 : 2) : 1,
+      copies: parts.chute[m.index].radial ? mountCopies('chute', m.copies) : 1,
       ...(integer(m.group) && m.group >= 0 && { group: m.group }),
       ...(integer(m.offset) && m.offset > 0 && { offset: m.offset }),
     }
   }
+  if (m.slot === 'separator' && !parts.separator[m.index]?.radial) return
   if (!surface(m.slot) || !parts[m.slot][m.index] || !finite(m.at) || !finite(m.angle)) return
+  const copies = mountCopies(m.slot, m.copies)
   return {
     ...((m.slot === 'tank' || m.slot === 'boost') && joint(m.separator, true)),
     slot: m.slot,
     index: m.index,
+    ...(m.onRadial === true && (m.slot === 'utility' || m.slot === 'fins') && { onRadial: true }),
     at: Math.max(0, Math.min(1, m.at)),
     angle: m.angle,
-    copies: m.copies === 4 ? 4 : m.slot === 'utility' && m.copies !== 2 ? 1 : 2,
+    copies,
     ...(m.slot === 'tank' && tankKey(m.tankId)),
-    ...(m.slot === 'tank' && tankLoad(m.fills, m.copies === 4 ? 4 : 2)),
+    ...(m.slot === 'tank' && tankLoad(m.fills, copies)),
     ...(m.slot === 'tank' ? { engine: integer(m.engine) && parts.engine[m.engine] ? m.engine : null } : {}),
   }
 }
@@ -148,10 +212,10 @@ export function restoreNodes(input: unknown): StackNode[] {
     const { slot, index, sides, split, separator } = item
     if (!axial(slot) || !integer(index) || !parts[slot][index]) continue
     nodes.push({
-      ...((slot === 'tank' || slot === 'upper') && tankKey(item.tankId)),
-      ...((slot === 'tank' || slot === 'upper') && tankLoad(item.fills, 1)),
+      ...(slot === 'tank' && tankKey(item.tankId)),
+      ...(slot === 'tank' && tankLoad(item.fills, 1)),
       ...(slot !== 'tank' && joint(separator, false)),
-      ...(split === true && ['engine', 'upper'].includes(slot) && { split: true }),
+      ...(split === true && slot === 'engine' && { split: true }),
       slot,
       index,
       sides: list(sides)
@@ -161,11 +225,17 @@ export function restoreNodes(input: unknown): StackNode[] {
             .filter((m) => m !== undefined)
             .filter(
               (m, i, all) =>
-                m.slot !== 'chute' || all.findIndex((a) => a.index === m.index && a.slot === 'chute') === i,
+                m.slot !== 'chute' ||
+                all.findIndex((a) => a.slot === 'chute' && chuteMount(a.index) === chuteMount(m.index)) === i,
             )
             .filter((m) => surfaceHost(slot, partOf(m)))
         : [],
     })
+  }
+  for (const n of nodes) {
+    const parent = n.sides.find(radial)
+    n.sides = n.sides.filter((m, i) => !m.onRadial || (parent && n.sides.indexOf(parent) < i))
+    for (const m of n.sides) if (m.onRadial && parent) m.copies = parent.copies
   }
   return nodes
 }
@@ -189,7 +259,7 @@ export function compose(c: Design, nodes: StackNode[]): Assembly {
       if (m.slot === 'utility') {
         for (let i = 0; i < m.copies; i++)
           result.mounts.push({ index: m.index, at: m.at, angle: m.angle + (2 * Math.PI * i) / m.copies })
-      } else if (m.slot !== 'tank' && m.slot !== 'chute') result[m.slot] = m.index
+      } else if (m.slot === 'boost' || m.slot === 'fins') result[m.slot] = m.index
     }
   }
   return result
@@ -205,6 +275,8 @@ export function problem(c: Design) {
     if (i && n.slot === 'pod') return 'Multiple command modules'
     if (n.slot === 'tank') {
       tanks++
+      if (n.sides.some((m) => m.slot === 'separator'))
+        return 'Attach side tanks or boosters to the radial separator'
       for (const m of n.sides.filter(radial)) {
         if (side) return 'Multiple radial propulsion groups'
         if (m.slot === 'tank' && m.engine == null) return 'Side tanks need engines'
@@ -216,7 +288,6 @@ export function problem(c: Design) {
       tanks = 0
       if (side && i < nodes.length - 1) return 'Side propulsion on upper stage'
     }
-    if (n.slot === 'upper' && tanks) return 'Unpowered tank above stage'
   }
   if (tanks) return 'Open tank outlet'
   if (nodes.at(-1)?.separator != null) return 'Open separator joint'
@@ -241,7 +312,8 @@ export function hardware(c: Design) {
 export function removeSeparator(c: Design, i: number, j?: number) {
   const nodes = structuredClone(spine(c))
   const target = j == null ? nodes[i] : nodes[i].sides[j]
-  delete target.separator
+  if (j != null && target.slot === 'separator') nodes[i].sides.splice(j, 1)
+  else delete target.separator
   return compose(c, nodes)
 }
 export function drop(c: Design, i: number, j?: number, engine = false) {
@@ -249,18 +321,15 @@ export function drop(c: Design, i: number, j?: number, engine = false) {
   if (!nodes[i]) return c
   if (j == null) nodes.splice(i, 1)
   else if (engine) nodes[i].sides[j].engine = null
-  else nodes[i].sides.splice(j, 1)
+  else {
+    const [removed] = nodes[i].sides.splice(j, 1)
+    if (removed && radial(removed)) nodes[i].sides = nodes[i].sides.filter((m) => !m.onRadial)
+  }
   return compose(c, nodes)
 }
 export const surfaceHost = (slot: string | undefined, p: Part) =>
-  p.slot === 'chute'
-    ? slot === 'pod'
-    : slot === 'tank' ||
-      (slot === 'upper' &&
-        p.slot === 'utility' &&
-        (p.shape === 'rcs' || !!p.torque || !!p.generation || !!p.battery))
-export const mountHeight = (p: Part, at: number) =>
-  (p.slot === 'upper' ? 0.18 : 1.23) + ('length' in p ? p.length * at : 0)
+  p.slot === 'chute' ? slot === 'pod' : slot === 'tank'
+export const mountHeight = (p: Part, at: number) => 1.23 + ('length' in p ? p.length * at : 0)
 export const mountId = (i: number, j: number, k: number) => i + '-' + j + '-' + k
 
 export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
@@ -268,19 +337,36 @@ export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
   const i = nodes.findLastIndex((n) => n.slot === p.slot)
   if (p.slot === 'separator') {
     const points = mounts(nodes, p.radial).reverse()
+    if (p.radial && !points.length) {
+      const host = nodes.findLastIndex((n) => n.slot === 'tank')
+      if (host >= 0) return { host, angle: angle + Math.PI / 2, at: 0.5 }
+    }
+    // Start a second stage under the engine. With a chute or an existing
+    // interstage, prefer the pod joint once all required joints are fitted.
+    const last = nodes.at(-1)
+    const below =
+      !p.radial && last?.slot === 'engine' && last.separator == null ? { host: nodes.length - 1 } : undefined
     return (
       points.find(({ target }) => target.separator == null && target.slot !== 'pod') ??
+      (!parachute(c) && !points.some(({ target }) => target.slot === 'engine') ? below : undefined) ??
       points.find(({ target }) => target.separator == null) ??
       points.find(({ target }) => target.separator !== p.index) ??
-      (!p.radial ? mounts(nodes, false, true).find(({ target }) => target.separator == null) : undefined)
+      below
     )
+  }
+  if (p.slot === 'tank' || (p.slot === 'boost' && p.index)) {
+    for (const [host, n] of nodes.entries()) {
+      const branch = n.sides.findIndex((m) => m.slot === 'separator')
+      if (branch >= 0) return { host, branch }
+    }
   }
   if (p.slot === 'chute') return { host: nodes.findIndex((n) => n.slot === 'pod') }
   if (['boost', 'utility', 'fins'].includes(p.slot)) {
     // Quick-fit to the last surviving stage. Drag to choose another mount.
-    const host = surfaceHost('upper', p)
-      ? nodes.findIndex((n) => surfaceHost(n.slot, p))
-      : nodes.findLastIndex((n) => n.slot === 'tank')
+    const host =
+      p.slot === 'utility' && (p.shape === 'rcs' || !!p.torque || !!p.generation || !!p.battery)
+        ? nodes.findIndex((n) => surfaceHost(n.slot, p))
+        : nodes.findLastIndex((n) => n.slot === 'tank')
     if (host < 0) return
     if (p.slot === 'utility') {
       for (const at of [0.6, 0.3, 0.85, 0.1])
@@ -302,15 +388,21 @@ export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
   }
   if (i >= 0 && (nodes[i].index !== p.index || p.slot === 'pod' || p.slot === 'engine')) return { replace: i }
   if (p.slot === 'pod') return { insert: 0 }
-  if (p.slot === 'upper') return { insert: nodes[0]?.slot === 'pod' ? 1 : 0 }
   if (p.slot === 'tank' && nodes.at(-1)?.slot === 'engine') return { insert: nodes.length - 1 }
   return { insert: nodes.length }
 }
-export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side | StackNode) {
+export function place(
+  c: Design,
+  p: Part,
+  point?: Point,
+  mode = 1,
+  moving?: Side | StackNode,
+  children?: Side[],
+) {
   if (!point) return
   const nodes = structuredClone(spine(c))
   const { slot, index } = p
-  if (slot === 'separator') {
+  if (slot === 'separator' && (!p.radial || point.branch != null)) {
     const pointOnShip = mounts(nodes, p.radial, true).find(
       (m) => m.host === point.host && m.branch === point.branch,
     )
@@ -332,25 +424,54 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
     if (point.host == null) return
     const n = nodes[point.host]
     if (slot === 'chute') {
-      if (n?.slot !== 'pod' || n.sides.some((m) => m.index === index)) return
-      if (moving && moving.slot !== 'chute') return
-      n.sides.push(moving ?? { slot, index, copies: p.radial ? (mode === 4 ? 4 : 2) : 1 })
+      if (n?.slot !== 'pod' || (moving && moving.slot !== 'chute')) return
+      const fitted = n.sides.find((m) => m.slot === 'chute' && chuteMount(m.index) === chuteMount(index))
+      if (fitted) {
+        if (moving || fitted.index === index) return
+        const old = fitted.index
+        fitted.index = index
+        const result = compose(c, nodes)
+        if (c.stageOrder)
+          result.stageOrder = c.stageOrder.map((row) =>
+            row.map((id) => (id === 'c' + old ? 'c' + index : id)),
+          )
+        return result
+      }
+      n.sides.push(moving ?? { slot, index, copies: p.radial ? mountCopies(slot, mode) : 1 })
       return compose(c, nodes)
     }
     if (!surfaceHost(n?.slot, p)) return
-    if (point.branch != null) {
-      const m = n.sides[point.branch]
-      if (slot !== 'engine' || m?.slot !== 'tank') return
-      m.engine = index
+    const socket = point.branch == null ? undefined : n.sides[point.branch]
+    if (slot === 'engine') {
+      if (socket?.slot !== 'tank') return
+      socket.engine = index
     } else {
-      if (!surface(slot) || point.angle == null || point.at == null || !n) return
-      const previous = moving ?? n.sides.find((m) => m.slot === slot)
-      if (slot === 'boost' || slot === 'fins') n.sides = n.sides.filter((m) => m.slot !== slot)
+      if (!surface(slot)) return
+      // A bare separator owns the symmetry until its branch is installed.
+      // A finished branch has the same representation in either build order.
+      if (point.branch != null) {
+        if (socket?.slot !== 'separator' || !(slot === 'tank' || (slot === 'boost' && index))) return
+        n.sides.splice(point.branch, 1)
+        mode = socket.copies
+      }
+      const { angle, at } = socket?.slot === 'separator' ? socket : point
+      if (angle == null || at == null) return
+      const parent = point.onRadial ? n.sides.find(radial) : undefined
+      if (point.onRadial && (!parent || (slot !== 'utility' && slot !== 'fins'))) return
+      const same = (m: Side) => m.slot === slot && !!m.onRadial === !!parent
+      const previous = moving ?? n.sides.find(same)
+      if (slot === 'boost' || slot === 'fins') n.sides = n.sides.filter((m) => !same(m))
+      if (slot === 'boost' && previous) {
+        children ??= n.sides.filter((m) => m.onRadial)
+        n.sides = n.sides.filter((m) => !m.onRadial)
+      }
       if ((slot === 'boost' || slot === 'fins') && !index) return compose(c, nodes)
-      if (n.sides.length >= 16) return
-      const copies = mode === 4 ? 4 : slot === 'utility' && mode === 1 ? 1 : 2
-      const m: Surface = { slot, index, angle: point.angle, at: point.at, copies }
-      if (radial(m) && previous?.separator != null) m.separator = previous.separator
+      if (n.sides.length + (children?.length ?? 0) >= 16) return
+      const copies = parent?.copies ?? mountCopies(slot, mode)
+      const m: Surface = { slot, index, angle, at, copies }
+      if (parent) m.onRadial = true
+      if (socket) m.separator = socket.index
+      else if (radial(m) && previous?.separator != null) m.separator = previous.separator
       if (slot === 'tank') {
         m.engine = moving?.engine ?? null
         if (moving?.copies && moving.tankId) m.tankId = moving.tankId
@@ -358,27 +479,30 @@ export function place(c: Design, p: Part, point?: Point, mode = 1, moving?: Side
           m.fills = Array.from({ length: copies }, (_, k) => moving.fills?.[k % moving.fills.length] ?? 100)
       }
       if (
-        radial(m) &&
-        (nodes.some((t) => t.sides.some(radial)) ||
-          nodes.slice(point.host + 1, -1).some((t) => ['engine', 'upper'].includes(t.slot)))
+        (radial(m) || m.slot === 'separator') &&
+        (nodes.some((t) => t.sides.some((s) => radial(s) || s.slot === 'separator')) ||
+          nodes.slice(point.host + 1, -1).some((t) => t.slot === 'engine'))
       )
         return
       if (slot === 'utility') {
         for (const existing of n.sides.filter((a): a is Surface => a.slot === 'utility')) {
-          for (let i = 0; i < Math.max(copies, existing.copies); i++) {
-            const diff = m.angle - existing.angle + (i * 2 * Math.PI) / Math.max(copies, existing.copies)
+          if (!!existing.onRadial !== !!parent) continue
+          const body = parent && radialBody(parts.tank[n.index].length, 0, parent)
+          const count = parent ? 1 : Math.max(copies, existing.copies)
+          for (let i = 0; i < count; i++) {
+            const diff = m.angle - existing.angle + (i * 2 * Math.PI) / count
             if (
               Math.hypot(
-                2 * Math.sin(diff / 2),
-                (m.at - existing.at) *
-                  (n.slot === 'upper' ? parts.upper[n.index].length : parts.tank[n.index].length),
+                2 * (body?.radius ?? 1) * Math.sin(diff / 2),
+                (m.at - existing.at) * (body?.length ?? parts.tank[n.index].length),
               ) < 0.71
             )
               return
           }
         }
       }
-      n.sides.push(m)
+      n.sides.splice(point.branch ?? n.sides.length, 0, m)
+      if (radial(m) && children) for (const child of children) n.sides.push({ ...child, copies })
     }
   }
   return compose(c, nodes)
@@ -404,23 +528,7 @@ export function compile(c: Design): Stage[] {
       ring = separatorOf(n)
       continue
     }
-    if (p.slot === 'upper') {
-      stack.push({
-        node: i,
-        part: p.name,
-        split: !!n.split,
-        separator: ring?.name ?? null,
-        name: 'Orbital stage',
-        dry: p.dry + (ring?.dry ?? 0),
-        fuel: p.fuel,
-        full: p.fuel,
-        force: p.force,
-        isp: p.isp,
-        seaIsp: p.seaIsp,
-        extraArea: 0,
-      })
-      ring = separatorOf(n)
-    } else if (p.slot === 'tank') {
+    if (p.slot === 'tank') {
       stage ??= {
         name: 'Core stage',
         full: 0,
@@ -436,52 +544,51 @@ export function compile(c: Design): Stage[] {
       stage.dry += p.dry
       stage.fuel += p.fuel
       stage.length += p.length
-    }
-    if (p.slot === 'tank' || p.slot === 'upper') {
-      const host = required(p.slot === 'tank' ? stage : stack.at(-1), 'Missing stage')
       for (const [j, m] of n.sides.entries()) {
-        if (m.slot === 'chute') continue
+        if (m.slot === 'chute' || m.slot === 'separator') continue
         const a = partOf(m),
           k = m.copies
         if (a.slot === 'tank' || a.slot === 'boost') {
           const e = a.slot === 'tank' ? parts.engine[required(m.engine, 'Side tank needs an engine')] : a
-          const mult = m.slot === 'tank' ? k : k / 2
           side = {
-            name: m.slot === 'tank' ? 'Side engines' : 'Boosters',
-            part: a.name,
+            name: (m.slot === 'tank' ? 'Side engine' : 'Booster') + (k > 1 ? 's' : ''),
+            part: (k > 1 ? k + '× ' : '') + a.name,
             airStart: !!c.airStart,
             early: !!c.earlyCore,
             separator: separatorOf(m)?.name ?? null,
-            dry: (a.dry + (e === a ? 0 : e.dry)) * mult + (separatorOf(m)?.dry ?? 0) * k,
-            fuel: a.fuel * mult,
-            full: a.fuel * mult,
-            force: e.force * mult,
+            dry: (a.dry + (e === a ? 0 : e.dry) + (separatorOf(m)?.dry ?? 0)) * k,
+            fuel: a.fuel * k,
+            full: a.fuel * k,
+            force: e.force * k,
             isp: e.isp,
             seaIsp: e.seaIsp,
             copies: k,
           }
-        } else if (a.slot === 'fins') {
-          if (!stage) throw Error('Fins must attach to a tank')
-          stage.dry += (a.dry * k) / 2
-          stage.lift += (a.lift * k) / 2
         } else {
-          host.dry += a.dry * k
-          host.extraArea = (host.extraArea ?? 0) + a.area * k
-          if (a.shape === 'rcs') {
-            host.rcs ??= []
-            for (let copy = 0; copy < k; copy++) {
-              const angle = m.angle + (2 * Math.PI * copy) / k
-              host.rcs.push({
-                id: m.ids?.[copy] ?? mountId(i, j, copy),
-                index: m.index,
-                fuel: a.capacity,
-                x: 1.35 * Math.sin(angle),
-                y: base + mountHeight(p, m.at) - layout.height,
-                z: 1.35 * Math.cos(angle),
-              })
+          const owner = m.onRadial ? required(side) : stage
+          if (a.slot === 'fins') {
+            owner.dry += (a.dry * k) / 2
+            owner.lift = (owner.lift ?? 0) + (a.lift * k) / 2
+          } else if (a.slot === 'utility') {
+            owner.dry += a.dry * k
+            owner.extraArea = (owner.extraArea ?? 0) + a.area * k
+            if (a.shape === 'rcs') {
+              owner.rcs ??= []
+              for (let copy = 0; copy < k; copy++) {
+                const pos = accessoryPosition(n, base, m, copy)
+                owner.rcs.push({
+                  id: m.ids?.[copy] ?? mountId(i, j, copy),
+                  index: m.index,
+                  fuel: a.capacity,
+                  x: pos.x,
+                  y: pos.y - layout.height,
+                  z: pos.z,
+                  ...(m.onRadial && { angle: pos.angle }),
+                })
+              }
             }
+            if (a.cooling) owner.radiators = (owner.radiators ?? 0) + a.cooling * k
           }
-          if (a.cooling && stage) stage.radiators += a.cooling * k
         }
       }
     } else {
@@ -489,6 +596,7 @@ export function compile(c: Design): Stage[] {
       stage.dry += p.dry + (ring?.dry ?? 0)
       stage.separator = ring?.name ?? null
       ring = separatorOf(n)
+      if (i < layout.rows.length - 1) stage.name = 'Upper stage'
       stage.force = p.force
       stage.isp = p.isp
       stage.seaIsp = p.seaIsp
@@ -532,22 +640,19 @@ export function geometry(c: Partial<Design>, count = Infinity) {
     .map((n, i) => {
       const p = partOf(n)
       const rank = n.slot === 'pod' ? 0 : stage
-      if (n.slot === 'upper' || n.slot === 'engine') stage++
+      if (n.slot === 'engine') stage++
       const size =
         p.slot === 'pod'
           ? p.probe
             ? 1.45 * p.length + 1.05
             : 2 + 1.67 * p.length
-          : p.slot === 'upper'
-            ? p.length + 0.27
-            : p.slot === 'tank'
-              ? p.length + 1.85
-              : 1.2
+          : p.slot === 'tank'
+            ? p.length + 1.85
+            : 1.2
       return { n, p, i, rank, size, base: 0, top: 0 }
     })
     .filter((r) => r.rank <= count)
-  const bottom = rows.at(-1)
-  let y = bottom?.p.slot === 'upper' ? 0.81 : count === 0 ? 0.2 : 0
+  let y = count === 0 ? 0.2 : 0
   for (let k = rows.length - 1; k >= 0; k--) {
     const row = rows[k]
     row.base = y
@@ -565,8 +670,9 @@ export function anchors(config: Partial<Design>, count = Infinity) {
     const m = n.sides[port.j]
     if (count < sideRank || m.slot !== 'tank' || p.slot !== 'tank') return []
     const a = m.angle + (2 * Math.PI * port.copy) / m.copies
-    const y = Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length) + 1.56 + parts.tank[m.index].length / 2
-    return [{ ...port, x: 1.86 * Math.sin(a), y, z: 1.86 * Math.cos(a), rank: sideRank }]
+    const body = radialBody(p.length, base, m)
+    const y = body.start + body.length / 2
+    return [{ ...port, x: body.distance * Math.sin(a), y, z: body.distance * Math.cos(a), rank: sideRank }]
   })
 }
 

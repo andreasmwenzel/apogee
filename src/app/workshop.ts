@@ -3,6 +3,7 @@ import type { Host, Navigation } from './controllers.ts'
 import type { Design, Part } from '../vehicle/parts.ts'
 import { isSlot } from '../vehicle/parts.ts'
 import type { StageMove } from '../vehicle/staging.ts'
+import { centeredFrame, editTop } from '../vehicle/loose.ts'
 import type { Point } from '../vehicle/assembly.ts'
 import type { Draft } from './profile.ts'
 import Staging from '../ui/staging/Staging.svelte'
@@ -11,6 +12,7 @@ import { parts, partById, paints, paintTier } from '../vehicle/catalog.ts'
 import {
   exceedsReach,
   fuelPump,
+  geometry,
   removeSeparator,
   spine,
   place,
@@ -39,7 +41,8 @@ export function createWorkshop({
 }: Host<'s' | 'send' | 'runtime' | 'save' | 'action' | 'render' | 'notify'> &
   Pick<Navigation, 'resetCamera'>) {
   const snapshot = () => ({ config: s.config, loose: s.loose, bayFrame: s.bayFrame })
-  function edit(config: Design, loose = s.loose, bayFrame = s.bayFrame) {
+  const currentFrame = () => s.bayFrame ?? centeredFrame(s.config)
+  function edit(config: Design, loose = s.loose, bayFrame: Draft['bayFrame'] = currentFrame()) {
     s.past.push(snapshot())
     if (s.past.length > 50) s.past.shift()
     s.future = []
@@ -51,7 +54,7 @@ export function createWorkshop({
     }
     s.config = config
     s.loose = loose
-    s.bayFrame = bayFrame
+    s.bayFrame = bayFrame && !spine(config).length ? { ...bayFrame, x: 0, z: 0 } : bayFrame
     save()
   }
   function fit(
@@ -62,21 +65,33 @@ export function createWorkshop({
     if (!part) return
     if (s.view !== 'build') return
     if (part.tier > tier(s)) return notify('Research tier ' + part.tier + ' in Mission control.')
-    const config =
-      point?.draft ?? place(s.config, part, point ?? quickPoint(s.config, part, s.camera.azimuth), s.symmetry)
+    const target = point ?? quickPoint(s.config, part, s.camera.azimuth)
+    const config = point?.draft ?? place(s.config, part, target, s.symmetry)
     if (!config)
       return notify(
         part.slot === 'chute'
           ? 'Each command pod takes one main, one drogue and one radial set.'
           : part.slot === 'separator'
             ? part.radial
-              ? 'Add boosters or side tanks first.'
+              ? 'Fit a radial separator to a tank on the lowest stage.'
               : 'Fit a pod or stack another powered stage first.'
             : 'No compatible attachment point',
       )
     if (exceedsReach(s.config, config))
       return notify('Pump exceeds ' + fuelPump.reach + ' m. Move the tanks closer or remove the pump.')
-    edit(config, point?.loose, point?.bayFrame)
+    let frame = point?.bayFrame
+    if (!point?.draft && target && (target.insert === 0 || target.replace === 0)) {
+      if (spine(s.config).length) frame = editTop(currentFrame(), s.config, config)
+      else {
+        // A catalog click has no drop point. Leave room to build toward the other end.
+        const bay = currentFrame()
+        const height = geometry(config).height
+        const top =
+          part.slot === 'pod' ? bay.height / 2 : part.slot === 'engine' ? height - bay.height / 2 : height / 2
+        frame = { ...bay, top }
+      }
+    }
+    edit(config, point?.loose, frame)
     runtime.sound?.tone(420, 0.09)
     render()
   }
@@ -171,7 +186,7 @@ export function createWorkshop({
   function editAssembly(a: string) {
     if (a.startsWith('tankFill-') && s.partMenu) {
       const [, value, scope] = a.split('-')
-      const next = setTankFill(s.config, s.partMenu, Number(value), scope === 'all')
+      const next = setTankFill(s.config, s.partMenu.key, Number(value), scope === 'all')
       if (next) {
         edit(next)
         s.trial = null
@@ -199,7 +214,9 @@ export function createWorkshop({
       }
       s.trial = null
     }
-    if (a === 'addPack') return fit(parts.chute[0])
+    if (a === 'addPack')
+      return fit(spine(s.config)[0]?.separator == null ? 'chute-stage-parachute' : 'chute-parachute')
+    if (a.startsWith('unfit-') || a.startsWith('discard-')) delete s.partMenu
     if (a.startsWith('unfit-')) {
       const [, i, j] = a.split('-')
       edit(removeSeparator(s.config, +i, j == null ? undefined : +j))
@@ -211,10 +228,13 @@ export function createWorkshop({
       s.search = ''
     }
 
+    if (a === 'angleSnap') s.angleSnap = s.angleSnap === 15 ? 5 : s.angleSnap === 5 ? 0 : 15
     if (a === 'symmetry') s.symmetry = s.symmetry === 1 ? 2 : s.symmetry === 2 ? 4 : 1
     if (a.startsWith('discard-')) {
       const [, i, j, e] = a.split('-')
-      edit(drop(s.config, +i, j == null ? undefined : +j, !!e))
+      const next = drop(s.config, +i, j == null ? undefined : +j, !!e)
+      const top = +i === 0 && j == null && spine(next).length
+      edit(next, s.loose, top ? editTop(currentFrame(), s.config, next) : currentFrame())
     }
     if (a.startsWith('remove-') || a === 'removeLast') {
       const entries = spine(s.config)

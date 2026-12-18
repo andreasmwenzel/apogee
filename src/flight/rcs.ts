@@ -1,7 +1,15 @@
 import type { Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight, Measurement, Translation } from './sim.ts'
-import { fuelPump, geometry, mountHeight, partOf, radial, separatorOf } from '../vehicle/assembly.ts'
+import {
+  fuelPump,
+  geometry,
+  accessoryPosition,
+  radialBody,
+  partOf,
+  radial,
+  separatorOf,
+} from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { G0, clamp, wrap } from './orbital-math.ts'
 import { efficiency } from './propulsion.ts'
@@ -66,28 +74,37 @@ export function massProperties(f: Flight) {
         continue
       }
       const branch = radial(side)
-      if (branch && count < layout.sideRank) continue
+      if ((branch || side.onRadial) && count < layout.sideRank) continue
       const k = side.copies
-      const sideTanks = branch ? f.stages[0].tanks : undefined
-      const pumps = sideTanks?.reduce((n, t) => n + t.outlets.length * fuelPump.dry, 0) ?? 0
-      const m = branch ? (f.stages[0].dry + f.stages[0].fuel) / k : side.slot === 'fins' ? a.dry / 2 : a.dry
-      const r = branch ? ('r' in a ? a.r : 0.74) : 0
-      const h = branch
-        ? ('length' in a
-            ? a.length
-            : Math.max(1.2, ('length' in p ? p.length : size) + ('offset' in a ? a.offset : 0))) + 3.2
-        : 0
-      const at = branch
-        ? Math.max(0.06, base - 1.2 + (side.at - 0.5) * ('length' in p ? p.length : size)) -
-          layout.height +
-          h / 2
-        : bottom + mountHeight(p, side.at)
+      if (!branch) {
+        for (let i = 0; i < k; i++) {
+          const pos = accessoryPosition(n, base, side, i)
+          add(side.slot === 'fins' ? a.dry / 2 : a.dry, pos.x, pos.y - layout.height, pos.z)
+        }
+        continue
+      }
+      const body = radialBody(parts.tank[n.index].length, base, side)
+      const group = f.stages[0]
+      const pumps = group.tanks?.reduce((n, t) => n + t.outlets.length * fuelPump.dry, 0) ?? 0
+      // Accessories contribute at their own positions, including surviving single fins.
+      const hardware = n.sides.reduce(
+        (kg, m) => (m.onRadial ? kg + (partOf(m).dry * m.copies) / (m.slot === 'fins' ? 2 : 1) : kg),
+        0,
+      )
+      const dry = (group.dry - hardware - pumps) / k
+      const h = body.length + 3.2
       for (let i = 0; i < k; i++) {
         const angle = side.angle + (2 * Math.PI * i) / k
-        const radius = branch ? 1.12 + r : 1.35
-        const tank = sideTanks?.[i]
-        const mass = tank ? (f.stages[0].dry - pumps) / k + tank.fuel + tank.outlets.length * fuelPump.dry : m
-        add(mass, radius * Math.sin(angle), at, radius * Math.cos(angle), h, r)
+        const tank = group.tanks?.[i]
+        const mass = dry + (tank ? tank.fuel + tank.outlets.length * fuelPump.dry : group.fuel / k)
+        add(
+          mass,
+          body.distance * Math.sin(angle),
+          body.bottom - layout.height + h / 2,
+          body.distance * Math.cos(angle),
+          h,
+          body.radius,
+        )
       }
     }
   }
@@ -137,8 +154,8 @@ export function fireRcs(
       const right = (controls?.slide ?? 0) + a * y + r * z
       const side = (controls?.heave ?? 0) - h * y - r * x
       const radius = Math.hypot(b.x, b.z)
-      const sin = b.x / radius,
-        cos = b.z / radius
+      const sin = b.angle == null ? b.x / radius : Math.sin(b.angle),
+        cos = b.angle == null ? b.z / radius : Math.cos(b.angle)
       const tangent = clamp(right * cos - side * sin, -1, 1)
       const radial = clamp(right * sin + side * cos, -1, 0)
       const fx = tangent * cos + radial * sin

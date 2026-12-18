@@ -16,7 +16,7 @@ import { surface, displayState } from './ui/surface.svelte.ts'
 import { navball, navigationTarget } from './ui/navball.ts'
 import { tier } from './progress/program.ts'
 import { systemModels } from './render/palette.ts'
-import { complete } from './vehicle/parts.ts'
+import { problem } from './vehicle/assembly.ts'
 import { bindControls } from './app/controls.ts'
 import { measure } from './flight/sim.ts'
 import { initScene, resize, chart, startupImages } from './render/scene.ts'
@@ -300,7 +300,8 @@ function action(a: string): void {
     editAssembly(a)
   }
   if (a === 'stage' && !s.f) {
-    if (!complete(s.config)) return action('build')
+    const warning = problem(s.config)
+    if (warning) return notify(warning)
     if (!send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) }))
       notify('Check ignition and liftoff thrust in Assembly')
     return

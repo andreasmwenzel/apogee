@@ -55,11 +55,13 @@
 <h3>Assembly</h3>
 <p>
   Drag parts onto the glowing attachment points. Drop between sections to insert or over a matching part to
-  swap. Tanks feed the engine directly below their stack. Side tanks have their own engine mounts. Press X to
-  change symmetry. Drag a section or click to pick it up and click again to place it. Parts below the joint
-  move together. Grab the top part to move the whole vehicle. Align orange and green connectors to attach, or
-  hold Shift to move freely. Drop in the catalog to remove a section. Press Esc to cancel. Drag empty space to
-  rotate.
+  swap. Mix any tanks and engines. Each engine draws from the tanks directly above it. Fit an inline separator
+  below the engine to start another stage. Side tanks have their own engine mounts. Each booster is a single
+  part. Press X while holding it to preview 1×, 2× or 4× symmetry. Press C to cycle between 15°, 5° and free
+  placement around the hull. Height stays continuous. Drag a section or click to pick it up and click again to
+  place it. Parts below the joint move together. Grab the top part to move the whole vehicle. Align orange and
+  green connectors to attach, or hold Shift to move freely. Drop in the catalog to remove a section. Press Esc
+  to cancel. Drag empty space to rotate.
 </p>
 <h3>Reaction wheels</h3>
 <p>
@@ -70,17 +72,17 @@
 </p>
 <h3>Rocket RCS</h3>
 <p>
-  Fit Puff or Surge RCS from Surface to a tank or orbital stage. Mount opposite pairs to balance thrust. Each
-  block carries its own propellant. Press R to enable the jets, then use H/N for forward/back, I/K for up/down
-  and J/L for left/right. Use U/O for roll while armed. Release to coast. An off-center burn can turn the
-  ship.
+  Fit Puff or Surge RCS from Surface to any tank. Mount opposite pairs to balance thrust. Each block carries
+  its own propellant. Press R to enable the jets, then use H/N for forward/back, I/K for up/down and J/L for
+  left/right. Use U/O for roll while armed. Release to coast. An off-center burn can turn the ship.
 </p>
 <h3>Staging</h3>
 <p>
-  Start with a single powered stage. High altitude research unlocks inline separators and parachutes. Fit a
-  separator between powered stages. A separator under the pod lets it detach. A parachute can also fly with
-  the stack still attached, but the extra weight increases landing speed. Fit radial separators to boosters or
-  side tanks at tier 3.
+  Fit a Stage parachute for your first Terra landing. On a Scout with a T-6 or T-9 and Kite, press Space just
+  after apogee when deployment reads Safe. High altitude research unlocks inline separators and a lighter
+  parachute. Fit a separator between powered stages. A separator under the pod lets it detach. A parachute can
+  also fly with the stack still attached, but the extra weight increases landing speed. Fit radial separators
+  to boosters or side tanks at tier 3.
 </p>
 <p>
   Click the layers icon in Assembly, on the pad or in flight. The next group is highlighted at the bottom.

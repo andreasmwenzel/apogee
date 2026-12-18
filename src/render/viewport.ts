@@ -33,7 +33,7 @@ import { spaceport } from './spaceport.ts'
 import { horizon, type Scenery } from './horizon.ts'
 import * as T from 'three'
 import { padSteam } from './exhaust.ts'
-import { looseLayer } from './loose-parts.ts'
+import { assemblyBay } from './bay.ts'
 import { vehicleLayer } from './vehicle-layer.ts'
 import { random, terra } from './worlds.ts'
 import { clamp, tau, type Measurement } from '../flight/sim.ts'
@@ -99,8 +99,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   const beacon = surveyMarker()
   scene.add(wake, beacon.root)
   let patch: ReturnType<typeof landscapePatch> | undefined, patchBody: Body | undefined
-  let bay: ReturnType<typeof hangar> | undefined, loose: ReturnType<typeof looseLayer> | undefined
+  let bay: ReturnType<typeof hangar> | undefined
+  const backdrop = 1
   const platform = models.create(turntable)
+  platform.traverse((o) => o.layers.set(backdrop))
   platform.children.forEach((o) => (o.receiveShadow = true))
   const sky = horizon({ ...images, terra: required(terra) }),
     port = models.create(spaceport)
@@ -117,6 +119,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   const fill = new T.DirectionalLight(0xc0dcff, 0.6)
   const rim = new T.DirectionalLight(0xffb367, 2.4)
   rim.position.set(4, 2, -4)
+  for (const light of [skyLight, sun, fill, rim]) light.layers.enable(backdrop)
   scene.add(platform, skyLight, sun, fill, rim)
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 145 })
   sun.shadow.camera.updateProjectionMatrix()
@@ -159,6 +162,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   const drawNeighbors = skyWorlds(scene, required(terra))
   let W: number, H: number
   const vehicle = vehicleLayer(scene, camera, discard)
+  const assembly = assemblyBay(scene, camera, () => vehicle.current)
   // Keep even a distant vehicle easy to find against bright terrain.
   const reticle = new T.Group()
   for (let i = 0; i < 4; i++) {
@@ -372,6 +376,9 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       }
     }
     camera.lookAt(aim)
+    // Magnify the entire hangar from one viewpoint. Flight uses camera
+    // distance for zoom, so restore its lens on leaving the workshop.
+    camera.zoom = build ? cam.zoom : 1
     camera.aspect = w / h
     camera.setViewOffset(
       w,
@@ -405,9 +412,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     ship.root.position.set(0, 0, 0)
     if (build) {
-      const { dx, dy, frameHeight } = required(s.bay)
-      ship.root.position.set(dx / units, -dy / units, 0).applyQuaternion(camera.quaternion)
-      ship.root.position.y += (frameHeight - ship.height) / 2
+      ship.root.position.set(s.bayFrame?.x ?? 0, required(s.bay).offsetY, s.bayFrame?.z ?? 0)
     }
     ship.root.rotation.set(0, (f?.yaw || 0) + (f && !f.landed ? turn : 0), -(f?.pitch || 0), 'YZX')
     ship.root.rotateY(f?.bank || 0)
@@ -494,6 +499,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
         (!!pose && Math.hypot(east + pose.x, south + pose.z) < 180))
     if (build && !bay) {
       bay = models.create(hangar)
+      bay.root.traverse((o) => o.layers.set(backdrop))
       scene.add(bay.root)
     }
     if (bay) {
@@ -640,12 +646,18 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     vehicle.updateDebris(f)
     aftermath(s, ship, h * renderer.getPixelRatio())
     if (f?.fieldTrip && !padVehicle(f)) ship.root.visible = false
-    renderer.render(scene, camera)
-    const figures = build ? required(s.bay).figures : []
-    if (figures.length || loose) {
-      loose ??= looseLayer(renderer, discard)
-      loose(figures, w, h, cam.azimuth)
+    assembly.update(build ? s.bay : undefined, w, h)
+    // The hangar is scenery. A low drag should never bury hardware under
+    // the floor. All working parts still share one camera and depth buffer.
+    if (build) {
+      camera.layers.set(backdrop)
+      renderer.render(scene, camera)
+      camera.layers.set(0)
+      renderer.autoClear = false
+      renderer.clearDepth()
     }
+    renderer.render(scene, camera)
+    renderer.autoClear = true
   }
   const evaRay = new T.Raycaster()
   function pickEva(x: number, y: number) {
@@ -675,6 +687,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   }
   return {
     pickEva,
+    pickLoose: assembly.pick,
+    grab: assembly.grab,
     model: vehicle.model,
     render,
     pick: (x: number, y: number) => vehicle.pick(x, y, W, H),

@@ -21,7 +21,7 @@ function orbit(config: Design = mount()) {
   return f
 }
 await test('RCS assemblies persist, carry their own wet mass and separate with the correct host', () => {
-  const c = required(place(mount(), surge, { host: 2, angle: 0, at: 0.85 }, 4))
+  const c = required(place(mount(), surge, { host: 3, angle: 0, at: 0.85 }, 4))
   assert.deepEqual(design(JSON.parse(JSON.stringify(c))), c)
   assert.equal(quickPoint(defaults, puff)?.host, 1)
   assert.equal(quickPoint({ ...defaults, upper: null }, puff)?.host, 1)
@@ -43,7 +43,7 @@ await test('RCS assemblies persist, carry their own wet mass and separate with t
   near(rcsSupply(f.stages).fuel, 2 * puff.capacity)
   near(massProperties(f).mass, stats(f.stages).mass)
   assert.ok(inertia.pitch > massProperties(f).pitch)
-  const lower = orbit(mount(surge, 1, 2))
+  const lower = orbit(mount(surge, 1, 3))
   stage(lower)
   stage(lower)
   assert.equal(lower.rcs, false)

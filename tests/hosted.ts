@@ -273,7 +273,7 @@ try {
       await Promise.all(button.getAnimations().map((a) => a.finished))
       return getComputedStyle(button).backgroundColor
     })
-  assert.ok(await launch.isDisabled())
+  assert.ok(await launch.isEnabled())
   const violet = await launchColor()
   const modes = 'dialog :is([data-do=manual], [data-do=coach], [data-do=assist])'
   assert.equal(await laptop.locator(modes).count(), 0)
@@ -338,6 +338,7 @@ try {
   assert.notEqual(cobalt, violet)
   await laptop.locator('header [data-do=program]').click()
   const accent = await laptop.locator('.pilot b').evaluate((el) => getComputedStyle(el).backgroundColor)
+  assert.equal(cobalt, accent)
   for (const selector of ['.labTrack [aria-pressed=true]', '.labNext small:first-child']) {
     assert.equal(await laptop.locator(selector).evaluate((el) => getComputedStyle(el).color), accent)
   }
@@ -349,7 +350,9 @@ try {
   )
   assert.equal(
     await laptop.locator('.labNext .primary:disabled').evaluate((el) => getComputedStyle(el).backgroundColor),
-    cobalt,
+    await laptop
+      .locator('.labTrack [aria-pressed=true]')
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
   )
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await laptop.getByRole('button', { name: /Pilot menu · Altair/ }).waitFor()

@@ -1,12 +1,13 @@
 import { setProjection } from './part-inspection.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
 import type { ModelDesign } from './rocket.ts'
+import type { MountPreview } from '../vehicle/attachment.ts'
 import type { DragSource } from '../vehicle/loose.ts'
 import type { Bay } from './loose-parts.ts'
 import { canopyColor, canopies } from './canopies.ts'
 import { engines } from '../flight/propulsion.ts'
 import { pipePaths } from './pipe-path.ts'
-import { geometry, radial, parallel, mountHeight, mountId } from '../vehicle/assembly.ts'
+import { geometry, radial, parallel, mountFrame, radialBody, mountId } from '../vehicle/assembly.ts'
 import { vehicleModels, metal, safety } from './palette.ts'
 import { parts } from '../vehicle/parts.ts'
 import { bellCenters } from './engine.ts'
@@ -18,6 +19,7 @@ interface Profile {
   view?: string
   camera?: { azimuth: number } | null
   bay?: Bay
+  mountPreview?: MountPreview
   dragSource?: DragSource | null
 }
 
@@ -30,8 +32,9 @@ export function drawCanvasVehicle(
   height: number,
 ) {
   const { f } = s
-  const config: ModelDesign = s.f?.hull ?? s.config
-  const lifted = s.dragSource
+  const preview = s.mountPreview
+  const config: ModelDesign = s.f?.hull ?? preview?.draft ?? s.config
+  const lifted = preview ? null : s.dragSource
   const paint = vehicleModels(config).paint.primary
   const count = f?.capsule ? 0 : (f?.stages.length ?? Infinity)
   const { height: length, rows, sideRank } = geometry(config, count)
@@ -131,48 +134,79 @@ export function drawCanvasVehicle(
         engine(0, p.r, height, p.bells)
       }
     }
-    if (n.slot === 'upper') {
-      shell(0, a, b, 1)
-      shell(0, b - 0.56, b, 1, 1, ink)
-      for (let j = -2; j <= 2; j++) shell(j * 0.38, b - 0.99, b - 0.57, 0.13, 0.13, ink)
-      if (base === 0.81) engine(0, 0.73, base)
-    }
-    if (p.slot !== 'tank' && p.slot !== 'upper') continue
-    if (n.slot === 'tank' && !config.sideOnly) {
+    if (p.slot !== 'tank') continue
+    if (!config.sideOnly) {
       shell(0, a, b, 1)
       shell(0, a + 0.1, a + 0.35, 1, 1, paint)
       shell(0, b - 1.18, b, 1, 1, ink)
       shell(0, b - 0.55, b - 0.32, 1, 1, paint)
-      g.fillStyle = ink
-      g.font = 'bold .38px sans-serif'
-      g.textAlign = 'center'
-      Array.from('APOGEE').forEach((letter, i) =>
-        g.fillText(letter, 0, a + 0.98 + i * Math.min(0.45, p.length / 6)),
-      )
+      if (p.length < 4.4) {
+        // Short tanks carry the same round insignia as the WebGL skin.
+        const center = a + 0.62 + p.length / 2
+        g.fillStyle = paint
+        g.beginPath()
+        g.arc(0, center, 0.34, 0, Math.PI * 2)
+        g.fill()
+        g.fillStyle = '#fff'
+        g.beginPath()
+        g.moveTo(0, center - 0.27)
+        g.lineTo(0.2, center + 0.2)
+        g.lineTo(0, center + 0.08)
+        g.lineTo(-0.2, center + 0.2)
+        g.fill()
+      } else {
+        g.fillStyle = ink
+        g.font = 'bold .38px sans-serif'
+        g.textAlign = 'center'
+        Array.from('APOGEE').forEach((letter, i) => g.fillText(letter, 0, a + 0.98 + i * 0.45))
+      }
     }
     for (const [j, m] of n.sides.entries()) {
       if (m.slot === 'chute') continue
       const moving = lifted?.i === i && lifted.j === j
       if (moving && !lifted.engine) continue
-      if (radial(m) && count < sideRank) continue
-      function region(cx: number, top: number, bottom: number, radius: number, branchEngine = false) {
-        sides?.push({
-          node: i,
-          sideIndex: j,
-          slot: m.slot,
-          branchEngine,
-          x: x + cx * scale,
-          y: y + ((top + bottom - length) * scale) / 2,
-          width: Math.max(14, 2 * radius * scale),
-          height: Math.max(14, (bottom - top) * scale),
-        })
+      if (m.onRadial && lifted?.i === i && lifted.children?.length) continue
+      if ((radial(m) || m.onRadial) && count < sideRank) continue
+      const body = radial(m) ? radialBody(p.length, base, m) : undefined
+      function region(
+        cx: number,
+        top: number,
+        bottom: number,
+        radius: number,
+        branchEngine = false,
+        axis?: number,
+      ) {
+        if (preview?.mount !== m)
+          sides?.push({
+            node: i,
+            sideIndex: j,
+            slot: m.slot,
+            branchEngine,
+            cylinder:
+              body && axis != null
+                ? {
+                    axis,
+                    radius: body.radius * scale,
+                    start: y + (length / 2 - body.start) * scale,
+                    length: body.length * scale,
+                  }
+                : undefined,
+            x: x + cx * scale,
+            y: y + ((top + bottom - length) * scale) / 2,
+            width: Math.max(14, 2 * radius * scale),
+            height: Math.max(14, (bottom - top) * scale),
+          })
       }
       for (let k = 0; k < m.copies; k++) {
-        const angle = m.angle + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
-        const pos = b - mountHeight(p, m.at)
+        const frame = mountFrame(n, base, m, k)
+        const az = s.camera?.azimuth ?? 0
+        const offset = frame.x * Math.cos(az) - frame.z * Math.sin(az)
+        const angle = frame.angle - az
+        const pos = length - frame.y
+        if (frame.axis != null && Math.cos(frame.axis - az) < -0.65) continue
         if (m.slot === 'utility') {
           if (Math.cos(angle) > -0.15) {
-            const cx = Math.sin(angle) * 1.15
+            const cx = offset + Math.sin(angle) * (frame.radius + 0.11)
             const equipment = parts.utility[m.index]
             if (equipment.shape === 'rcs') {
               shell(cx, pos - 0.35, pos + 0.35, 0.13, 0.13, ink)
@@ -225,28 +259,29 @@ export function drawCanvasVehicle(
           }
         } else if (m.slot === 'fins') {
           const r = parts.fins[m.index].width
-          const cx = Math.sin(angle) * (1 + r / 2)
+          const cx = offset + Math.sin(angle) * (frame.radius + r / 2)
           shell(cx, pos - parts.fins[m.index].height + 0.95, pos + 0.95, r / 2, 0.04, paint)
           region(cx, pos - parts.fins[m.index].height + 0.95, pos + 0.95, r / 2)
         } else if (Math.cos(angle) > -0.65) {
-          const cx = Math.sin(angle) * 1.85
-          const end = length - Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length)
-          const start =
-            end -
-            (m.slot === 'tank'
-              ? parts.tank[m.index].length
-              : Math.max(1.2, p.length + parts.boost[m.index].offset)) -
-            1.6
-          region(cx, start - 1.65, end - 0.78, 0.7)
-          shell(cx, start - 1.65, start, 0.7, 0.04, paint)
-          shell(cx, start, end - 0.78, 0.7)
-          shell(cx, end - 1.65, end - 0.78, 0.7, 0.7, ink)
-          if (m.separator != null && m.separator >= 0) {
+          const cx = Math.sin(angle) * (body?.distance ?? 1.85)
+          if (m.slot === 'separator' || (m.separator != null && m.separator >= 0)) {
             const offset = cx * 0.6
             shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
             for (const k of [-0.35, 0, 0.35])
               shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, safety.stripe)
+            if (m.slot === 'separator') {
+              region(offset, pos - 0.58, pos + 0.58, 0.2)
+              continue
+            }
           }
+          if (!body) continue
+          const end = length - body.bottom
+          const start = length - body.start - body.length
+          const r = body.radius
+          region(cx, start - 1.65, end - 0.78, r, false, angle)
+          shell(cx, start - 1.65, start, r, 0.04, paint)
+          shell(cx, start, end - 0.78, r)
+          shell(cx, end - 1.65, end - 0.78, r, r, ink)
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)
@@ -283,22 +318,26 @@ export function drawCanvasVehicle(
       if (m.slot !== 'chute') continue
       const radial = parts.chute[m.index].radial && !config.sideOnly
       const drogue = parts.chute[m.index].drogue && !config.sideOnly
-      for (const cx of radial ? [-1.06, 1.06] : [0]) {
+      for (let k = 0; k < (radial ? m.copies : 1); k++) {
+        const angle = Math.PI / 2 + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
+        if (radial && Math.cos(angle) < -0.65) continue
+        const cx = radial ? 1.06 * Math.sin(angle) : 0
         const cy = radial ? pod - 0.95 : drogue ? 1.04 : 0.42
         const r = radial ? 0.26 : drogue ? 0.8 : 0.55
         const h = drogue ? 0.17 : 0.42
         shell(cx, cy - h, cy + h, r, r * 0.86, ink)
         shell(cx, cy - h * 0.78, cy + h * 0.78, r, r * 0.9, canopyColor(m.index, paint))
         shell(cx, cy - h * 0.14, cy + h * 0.14, r, r)
-        sides?.push({
-          node: 0,
-          sideIndex: j,
-          slot: 'chute',
-          x: x + cx * scale,
-          y: y + (cy - length / 2) * scale,
-          width: Math.max(14, scale * r * 2),
-          height: Math.max(14, scale * h * 2),
-        })
+        if (preview?.mount !== m)
+          sides?.push({
+            node: 0,
+            sideIndex: j,
+            slot: 'chute',
+            x: x + cx * scale,
+            y: y + (cy - length / 2) * scale,
+            width: Math.max(14, scale * r * 2),
+            height: Math.max(14, scale * h * 2),
+          })
       }
     }
   for (const { path } of pipePaths(config, count)) {

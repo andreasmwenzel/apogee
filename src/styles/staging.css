@@ -214,9 +214,33 @@ dialog[data-kind='staging'] {
   bottom: calc(4.7% + 86px);
   z-index: 3;
 }
-[data-view='build'] #hud > .stageToggle {
-  right: calc(var(--edge) + clamp(252px, 19.8vw, 302px) + 14px);
-  bottom: calc(var(--edge) + 62px);
+#hud > .buildSide {
+  position: absolute;
+  inset: 66px var(--edge) var(--edge) auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.buildSide > * {
+  pointer-events: auto;
+}
+.buildSide .summary {
+  position: static;
+}
+.buildSide .stageToggle {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+.buildSide .stageRail {
+  position: static;
+  max-height: min(55dvh, max(100px, 100dvh - 240px));
+  max-width: calc(100vw - 2 * var(--edge));
 }
 .stageToggle > button {
   font: 13px var(--mono);
@@ -527,8 +551,11 @@ dialog > .stageGhost {
   color: #ff967b;
 }
 @media (max-width: 999px) {
-  [data-view='build'] #hud > .stageToggle {
-    right: var(--edge);
+  #hud > .buildSide {
+    z-index: 3;
+  }
+  .buildSide:has(.stageToggle) ~ .buildBottom {
+    right: calc(var(--edge) + 82px);
   }
 }
 @media (max-width: 519px) {
@@ -566,11 +593,17 @@ dialog > .stageGhost {
   #hud > .stageToggle {
     bottom: 130px;
   }
-  [data-view='build'] #hud > .stageToggle {
-    bottom: calc(53% + 7px);
+  #hud > .buildSide {
+    bottom: 9px;
   }
-  [data-view='build'] .stageRail {
-    max-height: calc(47dvh - 123px);
+  .buildSide .stageToggle > button {
+    min-height: 40px;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .buildSide:has(.stageToggle) ~ .buildBottom {
+    right: calc(var(--edge) + 64px);
+    gap: 4px;
   }
   .stageRail {
     max-height: max(84px, calc(100dvh - 336px));
@@ -591,6 +624,13 @@ dialog > .stageGhost {
     min-height: 34px;
   }
 }
+@media (max-width: 480px) {
+  .buildSide:has(.stageToggle) ~ .buildBottom .primary {
+    font-size: 0;
+    gap: 0;
+    padding: 0 10px;
+  }
+}
 @media (max-width: 360px) {
   .stageTools .stageToggle > button {
     font-size: 0 !important;
@@ -599,8 +639,7 @@ dialog > .stageGhost {
 }
 
 @media (max-width: 759px) and (max-height: 740px) {
-  [data-view='build'] .stageRail {
-    max-height: calc(47dvh - 107px);
+  .buildSide .stageRail {
     gap: 2px;
   }
   [data-view='build'] .stageStrip {

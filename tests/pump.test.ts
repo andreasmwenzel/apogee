@@ -14,7 +14,7 @@ import { design, emptyDesign, parts } from '../src/vehicle/parts.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import { anchors, exceedsReach, pumpSpan, withinReach } from '../src/vehicle/assembly.ts'
 import { balance, advancePipes, pipeFlow, pipeSeconds } from '../src/flight/pipe-flow.ts'
-import { fit, mount } from './assembly-helpers.ts'
+import { insertStage, fit, mount } from './assembly-helpers.ts'
 
 const motor = parts.engine[1]
 const flow = motor.force / (G0 * motor.isp)
@@ -190,10 +190,10 @@ await test('Two copies on one ring require a single directed pipe, never a mirro
 })
 
 await test('An upper tank feeds the lower core until separation. Inserting another tank keeps the destination.', () => {
-  const c = fit(craft(), parts.upper[0])
+  const c = insertStage(craft(), parts.tank[10], parts.engine[11])
   const linked = connect(c, c.nodes, 0, 1, false)
   assert.ok(linked)
-  const moved = mount(linked, parts.tank[2], { insert: 2 })
+  const moved = mount(linked, parts.tank[2], { insert: 3 })
   const saved = design({ ...moved, fill: 50 })
   const f = start(system(), 2, saved, false)
   f.throttle = 0
@@ -279,7 +279,7 @@ await test('A full relay can take the share left unused by a dry donor', () => {
 })
 
 await test('Campaign handoff scales individual fuel balances before the next tick', () => {
-  const base = fit(craft(), parts.upper[0])
+  const base = insertStage(craft(), parts.tank[10], parts.engine[11])
   const linked = connect(base, base.nodes, 0, 1, false)
   assert.ok(linked)
   const checkpoint = handoff(0, { score: 50 }, linked)
@@ -298,8 +298,8 @@ await test('Campaign handoff scales individual fuel balances before the next tic
 })
 
 await test('A full relay feeds firing side engines consistently in the budget and in flight', () => {
-  const base = fit(craft(), parts.upper[0])
-  base.nodes[2].sides[0].copies = 4
+  const base = insertStage(craft(), parts.tank[10], parts.engine[11])
+  base.nodes[3].sides[0].copies = 4
   const first = connect(base, base.nodes, 0, 1, false)
   assert.ok(first)
   const linked = connect(first, first.nodes, 1, 2, true)
@@ -514,7 +514,7 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
 })
 
 await test('Pump reach uses 3D centers and protects the entire mirrored edit and existing lines', () => {
-  const c = fit(craft(), parts.upper[0])
+  const c = insertStage(fit(craft(), parts.tank[9]), parts.tank[10], parts.engine[11])
   const core = fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[1]), motor)
   const pair = mount(mount(core, parts.tank[8], { insert: 1 }), parts.tank[5], { insert: 1 })
   const exact = connect(pair, pair.nodes, 0, 1, false)
@@ -530,7 +530,7 @@ await test('Pump reach uses 3D centers and protects the entire mirrored edit and
   assert.equal(exceedsReach(c, near), false)
   assert.equal(far.pipes.length, 2)
   assert.equal(exceedsReach(c, far), true)
-  assert.equal(exceedsReach(near, mount(near, parts.tank[2], { insert: 2 })), true)
+  assert.equal(exceedsReach(near, mount(near, parts.tank[2], { insert: 3 })), true)
   assert.equal(exceedsReach(far, design(far)), false)
 })
 

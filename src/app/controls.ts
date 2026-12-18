@@ -38,13 +38,19 @@ export function bindControls({
     lastTap: (Point & { id: string | number; time: number }) | null = null,
     wheelPan = false,
     lastWheel = -Infinity
-  function inspect(point?: Point) {
+  function inspect(point?: Point, direction = 1) {
     if (s.clean || s.view === 'map' || s.f?.eva || s.f?.fieldTrip || document.getElementById('pipeTool'))
       return
     const config = s.f?.hull ?? s.f?.config ?? s.config
     const items = installedParts(config, s.f?.capsule ? 0 : s.f?.stages.length)
     const hit = point && (s.view === 'build' ? pickPart(s, point, view) : view?.pick(point.x, point.y))
-    s.partMenu = point ? hitPart(items, point, hit, !view && s.view === 'pad')?.key : items[0]?.key
+    const current = items.findIndex((p) => p.key === s.partMenu?.key)
+    const start = current < 0 && direction < 0 ? 0 : current
+    const item = point
+      ? hitPart(items, point, hit, !view && s.view === 'pad')
+      : items[(start + direction + items.length) % items.length]
+    if (point && item) skipClick = true
+    s.partMenu = item && { key: item.key, point: point && { x: point.x, y: point.y } }
     paint()
     dirty()
   }
@@ -64,6 +70,13 @@ export function bindControls({
     pinch = 0
     if (drag.active) drag.cancel()
   }
+  function placementControl(a?: string) {
+    return a === 'symmetry' || a === 'angleSnap'
+  }
+  function changePlacement(a: string, free: boolean) {
+    action(a)
+    drag.refresh(free, a === 'symmetry')
+  }
   document.addEventListener('click', (e) => {
     if (!(e.target instanceof Element)) return
     const btn = e.target.closest<HTMLElement>('[data-do]')
@@ -74,7 +87,12 @@ export function bindControls({
     }
     const a = btn.dataset.do
     if (!a) return
+    if (placementControl(a)) return changePlacement(a, e.shiftKey)
+    // Keyboard activation or a second touch can edit the workshop while
+    // a pointer still holds meshes borrowed from the current vehicle.
+    if (drag.active) drag.cancel()
     if (a === 'inspectParts') return inspect()
+    if (a === 'previousPart') return inspect(undefined, -1)
     if (a === 'closeInspection') {
       delete s.partMenu
       return paint()
@@ -110,11 +128,6 @@ export function bindControls({
   )
   document.addEventListener('change', (e) => {
     if (!(e.target instanceof HTMLSelectElement)) return
-    if (e.target.id === 'installedPart') {
-      s.partMenu = e.target.value
-      if (s.view !== 'build') e.target.blur()
-      return paint()
-    }
     if (e.target.id === 'world') {
       action('inspect-' + e.target.value)
       e.target.blur()
@@ -142,7 +155,7 @@ export function bindControls({
       paint()
       return
     }
-    if (e.target.closest('.partInspector') && e.target.matches('input,select')) return
+    if (e.target.closest('.partInspector') && e.target.matches('input')) return
     if (document.body.classList.contains('expedition') || e.target.matches('.planner input')) return
     if (
       document.querySelector('dialog')?.open ||
@@ -151,8 +164,16 @@ export function bindControls({
     )
       return
     const k = e.key.toLowerCase()
+    if (s.view === 'build' && !e.metaKey && !e.ctrlKey && (k === 'x' || k === 'c')) {
+      if (!e.repeat) changePlacement(k === 'x' ? 'symmetry' : 'angleSnap', e.shiftKey)
+      return
+    }
     if (drag.active) {
-      if (k === 'shift') drag.freePlacement(true)
+      if (k === 'shift') drag.refresh(true)
+      if (k === 'delete' && !e.repeat && drag.remove()) {
+        e.preventDefault()
+        skipClick = true
+      }
       if (k === 'escape') {
         skipClick = true
         drag.cancel()
@@ -160,8 +181,7 @@ export function bindControls({
       return
     }
     if (k === 'g' && !e.ctrlKey && !e.metaKey && !e.repeat) {
-      inspect()
-      if (s.view === 'build') document.getElementById('installedPart')?.focus()
+      inspect(undefined, e.shiftKey ? -1 : 1)
       return
     }
     if (k === ' ' && e.target.matches('button:focus-visible')) return
@@ -216,7 +236,6 @@ export function bindControls({
     }
     if (k === 'h' && s.view === 'pad' && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && !e.repeat) return action('telemetry')
-    if (s.view === 'build' && k === 'x' && !e.repeat) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
@@ -270,11 +289,14 @@ export function bindControls({
     if (a) action(a)
   })
   document.addEventListener('keyup', (e) => {
-    if (e.key === 'Shift') drag.freePlacement(false)
+    if (e.key === 'Shift') drag.refresh(false)
     if (e.code === 'ShiftLeft' || e.code === 'ControlLeft') release(e.code)
     release(e.key.toLowerCase())
   })
-  window.addEventListener('resize', closeMenu)
+  window.addEventListener('resize', () => {
+    closeMenu()
+    if (drag.active) drag.cancel()
+  })
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   required(document.querySelector('dialog')).addEventListener('beforetoggle', clear)
@@ -317,9 +339,9 @@ export function bindControls({
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target instanceof Element)) return
     if (s.evaMenu && !e.target.closest('.evaMenu')) closeMenu()
-    if (drag.active && drag.resume(e, e.target)) return
-    skipClick = false
     const btn = e.target.closest('button')
+    if (drag.active && !placementControl(btn?.dataset.do) && drag.resume(e, e.target)) return
+    skipClick = false
     // Keep Space available for staging or jumping after a pointer interaction.
     if (btn?.dataset.do === 'pad' || (s.view === 'pad' && btn?.closest('#hud, header'))) e.preventDefault()
     if (btn?.dataset.do === 'jump' && e.button === 0 && !btn.disabled) return action('jump')
@@ -335,7 +357,11 @@ export function bindControls({
       delete s.partMenu
       paint()
     }
-    if (!routing && drag.begin(e, btn, p)) return
+    if (!routing && drag.begin(e, btn, p)) {
+      // Keep the projected sockets fixed if a drag interrupts a zoom.
+      s.zoom = s.camera.zoom
+      return
+    }
     if (e.target !== canvas) {
       lastTap = null
       return
@@ -402,7 +428,7 @@ export function bindControls({
           )
             chart.pan(x - gesture.x, y - gesture.y, gesture.x, gesture.y)
           zoom(d / pinch, x, y, true)
-        } else zoom(d / pinch)
+        } else zoom(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2)
       }
       pinch = d
       return
@@ -431,6 +457,7 @@ export function bindControls({
       const old = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       if (drag.pointerId === e.pointerId) {
+        if (e.target instanceof Element && placementControl(e.target.closest('button')?.dataset.do)) return
         if (drag.finish(e, point(e))) skipClick = true
         else if (name === 'pointerup' && (e.pointerType !== 'mouse' || s.partMenu) && e.target === canvas)
           inspect(point(e))

@@ -4,9 +4,18 @@ import type { Draft } from './profile.ts'
 import { required } from '../required.ts'
 import { clamp } from '../flight/orbital-math.ts'
 import { canvas, view, draw, w, h } from '../render/scene.ts'
-import { assembleAt, sockets, pickPart, pickFigure, type Socket } from '../vehicle/attachment.ts'
-import { canPark, lift, looseNode, stackSource, type DragSource, type Loose } from '../vehicle/loose.ts'
-import { spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
+import { assembleAt, sockets, pickPart, pickFigure, snapAngle, type Socket } from '../vehicle/attachment.ts'
+import {
+  canPark,
+  centeredFrame,
+  editTop,
+  lift,
+  looseNode,
+  stackSource,
+  type DragSource,
+  type Loose,
+} from '../vehicle/loose.ts'
+import { radial, axial, mountCopies, spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
 import { partById, parts, type Part } from '../vehicle/catalog.ts'
 import type { Design } from '../vehicle/parts.ts'
 
@@ -18,8 +27,11 @@ interface Drag extends Point {
   dy?: number
   touch?: boolean
   moving?: boolean
+  placementChanged?: boolean
   carried?: boolean
-  section?: Pick<Loose, 'node' | 'tail'>
+  section?: Pick<Loose, 'node' | 'tail' | 'children'>
+  grip?: ReturnType<NonNullable<typeof view>['grab']>
+  fromCanvas?: boolean
   connector?: HTMLElement
   half?: number
   targets?: Socket[]
@@ -45,14 +57,20 @@ export function createPartDrag({
     // geometry before starting a drag against a different assembly.
     if (s.view === 'build' && s.bay?.config !== s.config) draw(s, performance.now() / 1000)
     if (s.view === 'build' && e.button === 0 && (btn?.dataset.source || e.target === canvas)) {
-      const loose = e.target === canvas && pickFigure(s.bay?.figures, p)
+      const loose = e.target === canvas && (view ? view.pickLoose(p) : pickFigure(s.bay?.figures, p))
       if (loose) {
         canvas.setPointerCapture(e.pointerId)
         partDrag = {
           ...p,
           id: e.pointerId,
           part: partOf(loose.item.node),
-          source: { loose: loose.item, part: loose.item.node, tail: loose.item.tail },
+          source: {
+            loose: loose.item,
+            part: loose.item.node,
+            tail: loose.item.tail,
+            children: loose.item.children,
+          },
+          fromCanvas: true,
           dx: loose.x - p.x,
           dy: loose.y - p.y,
         }
@@ -68,12 +86,16 @@ export function createPartDrag({
         const engine = !!(hit?.branchEngine || source?.[2])
         const part = engine ? parts.engine[required(node.engine)] : partOf(node)
         ;(btn ?? canvas).setPointerCapture(e.pointerId)
-        const origin = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
-        partDrag = { ...p, part, source: origin, id: e.pointerId }
-        if ((hit || i === 0) && j == null) {
+        const origin: DragSource = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
+        if (!engine && !node.sides && radial(node)) {
+          const children = n.sides.filter((m) => m.onRadial)
+          if (children.length) origin.children = children
+        }
+        partDrag = { ...p, part, source: origin, id: e.pointerId, fromCanvas: !!hit }
+        if (!view && (hit || i === 0) && j == null) {
           const { rows, height } = geometry(s.config)
           const mid = rows[i].top / 2
-          const center = view?.project(0, mid, 0) ?? {
+          const center = {
             x: s.bay.x,
             y: s.bay.y + (height / 2 - mid) * s.bay.unit,
           }
@@ -97,11 +119,22 @@ export function createPartDrag({
     if (!d.moving) {
       if (!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) return
       d.moving = true
+      const copies = !source?.engine && source?.part.copies
+      if (copies && (source?.part.slot !== 'chute' || copies > 1)) {
+        s.symmetry = copies === 4 || copies === 2 ? copies : 1
+      }
       delete s.partMenu
       d.targets = sockets(s, part, view, source)
       const node = looseNode(part, source, s.symmetry)
-      d.section = node && { node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
-      if (node?.sides && part.slot !== 'separator') {
+      d.section = node && {
+        node,
+        ...(source?.children && { children: source.children }),
+        ...(source?.tail?.length ? { tail: source.tail } : {}),
+      }
+      if (view && d.section && canPark(part)) {
+        d.grip = view.grab(d.section, s.config.paint, source, d.fromCanvas ? d : undefined)
+      }
+      if (!d.grip && node?.sides) {
         const nodes = [node, ...(source?.tail ?? [])]
         d.half = (geometry({ nodes }).height * s.bay.unit) / 2
         // Catalog parts are held by their connecting end. Parts already in
@@ -114,7 +147,7 @@ export function createPartDrag({
       s.dragPart = part
       paint()
       const layer = required($('#attachmentNodes'))
-      if (d.half && d.targets.some((t) => t.joint)) {
+      if (node?.sides && d.targets.some((t) => t.jointY != null)) {
         d.connector = document.createElement('i')
         d.connector.className = 'connector'
         layer.append(d.connector)
@@ -141,22 +174,25 @@ export function createPartDrag({
       p.x <= box.right &&
       p.y + canvas.getBoundingClientRect().top >= box.top &&
       p.y + canvas.getBoundingClientRect().top <= box.bottom
-    const { space } = s.bay
+    const { space, origin, unit } = s.bay
     const overBay =
       p.x >= space.left &&
       p.x <= space.left + space.width &&
       p.y >= space.top &&
       p.y <= space.top + space.height
-    const x = p.x + (d.dx ?? 0)
-    const y = p.y + (d.dy ?? 0)
+    const held = d.grip?.move(p)
+    const x = held?.center.x ?? p.x + (d.dx ?? 0)
+    const y = held?.center.y ?? p.y + (d.dy ?? 0)
+    const position = held?.position ?? { x: (x - origin.x) / unit, y: (origin.y - y) / unit, z: 0 }
     const root = source?.i === 0 && source.j == null
     const radius = d.touch ? 26 : 17
-    const tip = y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0)
-    const surface = ['utility', 'boost', 'fins', 'chute'].includes(part.slot)
+    const tip = held?.tip ?? { x, y: y + (part.slot === 'pod' ? 1 : -1) * (d.half ?? 0) }
+    const surface =
+      ['utility', 'boost', 'fins', 'chute'].includes(part.slot) || (part.slot === 'separator' && part.radial)
     if (overBay && !free) {
       for (const t of d.targets) {
-        const axial = d.half && t.joint
-        const delta = Math.hypot(t.x - (axial ? x : p.x), t.y - (axial ? tip : p.y))
+        const axial = d.section?.node.sides && t.jointY != null
+        const delta = Math.hypot(t.x - (axial ? tip.x : p.x), t.y - (axial ? tip.y : p.y))
         if (delta < dist && delta < (t.point.replace != null ? 32 : radius)) {
           dist = delta
           best = t
@@ -164,7 +200,21 @@ export function createPartDrag({
       }
       if (surface) {
         const hit = pickPart(s, p, view)
-        if (hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
+        if (
+          hit &&
+          (part.slot === 'fins' || part.slot === 'utility') &&
+          hit.sideIndex != null &&
+          !hit.branchEngine &&
+          (hit.slot === 'tank' || hit.slot === 'boost') &&
+          hit.at != null
+        ) {
+          if (!best?.point.onRadial || best.point.host !== hit.node || dist > 7)
+            best = {
+              ...p,
+              point: { host: hit.node, onRadial: true, angle: hit.angle, at: hit.at },
+              label: hit.slot === 'tank' ? 'Side tank' : 'Booster',
+            }
+        } else if (!best && hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
           best = {
             ...p,
             point: { host: hit.node, angle: hit.angle, at: hit.at },
@@ -174,40 +224,108 @@ export function createPartDrag({
       }
     }
     const remove = source && inside
-    const draft = assembleAt(s.config, part, best?.point, s.symmetry, source)
+    $('.removeDrop')?.classList.toggle('active', inside)
+    const start = overBay && !free && axial(part.slot) && !spine(s.config).length
+    let point = start ? { insert: 0 } : best?.point
+    if (point?.angle != null) point = { ...point, angle: snapAngle(point.angle, s.angleSnap) }
+    const moving = source && d.section?.node.copies ? { ...source, part: d.section.node } : source
+    const draft = assembleAt(s.config, part, point, s.symmetry, moving)
+    const host = point?.host
+    const linked = s.mountPreview?.linked
+    s.mountPreview = undefined
+    if (
+      draft &&
+      host != null &&
+      (source?.i == null || source.j != null) &&
+      canPark(part) &&
+      (part.slot !== 'chute' || part.radial)
+    ) {
+      const sides = draft.nodes[host].sides
+      const branch =
+        point?.branch ??
+        (part.slot === 'tank' || part.slot === 'boost' ? sides.findIndex(radial) : sides.length - 1)
+      const mount = sides[branch]
+      if (mount) {
+        const replace =
+          point?.branch ??
+          (mount.slot === 'boost' || mount.slot === 'fins'
+            ? spine(s.config)[host].sides.findIndex(
+                (m) => m.slot === mount.slot && !!m.onRadial === !!mount.onRadial,
+              )
+            : undefined)
+        s.mountPreview = {
+          draft,
+          host,
+          branch,
+          mount,
+          replace,
+          linked: point?.onRadial || point?.branch != null ? mount.copies : undefined,
+        }
+      }
+    }
+    if (linked !== s.mountPreview?.linked) paint()
+    d.grip?.preview(s.mountPreview)
     const park = overBay && !best && canPark(part)
-    const frame = { dx: 0, dy: 0, ...s.bayFrame, height: s.bay.frameHeight }
+    const frame = s.bayFrame ?? centeredFrame(s.config)
     d.hit = null
-    if (remove || draft) {
+    // Dropping a lifted stack back on its original joint is a no-op.
+    // Keep the existing design, undo history and framing intact.
+    const returned = source?.i != null && source.j == null && best?.point.insert === source.i
+    if (remove || (draft && !returned)) {
       d.hit = { draft: remove ? d.lifted : required(draft), loose: d.remaining }
-      if (remove && root) d.hit.bayFrame = null
-      else if (source?.i != null && source.j == null) d.hit.bayFrame = frame
+      if (start && draft) {
+        d.hit.bayFrame = {
+          height: frame.height,
+          top: position.y + geometry(draft).height / 2,
+          x: position.x,
+          z: position.z,
+        }
+      } else if (draft && (best?.point.insert === 0 || best?.point.replace === 0)) {
+        d.hit.bayFrame = editTop(frame, d.lifted, draft)
+      }
     } else if (park && root) {
-      const dx = (s.bay.dx + p.x - d.x) / space.width
-      const dy = (s.bay.dy + p.y - d.y) / space.height
-      d.hit = { draft: s.config, bayFrame: { ...frame, dx, dy } }
+      const delta = held?.delta ?? { x: (p.x - d.x) / s.bay.unit, y: (d.y - p.y) / s.bay.unit, z: 0 }
+      d.hit = {
+        draft: s.config,
+        bayFrame: {
+          height: frame.height,
+          top: frame.top + delta.y,
+          x: frame.x + delta.x,
+          z: frame.z + delta.z,
+        },
+      }
     } else if (park && d.section) {
       const item = {
         ...d.section,
+        position,
         x: clamp((x - space.left) / space.width, 0, 1),
         y: clamp((y - space.top) / space.height, 0, 1),
       }
       d.hit = { draft: d.lifted, loose: [...d.remaining, item] }
-      if (source?.i != null && source.j == null) d.hit.bayFrame = frame
     }
-    // Only the held section follows the pointer. A highlighted socket is a
-    // proposed connection until release, never a live rebuild of the ship.
-    s.floating = canPark(part) && d.section ? { ...d.section, x, y } : null
+    if (draft && d.section?.node.sides && best?.jointY != null) d.grip?.snap(best.jointY)
+    s.floating = !s.mountPreview && !d.grip && canPark(part) && d.section ? { ...d.section, x, y } : null
     if (d.connector) {
-      d.connector.style.left = x + 'px'
-      d.connector.style.top = tip + 'px'
+      d.connector.style.left = tip.x + 'px'
+      d.connector.style.top = tip.y + 'px'
       d.connector.hidden = !!draft || free
     }
     dirty()
     for (const t of d.targets) {
       if (!t.dot) continue
       t.dot.hidden = free
-      t.dot.classList.toggle('snap', t === best && !!draft)
+      const sameGroup =
+        best &&
+        best.point.host === t.point.host &&
+        (best.point.branch != null
+          ? best.point.branch === t.point.branch
+          : best.point.onRadial && t.point.onRadial)
+      if (t.follow) {
+        const pos = sameGroup && s.mountPreview ? t.follow(s.mountPreview.mount) : t
+        t.dot.style.left = pos.x + 'px'
+        t.dot.style.top = pos.y + 'px'
+      }
+      t.dot.classList.toggle('snap', !!draft && (t === best || !!sameGroup))
     }
     target.hidden = !best || !draft
     ghost.hidden = false
@@ -217,7 +335,7 @@ export function createPartDrag({
     ghost.style.left = clamp(p.x + 18, 4, w - 164) + 'px'
     ghost.style.top = clamp(p.y + 18, 4, h - 52) + 'px'
     ghost.classList.toggle('valid', !!draft)
-    const copies = d.section?.node.copies ?? 1
+    const copies = s.mountPreview?.mount.copies ?? d.section?.node.copies ?? 1
     const name = d.section?.tail
       ? part.name + ' + ' + d.section.tail.length
       : copies > 1
@@ -226,7 +344,9 @@ export function createPartDrag({
     required(ghost.querySelector('span')).textContent = remove
       ? 'Remove ' + name
       : draft
-        ? required(best).label
+        ? start
+          ? 'Start stack'
+          : (copies > 1 ? copies + '× ' : '') + required(best).label
         : park
           ? root
             ? 'Move vehicle'
@@ -234,10 +354,12 @@ export function createPartDrag({
           : name
   }
   function endDrag() {
+    partDrag?.grip?.release()
     partDrag = null
     s.dragPart = null
     s.dragSource = null
     s.floating = null
+    s.mountPreview = undefined
     const target = $('#mount-target')
     if (target) {
       target.hidden = true
@@ -278,11 +400,13 @@ export function createPartDrag({
       return false
     }
     if (d.moving) movePart(p, e.shiftKey)
+    const changedMount = d.placementChanged && s.mountPreview
     endDrag()
     if (!d.moving) {
       if (d.source) action('category-' + d.part.slot)
       return false
     }
+    if (d.fromCanvas && !changedMount && !e.shiftKey && Math.hypot(p.x - d.x, p.y - d.y) < 6) return true
     if (d.hit) fit(d.part, d.hit)
     else if (!d.source) notify('No compatible attachment point')
     return true
@@ -299,12 +423,36 @@ export function createPartDrag({
     resume,
     finish,
     cancel: endDrag,
+    remove() {
+      const d = partDrag
+      if (!d?.source || !d.lifted || !d.remaining) return false
+      endDrag()
+      fit(d.part, { draft: d.lifted, loose: d.remaining })
+      return true
+    },
     move(e: PointerEvent, p: Point) {
       required(partDrag).touch = e.pointerType === 'touch'
       movePart(p, e.shiftKey)
     },
-    freePlacement(free: boolean) {
-      if (partDrag?.moving) movePart(required(partDrag.pointer), free)
+    refresh(free: boolean, resize = false) {
+      const d = partDrag
+      if (!d?.moving) return
+      const node = d.source?.part ?? d.section?.node
+      if (
+        resize &&
+        !d.source?.engine &&
+        node?.copies &&
+        !node.sides &&
+        (node.slot !== 'chute' || parts.chute[node.index].radial)
+      ) {
+        const copies = mountCopies(node.slot, s.symmetry)
+        const resized = { ...node, copies }
+        if (node.fills)
+          resized.fills = Array.from({ length: copies }, (_, k) => node.fills?.[k % node.copies] ?? 100)
+        d.section = { ...d.section, node: resized }
+        d.placementChanged = true
+      }
+      movePart(required(d.pointer), free)
     },
     lostCapture(id: number) {
       if (partDrag?.id === id && !partDrag.carried) endDrag()

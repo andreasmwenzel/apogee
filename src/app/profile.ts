@@ -13,8 +13,9 @@ import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
 import type { Design, Part, Slot } from '../vehicle/parts.ts'
 import type { SessionState } from '../flight/session-state.ts'
 import type { Walk } from '../flight/eva.ts'
+import type { MountPreview } from '../vehicle/attachment.ts'
 import type { Bay } from '../render/loose-parts.ts'
-import type { DragSource, Loose } from '../vehicle/loose.ts'
+import type { BayFrame, DragSource, Loose } from '../vehicle/loose.ts'
 import type { Rehearsal } from '../vehicle/rehearsal.ts'
 import type { OwnedTraffic, Traffic, MapKey } from '../map/sandbox.ts'
 import type { Vessel } from '../fleet/registry.ts'
@@ -22,7 +23,7 @@ import { emptyFleet, type FleetState } from '../fleet/client.ts'
 
 export interface Draft {
   config: Design
-  bayFrame: { height: number; dx: number; dy: number } | null
+  bayFrame: BayFrame | null
   loose: Loose[]
 }
 export interface Workshop {
@@ -61,9 +62,11 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
     minTilt?: number
     maxTilt?: number
     shipZoom?: number
+    bayFocus?: { x: number; y: number }
   }
   category: Slot
   symmetry: 1 | 2 | 4
+  angleSnap: 15 | 5 | 0
   search: string
   past: Draft[]
   future: Draft[]
@@ -101,9 +104,10 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   hangarFlights: Vessel[]
   dragSource?: DragSource | null
   dragPart?: Part | null
+  mountPreview?: MountPreview
   floating?: Loose | null
   bay?: Bay
-  partMenu?: string
+  partMenu?: { key: string; point?: { x: number; y: number } }
   evaMenu?: EvaMenu
   trial?: Rehearsal | { warning: string } | null
 }
@@ -180,8 +184,9 @@ export function loadProfile(
         record(frame) && typeof frame.height === 'number' && frame.height > 0 && frame.height < 400
           ? {
               height: frame.height,
-              dx: typeof frame.dx === 'number' && Math.abs(frame.dx) <= 1 ? frame.dx : 0,
-              dy: typeof frame.dy === 'number' && Math.abs(frame.dy) <= 1 ? frame.dy : 0,
+              top: finite(frame.top) && Math.abs(frame.top) < 400 ? frame.top : frame.height / 2,
+              x: finite(frame.x) && Math.abs(frame.x) < 400 ? frame.x : 0,
+              z: finite(frame.z) && Math.abs(frame.z) < 400 ? frame.z : 0,
             }
           : null,
       loose: restoreLoose(draft.loose, career ? lab.level : Infinity),
@@ -210,6 +215,7 @@ export function loadProfile(
     camera: { azimuth: 0, tilt: 0, zoom: 1 },
     category: 'pod',
     symmetry: 1,
+    angleSnap: 15,
     search: '',
     past: [],
     future: [],

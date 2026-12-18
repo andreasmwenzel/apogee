@@ -22,7 +22,8 @@ import { terraSites } from '../src/world/terra.ts'
 function careerDesign(level: number) {
   if (level <= 1) return design(starter)
   if (level === 2) return design({ ...starter, tank: 3 })
-  if (level === 3) return design({ ...starter, tank: 4, engine: 10, upper: 8, boost: 3 })
+  if (level === 3)
+    return design({ ...starter, tank: 4, engine: 10, upper: { tank: 18, engine: 19 }, boost: 3 })
   return design()
 }
 await test('Finch can approach the edge of space by trading fins for mass, then reach orbit with new hardware', () => {

@@ -29,13 +29,13 @@ await test('launch rejects partial drafts without supplying missing hardware', (
       nodes: [
         { slot: 'pod', index: 0, sides: [] },
         { slot: 'tank', index: -1, sides: [] },
-        { slot: 'upper', index: 0, sides: [] },
+        { slot: 'engine', index: 0, sides: [] },
       ],
     }),
     false,
   )
   const draft = emptyDesign()
-  for (const slot of ['pod', 'tank', 'upper', 'engine'] as const) {
+  for (const slot of ['pod', 'tank', 'engine'] as const) {
     assert.equal(complete(draft), false)
     assert.equal(launch(draft), false)
     assert.deepEqual(design(JSON.parse(JSON.stringify(draft))), draft)
