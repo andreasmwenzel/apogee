@@ -51,10 +51,8 @@ for (const vx of [2300, 3600, 5200]) {
     advanceGroup(f, 1 / 60, i / 60)
     advanceGroup(other, 1 / 60, i / 60, { forecasts })
     segments += forecasts.computed
-    if (!p.hit && !q.hit) {
-      distance = Math.max(distance, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))
-      kelvin = Math.max(kelvin, Math.abs((p.temperature ?? 285) - (q.temperature ?? 285)))
-    }
+    distance = Math.max(distance, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z))
+    kelvin = Math.max(kelvin, Math.abs((p.temperature ?? 285) - (q.temperature ?? 285)))
     if (p.hit && q.hit) break
   }
   console.log({ vx, segments, reference: p.hit, forecast: q.hit, distance, kelvin })

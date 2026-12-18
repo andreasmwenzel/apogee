@@ -32,6 +32,7 @@ export function mapCamera() {
     bodies: Body[],
     // A launch site view turns with its world as the clock runs.
     site: { id: number; at: Vector3 } | null = null,
+    closeView = false,
     changed = true
   function size(w: number, h: number) {
     const mobile = w < 760,
@@ -95,6 +96,7 @@ export function mapCamera() {
                 ? b.R * 2.2
                 : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))
     // Resolve individual pieces at metre scales. Keep the local view while switching targets.
+    closeView = mode === 'debris' || object?.kind === 'debris'
     if (mode === 'debris') span = 380
     if (mode === 'center' && object?.kind === 'debris') span = frame.span
     wheel = null
@@ -338,12 +340,7 @@ export function mapCamera() {
     if (following !== null) {
       const p = target(following)
       if (!p) return
-      const minimum =
-        typeof following === 'number'
-          ? bodies[following].R * 0.74
-          : objects.some((o) => o.kind === 'debris')
-            ? 40
-            : 30000
+      const minimum = typeof following === 'number' ? bodies[following].R * 0.74 : closeView ? 40 : 30000
       const span = clamp(
         (wheel?.span ?? transition?.span ?? frame.span) * ratio,
         minimum,
@@ -358,9 +355,9 @@ export function mapCamera() {
     }
     // Wheel over a marker, label or visible surface to follow that object.
     // Use its actual depth even if the orbital plane is edge-on.
-    const hit = pickBody(x, y)
+    const hit = closeView ? undefined : pickBody(x, y)
     const id = hit?.id ?? (wheel?.id != null && Math.hypot(x - wheel.x, y - wheel.y) < 14 ? wheel.id : null)
-    let minimum = 30000
+    let minimum = closeView ? 40 : 30000
     if (id !== null) {
       // Put the pivot at the picked depth without moving the eye. This also
       // makes the scale bar correct when zooming toward a distant planet.
@@ -371,7 +368,7 @@ export function mapCamera() {
       move(back.clone().multiplyScalar(offset))
       frame.span = next
       minimum = Math.max(minimum, bodies[id].R * 0.74)
-    } else {
+    } else if (!closeView) {
       const target = anchor(x, y)
       for (const body of bodies) {
         const p = points[body.id]

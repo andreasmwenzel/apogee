@@ -68,7 +68,7 @@ export function createSession(options: SessionOptions = {}) {
     if (state.f?.end) {
       // Keep the mission result frozen while detached bodies finish their flight.
       const f = state.f
-      if (f.released) {
+      if (f.released || options.externalClock) {
         const dt = Math.min(limit, 1 / 60)
         f.t += dt
         advanceWreckOrigin(f, dt)

@@ -55,7 +55,12 @@ try {
   if (!descent) await button('camera-own').click()
   const before = await frames()
   await button('releaseStation').click()
-  const during = await frames()
+  const firstThreeSeconds = await frames()
+  if (route === '/fly')
+    await page
+      .getByText(/Incoming tanks · 0/)
+      .first()
+      .waitFor({ timeout: 15000 })
   assert.equal(ack, 1)
   if (descent) {
     assert.ok(attached.size >= 384)
@@ -69,7 +74,7 @@ try {
   await page.keyboard.press('m')
   await page.locator('[data-do=camera-own][aria-pressed=true]').waitFor()
   assert.deepEqual(errors, [])
-  console.log({ route, renderer, before, during })
+  console.log({ route, renderer, before, firstThreeSeconds })
 } finally {
   await browser.close()
 }

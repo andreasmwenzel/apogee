@@ -84,7 +84,7 @@ export function systemScene(renderer: T.WebGLRenderer, terra: HTMLImageElement):
     let pilotIndex = 0
     for (const { id, center, radius, arc, selected, traffic } of orbits) {
       const pilot = traffic === 'pilot'
-      const key = pilot ? 'live:' + pilotIndex++ : id
+      const key = pilot ? 'live:' + pilotIndex++ : traffic === 'debris' ? 'selected-debris' : id
       let ring = rings.get(key)
       if (!ring) {
         ring = new T.Line(circle, new T.LineBasicMaterial({ transparent: true, depthWrite: false }))
