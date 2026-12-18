@@ -131,7 +131,8 @@ export class FlightRoom {
       hull = f.hull,
       end = f.end
     m.session.tick()
-    if (m.stop && !f.node) m.stop = false
+    if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.clock.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
+      m.stop = false
     if (body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end) this.refresh()
   }
   step() {
@@ -168,7 +169,6 @@ export class FlightRoom {
         message: m.notice,
         stop: m.stop,
         tracks,
-
         state: full ? m.session.snapshot() : undefined,
       }
       m.feed.thin(msg)

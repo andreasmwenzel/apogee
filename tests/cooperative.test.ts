@@ -93,5 +93,7 @@ await test('a pilot can request a shared warp stop on a real maneuver without ex
   room.step()
   assert.equal(room.clock.rate, 1)
   assert.match(room.clock.reason, /maneuver/)
+  room.step()
+  assert.equal(guest.peer.stop, false)
   assert.ok(!node.armed)
 })
