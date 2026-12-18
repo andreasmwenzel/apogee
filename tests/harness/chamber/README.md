@@ -2,7 +2,7 @@
 
 Run `npm run chamber` to open the chamber locally. With the dev server already running, open `/tests/harness/chamber/`. This tool has no player profile or save data.
 
-- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.5 m. The lander starts one metre above the plane. Horizontal position includes the approach.
+- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.8 m. The lander starts one metre above the plane. Horizontal position includes the approach.
 - Compare **Direct hit** and **Glancing hit**. Only the starting height changes. Both objects feel the same gravity when enabled. In vehicle trials there is no surface.
 - Choose **Rupture**, slow playback to 0.1× and select a separation in the log. Advance one tick at a time or scrub through the next contacts. Turn separation off for a control run. A and B identify the original fixtures. Numbers identify their fragments.
 

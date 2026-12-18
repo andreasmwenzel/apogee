@@ -2,7 +2,7 @@ import { chamber, step, trials, totals, dt, settled, rad, type Trial } from './m
 const matrix: Record<string, Trial> = {
   ...trials,
   'Side load on ice': { ...trials['Side load'], surface: 'Ice' },
-  'Wide stance': { ...trials['Tip test'], stance: 2.5 },
+  'Wide stance': { ...trials['Tip test'], stance: 2.8 },
   'Empty tank': { ...trials['Hard drop'], descent: 14, fuel: 0 },
   'Full tank': { ...trials['Hard drop'], descent: 14, fuel: 100 },
   'Rigid stack': { ...trials.Rupture, breakable: false },

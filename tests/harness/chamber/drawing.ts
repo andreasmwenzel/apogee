@@ -6,7 +6,7 @@ import type { World } from './model.ts'
 // own loaded mass even after a separation has changed the parent assembly.
 function section(g: CanvasRenderingContext2D, p: Section, accent: string) {
   const h = p.size,
-    w = 1.04
+    w = p.part.diameter / 2
   g.save()
   g.translate(0, -p.h)
   const skin = g.createLinearGradient(-w, 0, w, 0)
