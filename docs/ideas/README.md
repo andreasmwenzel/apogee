@@ -2,6 +2,8 @@
 
 These are far-reaching goals: where Apogee could go at its best, well beyond the current roadmap. They are ideas, not commitments or schedules. Nothing here should shape today's code beyond the "keep the door open" notes in each file. The [roadmap](../../ROADMAP.md) decides what gets built.
 
+**Revisit an idea before implementing any of it.** These notes capture one moment's thinking. The game, the architecture and the tools available will have changed by the time one is picked up. Check each idea against the current code and plans, and decide again what still holds.
+
 | Idea                                    | Summary                                                                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | [Steam release](steam.md)               | Ship the browser game as a desktop app on Steam, with optional co-op hosting from the player's machine.                         |
