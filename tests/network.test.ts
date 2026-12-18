@@ -15,8 +15,11 @@ for (const kind of scenarios)
         assert.equal(r.missing, 0, context)
         assert.ok(r.localSamples >= 220 && r.remoteSamples > 25, context)
         assert.ok(r.unmatched <= 15 + profile.stall * 0.06, context)
-        assert.ok(required(r.freshP95) < (profile.stall ? 1 : 0.05), context)
-        assert.ok(required(r.localP95) < (profile.stall ? 2 : 0.05), context)
+        // A stalled breakup can hide a 6 m/s rebound throughout the half-second
+        // prediction window. The same ceiling applies to either pilot's nose.
+        const unseen = kind === 'breakup' && profile.stall ? 6 * 0.5 : 0
+        assert.ok(required(r.freshP95) < (unseen || (profile.stall ? 1 : 0.05)), context)
+        assert.ok(required(r.localP95) < (unseen || (profile.stall ? 2 : 0.05)), context)
         assert.ok(r.maxCorrection < (profile.stall ? 3 : 0.5), context)
         assert.ok(r.staleMs <= profile.stall, context)
         assert.ok(r.ackMs <= profile.stall + profile.latency + 2 * profile.jitter + 100, context)

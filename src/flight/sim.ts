@@ -204,7 +204,7 @@ export function measure(f: OrbitalState) {
 
 // The vehicle's forward axis in the same inertial frame as its orbit.
 // Bank rotates around this axis and leaves it unchanged.
-export function noseDirection(f: Flight, m = measure(f)) {
+export function noseDirection(f: Pick<Flight, 'pitch' | 'yaw'> & OrbitalState, m = measure(f)) {
   const up = Math.cos(f.pitch),
     east = Math.sin(f.pitch) * Math.cos(f.yaw),
     north = Math.sin(f.pitch) * Math.sin(f.yaw)
