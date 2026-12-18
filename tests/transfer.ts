@@ -1,24 +1,27 @@
-import { launchChrome } from './browser-helpers.ts'
-import { openLiveFlight } from './vehicle.ts'
 import assert from 'node:assert/strict'
+import { position } from '../src/flight/sim.ts'
+import { required } from '../src/required.ts'
+import { launchChrome } from './browser-helpers.ts'
+import { openFlightView } from './vehicle.ts'
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit } from './harness/orbits.ts'
+
 const browser = await launchChrome('webgl')
-const { p, errors, shot, click } = await openLiveFlight(browser)
-for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(key)
-await p.waitForSelector('[data-do=warp]')
-for (let i = 0; i < 3; i++) await click('warp')
-await p.waitForSelector('[data-do=moons]')
-await shot('terra-orbit')
-await click('moons')
-await shot('moons')
-await click('transfer')
-await shot('confirmation')
-await click('depart')
-await p.waitForTimeout(9200)
-await shot('cruise')
-await p.waitForSelector('[data-do=abort]', { state: 'detached', timeout: 45000 })
-await shot('arrival')
-await click('pad')
-await shot('selene')
-assert.equal(await p.locator('#phase').textContent(), 'Selene / In orbit')
-await browser.close()
-assert.deepEqual(errors, [])
+try {
+  const { page, errors, play } = await openFlightView(browser, 'reduce')
+  const session = parkingOrbit()
+  const f = required(session.state.f)
+  const moon = f.bodies[6]
+  const p = position(moon, f.t)
+  Object.assign(f, { x: p.x + moon.soi + 100, y: p.y, vx: p.vx - 200, vy: p.vy, orbit: false })
+  await loadFlight(page, session)
+  await play(250)
+  assert.match(await page.locator('#phase').innerText(), /Terra/)
+  await play(250, 250, 250)
+  assert.match(await page.locator('#phase').innerText(), /Selene/)
+  assert.equal(await page.locator('#percent').innerText(), '0%')
+  assert.equal(await page.locator('[data-do=land],[data-do=return]').count(), 0)
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

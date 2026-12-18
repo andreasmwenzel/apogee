@@ -6,7 +6,7 @@ import { loadProfile } from '../../src/app/profile.ts'
 import { createSession, type Session } from '../../src/flight/session.ts'
 import type { SessionOptions } from '../../src/flight/session-state.ts'
 import { isCheckpoint } from '../../src/flight/checkpoint.ts'
-import { measure, type Flight } from '../../src/flight/sim.ts'
+import { measure, position, type Flight } from '../../src/flight/sim.ts'
 import { stageSequence, sequenceKey } from '../../src/vehicle/staging.ts'
 import { place } from '../../src/vehicle/assembly.ts'
 import { design, install, parts, starter, type Design } from '../../src/vehicle/parts.ts'
@@ -106,15 +106,16 @@ function pilot(entries: Entry[], world: ReturnType<typeof registry>, options: Se
 }
 type Pilot = ReturnType<typeof pilot>
 
-function ascend(p: Pilot, config = recovery) {
-  p.send('launch', { site: 2, config })
-  p.until('liftoff', Boolean)
-  for (let i = 0; i < 3; i++) p.send('warp')
-  p.until('orbit', (f) => f.orbit && !f.auto)
+function parkingOrbit(p: Pilot, config = recovery) {
+  p.send('launch', { site: 2, config, auto: false })
+  const f = p.flight()
+  Object.assign(f, { y: f.b.R + 67200, throttle: 0, pitch: Math.PI / 2 })
+  f.vx = measure(f).circular
+  p.until('orbit', (f) => f.orbit)
 }
 // Separate the pod and fly its parachute down with the pilot's own controls.
 function comeHome(p: Pilot) {
-  p.until('free descent', (f) => !f.guidance && !f.node && measure(f).vr < 0 && measure(f).pe < f.b.H)
+  p.until('free descent', (f) => !f.node && measure(f).vr < 0 && measure(f).pe < f.b.H)
   for (let i = 0; i < 6 && !p.flight().capsule; i++) p.send('stage')
   p.send('warp', 1)
   p.send('warp', 'up')
@@ -129,7 +130,7 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
   {
     name: 'Orbit, two planned burns and a manual return',
     fly(p) {
-      ascend(p)
+      parkingOrbit(p)
       p.send('node')
       p.send('node', { axis: 'normal', amount: 10 })
       p.send('appendNode')
@@ -178,14 +179,12 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
     },
   },
   {
-    name: 'Moon landing, surface walk and sample return',
+    name: 'Moon landing, surface walk and launch with a sample',
     fly(p) {
-      ascend(p)
-      p.send('transfer', 6)
-      p.run(60)
-      p.reload()
-      p.until('lunar orbit', (f) => f.b.id === 6 && !f.transfer)
-      p.send('land')
+      p.send('launch', { site: 6, config: recovery, auto: false })
+      const f = p.flight()
+      Object.assign(f, { y: f.y + 0.1, vy: -0.5, throttle: 0 })
+      p.send('gear')
       p.until('lunar touchdown', (f) => f.landed)
       p.send('eva')
       p.send('steer', 1)
@@ -199,19 +198,17 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
       p.send('steer', -1)
       p.until('the ladder', (f) => need(f.walk, 'No crew outside').x < 4)
       p.send('eva')
-      p.send('relaunch')
-      p.until('lunar orbit', (f) => !f.auto)
-      p.send('return')
-      comeHome(p)
+      p.send('relaunch', false)
+      p.until('climb', (f) => measure(f).alt > 20)
     },
   },
   {
     name: 'Station docking and refuelling',
     fly(p) {
-      ascend(p)
+      parkingOrbit(p)
       p.send('dock')
       if (p.flight().node) p.send('execute')
-      p.until('final approach', (f) => f.guidance === 'Approach' || (f.node && !f.node.next))
+      p.until('final approach', (f) => f.node && !f.node.next)
       p.reload()
       p.until('docking', (f) => f.docked)
       p.send('refuel')
@@ -222,19 +219,28 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
     },
   },
   {
-    name: 'Transfer to Ares',
+    name: 'Free encounter with Ares',
     fly(p) {
-      ascend(p)
-      p.send('route', 3)
-      p.until('solar orbit', (f) => f.b.id === 0)
+      parkingOrbit(p)
+      const f = p.flight()
+      const ares = f.bodies[3]
+      const at = position(ares, f.t)
+      Object.assign(f, {
+        b: f.bodies[0],
+        x: at.x + ares.soi + 100,
+        y: at.y,
+        vx: at.vx - 300,
+        vy: at.vy,
+        orbit: false,
+      })
       p.reload()
-      p.until('Ares orbit', (f) => f.b.id === 3 && !f.transfer)
+      p.until('Ares encounter', (f) => f.b.id === 3)
     },
   },
   {
     name: 'Thruster translation and attitude holds',
     fly(p) {
-      ascend(p, thrusters)
+      parkingOrbit(p, thrusters)
       p.send('warp', 1)
       p.send('rcs')
       for (const axis of ['slide', 'heave', 'surge']) {
@@ -311,12 +317,11 @@ export function fly(): Recording {
     ['career', 'First light', design(starter)],
   ] as const) {
     const { state, save } = loadProfile(storage, new URLSearchParams({ mode }))
-    state.blueprints.push({ name: name + ' blueprint', config, pilot: 'coach' })
+    state.blueprints.push({ name: name + ' blueprint', config })
     Object.assign(state, {
       name,
       config,
       site: 3,
-      pilot: mode === 'career' ? 'manual' : 'coach',
       workshopView: 'build',
       bayFrame: { height: 12, top: 4, x: 2.5, z: -1.3 },
       best: 63000,

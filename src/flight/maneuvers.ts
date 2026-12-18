@@ -24,9 +24,7 @@ export function orbitGeometry(f: OrbitalState) {
 }
 
 export function canPlan(f: Flight) {
-  return (
-    !!f?.orbit && !f.manualBurn && !f.end && !f.auto && !f.transfer && !f.guidance && !f.docked && !f.throttle
-  )
+  return !!f?.orbit && !f.manualBurn && !f.end && !f.docked && !f.throttle
 }
 
 export function period(f: OrbitalState, m = measure(f)) {

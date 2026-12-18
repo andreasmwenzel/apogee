@@ -8,9 +8,6 @@ try {
   const p = await browser.newPage({ viewport: { width: 1100, height: 800 }, offline: true })
   const errors = collectErrors(p, 'page-and-console')
   const run = await installFlightDriver(p, { timing: 'milliseconds', first: true })
-  await p.addInitScript(() => {
-    localStorage.setItem('apogee-v1', JSON.stringify({ auto: false }))
-  })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
   await run('stage', 'warp', 'warp', 'warp', 250, 250, 250, 101)

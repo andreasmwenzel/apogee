@@ -78,7 +78,7 @@ export function createNavigation({
   function zoom(ratio: number, x?: number, y?: number, direct = false) {
     if (s.view === 'map') {
       const picked = chart.zoom(1 / ratio, x, y, direct)
-      if (x != null && picked && picked !== s.selected && !s.editingNode && !s.f?.transfer) {
+      if (x != null && picked && picked !== s.selected && !s.editingNode) {
         s.objectId = null
         s.selected = picked
         paint()
@@ -166,9 +166,8 @@ export function createNavigation({
 
   function updateView(a: string) {
     if (a === 'inspector') s.minimap = !s.minimap
-    if (a.startsWith('select-') || a === 'moons' || a === 'map') s.minimap = false
+    if (a.startsWith('select-') || a === 'map') s.minimap = false
     if (a === 'worldData') s.worldData = !s.worldData
-    if (a === 'director') s.director = !s.director
     if (a === 'controls') s.controls = !s.controls
     if (a === 'cinema' && s.view === 'pad') s.clean = !s.clean
     if (a === 'pause' || a === 'restart' || a === 'map') s.clean = false

@@ -41,9 +41,8 @@ export interface Vessel {
 }
 // A new launch has an ID and log before the first flight checkpoint is written.
 type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history'> & { mode?: VesselMode }
-type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'leg' | 'target' | 'result'>
+type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'result'>
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
-const integrated = new Set(['transit', 'ballistic'])
 const moving = new Set(['surface', 'coast', 'docked'])
 function isVesselCheckpoint(value: unknown): value is VesselCheckpoint {
   return isCheckpoint(value) && value.flight !== null
@@ -72,7 +71,7 @@ function isMode(value: unknown): value is VesselMode {
     typeof value === 'string' &&
     (moving.has(value) ||
       isArchived(value) ||
-      integrated.has(value) ||
+      value === 'ballistic' ||
       value === 'suspended' ||
       value === 'impact')
   )
@@ -112,8 +111,7 @@ export function vesselMode(f: Flight) {
   if (f.end) return 'lost'
   if (f.landed) return 'surface'
   if (f.docked) return 'docked'
-  if (f.transfer) return 'transit'
-  if (f.auto || f.thrust || f.throttle || f.guidance) return 'suspended'
+  if (f.thrust || f.throttle) return 'suspended'
   const m = measure(f)
   // Leave room for a manual braking burn on a descending impact trajectory.
   if (f.achieved && m.pe < 0 && m.vr < 0 && m.alt <= f.b.H + Math.max(1000, -120 * m.vr)) return 'impact'
@@ -153,7 +151,7 @@ function moveWithGround(f: Pick<Flight, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>, b
   Object.assign(f, rotate(b, f, elapsed), { vx: v.x, vy: v.y, vz: v.z })
 }
 
-// Coast from the saved state on demand. Transfers have already been integrated
+// Coast from the saved state on demand. Ballistic flights have already been integrated
 // to world time. Suspended controls retain mission time but adopt today's sky.
 export function vesselSnapshot(entry: Vessel, now: number) {
   const session = createSession({ checkpoint: entry.checkpoint })
@@ -175,23 +173,12 @@ export function vesselSnapshot(entry: Vessel, now: number) {
   snapshot.epoch = now - flight.t
   return snapshot
 }
-// A replay joins today's world. Rotate an in-progress transfer about its
-// primary by the angle the destination swept since the checkpoint.
 export function replaySnapshot(checkpoint: Checkpoint, clock: number) {
   const snapshot = structuredClone(checkpoint)
   const f = required(snapshot.flight, 'No flight to replay')
   const epoch = clock - f.t
   const bodies = createSession({ checkpoint }).state.bodies
-  if (!f.orbit && !f.transfer) moveWithGround(f, bodies[f.body], epoch - snapshot.epoch)
-  if (f.transfer && ['Cruise', 'Solar'].includes(f.transfer.leg)) {
-    const target = bodies[f.transfer.target]
-    const angle = target.rate * (epoch - (snapshot.epoch ?? 0))
-    const c = Math.cos(angle),
-      s = Math.sin(angle)
-    const rotate = (x: number, y: number) => [x * c + y * s, y * c - x * s]
-    ;[f.x, f.y] = rotate(f.x, f.y)
-    ;[f.vx, f.vy] = rotate(f.vx, f.vy)
-  }
+  if (!f.orbit) moveWithGround(f, bodies[f.body], epoch - snapshot.epoch)
   snapshot.epoch = epoch
   return snapshot
 }
@@ -252,10 +239,6 @@ function eventText(e: LogEvent, flight: Flight) {
       return 'Touchdown at ' + required(e.speed).toFixed(1) + ' m/s'
     case 'liftoff':
       return 'Surface departure'
-    case 'transfer':
-      return e.leg === 'Window' || e.leg === 'Wait'
-        ? 'Transfer to ' + flight.bodies[required(e.target)].name
-        : null
     case 'sample':
     case 'refueled':
     case 'burn':
@@ -332,34 +315,22 @@ export function registry(
     entry.history.push(mark)
   }
 
-  // A committed transfer keeps its flight director. Run the same integrator
-  // through each encounter and burn, then hand the ship back to Kepler coast.
+  // Integrate unpowered encounters until the next stable orbit or low approach.
   const pilots = new Map<Vessel, Session>()
   const dirty = new Set<Vessel>()
   function advance(now: number, announce: (message: string) => void = () => {}) {
     let changed = false
     for (const entry of entries.values()) {
-      if (entry === active || !integrated.has(entry.mode) || entry.savedAt >= now) continue
+      if (entry === active || entry.mode !== 'ballistic' || entry.savedAt >= now) continue
       let pilot = pilots.get(entry)
       if (!pilot) {
         pilot = createSession({ checkpoint: entry.checkpoint })
         pilot.state.pause = false
-        const session = pilot
-        session.subscribe((e) => {
-          record(e, session, entry)
-          if (e.type === 'notice' && e.message) {
-            announce(entry.name + ' · ' + e.message)
-            if (entry.history.at(-1)?.t !== session.state.f?.t || e.message.includes('burn'))
-              record({ type: 'burn', message: e.message }, session, entry)
-          }
-        })
         pilots.set(entry, pilot)
       }
       const f = required(pilot.state.f)
       const end = f.t + (now - entry.savedAt)
-      const body = f.b,
-        leg = f.transfer?.leg
-      while (f.transfer && !f.end && end - f.t > 1e-7) pilot.tick(end - f.t)
+      const body = f.b
       const previous = entry.mode
       entry.mode = vesselMode(f)
       while (entry.mode === 'ballistic' && end - f.t > 1e-7) {
@@ -381,11 +352,11 @@ export function registry(
         entry.history.push({ body: f.b.id, t: f.t, text })
         announce(entry.name + ' · ' + text)
       }
-      if (!integrated.has(entry.mode)) {
+      if (entry.mode !== 'ballistic') {
         pilots.delete(entry)
         if (moving.has(entry.mode)) propagate(f, entry.mode, Math.max(0, end - f.t))
       }
-      changed ||= previous !== entry.mode || body !== f.b || leg !== f.transfer?.leg
+      changed ||= previous !== entry.mode || body !== f.b
       entry.savedAt = now - Math.max(0, end - f.t)
       entry.checkpoint = flightSnapshot(pilot)
       dirty.add(entry)

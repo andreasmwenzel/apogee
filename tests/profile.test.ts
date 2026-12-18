@@ -20,7 +20,6 @@ await test('a new pilot gets an empty manual career even without browser storage
     const profile = loadProfile(storage)
     assert.equal(profile.state.career, true)
     assert.equal(profile.state.view, 'build')
-    assert.equal(profile.state.pilot, 'manual')
     assert.deepEqual(profile.state.config, emptyDesign())
     profile.save()
   }
@@ -37,9 +36,8 @@ await test('old stock vehicles are retired while explicitly built copies survive
 await test('only legacy or unknown workshop locations infer the view from the vehicle', () => {
   const sandbox = new URLSearchParams('mode=sandbox')
   const config = design()
-  const legacy = loadProfile(memory({ config, pilot: 'coach' }), sandbox).state
+  const legacy = loadProfile(memory({ config }), sandbox).state
   assert.equal(legacy.view, 'pad')
-  assert.equal(legacy.pilot, 'coach')
   assert.deepEqual(legacy.config, config)
   for (const location of [undefined, 'map', 'flight', 42]) {
     const read = (config: ReturnType<typeof design>) =>
@@ -64,41 +62,24 @@ await test('a map or cockpit save leaves a complete workshop draft in the VAB', 
   assert.deepEqual(restored.config, config)
 })
 
-await test('changing assistance keeps the previous choice on an unopened legacy draft', () => {
-  assert.equal(loadProfile(memory({ pilot: 'assist' })).state.pilot, 'manual')
-  const storage = memory({
-    pilot: 'coach',
-    workshops: { career: { config: emptyDesign() }, sandbox: { config: design() } },
-  })
-  const profile = loadProfile(storage)
-  profile.state.pilot = 'manual'
-  profile.save()
-  assert.equal(loadProfile(storage).state.pilot, 'manual')
-  assert.equal(loadProfile(storage, new URLSearchParams('mode=sandbox')).state.pilot, 'coach')
-})
-
 await test('career and sandbox drafts are independent', () => {
   const storage = memory()
   const profile = loadProfile(storage)
   const draft = { ...emptyDesign(), pod: 0 }
-  Object.assign(profile.state, { name: 'Draft', config: draft, pilot: 'coach' })
+  Object.assign(profile.state, { name: 'Draft', config: draft })
   profile.save()
-  assert.equal(profile.loadWorkshop(false).pilot, 'manual')
   Object.assign(profile.state, {
     career: false,
     name: 'Rescue',
     config: design(),
     workshopView: 'pad',
-    pilot: 'assist',
   })
   profile.save()
   const invited = loadProfile(storage, new URLSearchParams('mode=career'))
   assert.equal(invited.state.view, 'build')
-  assert.equal(invited.state.pilot, 'manual')
   assert.deepEqual(invited.state.config, draft)
   const sandbox = loadProfile(storage).state
   assert.equal(sandbox.view, 'pad')
-  assert.equal(sandbox.pilot, 'assist')
   assert.equal(sandbox.name, 'Rescue')
   assert.deepEqual(sandbox.config, design())
 })
@@ -117,28 +98,6 @@ await test('boarding another craft preserves the whole workshop world while savi
   const restored = loadProfile(storage).state
   assert.partialDeepStrictEqual(restored, workshop)
   assert.equal(restored.best, 5000)
-})
-
-await test('only Sandbox pilots can change flight assistance', () => {
-  const calls: [string, boolean][] = []
-  const s: Parameters<typeof changeSetting>[1]['s'] = {
-    career: true,
-    f: {},
-  }
-  const host = {
-    s,
-    save() {},
-    render() {},
-    settings() {},
-    send: (...command: [string, boolean]) => calls.push(command),
-  }
-  assert.equal(changeSetting('unrelated', host), false)
-  assert.equal(changeSetting('coach', host), false)
-  assert.equal(changeSetting('assist', host), false)
-  assert.equal(calls.length, 0)
-  s.career = false
-  changeSetting('assist', host)
-  assert.deepEqual(calls, [['pilot', true]])
 })
 
 await test('EVA crew wraps both ways and persists separately from the active flight', () => {
@@ -165,7 +124,7 @@ await test('EVA crew wraps both ways and persists separately from the active fli
 })
 
 await test('hosted settings override room links and each system keeps its draft separate', () => {
-  const storage = memory({ pilot: 'assist' })
+  const storage = memory({})
   const system = {
     id: 'one',
     name: 'One',
@@ -178,7 +137,6 @@ await test('hosted settings override room links and each system keeps its draft 
   const params = new URLSearchParams('mode=sandbox')
   const first = loadProfile(storage, params, system)
   assert.equal(first.state.career, true)
-  assert.equal(first.state.pilot, 'manual')
   assert.deepEqual(first.state.config, { ...emptyDesign(), paint: 2 })
   first.state.config = { ...emptyDesign(), pod: 0 }
   first.save()
@@ -186,5 +144,4 @@ await test('hosted settings override room links and each system keeps its draft 
   assert.deepEqual(next.state.config, { ...emptyDesign(), paint: 4 })
   assert.equal(loadProfile(storage, params, { ...system, theme: 'mint' }).state.config.paint, 0)
   assert.equal(loadProfile(storage, params, system).state.config.pod, 0)
-  assert.equal(loadProfile(storage, params).state.pilot, 'assist')
 })

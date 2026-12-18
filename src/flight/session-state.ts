@@ -30,11 +30,10 @@ type SavedWalk = Omit<Walk, 'propellant' | 'rcs'> & Partial<Pick<Walk, 'propella
 export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<SessionData, ExtraAxes>> {
   version: number
   flight:
-    | (Omit<Flight, 'b' | 'bodies' | 'transfer' | 'walk' | Recovery> &
+    | (Omit<Flight, 'b' | 'bodies' | 'walk' | Recovery> &
         Partial<Pick<Flight, Recovery>> & {
           walk?: SavedWalk
           body: number
-          transfer: (Omit<NonNullable<Flight['transfer']>, 'target'> & { target: number }) | null
         })
     | null
 }
@@ -46,7 +45,7 @@ export interface SessionOptions {
 }
 
 export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies: Body[]): Flight {
-  const { body, transfer, walk, ...values } = flight
+  const { body, walk, ...values } = flight
   const hardware = stageHardware(values.config)
   const legacy = values.parachute == null && !values.fieldTrip
   if (legacy && !hardware.chutes.length)
@@ -62,8 +61,6 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
         offset: values.chuteOffset ?? main.offset,
       })
   }
-  // Older guidance used an automatic entry phase. Resume on the same trajectory.
-  if (values.guidance && ['Entry', 'Parachute'].includes(values.guidance)) delete values.guidance
   const restored: Flight = {
     // Flights launched before recovery packs were introduced carried a built-in canopy.
     ...hardware,
@@ -74,7 +71,6 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
     chuteDeployed: values.chuteDeployed ?? !!values.chute,
     bodies,
     b: bodies[body],
-    transfer: transfer ? { ...transfer, target: bodies[transfer.target] } : null,
   }
   restoreMounts(restored)
   if (!restored.fieldTrip) bindStructure(restored)
@@ -115,11 +111,10 @@ export function snapshot(state: SessionState): Checkpoint {
   const { bodies: _bodies, f, ...rest } = state
   let flight: Checkpoint['flight'] = null
   if (f) {
-    const { b, bodies: _system, transfer, ...fields } = f
+    const { b, bodies: _system, ...fields } = f
     flight = {
       ...fields,
       body: b.id,
-      transfer: transfer ? { ...transfer, target: transfer.target.id } : null,
     }
   }
   // Earlier version 1 readers require a countdown even for flights already in progress.

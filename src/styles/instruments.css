@@ -148,6 +148,9 @@
   right: var(--edge);
   padding: 6px 9px;
 }
+.cockpit .guidance.compact {
+  max-width: 162px;
+}
 .cockpit .guidance button {
   font-size: 13px;
   min-height: 30px;

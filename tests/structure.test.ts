@@ -1,9 +1,10 @@
+import { flyAscent } from './harness/manual-ascent.ts'
 import { handoff } from '../src/campaign/handoff.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createSession, type FlightEvent } from '../src/flight/session.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
-import { start, step, system, stage, trialFlight } from '../src/flight/sim.ts'
+import { start, step, system, stage } from '../src/flight/sim.ts'
 import { impact } from '../src/flight/impact.ts'
 import { massProperties } from '../src/flight/rcs.ts'
 import {
@@ -151,7 +152,7 @@ await test('checkpoints around failure replay the same events and reject corrupt
   const trial = run('load', 42)
   s.state.f = trial.f
   const before = s.snapshot()
-  const prediction = trialFlight(trial.f)
+  const prediction = structuredClone(trial.f)
   for (let i = 0; i < 10; i++) step(prediction, dt)
   assert.deepEqual(s.snapshot(), before)
   assert.ok(isCheckpoint(before))
@@ -215,17 +216,17 @@ await test('training and old damaged hulls save only the surviving mounts', () =
   assert.ok(!isCheckpoint(restored))
 })
 
-await test('automatic staging precedes a root failure within a warped tick', () => {
+await test('manual staging precedes a root failure within a warped tick', () => {
   const s = createSession()
   const f = rig('load', design()).f
   s.state.f = f
   s.state.warp = 5
-  f.auto = true
   f.stages[0].fuel = 0
   const [id, other] = Object.keys(required(f.finState))
   Object.assign(required(f.finState)[id], { temperature: 800, damage: 0.999 })
   const events: FlightEvent[] = []
   s.subscribe((e) => events.push(e))
+  assert.ok(s.dispatch({ type: 'stage' }))
   s.tick()
   assert.deepEqual(
     events.filter((e) => ['staged', 'finLost'].includes(e.type)).map((e) => e.type),
@@ -285,8 +286,10 @@ await test('long coasts approach thermal equilibrium without oscillation', () =>
 })
 
 await test('the stock ascent retains both fins through the gravity turn', () => {
-  const f = start(system(), 2, design(), true)
-  for (let i = 0; i < 75 * 60; i++) step(f, dt)
+  const session = createSession()
+  const f = start(session.state.bodies, 2, design())
+  session.state.f = f
+  flyAscent(session)
   assert.ok(!f.end)
   assert.equal(f.finLosses, undefined)
   assert.equal(structure(f).fins.length, 2)

@@ -87,12 +87,7 @@ export function mapCamera() {
                 ),
               )
             : mode === 'track' && m && s.f
-              ? Math.max(
-                  b.R * 1.45,
-                  m.r * 1.15,
-                  Math.min(m.r * 4, (m.ap + b.R) * 1.2),
-                  s.f.transfer?.leg === 'Cruise' ? s.f.transfer.target.D * 1.12 : 0,
-                )
+              ? Math.max(b.R * 1.45, m.r * 1.15, Math.min(m.r * 4, (m.ap + b.R) * 1.2))
               : mode === 'surface'
                 ? b.R * 2.2
                 : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))

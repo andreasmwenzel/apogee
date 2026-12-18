@@ -7,12 +7,7 @@
   import TestReport from '../research/TestReport.svelte'
   import Row from '../components/Row.svelte'
   import ActionButton from '../components/ActionButton.svelte'
-  let {
-    s,
-    advice,
-    speed = 0,
-    first,
-  }: { s: AppState; advice?: string; speed?: number; first?: boolean } = $props()
+  let { s, speed = 0, first }: { s: AppState; speed?: number; first?: boolean } = $props()
   const f = $derived(required(s.f))
 </script>
 
@@ -39,7 +34,6 @@
   {#if f.touchdown?.damage?.length}<p class="impactLog">
       Lost · {f.touchdown.damage.map((d) => d.name + ' (' + num(d.speed, 1) + ' m/s)').join(' → ')}
     </p>{/if}
-  {#if s.pilot !== 'manual'}<p>{advice ?? 'Review the vehicle and staging plan before launch.'}</p>{/if}
   <div class="choices">
     <ActionButton a="restart" label="Return to launchpad" class="soft">Launchpad</ActionButton>
     <ActionButton a="retry" label="Retry launch" class="soft">Retry</ActionButton>

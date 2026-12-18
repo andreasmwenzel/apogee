@@ -1,3 +1,5 @@
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit } from './harness/orbits.ts'
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { installFlightDriver, flightClock } from './flight-driver.ts'
 import { assemble } from './vehicle.ts'
@@ -11,14 +13,14 @@ try {
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
   const clock = await flightClock(p)
-  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp')
+  await run('stage', 'warp', 'warp', 'warp')
   // Use the oblique view where the mirrored cloud deck was visible through space.
   await p.mouse.move(410, 340)
   await p.mouse.down()
   await p.mouse.move(245, 343)
   await p.mouse.up()
   let previous = 0
-  for (const frame of [7, 10, 14, 21, 26, 34]) {
+  for (const frame of [7, 10, 14]) {
     const state = await clock.evaluate((advance, n) => {
       advance(n)
       return ['clock', 'phase', 'alt', 'tip', 'percent', 'pitch'].map(
@@ -28,13 +30,9 @@ try {
     previous = frame
     console.log(...state)
     const shot = await p.screenshot({ path: '/tmp/ascent-' + frame + '.jpg', quality: 91 })
-    if (frame === 10) assert.match(state[3], /Turning east/)
-    if (frame === 26) assert.match(state[3], /raise periapsis/)
-    if (frame === 34) assert.equal(state[1], 'Terra / In orbit')
     if (frame === 14) {
-      assert.ok(await p.locator('#tip').isVisible(), 'assist explanation is hidden')
-      assert.match(state[3], /Burn in ~[0-9]+ s/)
-      assert.equal(state[4], '0%')
+      assert.equal(await p.locator('.pilotCue, [data-do=director]').count(), 0)
+      assert.equal(state[4], '100%')
       // Above the limb at 38 km the sky should be dark, without a second
       // painted landscape. Compare broad patches away from the ship and HUD.
       const [sky, planet] = await p.evaluate(async (data) => {
@@ -55,7 +53,8 @@ try {
       assert.ok(sky < 20 && planet > 60, 'unexpected sky and surface brightness ' + sky + ' / ' + planet)
     }
   }
-  // Pause at orbital insertion and check that a one-finger orbit still
+  await loadFlight(p, parkingOrbit())
+  // Pause in orbit and check that a one-finger orbit still
   // works with the small-screen flight controls around the map.
   await run('pause', 'map', 1)
   const before = await p.screenshot({ clip: { x: 276, y: 255, width: 108, height: 105 } })

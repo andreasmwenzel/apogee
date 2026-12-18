@@ -230,7 +230,7 @@ test('a server crash is reported before the process exits', async () => {
 test('no reporting outcome can change a flight', async () => {
   function fly(report?: (error: unknown) => void) {
     const session = createSession()
-    session.dispatch({ type: 'launch', value: { site: 2, config: design(), auto: true } })
+    session.dispatch({ type: 'launch', value: { site: 2, config: design() } })
     for (let i = 0; i < 1800; i++) {
       session.tick()
       if (i % 100 === 0) report?.(new Error('Failure ' + i))

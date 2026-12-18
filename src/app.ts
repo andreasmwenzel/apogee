@@ -284,7 +284,7 @@ function action(a: string): void {
   if (a === 'settings') return settings()
   if (a === 'close') return modal.close()
   if (a === 'name') return rename()
-  if (changeSetting(a, { s, send, save, settings, render })) return
+  if (changeSetting(a, { s, save, render })) return
   navigate(a)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {
@@ -302,7 +302,7 @@ function action(a: string): void {
   if (a === 'stage' && !s.f) {
     const warning = problem(s.config)
     if (warning) return notify(warning)
-    if (!send('launch', { site: s.site, config: s.config, auto: s.pilot === 'assist', tier: tier(s) }))
+    if (!send('launch', { site: s.site, config: s.config, tier: tier(s) }))
       notify('Check ignition and liftoff thrust in Assembly')
     return
   }

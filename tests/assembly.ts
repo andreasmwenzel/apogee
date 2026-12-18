@@ -47,7 +47,6 @@ try {
   assert.equal((await loose())[0].node.slot, 'utility')
   await click('flightPlan')
   await click('fill-75')
-  await click('pilot-assist')
   await click('toWorkshop')
   await click('staging')
   await click('later-2')
@@ -56,14 +55,12 @@ try {
   assert.equal(draft.site, 7)
   assert.equal(draft.config.fill, 75)
   assert.ok(draft.config.stageOrder?.length)
-  assert.equal(draft.pilot, 'assist')
   assert.equal(draft.loose.length, 1)
   await p.reload()
   await p.locator('.library').waitFor()
   assert.equal(await p.locator('body').getAttribute('data-view'), 'build')
   await click('flightPlan')
   assert.equal(await btn('fill-75').getAttribute('aria-pressed'), 'true')
-  assert.equal(await btn('pilot-assist').getAttribute('aria-pressed'), 'true')
   await click('acceptPlan')
   await p.reload()
   await btn('stage').waitFor()
@@ -76,7 +73,6 @@ try {
   assert.deepEqual(restored.config, draft.config)
   assert.deepEqual(restored.loose, draft.loose)
   assert.equal(restored.site, draft.site)
-  assert.equal(restored.pilot, draft.pilot)
   assert.equal(
     await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('apogee-vessel-v1-'))),
     false,

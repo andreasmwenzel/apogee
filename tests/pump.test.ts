@@ -1,5 +1,4 @@
 import { registry, vesselSnapshot } from '../src/fleet/registry.ts'
-import { routeStep } from '../src/flight/routes.ts'
 import { connect, matchingPipes, tankPorts } from '../src/vehicle/plumbing.ts'
 import { coastPumps } from '../src/flight/pump.ts'
 import { impact } from '../src/flight/impact.ts'
@@ -111,7 +110,7 @@ await test('Pump mass, separation and delayed ignition agree with the vacuum bud
 })
 await test('Pump direction and balances survive a mid-burn checkpoint', () => {
   const s = createSession()
-  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: craft('inward'), auto: false } }))
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: craft('inward') } }))
   s.tick()
   const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))
   assert.ok(checkpoint)
@@ -322,7 +321,7 @@ await test('Mirrored routes persist through a checkpoint and consume the predict
   const linked = connect(c, c.nodes, 1, 0, true)
   assert.ok(linked)
   const s = createSession()
-  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: linked, auto: false } }))
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: linked } }))
   for (let i = 0; i < 30; i++) s.tick()
   const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))
   assert.ok(checkpoint)
@@ -341,7 +340,7 @@ await test('Mirrored routes persist through a checkpoint and consume the predict
   close(stats(f.stages).dv, dv * 0.1)
 })
 
-await test('Parked orbits and departure waits transfer exactly as much as a piloted coast', () => {
+await test('Parked orbits transfer exactly as much propellant as a piloted coast', () => {
   const config = craft('inward')
   const session = createSession()
   const f = start(session.state.bodies, 2, { ...config, fill: 50 }, false)
@@ -361,14 +360,9 @@ await test('Parked orbits and departure waits transfer exactly as much as a pilo
   close(early.stages[1].fuel, 18800)
   close(late.stages[1].fuel, 22000)
   const snapshot = vesselSnapshot(entry, entry.savedAt + 10)
-  const window = createSession({ checkpoint: entry.checkpoint }).state.f
-  assert.ok(window)
-  window.transfer = { leg: 'Window', target: window.bodies[4], route: true, depart: window.t + 20, eta: 20 }
-  routeStep(window, 10)
   for (let i = 0; i < 600; i++) step(f, 1 / 60)
   for (const [i, stage] of f.stages.entries()) {
     close(snapshot.flight.stages[i].fuel, stage.fuel)
-    close(window.stages[i].fuel, stage.fuel)
   }
   const later = vesselSnapshot(entry, entry.savedAt + 1e7)
   close(later.flight.stages[1].fuel, 36000)

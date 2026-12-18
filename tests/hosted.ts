@@ -251,7 +251,7 @@ try {
     await page.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
     await page.locator('dialog').getByText(title, { exact: true }).waitFor()
   }
-  await laptop.evaluate(() => localStorage.setItem('apogee-v1', JSON.stringify({ pilot: 'assist' })))
+  await laptop.evaluate(() => localStorage.setItem('apogee-v1', JSON.stringify({ name: 'Local rocket' })))
   await laptop.getByRole('link', { name: 'Play Terra' }).click()
   await showSettings(laptop, 'Terra')
   const transfers = await laptop.evaluate(() =>
@@ -285,7 +285,7 @@ try {
   await laptop.getByRole('button', { name: /Selene/ }).click()
   await laptop.getByRole('link', { name: 'Play Selene' }).click()
   await showSettings(laptop, 'Selene')
-  assert.equal(await laptop.locator(modes).count(), 3)
+  assert.equal(await laptop.locator(modes).count(), 0)
   assert.equal(await laptop.locator('.paints .on').getAttribute('aria-label'), 'Green')
   assert.equal(await laptop.locator('.paints button:disabled').count(), 0)
   assert.equal(await laptop.getByRole('button', { name: /^(Static|Rotating|Scale |Full size)/ }).count(), 0)
@@ -307,7 +307,7 @@ try {
   assert.equal(changed[1].primaryColor, 'green')
   assert.equal(
     await laptop.evaluate(() => localStorage.getItem('apogee-v1')),
-    JSON.stringify({ pilot: 'assist' }),
+    JSON.stringify({ name: 'Local rocket' }),
   )
   console.log('Switching systems kept their clocks and local progress separate across devices.')
   // Opening Terra on the laptop invalidates the phone's next clock sample.

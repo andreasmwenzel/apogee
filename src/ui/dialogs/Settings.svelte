@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { AppState } from '../../app/profile.ts'
-  import { flightModes } from '../../flight/coach.ts'
   import { Volume2, VolumeX, CircleHelp, Gauge } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   let { s }: { s: AppState } = $props()
@@ -24,12 +23,4 @@
 {#if location.pathname === '/index.html'}<p>
     <a href="/systems" style="color:inherit">Solar systems & pilot menu</a>
   </p>{/if}
-{#if !s.career}
-  <h3>Flight control</h3>
-  <div class="choices">
-    {#each Object.entries(flightModes) as [key, label]}
-      <ActionButton a={key} class={s.pilot === key ? 'on' : ''}>{label}</ActionButton>
-    {/each}
-  </div>
-{/if}
 <ActionButton a="close" class="primary wide">Done</ActionButton>

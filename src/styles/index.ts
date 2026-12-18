@@ -1,7 +1,6 @@
 // Keep the cascade independent of component import order.
 import '../ui/research.css'
 import '../ui/survey.css'
-import './coach.css'
 import '../ui/tracking.css'
 import '../ascent/style.css'
 import '../approach/style.css'

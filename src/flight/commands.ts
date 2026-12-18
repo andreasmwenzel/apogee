@@ -11,11 +11,9 @@ import { stageSequence, moveAction } from '../vehicle/staging.ts'
 import { isHoldMode } from './wheels.ts'
 import { rcsSupply } from './rcs.ts'
 import { performanceAt, stats, fireStageGroup } from './propulsion.ts'
-import { planTransfer } from './moon-transfer.ts'
-import { planRoute, routeCost } from './routes.ts'
 import { station, canDock, stationPlans } from './docking.ts'
 import { jumpOff, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
-import { canDeployGear, canRelaunch, startGuide } from './expedition.ts'
+import { canDeployGear, canRelaunch } from './expedition.ts'
 import {
   sequence,
   canPlan,
@@ -48,14 +46,6 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
   const { bodies } = state
   function manual() {
     if (state.f?.node?.armed) clearNode('Manual control · maneuver cancelled')
-    const f = required(state.f)
-    f.auto = false
-    if (f.guidance) {
-      delete f.dock
-      delete f.guidance
-      f.throttle = 0
-    }
-    f.transfer = null
     if (state.warp > 5) state.warp = 1
   }
   return function dispatch({ type, value }: Command): boolean {
@@ -63,7 +53,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
     if (type === 'fieldTrip') {
       if (f) return false
       if (!value || typeof value !== 'object' || !('config' in value)) return false
-      state.f = start(bodies, 2, design(value.config), false, true)
+      state.f = start(bodies, 2, design(value.config), true)
       Object.assign(state.f, {
         fieldTrip: true,
         landed: true,
@@ -95,7 +85,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       )
         return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
-      state.f = start(bodies, value.site, config, !('auto' in value) || value.auto !== false)
+      state.f = start(bodies, value.site, config)
       emit('launch')
       return true
     }
@@ -151,7 +141,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       !nearbyActions(f).some((item) => item.action === type)
     )
       return false
-    if (f.capsule && !f.landed && ['pilot', 'throttle', 'trim'].includes(type)) return false
+    if (f.capsule && !f.landed && ['throttle', 'trim'].includes(type)) return false
     switch (type) {
       case 'untarget':
         if (!f.dock) return false
@@ -196,13 +186,6 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         if (!canDeployGear(f)) return false
         f.gear = !f.gear
         break
-      case 'land':
-      case 'return':
-        if (!startGuide(f, type)) return false
-        state.pause = false
-        resetAxes()
-        state.warp = type === 'land' ? 25 : 500
-        break
       case 'relaunch': {
         if (!canRelaunch(f)) return false
         // Canopies collapse on the surface. Fired packs are spent.
@@ -213,14 +196,13 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         Object.assign(f, {
           landed: false,
           gear: false,
-          auto: value !== false,
           throttle: 1,
           phase: 'Ascent',
           yaw: wrap(f.yaw - groundTurn(f, measure(f))),
           bank: 0,
         })
         state.pause = false
-        state.warp = f.auto ? 10 : 1
+        state.warp = 1
         emit('liftoff')
         break
       }
@@ -250,15 +232,14 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         resetAxes()
         break
       // No value cycles through the rates. 'up' and 'down' step without wrapping
-      // from any current rate, including the ones guidance picks. 1 returns to
-      // real time.
+      // from any current rate. 1 returns to real time.
       case 'warp': {
         const rates = [
           1,
           5,
           10,
           25,
-          ...(!f.throttle && !f.auto && measure(f).alt > f.b.H + 1000 ? [100, 500, 1000, 5000] : []),
+          ...(!f.throttle && measure(f).alt > f.b.H + 1000 ? [100, 500, 1000, 5000] : []),
         ]
         if (value === 1) state.warp = 1
         else if (value === 'up') state.warp = rates.find((rate) => rate > state.warp) ?? state.warp
@@ -326,16 +307,6 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         }
         break
       }
-      case 'pilot':
-        if (f.guidance) manual()
-        if (value) clearNode('Maneuver cancelled · orbit assist engaged')
-        f.transfer = null
-        f.auto = !!value
-        f.hold = null
-        f.align = false
-        state.warp = 1
-        resetAxes()
-        break
       case 'wheels':
         if (state.pause) return false
         f.wheels = f.wheels === false
@@ -374,44 +345,11 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         if (state.pause || f.stageLocked) return false
         const group = stageSequence(f).find((row) => row.length)
         if (!group) return false
-        if (f.transfer || f.guidance) manual()
         if (f.node?.armed) clearNode('Maneuver cancelled · staging')
         const { dropped, message } = fireStageGroup(f, group)
         emit(dropped ? 'staged' : 'stagingChanged', { remaining: f.stages.length, message })
         break
       }
-      case 'route':
-      case 'transfer': {
-        if (!finite(value)) return false
-        const target = bodies[value]
-        if (!target) return false
-        if (type === 'route') {
-          const plan = planRoute(f, target)
-          if (!plan || routeCost(plan) > stats(f.stages).dv) return false
-          f.transfer = { ...plan, origin: f.b.id, target, route: true, leg: 'Window', eta: plan.depart }
-          state.warp = Math.max(1, Math.ceil((plan.depart - f.t) / 6))
-        } else {
-          const plan = planTransfer(f, target)
-          if (!plan || stats(f.stages).dv < plan.dv) return false
-          f.transfer = { leg: 'Wait', target }
-          f.throttle = 0
-          state.warp = 250
-        }
-        f.hold = null
-        state.pause = false
-        resetAxes()
-        emit('transfer', { target: value, leg: f.transfer.leg })
-        break
-      }
-      case 'abort':
-        if (!f.transfer && !f.guidance) return false
-        delete f.dock
-        delete f.guidance
-        f.transfer = null
-        state.warp = 1
-        f.throttle = 0
-        emit('abort', { message: 'Guidance stopped' })
-        break
       default:
         return false
     }

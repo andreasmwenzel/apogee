@@ -58,7 +58,6 @@ const design = v.object({
   earlyCore: maybeFlag,
   joints: maybeFlag,
   stageOrder: order,
-  target: maybeNumber,
 })
 const jet = v.object({
   angle: maybeNumber,
@@ -130,21 +129,6 @@ const walk = v.object({
     v.object({ vx: number, vz: number, velocity: number, height: number, jet: v.optional(v.object(vector)) }),
   ),
 })
-const transfer = v.object({
-  leg: text,
-  target: body,
-  route: maybeFlag,
-  origin: maybeNumber,
-  eta: maybeNumber,
-  escape: maybeNumber,
-  depart: maybeNumber,
-  arrival: maybeNumber,
-  speed: maybeNumber,
-  correction: maybeNumber,
-  dv: maybeNumber,
-  capture: maybeNumber,
-  duration: maybeNumber,
-})
 const impact = v.object({
   body: v.optional(body),
   t: maybeNumber,
@@ -184,7 +168,6 @@ const flight = v.object({
   pitch: number,
   rate: number,
   throttle: number,
-  auto: flag,
   q: number,
   drag: number,
   gLoad: number,
@@ -194,18 +177,6 @@ const flight = v.object({
   event: text,
   orbit: flag,
   meeting: v.optional(text),
-  ascentLog: v.optional(
-    v.object({
-      count: maybeNumber,
-      fraction: maybeNumber,
-      discarded: maybeNumber,
-      cutAt: maybeNumber,
-      cutAp: maybeNumber,
-      inserting: maybeFlag,
-    }),
-  ),
-  departure: v.optional(v.object({ v: number, phase: number, angle: number, t: number })),
-  ignitionIn: maybeNumber,
   solarSample: maybeNumber,
   solarBody: maybeNumber,
   irradiance: maybeNumber,
@@ -254,7 +225,6 @@ const flight = v.object({
   chuteTorn: maybeFlag,
   chuteArmed: maybeFlag,
   survey: v.optional(v.object({ x: number, z: number, material: text, site: number, score: number })),
-  transfer: v.nullable(transfer),
   node: v.optional(maneuver),
   manualBurn: v.optional(v.object({ ...vector, at: number, next: v.optional(maneuver) })),
   testFlight: v.optional(
@@ -268,7 +238,6 @@ const flight = v.object({
   ),
   walk: v.optional(walk),
   eva: maybeFlag,
-  guidance: v.optional(v.nullable(text)),
   docked: maybeFlag,
   dock: v.optional(
     v.object({

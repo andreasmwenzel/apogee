@@ -19,7 +19,6 @@ import {
   quickPoint,
   drop,
 } from '../vehicle/assembly.ts'
-import { flightModes } from '../flight/coach.ts'
 import { displayState } from '../ui/surface.svelte.ts'
 import FlightPlan from '../ui/plan/FlightPlan.svelte'
 import { rehearse } from '../vehicle/rehearsal.ts'
@@ -137,17 +136,15 @@ export function createWorkshop({
   function planAction(a: string) {
     if (!complete(s.config) && !['flightPlan', 'toWorkshop'].includes(a) && !a.startsWith('recall-')) return
     if (a === 'flightPlan') s.trial = null
-    else if (a === 'rehearse')
-      s.trial = rehearse(s.bodies, s.site, s.config, s.career && s.lab.level < 3 && s.site === 2)
+    else if (a === 'rehearse') s.trial = rehearse(s.bodies, s.site, s.config)
     else if (a === 'storeDesign') {
       const id = s.blueprints.length + 1
-      s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config, pilot: s.pilot })
+      s.blueprints.unshift({ name: s.name + ' #' + id, config: s.config })
     } else if (a.startsWith('recall-')) {
       const v = s.blueprints[Number(a.slice(7))]
       if (!unlocked(v.config, tier(s))) return alertDesign()
       edit(design(v.config), s.loose, null)
       s.name = v.name.replace(/ #\d+$/, '')
-      if (!s.career) s.pilot = v.pilot
       s.trial = null
     } else if (a === 'toWorkshop' || a === 'acceptPlan') {
       modal.close()
@@ -156,24 +153,18 @@ export function createWorkshop({
     } else {
       const [name, value] = a.split('-'),
         n = Number(value)
-      if (!s.career && name === 'pilot' && Object.hasOwn(flightModes, value)) s.pilot = value
-      else {
-        const options: Record<string, string> = { height: 'target', ignite: 'airStart', fill: 'fill' }
-        const key = options[name]
-        if (!key) return
-        if (key === 'airStart') {
-          const config = design({ ...s.config, airStart: !!n, earlyCore: false })
-          const core = spine(config).findLast((n) => n.slot === 'engine')
-          if (core) delete core.split
-          delete config.stageOrder
-          edit(config)
-        } else {
-          const config = design({ ...s.config, [key]: n })
-          if (key === 'fill') for (const tank of mainTanks(config)) delete tank.fills
-          edit(config)
-        }
-        s.trial = null
-      }
+      if (name === 'ignite') {
+        const config = design({ ...s.config, airStart: !!n, earlyCore: false })
+        const core = spine(config).findLast((n) => n.slot === 'engine')
+        if (core) delete core.split
+        delete config.stageOrder
+        edit(config)
+      } else if (name === 'fill') {
+        const config = design({ ...s.config, fill: n })
+        for (const tank of mainTanks(config)) delete tank.fills
+        edit(config)
+      } else return
+      s.trial = null
     }
     save()
     render()

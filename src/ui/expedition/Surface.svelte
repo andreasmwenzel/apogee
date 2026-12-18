@@ -25,9 +25,7 @@
     </div>
     <h2>{f.b.name}</h2>
     <p>
-      {s.pilot === 'coach' && f.survey && !f.capsule
-        ? 'Relaunch, then choose Return to Terra in orbit.'
-        : f.b.terrain}
+      {f.b.terrain}
     </p>
     <div class="summaryLine">
       <small>Landing speed</small>

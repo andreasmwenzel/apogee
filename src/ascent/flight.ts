@@ -61,7 +61,7 @@ export function ascent(input: Partial<Design>, level: number, job: Partial<Job> 
     stagedAt = -Infinity
   function ignite() {
     if (phase !== 'ready') return
-    if (!session.dispatch({ type: 'launch', value: { site: 2, config, auto: false } })) {
+    if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
       finish(false, 'Insufficient thrust', 'Use the vehicle workshop to increase thrust or reduce mass.')
       return
     }

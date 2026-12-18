@@ -1,3 +1,7 @@
+import { required } from '../src/required.ts'
+import { measure } from '../src/flight/sim.ts'
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
 import { manualAscent } from './harness/manual-ascent.ts'
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { profile } from './saved-profile.ts'
@@ -130,7 +134,7 @@ try {
     12,
   )
   assert.equal((await lab()).balance, 5)
-  await returnFlight(page, true)
+  await returnFlight(page)
   await run(100, 'eva', 3, 'eva', 'recover')
   assert.equal((await lab()).balance, 15)
   await run('restart', 'build', 'category-tank')
@@ -158,11 +162,10 @@ try {
   assert.equal((await lab()).level, 3)
   await run('flightPlan', 'storeDesign', 'acceptPlan', 'program', 'sandbox', 'close')
   assert.equal(await page.locator('.emptyBay').count(), 1)
-  await run('flightPlan', 'recall-0', 'pilot-assist', 'storeDesign', 'acceptPlan')
+  await run('flightPlan', 'recall-0', 'storeDesign', 'acceptPlan')
   await run('program', 'career', 'close')
   assert.equal(await page.locator('body').getAttribute('data-view'), 'pad')
   await run('flightPlan', 'recall-0', 'toWorkshop', 'category-tank')
-  assert.equal((await profile(page)).pilot, 'manual')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
     ...twoStages('vela', 't-24', 'kestrel'),
@@ -178,8 +181,9 @@ try {
   assert.equal(await page.locator('[data-do^=pilot-]').count(), 0)
   await run('acceptPlan', 'stage')
   await manualAscent(page)
-  await run('director')
-  assert.equal(await page.locator('[data-do=auto]').count(), 0)
+  await run('map', 'maneuver')
+  assert.equal(await page.locator('[data-do=execute]').count(), 0)
+  await run('removeNode', 'pad')
   assert.ok((await lab()).earned.includes('relay'))
   await run('program', 'unlock', 'close')
   assert.equal((await lab()).level, 4)
@@ -198,34 +202,49 @@ try {
     'stage',
   )
   await manualAscent(page)
-  await run('director', 'moons', 'transfer', 'depart', 85, 'pad', 1)
+  // Isolate the late science gates at arrival, surface sampling and reentry.
+  const config = (await profile(page)).config
+  const arrival = async (body: number) => {
+    const session = parkingOrbit(config)
+    const f = required(session.state.f)
+    f.b = f.bodies[body]
+    f.y = f.b.R + f.b.H + 30000
+    f.x = 0
+    f.vx = measure(f).circular
+    f.vy = 0
+    f.orbit = false
+    f.testFlight = { earned: [], separations: [] }
+    await loadFlight(page, session)
+    await run(1)
+  }
+  await arrival(6)
   assert.ok((await lab()).earned.includes('selene'))
-  assert.equal((await lab()).balance, 40)
-  await run('program', 'unlock', 'close', 'land', 86, 'eva', 'sample', 1, 'eva', 'relaunch')
-  await manualAscent(page)
-  await run('return', 1)
+  await run('program', 'unlock', 'close')
+  assert.equal((await lab()).level, 5)
+  const descent = lunarDescent(config)
+  Object.assign(required(descent.state.f), { origin: 2, testFlight: { earned: [], separations: [] } })
+  await loadFlight(page, descent)
+  await run(2, 'eva', 'sample', 1, 'eva', 'relaunch')
+  assert.ok((await lab()).earned.includes('sample'))
+  const home = parkingOrbit(config)
+  const f = required(home.state.f)
+  f.samples = [6]
+  f.testFlight = { earned: [], separations: [] }
+  f.vx -= 50
+  await loadFlight(page, home)
+  await run(1)
   await returnFlight(page)
   await run(84)
   assert.ok((await lab()).earned.includes('return'))
-  await run(
-    'recover',
-    'researchAfterFlight',
-    'unlock',
-    'close',
-    'flightPlan',
-    'height-1',
-    'acceptPlan',
-    'stage',
-  )
-  await manualAscent(page)
-  await run('map')
-  await page.selectOption('#world', '3')
-  await run(4, 'transfer', 'departPlanet', 168, 'pad', 1)
+  await run('recover', 'researchAfterFlight', 'unlock', 'close')
+  assert.equal((await lab()).level, 6)
+  await arrival(3)
   assert.ok((await lab()).earned.includes('planet'))
-  await run('program', 'unlock', 'close')
+  await run('program', 'unlock', 'close', 'map', 'maneuver')
   assert.equal((await lab()).level, 7)
+  assert.equal(await page.locator('[data-do=execute]').count(), 1)
   assert.deepEqual(errors, [])
-  console.log('Career complete from Terra fieldwork through orbital assembly, lunar sample return and Ares')
+  console.log('Manual Career ascent and science gates through Heavy lift')
 } finally {
   await browser.close()
 }

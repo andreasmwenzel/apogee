@@ -1,14 +1,7 @@
-import { transferStep } from '../src/flight/moon-transfer.ts'
+import { parkingOrbit } from './harness/orbits.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { system, defaults, build, stats, stage, step, start, measure } from '../src/flight/sim.ts'
-function assisted(id = 2) {
-  const f = start(system(), id, defaults)
-  for (let i = 0; i < 60 * 500 && f.auto && !f.end; i++) step(f, 1 / 60)
-  assert.ok(!f.end && f.orbit && !f.auto, f.b.name + ' failed')
-  assert.ok(measure(f).pe > f.b.H)
-  return f
-}
 await test('system layout and Terra dimensions', () => {
   const bodies = system()
   assert.equal(bodies[0].children.length, 5)
@@ -18,8 +11,19 @@ await test('system layout and Terra dimensions', () => {
   assert.equal(bodies[2].gravity, 9.80665)
   assert.equal(bodies[2].D, 4350000000)
 })
-await test('orbital ascent from every solid world', () => {
-  for (const b of system()) if (b.id && b.id !== 4) assisted(b.id)
+await test('every solid world leaves steering, throttle and spent stages to the pilot', () => {
+  for (const b of system()) {
+    if (!b.id || b.id === 4) continue
+    const f = start(system(), b.id, defaults)
+    const n = f.stages.length
+    f.stages[0].fuel = 0
+    f.throttle = 0.5
+    f.y += 5000
+    for (let i = 0; i < 120; i++) step(f, 1 / 60)
+    assert.equal(f.stages.length, n)
+    assert.equal(f.throttle, 0.5)
+    assert.ok(Math.abs(f.pitch) < 0.001)
+  }
 })
 await test('vertical flight has a finite coast altitude, drag, and propellant loss', () => {
   const f = start(system(), 2, defaults, false)
@@ -56,49 +60,18 @@ await test('lift changes cross-range velocity and vanishes in vacuum', () => {
   assert.equal(vx(6, 2), vx(6, 0))
 })
 await test('coasting through multiple periods preserves the apsides', () => {
-  const f = assisted(),
-    before = measure(f)
+  const f = parkingOrbit().state.f
+  assert.ok(f)
+  const before = measure(f)
   for (let i = 0; i < 25000; i++) step(f, 0.5)
   assert.ok(Math.abs(measure(f).ap - before.ap) < 2)
   assert.ok(Math.abs(measure(f).pe - before.pe) < 2)
 })
-await test('moon transfers spend fuel and circularize in the new reference frame', () => {
-  for (const id of [6, 7, 8, 9, 13]) {
-    const parent = system()[id].parent
-    assert.ok(parent != null)
-    const f = assisted(parent),
-      target = f.bodies[id],
-      dv = stats(f.stages).dv
-    f.transfer = { leg: 'Wait', target }
-    while (f.transfer && !f.end && f.t < 150000) transferStep(f, 0.5)
-    assert.equal(f.b, target)
-    assert.ok(f.orbit && !f.transfer && measure(f).e < 0.001)
-    assert.ok(stats(f.stages).dv < dv)
+await test('there is no flight command to hand off piloting', () => {
+  const s = parkingOrbit()
+  const before = s.snapshot()
+  for (const type of ['pilot', 'land', 'return', 'route', 'transfer', 'abort']) {
+    assert.equal(s.dispatch({ type, value: 6 }), false)
   }
-})
-
-await test('stock assist coasts between burns and raises periapsis without diving', () => {
-  const f = start(system(), 2, defaults)
-  let coast = 0,
-    peak = 0,
-    forwardBurn = false
-  for (let i = 0; i < 60 * 400 && f.auto && !f.end; i++) {
-    step(f, 1 / 60)
-    peak = Math.max(peak, measure(f).ap)
-    if (f.auto && !f.thrust) coast++
-    if (coast && f.thrust && Math.sin(f.pitch) > 0.95) forwardBurn = true
-    assert.ok(Math.abs(f.pitch) < Math.PI * 0.56, 'nose tipped down at ' + f.t)
-  }
-  assert.ok(peak < 80000, 'peak projected altitude ' + peak)
-  assert.ok(coast > 300 && forwardBurn)
-  assert.ok(f.orbit && !f.auto && !f.throttle && measure(f).pe > f.b.H)
-})
-await test('assist passes through a spent core when its boosters run out', () => {
-  const f = start(system(), 2, { ...defaults, tank: 3 })
-  let enteredUpper = false
-  for (let i = 0; i < 60 * 450 && f.auto && !f.end; i++) {
-    step(f, 1 / 60)
-    enteredUpper ||= f.stages.length === 1 && (f.thrust ?? 0) > 0
-  }
-  assert.ok(enteredUpper && f.orbit && !f.auto)
+  assert.deepEqual(s.snapshot(), before)
 })

@@ -74,9 +74,5 @@
   {#if !ended && !active && mode === 'suspended'}<p class="tsNote">
       Flight paused. Take control to continue from this point.
     </p>{/if}
-  {#if mode === 'transit' && checkpoint.flight.transfer}<p class="tsNote">
-      En route to {s.bodies[checkpoint.flight.transfer.target].name}. Guidance continues through approach and
-      capture while you fly other vessels.
-    </p>{/if}
   <FlightLog {entry} {s} />
 </div>

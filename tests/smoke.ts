@@ -1,3 +1,5 @@
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit } from './harness/orbits.ts'
 import { launchChrome } from './browser-helpers.ts'
 import { openLiveFlight } from './vehicle.ts'
 import assert from 'node:assert/strict'
@@ -17,7 +19,7 @@ await shot('mbuild')
 await click('pad')
 await p.setViewportSize({ width: 1366, height: 768 })
 await shot('pad2')
-for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(key)
+for (const key of ['flightPlan', 'acceptPlan', 'stage']) await click(key)
 await p.waitForTimeout(4850)
 await shot('fly')
 await click('warp')
@@ -25,7 +27,7 @@ await click('warp')
 await click('warp')
 await p.waitForTimeout(3450)
 await shot('mid')
-await p.waitForTimeout(6500)
+await loadFlight(p, parkingOrbit())
 await shot('orbit')
 await click('map')
 await shot('flightmap')

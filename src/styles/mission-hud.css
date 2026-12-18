@@ -208,7 +208,6 @@ dialog[data-kind='program'] .wide {
 .guidance .motion {
   display: grid;
   gap: 5px;
-  margin-top: 11px;
   font-size: 12px;
   color: #b3c8df;
 }
@@ -221,12 +220,8 @@ dialog[data-kind='program'] .wide {
   font: 11px var(--mono);
   color: #edf6ff;
 }
-.guidance [data-do='director'] svg:last-child {
-  margin-left: auto;
-}
 @media (max-width: 600px), (max-height: 600px) {
   .guidance .motion {
-    margin-top: 5px;
     gap: 2px;
     font-size: 11px;
   }

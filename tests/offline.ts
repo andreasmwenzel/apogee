@@ -19,7 +19,7 @@ try {
       .click({ timeout: 12000 })
   await shot('offline')
   await click('settings')
-  await click('manual')
+  assert.equal(await p.locator('dialog [data-do=assist], dialog [data-do=coach]').count(), 0)
   await click('close')
   await click('build')
   await click('paint-1')

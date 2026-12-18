@@ -6,7 +6,7 @@ Use the current task and its acceptance checks to decide what to build. Keep lat
 
 Work directly with the developer on one playable change at a time. Try it on a real craft together and decide what to keep. Revisit the VAB as new systems give players more to plan.
 
-Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior and Orbit assist availability with the developer in their own playtests.
+Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior with the developer in their own playtests.
 
 ## Next · Dock two ships in orbit
 
@@ -42,7 +42,7 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 - [x] Set tank loads, route [fuel pumps](https://github.com/andreasmwenzel/apogee/issues/35) and [keep the core full through booster separation](tests/pump.test.ts).
 - [x] Check instruments and staging on the pad, ignite one group at a time and revert to Assembly.
 - [x] Fly through rotating air and manage entry heating, structural damage and landing speed.
-- [x] Chain maneuver nodes, dock and refuel at Meridian, and plan interplanetary transfers.
+- [x] Chain maneuver nodes, dock and refuel at Meridian, and fly between planets.
 - [x] [Land on Selene, collect a sample, reload on the surface and return to Terra](tests/expedition.ts).
 - [x] Share coasting flights in public or invite rooms and track other pilots on the map.
 - [x] Release the [offline game](https://github.com/andreasmwenzel/apogee/releases/tag/classic).

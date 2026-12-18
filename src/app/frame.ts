@@ -1,6 +1,5 @@
 import type { Host, Events } from './controllers.ts'
 import type { AppState } from './profile.ts'
-import { trackAscent } from '../flight/coach.ts'
 import { fleetMilestone } from '../progress/program.ts'
 import { draw, chart, view } from '../render/scene.ts'
 import { createEvaMotion } from '../render/eva-motion.ts'
@@ -58,7 +57,6 @@ export function createFrame({
       while (runtime.credit >= 1) {
         runtime.session.tick()
         if (s.f?.eva) eva.tick(s.f)
-        if (s.f) trackAscent(s.f)
         runtime.credit--
       }
       if (s.f?.testFlight && !s.f.landed && !s.f.end) science()

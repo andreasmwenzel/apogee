@@ -1,5 +1,6 @@
+import { manualAscent } from './harness/manual-ascent.ts'
 import { launchChrome } from './browser-helpers.ts'
-import { assistedLaunch, openFlightView } from './vehicle.ts'
+import { openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 try {
@@ -72,7 +73,9 @@ try {
   await shot('noon')
   await play('epoch-dawn', 100)
   await shot('morning')
-  await play('conditions', ...assistedLaunch, ...Array<number>(34).fill(250))
+  await play('conditions', 'stage')
+  await manualAscent(page)
+  await play(100)
   await shot('orbit')
   const sunlit = await hullBrightness()
   await play('lighting', 100)

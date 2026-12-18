@@ -35,14 +35,12 @@ type ButtonCommand =
   | 'disarm'
   | 'circularize'
   | 'gear'
+  | 'relaunch'
   | 'dock'
   | 'refuel'
   | 'undock'
-  | 'land'
-  | 'return'
   | 'sample'
   | 'eva'
-  | 'abort'
   | 'pause'
   | 'warp'
   | 'stage'
@@ -59,13 +57,13 @@ export type Send = (
   ...args:
     | [command: ButtonCommand]
     | [command: 'dock', plan: 'fast' | 'economy' | 'target']
-    | [command: 'pause' | 'pilot' | 'relaunch', enabled: boolean]
+    | [command: 'pause', enabled: boolean]
     | [command: 'warp', speed: number | 'up' | 'down']
     | [command: 'node', change: { axis: NodeAxis; amount: number }]
-    | [command: ControlAxis | 'throttle' | 'route' | 'transfer', value: number]
+    | [command: ControlAxis | 'throttle', value: number]
     | [command: 'hold', mode: HoldMode]
     | [command: 'fieldTrip', value: { config: Design }]
-    | [command: 'launch', value: { site: number; config: Design; auto: boolean; tier: number }]
+    | [command: 'launch', value: { site: number; config: Design; tier: number }]
     | [command: 'staging', value: StageMove]
 ) => boolean
 

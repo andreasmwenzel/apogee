@@ -107,7 +107,7 @@ export function stage(f: Flight) {
     f.stages.push({ name: 'Command pod', dry: f.podMass, fuel: 0, full: 0, force: 0, isp: 1 })
     f.capsule = true
     f.shield = 48
-    f.gear = f.auto = f.align = false
+    f.gear = f.align = false
     f.throttle = 0
   }
   if (f.stages.length < 2) return
@@ -151,13 +151,6 @@ export function spendDeltaV(f: Flight, dv: number) {
   return true
 }
 
-export function matchVelocity(f: Flight, vx: number, vy: number, vz: number) {
-  const dv = Math.hypot(vx - f.vx, vy - f.vy, vz - f.vz)
-  if (dv > 1e-6 && !spendDeltaV(f, dv)) return false
-  Object.assign(f, { vx, vy, vz })
-  return true
-}
-
 export function fireStageGroup(f: Flight, group: StageAction[]) {
   const messages = []
   const stack = f.stages
@@ -197,10 +190,7 @@ export function fireStageGroup(f: Flight, group: StageAction[]) {
     }
     messages.push(a.part + ' activated')
   }
-  if (dropped && stack[0].waiting) {
-    f.auto = false
-    messages.push('Coasting')
-  }
+  if (dropped && stack[0].waiting) messages.push('Coasting')
   f.event = ''
   return { dropped, message: messages.join(' · ') }
 }

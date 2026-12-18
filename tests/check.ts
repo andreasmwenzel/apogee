@@ -1,3 +1,5 @@
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit } from './harness/orbits.ts'
 import { launchChrome } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
 import { pathToFileURL } from 'node:url'
@@ -33,13 +35,13 @@ try {
   await p.waitForTimeout(1000)
   await shot('near3')
   await click('pad')
-  for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(key)
+  for (const key of ['flightPlan', 'acceptPlan', 'stage']) await click(key)
   await p.waitForSelector('#pitch', { timeout: 10000 })
   await shot('fly3')
   for (let i = 0; i < 3; i++) await p.keyboard.press('t')
   await p.waitForTimeout(5800)
   await shot('mid3')
-  await p.waitForSelector('[data-do=moons]', { timeout: 40000 })
+  await loadFlight(p, parkingOrbit())
   await shot('orbit3')
   await click('map')
   await shot('path3')

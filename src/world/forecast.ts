@@ -6,7 +6,7 @@ import { measure } from '../flight/sim.ts'
 // Use the same ephemeris, angular sizes and moving occultors as the renderer.
 // Forecasts assume the current osculating orbit and no intervening maneuvers.
 export function forecast(f: Flight) {
-  if (!f.orbit || f.b.id === 0 || f.transfer || f.guidance || f.throttle || f.auto || f.docked) return
+  if (!f.orbit || f.b.id === 0 || f.throttle || f.docked) return
   const m = measure(f)
   if (!Number.isFinite(m.ap) || m.e >= 1 || f.b.children.some((c) => c.D - c.soi <= f.b.R + m.ap)) return
   const duration = period(f, m)

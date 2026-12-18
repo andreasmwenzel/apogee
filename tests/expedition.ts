@@ -1,7 +1,9 @@
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { profile } from './saved-profile.ts'
-import { assemble, returnFlight } from './vehicle.ts'
+import { assemble } from './vehicle.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
@@ -16,6 +18,7 @@ try {
   const run = await installFlightDriver(p, { first: true })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
+  await run(6)
   if (!process.argv.includes('--navigation'))
     await run(
       'build',
@@ -31,7 +34,9 @@ try {
     await run('build', 'category-utility', 'fit-utility-survey-camera', 'pad')
     assert.equal((await profile(p)).config.mounts.length, 1)
   }
-  await run('flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp', 34)
+  const config = (await profile(p)).config
+  await loadFlight(p, parkingOrbit(config))
+  await run(1)
   if (mobile) {
     // The narrow-screen fallback uses a 2D vehicle and the same Svelte
     // instruments as the 3D view. Check for controls covered by panels.
@@ -71,11 +76,8 @@ try {
       predicted.every((s) => actual.includes(s)),
       actual,
     )
-    await run('program', 'loadFlight', 'restoreFlight', 'pause', 'moons', 3)
-    await checkControls()
-    await run('transfer', 'depart', 85, 'pad', 1)
-    await checkControls()
-    await run('land', 86)
+    await loadFlight(p, lunarDescent(config))
+    await run(2)
     await checkControls()
     await run('eva', 1)
     await checkControls()
@@ -112,19 +114,14 @@ try {
     assert.match(await p.locator('#phase').innerText(), /Docked/)
     await run('refuel', 'undock', 'program', 'loadFlight', 'restoreFlight', 'pause', 'map')
     await p.selectOption('#world', '3')
-    await run(4, 'transfer')
-    await shot('route')
-    await run('departPlanet', 68)
-    await shot('solar')
-    await run(100, 'pad', 1)
-    await shot('ares')
-    assert.match(await p.locator('#phase').innerText(), /Ares/)
+    await run(4)
+    assert.equal(await p.locator('[data-do=transfer]').count(), 0)
+    assert.equal(await p.locator('#world').inputValue(), '3')
   } else {
-    await run('moons', 'transfer', 'depart', 85, 'pad', 1)
     await shot('orbit')
-    await run('land', 56)
+    await loadFlight(p, lunarDescent(config))
     await shot('descent')
-    await run(30)
+    await run(2)
     await shot('landed')
     assert.match(await p.locator('.surfaceLog').innerText(), /Selene/)
     await p.mouse.move(590, 410)
@@ -158,17 +155,8 @@ try {
     await p.keyboard.up('a')
     await run('eva', 'relaunch', 'warp', 32)
     await shot('ascent')
-    await run('return', 1)
-    await returnFlight(p)
-    await shot('entry')
-    await run(3)
-    await shot('chute')
-    await run(84)
-    await shot('home')
-    await run('program')
-    await shot('program')
-    assert.equal(await p.locator('.objectives .done').count(), 4)
-    await run('close', 'recover', 'restart')
+    assert.match(await p.locator('#phase').innerText(), /Selene/)
+    assert.equal(await p.locator('[data-do=return]').count(), 0)
   }
   assert.deepEqual(errors, [])
 } finally {

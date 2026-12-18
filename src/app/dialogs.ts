@@ -1,6 +1,5 @@
 import type { Host } from './controllers.ts'
 import { required } from '../required.ts'
-import { impactAdvice } from '../flight/coach.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
 import { measure } from '../flight/sim.ts'
 import { savedFlight } from '../progress/program.ts'
@@ -37,25 +36,7 @@ export function createDialogs({ s, vessels }: Host<'s' | 'vessels'>) {
     const f = required(s.f)
     const speed = surfaceMotion(f, measure(f)).v
     if (!f.end) return
-    const advice: Record<string, string> = {
-      Impact:
-        impactAdvice(f) ??
-        (f.peak < 500
-          ? 'Check liftoff thrust and keep the engines running until you have clearance.'
-          : f.achieved
-            ? 'Slow down relative to the ground. Check recovery gear before descent.'
-            : 'Raise the low point above the atmosphere. Burn along your velocity near apoapsis.'),
-      'Thermal failure': 'Try a shallower entry. Reduce speed before reaching dense air.',
-      'Structural failure':
-        f.q > 100000
-          ? 'Throttle down in dense air and keep the nose aligned with the airflow.'
-          : 'Reduce throttle as the tanks empty to limit acceleration.',
-      'Landing gear failure':
-        'Land upright and reduce vertical speed and sideways drift. A heavy lander can bottom out the suspension.',
-      'Soft landing': 'Deploy landing gear for a controlled touchdown.',
-      'Lost in atmosphere': 'Raise periapsis before the next close approach.',
-    }
-    showReport(f.end, { s: displayState(s), speed, advice: advice[f.end] })
+    showReport(f.end, { s: displayState(s), speed })
   }
   const showPilot = dialog(PilotPreferences, 'pilot')
   function pilotAccount(save: (change: PilotChange) => Promise<boolean>) {

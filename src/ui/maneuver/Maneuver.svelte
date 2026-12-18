@@ -9,8 +9,7 @@
   import Icon from '../components/Icon.svelte'
   import { periapsis, dist, num, time } from '../components/model.ts'
   import ComponentInput from './ComponentInput.svelte'
-  let { f, edit, coached, automatic }: { automatic: boolean; f: Flight; edit: EditNode; coached: boolean } =
-    $props()
+  let { f, edit, automatic }: { automatic: boolean; f: Flight; edit: EditNode } = $props()
   const legs = $derived(sequence(f))
   const last = $derived(legs.at(-1))
 </script>
@@ -121,13 +120,6 @@
             </ActionButton>{/if}
         {/if}
       </div>
-      {#if coached}<small class="burnHint">
-          {armed
-            ? 'Guidance will burn at the gold marker.'
-            : legs.length > 1
-              ? 'Editing the last burn. Set the coast time after the previous burn, or snap to Ap or Pe. Δv includes all burns.'
-              : 'Drag the gold marker to retime. Use negative values to reverse each direction.'}
-        </small>{/if}
     </div>
   {/if}
 {/if}
