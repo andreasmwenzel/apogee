@@ -58,6 +58,7 @@
   function receive(msg: Packet) {
     const now = performance.now()
     const reset = packet?.run !== msg.run
+    const changedRate = packet?.rate !== msg.rate
     if (reset) {
       pending = []
       sequence = 0
@@ -75,7 +76,7 @@
     pending = pending.filter((p) => p.input.seq > msg.ack)
     if (msg.state) {
       const previous = own
-      const target = reset ? msg.tick : Math.max(predictedTick, msg.tick)
+      const target = reset || changedRate ? msg.tick : Math.max(predictedTick, msg.tick)
       own = { id: msg.id, f: restoreFlight(msg.state, system()), steer: msg.steer, ack: msg.ack }
       predictedTick = msg.tick
       for (const item of pending) {

@@ -46,6 +46,12 @@ try {
   await host.getByText('In orbit', { exact: false }).first().waitFor()
   await host.getByText('10×').click()
   await guest.locator('header').getByText(/10×/).waitFor()
+  await guest.getByText('Stage', { exact: true }).click()
+  await host
+    .locator('article')
+    .nth(1)
+    .getByText(/2 stages/)
+    .waitFor()
   await host.close()
   await guest.getByText('Restart launch').waitFor()
   assert.deepEqual(errors, [])

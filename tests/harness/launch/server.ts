@@ -77,6 +77,7 @@ export async function lab(port = 0) {
     })
   })
   let due = performance.now()
+  let lastRate = room.rate
   const timer = setInterval(() => {
     const now = performance.now()
     if (now - due > 100) {
@@ -88,14 +89,24 @@ export async function lab(port = 0) {
       room.frame()
       due += 1000 / 60
       frame++
-      if (frame % 6) continue
+      // At 10× the usual 100 ms between publications would consume a
+      // simulated second, twice the prediction window even on loopback.
+      const changedRate = lastRate !== room.rate
+      if (!changedRate && frame % (room.rate > 4 ? 2 : 6)) continue
+      lastRate = room.rate
       for (const [client, p] of peers) {
         p.received = 0
         if (client.bufferedAmount > 65536) {
           p.dirty = true
           continue
         }
-        const msg = packet(room, required(room.pilots.get(p.id)), host(), run, p.dirty || frame % 60 === 0)
+        const msg = packet(
+          room,
+          required(room.pilots.get(p.id)),
+          host(),
+          run,
+          changedRate || p.dirty || frame % 60 === 0,
+        )
         p.feed.thin(msg)
         client.send(JSON.stringify(msg))
         p.dirty = false
