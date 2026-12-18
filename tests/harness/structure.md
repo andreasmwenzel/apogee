@@ -42,3 +42,17 @@ Run `node tests/harness/aerodynamics.ts` on Node 24. The experiment samples a si
 - Compare the current flight step alone (`baseline`), adding a freshly compiled structure and probe (`fresh`), reusing the existing structure (`reuse`), and caching fin directions and translating the summed moment from the nose (`prepared`). Each probe also calls the production mass calculation again. An integrated solver could share the mass sample for the same instant.
 
 The timing rows report median and p95 of 28 batch averages in microseconds per step after eight warmup batches. Each batch advances one synthetic stack for 60 steps. Order rotates between batches. Initial construction, correctness checks, staging and fin loss are outside the timed runs. Compare modes within a run on an idle machine. These numbers exclude rendering and do not measure individual worst-case frame times.
+
+## Feedback between systems
+
+Run `node tests/harness/feedback-check.ts` or add `--chrome` to time the same kernel in an isolated desktop Chrome session. Correctness checks run in Node in both cases. No game page, graphics or saves are involved.
+
+The fixture accelerates along a fixed path and pitches freely in constant density. It uses production geometry, mass properties, root flex, heating and failure. The local aerodynamic law, thermal links, feed switches and thrust are experimental. Failed fins stop producing loads and keep their mass. Use the structural flight tests above for separation.
+
+At each step the fixture reads the current mass, pitch, angular rate and airspeed. Opposing fins exchange heat from their starting temperatures. Local incidence includes rotation and previous bend. Pressure drives bending, heat changes joint strength, and damage can interrupt the feed on the next step. Sum forces in assembly order before advancing the body. This lets local updates run backward without changing the result.
+
+Compare four levels of coupling. Rigid fins affect motion, flex adds bending, thermal adds heat and damage, and linked adds heat exchange. The part layout updates one fin at a time, system runs separate passes, and hybrid separates damage from the other local work. All three share the same vehicle sample, heat exchange and final reduction. The moments variant uses the part layout and precomputes the dry and full first and second moments about the nose. This shortcut assumes one proportionally drained fuel group. A crossfeed vehicle needs coefficients per independently varying reservoir and new geometry after separation.
+
+The runner compares layouts and reversed traversal over four seconds. A 301-speed sweep compares failure counts at 60, 120 and 240 Hz. The 1,403 m/s backup case probes an outcome sensitive to the integration step. Treat it as a convergence diagnostic. The test does not require different timesteps to agree at a failure boundary.
+
+Timing rows give median and p95 batch averages in microseconds per step. Each of 24 measured batches follows six warmup rounds and runs 120 steps at 60 Hz starting at 700 m/s. Construction and correctness checks are excluded. Compare layouts within a run. These are kernel costs for synthetic stacks, not full gameplay frame times.
