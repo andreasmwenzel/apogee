@@ -34,10 +34,16 @@ type Equipment = Utility &
 interface FuelStorage {
   fuel: number
 }
+export type Family = 'Breeze' | 'Stratus' | 'Thunder' | 'Lumen' | 'Zenith'
 type Specs = {
   pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
-  tank: FuelStorage & { model: 'classic' | 'insulated' | 'banded' | 'panelled' | 'blanket'; length: number }
+  tank: FuelStorage & {
+    family: Family
+    model: 'classic' | 'insulated' | 'banded' | 'panelled' | 'blanket'
+    length: number
+  }
   engine: Motor & {
+    family: Family
     model: 'starter' | 'sustainer' | 'lift' | 'cluster' | 'vacuum' | 'halo'
     r: number
     bells: number

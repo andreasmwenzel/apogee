@@ -632,6 +632,10 @@ export function compile(c: Design): Stage[] {
   return stack
 }
 
+export function tankHeight(p: Part<'tank'>) {
+  return p.length + 1.85
+}
+
 // Shared physical coordinates for mesh construction, picking and canvas fallback.
 export function geometry(c: Partial<Design>, count = Infinity) {
   const nodes = spine(c)
@@ -647,7 +651,7 @@ export function geometry(c: Partial<Design>, count = Infinity) {
             ? 1.45 * p.length + 1.05
             : 2 + 1.67 * p.length
           : p.slot === 'tank'
-            ? p.length + 1.85
+            ? tankHeight(p)
             : 1.2
       return { n, p, i, rank, size, base: 0, top: 0 }
     })

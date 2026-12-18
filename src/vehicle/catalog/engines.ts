@@ -3,6 +3,7 @@ import type { Definition } from './types.ts'
 const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   {
     id: 'engine-swift',
+    family: 'Stratus',
     model: 'sustainer',
     name: 'Swift',
     tier: 4,
@@ -15,6 +16,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-vector',
+    family: 'Stratus',
     model: 'lift',
     name: 'Vector',
     tier: 4,
@@ -27,6 +29,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-titan',
+    family: 'Thunder',
     model: 'lift',
     name: 'Titan',
     tier: 5,
@@ -39,6 +42,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-midge',
+    family: 'Stratus',
     model: 'vacuum',
     name: 'Midge',
     tier: 4,
@@ -51,6 +55,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-peregrine',
+    family: 'Stratus',
     model: 'sustainer',
     name: 'Peregrine',
     tier: 5,
@@ -63,6 +68,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-aurora',
+    family: 'Thunder',
     model: 'sustainer',
     name: 'Aurora',
     tier: 6,
@@ -75,6 +81,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-trident',
+    family: 'Thunder',
     model: 'cluster',
     name: 'Trident',
     tier: 6,
@@ -87,6 +94,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-atlas',
+    family: 'Thunder',
     model: 'cluster',
     name: 'Atlas',
     tier: 7,
@@ -99,6 +107,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-tempest',
+    family: 'Thunder',
     model: 'cluster',
     name: 'Tempest',
     tier: 7,
@@ -111,6 +120,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-kite',
+    family: 'Breeze',
     model: 'starter',
     name: 'Kite',
     tier: 1,
@@ -123,6 +133,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-kestrel',
+    family: 'Breeze',
     model: 'starter',
     name: 'Kestrel',
     tier: 3,
@@ -135,6 +146,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-meridian',
+    family: 'Zenith',
     model: 'vacuum',
     name: 'Meridian',
     tier: 4,
@@ -147,6 +159,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-firefly',
+    family: 'Lumen',
     model: 'vacuum',
     name: 'Firefly',
     tier: 4,
@@ -159,6 +172,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-argon',
+    family: 'Lumen',
     model: 'vacuum',
     name: 'Argon',
     tier: 4,
@@ -171,6 +185,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-artemis',
+    family: 'Zenith',
     model: 'vacuum',
     name: 'Artemis',
     tier: 5,
@@ -183,6 +198,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-pulsar',
+    family: 'Zenith',
     model: 'vacuum',
     name: 'Pulsar',
     tier: 6,
@@ -195,6 +211,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-eclipse',
+    family: 'Zenith',
     model: 'vacuum',
     name: 'Eclipse',
     tier: 7,
@@ -207,6 +224,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-halo',
+    family: 'Lumen',
     model: 'halo',
     name: 'Halo',
     tier: 6,
@@ -219,6 +237,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-wisp',
+    family: 'Lumen',
     model: 'starter',
     name: 'Wisp',
     tier: 1,
@@ -231,6 +250,7 @@ const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   },
   {
     id: 'engine-vela',
+    family: 'Lumen',
     model: 'starter',
     name: 'Vela',
     tier: 3,
