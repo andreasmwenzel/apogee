@@ -85,6 +85,25 @@ Open `.scratch/parts/Orbital.blend` and isolate a vehicle collection. The script
 
 These models explore how a small part might look after separation in space. The thrusters, panels and control surfaces are static. The four cabins retain the game's common parachute attachment convention. Summit carries a payload fairing.
 
+### Individual components
+
+Build the three standalone parts in Blender 4.5 LTS and check the exports with Node 24 after `npm ci`.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/components.py
+node tests/harness/components.ts
+```
+
+The [generator](concepts/components.py) writes editable Blender scenes, GLBs and front, rear and mounting views to `.scratch/parts/components/`. Regeneration replaces those files. The [Three.js harness](../tests/harness/components.ts) checks the exported mounting planes, nozzle locations and paint isolation. Coordinates below are in metres in the Y-up GLBs.
+
+| Asset                      | Attachment points                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Kestrel · Return capsule   | `StackBase` at the origin and `ParachuteSeat` at Y = 1.32. The parachute and service section are separate parts. |
+| Argent · Attitude thruster | `HullPad` at the origin. The part extends along +Z. Four `Exhaust` markers point along ±X and ±Y.                |
+| Summit · Inline separator  | `StackBase` at the origin and `StackTop` at Y = 0.384. The 3.25 m joint has an open centre and external clamps.  |
+
+The named empties are reference points for assembly. The exports are static and do not change the playable catalogue.
+
 ### Surveyor spacecraft
 
 Run [the generator](concepts/surveyor.py) from the repository root with Blender 4.5 LTS.
