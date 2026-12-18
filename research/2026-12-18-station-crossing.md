@@ -26,3 +26,9 @@ P1 now has eight Surge blocks and a 510 kN engine. With these new initial condit
 ![First impact](station-crossing/strike-226.webp)
 ![Final incoming tank](station-crossing/strike-468.webp)
 ![Dispersing station](station-crossing/strike-660.webp)
+
+## Tracking fragments
+
+At `bc703f2`, pressing M and selecting Debris frames a 380 m neighbourhood around the pilot. One Chrome run selected fragment 58 and verified its identity in the inspector. Only the selection gets a projected orbit. This is a two-body approximation and cannot predict a subsequent strike or engine burn.
+
+![Tracking one station fragment](station-crossing/track.webp)
