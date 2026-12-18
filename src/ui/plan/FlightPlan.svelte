@@ -8,15 +8,17 @@
   import Icon from '../components/Icon.svelte'
   import { dist, num, time } from '../components/model.ts'
   import { parachutes, spine, partOf } from '../../vehicle/assembly.ts'
-  import { complete } from '../../vehicle/parts.ts'
+  import BlueprintFiles from './BlueprintFiles.svelte'
+  import { complete, type Design } from '../../vehicle/parts.ts'
   import { performanceAt } from '../../flight/propulsion.ts'
   import Options from './Options.svelte'
   import Trace from './Trace.svelte'
-  let { s }: { s: AppState } = $props()
+  let { s, importDesign }: { s: AppState; importDesign: (name: string, config: Design) => string } = $props()
 </script>
 
 {#if !complete(s.config)}
   <h3>Saved designs</h3>
+  <BlueprintFiles {importDesign} name={s.name} config={undefined} />
   {#if !s.blueprints.length}<p>No saved designs</p>{/if}
   <div class="files">
     {#each s.blueprints as v, i}
@@ -138,6 +140,7 @@
           TWR must exceed 1. Lighten the stack or ignite more engines at liftoff.
         </p>{/if}
       <h3>Saved designs</h3>
+      <BlueprintFiles {importDesign} name={s.name} config={s.config} />
       <div class="files">
         {#each s.blueprints as v, i}
           <ActionButton a={'recall-' + i} i={FolderOpen}>

@@ -8,6 +8,12 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior with the developer in their own playtests.
 
+### Scripted assembly and connected stations
+
+Keep every VAB build reproducible through code. Start with the [scripted rocket](docs/scripted-assembly.md) and compare its compiled stages and flight against the editor. Extend the same part and joint identities through editing, symmetry, docking and separation. A cut should leave one vehicle per connected component.
+
+For the first station trial, give pilot 8 a connected station. Trigger staged releases, simultaneous releases and arbitrary joint failures. Check mass, linear momentum and angular momentum. Compare incremental and full compilation for each split, counting reused and rebuilt geometry, inertia, structure, aerodynamics, power and heat data. Measure the slowest tick separately from steady flight. A field of pre-positioned modules only measures debris handling.
+
 ## Cooperative milestone · Fly a tanker mission together
 
 Two pilots design their own rockets, launch from neighboring pads, reach orbit, rendezvous, dock, transfer fuel and return safely. Coordinate externally. Keep the equivalent single-player fleet mission playable throughout.
