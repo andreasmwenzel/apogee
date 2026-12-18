@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { plumeLayer } from '../../src/render/plumes.ts'
-import { pilot } from '../../src/cooperative/model.ts'
+import { pilot } from './launch/mission.ts'
 import { measure } from '../../src/flight/sim.ts'
 import { rotate } from '../../src/flight/rotation.ts'
 import { localScale } from '../../src/world/ground.ts'

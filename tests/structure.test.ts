@@ -17,7 +17,7 @@ import {
 } from '../src/flight/structure.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { compose, spine, compile } from '../src/vehicle/assembly.ts'
-import { rig, type cases } from './harness/rig.ts'
+import { rig, lastFrame, type cases } from './harness/rig.ts'
 import { required } from '../src/required.ts'
 
 const dt = 1 / 60
@@ -148,7 +148,16 @@ await test('multiple failures commit once, preserve the remaining IDs and never 
 
 await test('checkpoints around failure replay the same events and reject corrupted state', () => {
   const s = createSession()
-  const trial = run('load', 56)
+  const probe = rig('load')
+  let ticks = 0
+  while (!probe.f.finLosses?.length && ticks < lastFrame) {
+    probe.tick()
+    ticks++
+  }
+  assert.ok(probe.f.finLosses?.length)
+  const trial = run('load', ticks - 1)
+  // Match the rig input for the failure tick before handing control to the session.
+  trial.pump()
   s.state.f = trial.f
   const before = s.snapshot()
   const prediction = structuredClone(trial.f)

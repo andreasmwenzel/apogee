@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { design } from '../../../src/vehicle/parts.ts'
 import { measure } from '../../../src/flight/sim.ts'
 import { required } from '../../../src/required.ts'
-import { FlightRoom } from '../../../server/cooperative.ts'
+import { FlightRoom } from '../../../src/cooperative/room.ts'
 import { launchChrome } from '../../browser-helpers.ts'
 import type * as Cameras from './cameras.ts'
 
@@ -23,7 +23,7 @@ const pilots = [
   { tank: 2, engine: 2, boost: 2, paint: 0 },
   { boost: 3, paint: 1, fins: 5 },
 ].map((parts) => {
-  const p = room.join({ bufferedAmount: 0, send() {}, terminate() {}, ping() {} })
+  const p = room.join()
   room.input(p, { seq: 1, command: { type: 'ready', value: design(parts) } })
   return p
 })
@@ -99,7 +99,7 @@ try {
   try {
     for (let frame = 0; frame < 34 * fps; frame++) {
       const tick = frame < 9 * fps ? (frame - 3 * fps) * 2 : 360 + (frame - 9 * fps) * 8
-      while (room.clock.tick < tick) {
+      while (room.tick < tick) {
         for (const [i, f] of ships.entries()) {
           if (f.end) throw Error(f.end)
           const p = pilots[i]

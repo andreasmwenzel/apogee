@@ -2,14 +2,21 @@ import { parkingOrbit } from './harness/orbits.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { system, defaults, build, stats, stage, step, start, measure } from '../src/flight/sim.ts'
-await test('system layout and Terra dimensions', () => {
+import { planets } from '../src/world/system.ts'
+import { G0 } from '../src/flight/orbital-math.ts'
+await test('worlds use SI units and link to their configured parents', () => {
   const bodies = system()
-  assert.equal(bodies[0].children.length, 5)
-  assert.equal(bodies[2].children.length, 3)
-  assert.equal(bodies.length, 14)
-  assert.equal(bodies[2].R, 600000)
-  assert.equal(bodies[2].gravity, 9.80665)
-  assert.equal(bodies[2].D, 4350000000)
+  assert.equal(bodies.length, planets.length)
+  for (const p of planets) {
+    const b = bodies[p.id]
+    assert.equal(b.R, p.r * 1000)
+    assert.equal(b.gravity, p.g * G0)
+    assert.equal(b.D, p.d * 1000)
+    assert.deepEqual(
+      b.children.map((child) => child.id),
+      planets.filter((child) => child.parent === p.id).map((child) => child.id),
+    )
+  }
 })
 await test('every solid world leaves steering, throttle and spent stages to the pilot', () => {
   for (const b of system()) {

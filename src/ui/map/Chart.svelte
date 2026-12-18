@@ -36,7 +36,7 @@
 
 {#if f?.node && s.editingNode}<Maneuver
     {f}
-    automatic={available(s.shared, 'execute') && tier(s) >= autoExecuteTier}
+    automatic={tier(s) >= autoExecuteTier}
     edit={editNode}
   />{:else}<div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
     <ActionButton
