@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { FlightMode } from '../../flight/history.ts'
   import ImpactControls from './ImpactControls.svelte'
   import type { ImpactSettings } from '../../flight/impact-settings.ts'
   import type { AppState } from '../../app/profile.ts'
@@ -13,8 +14,17 @@
     s,
     span,
     impacts,
+    mode,
+    downloadHistory,
     tune,
-  }: { s: AppState; span: number; impacts?: ImpactSettings; tune: (v: ImpactSettings) => void } = $props()
+  }: {
+    mode: FlightMode
+    downloadHistory: () => void
+    s: AppState
+    span: number
+    impacts?: ImpactSettings
+    tune: (v: ImpactSettings) => void
+  } = $props()
   const f = $derived(s.f)
   const b = $derived(f?.b || s.bodies[s.view === 'map' ? s.selected : s.site])
   const m = $derived(f && measure(f))
@@ -26,6 +36,9 @@
     <ActionButton a="debug" label="Close debug panel" i={X} />
   </div>
   <ImpactControls
+    {mode}
+    {downloadHistory}
+    shared={!!s.shared}
     value={impacts}
     {tune}
     locked={!!s.shared && !s.shared.host}

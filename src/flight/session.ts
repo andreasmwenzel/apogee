@@ -3,7 +3,8 @@ import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
-import { createDispatch } from './commands.ts'
+import { FlightHistory } from './history.ts'
+import { createDispatch, type Command } from './commands.ts'
 import { measure, step, type FlightExperiment } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
 import { maxPhysics, onRails, railsLimit, railsRates, railsStep } from './warp.ts'
@@ -40,6 +41,8 @@ export function createSession(options: SessionOptions = {}) {
     state.f.node.armed = false
     state.warp = 1
   }
+  const history = options.record && new FlightHistory(options.record)
+  history?.begin(state)
   const listeners = new Set<Listener>()
   function emit(type: string, extra: Partial<FlightEvent> = {}) {
     const event = {
@@ -49,6 +52,7 @@ export function createSession(options: SessionOptions = {}) {
       body: state.f?.b.id,
       ...extra,
     }
+    history?.event(event)
     for (const listen of listeners) listen(event)
   }
   function clearNode(message?: string) {
@@ -63,7 +67,7 @@ export function createSession(options: SessionOptions = {}) {
     state.slide = state.heave = state.surge = state.lift = 0
     if (state.f) delete state.f.jets
   }
-  function tick(limit = Infinity, experiment?: FlightExperiment) {
+  function advance(limit = Infinity, experiment?: FlightExperiment) {
     if (state.pause) return
     if (state.f?.end) {
       // Keep the mission result frozen while detached bodies finish their flight.
@@ -213,10 +217,27 @@ export function createSession(options: SessionOptions = {}) {
       if (stop && !options.externalClock) break
     }
   }
+  const dispatch = createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute, maneuverRate })
   return {
     state,
-    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute, maneuverRate }),
-    tick,
+    dispatch(command: Command) {
+      const accepted = dispatch(command)
+      if (accepted) history?.accepted(state, command)
+      return accepted
+    },
+    tick(this: void, limit = Infinity, experiment?: FlightExperiment) {
+      if (state.pause) return
+      if (history && (experiment || limit !== Infinity)) {
+        history.flush(state, 'external')
+        advance(limit, experiment)
+        history.restart(state)
+        return
+      }
+      advance(limit, experiment)
+      history?.advanced(state)
+    },
+    restartHistory: () => history?.restart(state),
+    flushHistory: (reason: string) => history?.flush(state, reason),
     snapshot: () => snapshot(state),
     subscribe(fn: Listener) {
       listeners.add(fn)

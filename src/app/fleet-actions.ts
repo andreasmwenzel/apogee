@@ -100,7 +100,7 @@ export function createFleetActions({
     save()
     action(build ? 'build' : 'pad')
   }
-  function boardFlight(checkpoint: Checkpoint, name: string, existing = false) {
+  function boardFlight(checkpoint: Checkpoint, name: string, existing = false, parent?: string) {
     if (!existing) park()
     runtime.workshop ??= {
       site: s.site,
@@ -113,7 +113,7 @@ export function createFleetActions({
     newSession(existing ? checkpoint : replaySnapshot(checkpoint, vessels.clock))
     const boarded = required(s.f)
     if (!existing) {
-      vessels.begin(name, runtime.session)
+      vessels.begin(name, runtime.session, parent)
       s.owned = vessels.objects(s.bodies)
     }
     Object.assign(s, {
@@ -249,7 +249,7 @@ export function createFleetActions({
     if (op === 'repeat') return returnToPort(entry, true)
     if (op === 'revisit') {
       const point = entry.history[Number(index)]?.checkpoint
-      if (point) return boardFlight(point, entry.name + ' · Replay')
+      if (point) return boardFlight(point, entry.name + ' · Replay', false, entry.id)
     }
     if (op === 'take') {
       if (vessels.active === entry) {
