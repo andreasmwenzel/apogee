@@ -204,17 +204,17 @@ def pod(i):
     band(ink, 1.52, 0.232, 0.022)
 
 
-def parachute(i):
+def parachute(i, seat=1.531, gap=None):
     # Same mating plane for all three packs. Zero local offset seats the pack.
     socket = bpy.data.objects.new("Main parachute mount", None)
     socket.parent = root
-    socket.location.z = 1.531
+    socket.location.z = seat
     socket.empty_display_type = "ARROWS"
     socket.empty_display_size = 0.18
     group.objects.link(socket)
     part("Packed main", 0)
     root.parent = socket
-    root.location = (0, 0, 0 if assembled else 0.33)
+    root.location = (0, 0, (0 if assembled else 0.33) if gap is None else gap)
     root.rotation_euler.z = 0
     band(steel, 0.037, 0.363, 0.074)
     if i == 0:
@@ -375,69 +375,70 @@ def engine(i):
                     rod(silver, start, end, 0.021)
 
 
-for i, name in enumerate(["A • Mariner", "B • Foundry", "C • Prism"]):
-    group = bpy.data.collections.new(name)
-    scene.collection.children.link(group)
-    if widths:
-        x = (i - 1) * 3.95
-        for row, (radius, count) in enumerate([(0.625, 6), (1, 8), (1.625, 12)]):
-            tank(i, 2.4, radius, count)
-            root.location.z = 6.5 - row * 3.25
-        continue
-    x = (i - 1) * 3
-    pod(i)
-    parachute(i)
-    tank(i, height)
-    joint(i)
-    engine(i)
+if __name__ == "__main__":
+    for i, name in enumerate(["A • Mariner", "B • Foundry", "C • Prism"]):
+        group = bpy.data.collections.new(name)
+        scene.collection.children.link(group)
+        if widths:
+            x = (i - 1) * 3.95
+            for row, (radius, count) in enumerate([(0.625, 6), (1, 8), (1.625, 12)]):
+                tank(i, 2.4, radius, count)
+                root.location.z = 6.5 - row * 3.25
+            continue
+        x = (i - 1) * 3
+        pod(i)
+        parachute(i)
+        tank(i, height)
+        joint(i)
+        engine(i)
 
-target = Vector((0, 0, 4.45 if widths else 4.16 if assembled else 3.88))
-
-
-def aim(obj, pos):
-    scene.collection.objects.link(obj)
-    obj.location = pos
-    obj.rotation_euler = (target - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+    target = Vector((0, 0, 4.45 if widths else 4.16 if assembled else 3.88))
 
 
-camera = bpy.data.cameras.new("Study")
-scene.camera = bpy.data.objects.new("Study", camera)
-aim(scene.camera, (0, -30, 9))
-camera.type = "ORTHO"
-camera.ortho_scale = 11.85 if widths else 9.0
-for pos, power, size, color in [
-    ((-7, -4, 10), 1450, 4, (1, 0.89, 0.78)),
-    ((6, -4, 5), 820, 4, (0.63, 0.81, 1)),
-    ((0, -6, 1), 280, 5, (0.77, 0.86, 1)),
-    ((1, 3, 8), 1700, 4, (0.76, 0.88, 1)),
-]:
-    data = bpy.data.lights.new("Softbox", "AREA")
-    data.energy, data.size, data.color = power, size, color
-    aim(bpy.data.objects.new("Softbox", data), pos)
+    def aim(obj, pos):
+        scene.collection.objects.link(obj)
+        obj.location = pos
+        obj.rotation_euler = (target - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
 
-scene.world = bpy.data.worlds.new("Studio")
-scene.world.color = (0.033, 0.052, 0.085)
-scene.render.engine = "CYCLES"
-scene.cycles.samples = 12
-scene.cycles.use_denoising = True
-scene.render.resolution_x, scene.render.resolution_y = 1800, 1500 if widths else 1800 if assembled else 1700
-stem = "Widths" if widths else "Assembled" if assembled else "Parts"
-scene.render.filepath = str(out / (stem + ".png"))
-bpy.ops.wm.save_as_mainfile(filepath=str(out / (stem + ".blend")))
-bpy.ops.render.render(write_still=True)
 
-if not assembled and not widths:
-    # Inspect each rear face and underside without changing the saved scene.
-    for obj in scene.objects:
-        if obj.type == "EMPTY" and not obj.parent:
-            obj.rotation_euler.z += radians(157)
-            obj.location.z = obj.location.z * 1.36 + (0.38 if obj.location.z >= 2.46 else 0)
-        elif obj.name.startswith("Packed main"):
-            obj.location.z += 0.32
-    target.z = 5.31
-    scene.camera.location = (0, -20, -5)
-    scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.ortho_scale = 11.3
-    scene.render.resolution_y = 1850
-    scene.render.filepath = str(out / "Underside.png")
+    camera = bpy.data.cameras.new("Study")
+    scene.camera = bpy.data.objects.new("Study", camera)
+    aim(scene.camera, (0, -30, 9))
+    camera.type = "ORTHO"
+    camera.ortho_scale = 11.85 if widths else 9.0
+    for pos, power, size, color in [
+        ((-7, -4, 10), 1450, 4, (1, 0.89, 0.78)),
+        ((6, -4, 5), 820, 4, (0.63, 0.81, 1)),
+        ((0, -6, 1), 280, 5, (0.77, 0.86, 1)),
+        ((1, 3, 8), 1700, 4, (0.76, 0.88, 1)),
+    ]:
+        data = bpy.data.lights.new("Softbox", "AREA")
+        data.energy, data.size, data.color = power, size, color
+        aim(bpy.data.objects.new("Softbox", data), pos)
+
+    scene.world = bpy.data.worlds.new("Studio")
+    scene.world.color = (0.033, 0.052, 0.085)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 12
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = 1800, 1500 if widths else 1800 if assembled else 1700
+    stem = "Widths" if widths else "Assembled" if assembled else "Parts"
+    scene.render.filepath = str(out / (stem + ".png"))
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / (stem + ".blend")))
     bpy.ops.render.render(write_still=True)
+
+    if not assembled and not widths:
+        # Inspect each rear face and underside without changing the saved scene.
+        for obj in scene.objects:
+            if obj.type == "EMPTY" and not obj.parent:
+                obj.rotation_euler.z += radians(157)
+                obj.location.z = obj.location.z * 1.36 + (0.38 if obj.location.z >= 2.46 else 0)
+            elif obj.name.startswith("Packed main"):
+                obj.location.z += 0.32
+        target.z = 5.31
+        scene.camera.location = (0, -20, -5)
+        scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.ortho_scale = 11.3
+        scene.render.resolution_y = 1850
+        scene.render.filepath = str(out / "Underside.png")
+        bpy.ops.render.render(write_still=True)

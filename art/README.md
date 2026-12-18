@@ -47,6 +47,24 @@ In `Widths.blend`, each row uses a different nominal diameter (1.25, 2 and 3.25 
 
 From left to right, the collections are Mariner, Foundry and Prism. Each crew pod has a `Main parachute mount` at its top face. Parent any `Packed main` to that empty and clear the pack’s local location and rotation to seat it. The exploded view adds 0.33 m of clearance for inspection.
 
+### Complete vehicle studies
+
+Run the [fleet generator](concepts/fleet.py) with the same setup to compare three different roles per diameter.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/fleet.py
+```
+
+Open `.scratch/parts/Fleet.blend` and isolate the Light, Medium or Heavy collection. The scene uses metres. The diameter describes the stack joint, so wings, legs and other equipment can extend beyond it. Each cabin carries a separate parachute on its top mount.
+
+| Joint  | Left                        | Centre                         | Right                     |
+| ------ | --------------------------- | ------------------------------ | ------------------------- |
+| 1.25 m | D Kestrel · Sounding rocket | E Beetle · Survey pod          | F Skimmer · Winged return |
+| 2 m    | G Argent · Orbital launcher | H Crater · Lander              | I Pelagic · Tug           |
+| 3.25 m | J Summit · Heavy lift       | K Arcade · Passenger transport | L Farpoint · Deep space   |
+
+The generator renders each collection from the front and rear, keeping column order fixed. Compare the vehicles at the same scale in `Lineup.png`. These studies explore appearance only. The roles and dimensions do not change the playable catalogue.
+
 ### Surveyor spacecraft
 
 Run [the generator](concepts/surveyor.py) from the repository root with Blender 4.5 LTS.
