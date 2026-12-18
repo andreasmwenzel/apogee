@@ -1,17 +1,19 @@
 // One ordered downlink. Drain a virtual socket at 5 Mbit/s and apply the
 // hosted server's bufferedAmount gate. No TCP congestion control or GPU.
 import assert from 'node:assert/strict'
+import { DebrisView } from '../../../src/cooperative/debris-view.ts'
 import { Prediction } from '../../../src/cooperative/prediction.ts'
 import { isUpdate } from '../../../src/cooperative/protocol.ts'
 import { required } from '../../../src/required.ts'
 import { fixture } from './debris-field.ts'
 import { percentile, scenario } from './network.ts'
 
-function trial(mode: 'quiet' | 'hit' | 'expiry', protocol: 'current' | 'retain' | 'delta', loss: boolean) {
+function trial(mode: 'quiet' | 'hit' | 'expiry', loss: boolean) {
   const { room, rep, ships, inject } = fixture()
   // Leave room for the struck ship to release additional parts.
   inject(1008, mode)
-  const retention = protocol !== 'current'
+  const view = new DebrisView()
+  let completeMs = 0
   let seed = 42
   const tickMs = 1000 / 60,
     perMs = 625,
@@ -48,19 +50,8 @@ function trial(mode: 'quiet' | 'hit' | 'expiry', protocol: 'current' | 'retain' 
         return true
       },
       (_, msg) => {
-        // Size-only lower bounds. Retain coasting pieces and expire locally.
-        // Delta also replaces the full contact field with the struck piece
-        // and any newly detached bodies. This fixture has one forced hit.
         const original = JSON.stringify(msg)
-        if (retention && arrivals.length && (!msg.contacts || protocol === 'delta')) {
-          if (msg.state?.flight) delete msg.state.flight.released
-          for (const s of msg.shapes ?? []) {
-            if (msg.contacts && s.id === 1) s.released = s.released?.slice(0, 1)
-            else delete s.released
-          }
-          if (msg.contacts && msg.state?.flight) msg.state.flight.released = ships[1].released?.slice(126)
-        }
-        const n = Buffer.byteLength(retention ? JSON.stringify(msg) : original)
+        const n = Buffer.byteLength(original)
         bytes += n
         free = Math.max(now, free) + n / perMs
         let arrival = free + rtt / 2
@@ -72,22 +63,24 @@ function trial(mode: 'quiet' | 'hit' | 'expiry', protocol: 'current' | 'retain' 
         last = Math.max(last, arrival)
         arrivals.push(last)
         if (msg.contacts && !visible) visible = last
-        if (!retention && msg.state) {
-          const data: unknown = JSON.parse(original)
-          assert.ok(isUpdate(data))
-          const start = performance.now()
-          client.receive(data)
-          reconcile.push(performance.now() - start)
-        }
+        const data: unknown = JSON.parse(original)
+        assert.ok(isUpdate(data))
+        const start = performance.now()
+        client.receive(data)
+        if (msg.state) reconcile.push(performance.now() - start)
+        view.receive(data)
+        view.frame(required(client.session.state.f), msg.tick)
+        if (!completeMs && view.size >= 1008) completeMs = last
       },
     )
   }
   const gaps = arrivals.slice(1).map((v, i) => v - arrivals[i])
   if (mode === 'hit') assert.ok(hitAt && visible)
+  else assert.ok(completeMs && view.size === 1008)
   console.log(
     JSON.stringify({
       mode,
-      protocol,
+      completeMs,
       loss,
       bytes,
       skipped,
@@ -99,11 +92,7 @@ function trial(mode: 'quiet' | 'hit' | 'expiry', protocol: 'current' | 'retain' 
     }),
   )
 }
-for (const mode of ['quiet', 'expiry', 'hit'] as const)
-  for (const protocol of ['current', 'retain', 'delta'] as const) {
-    if (protocol === 'delta' && mode !== 'hit') continue
-    for (const loss of [false, true]) trial(mode, protocol, loss)
-  }
+for (const mode of ['quiet', 'expiry', 'hit'] as const) for (const loss of [false, true]) trial(mode, loss)
 for (const kind of ['stage', 'breakup', 'contact'] as const) {
   const r = scenario(kind, { name: 'outage', latency: 150, jitter: 30, stall: 500 }, 42)
   console.log(

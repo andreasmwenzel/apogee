@@ -1,6 +1,7 @@
 import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
 import { railTarget } from '../flight/debris-rails.ts'
+import { RoomDebris } from './debris.ts'
 import { pads } from './pads.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { roomSession } from './session.ts'
@@ -22,6 +23,7 @@ export type Member = {
   stop: boolean
 }
 export class FlightRoom {
+  readonly debris = new RoomDebris()
   experiment?: FlightExperiment
   tick = 0
   rate = 1
@@ -51,6 +53,8 @@ export class FlightRoom {
     this.revision++
   }
   leave(id: number) {
+    const member = this.members.get(id)
+    if (member) this.debris.retain(member.session.state.f, member.vessel)
     this.members.delete(id)
     if (this.rate !== 1) {
       this.rate = 1
@@ -68,6 +72,7 @@ export class FlightRoom {
     if (c.type === 'impacts') {
       if (this.host !== m.id || !validImpactSettings(c.value)) return
       this.impacts = { ...c.value }
+      for (const { f } of this.debris.detached) f.impacts = this.impacts
       for (const pilot of this.members.values())
         pilot.session.dispatch({ type: 'impacts', value: this.impacts })
       this.refresh()
@@ -85,6 +90,7 @@ export class FlightRoom {
       return
     }
     if (c.type === 'retire') {
+      this.debris.retain(m.session.state.f, m.vessel)
       m.session = roomSession()
       delete m.pauseAt
       delete m.ready
@@ -166,7 +172,8 @@ export class FlightRoom {
     resolveContacts(
       this.moving,
       dt,
-      (a, b, speed, release) => {
+      (a, b, speed, release, piece) => {
+        if (piece) this.debris.changed(piece)
         this.rate = 1
         // A sustained push still resolves every tick. Only the first touch
         // interrupts the normal publication cadence and announces speed.
@@ -176,12 +183,15 @@ export class FlightRoom {
         const first = release === 'hit' || last === undefined || this.tick - last >= 30
         this.onContact?.(a, b, first)
         if (!first) return
-        if (release) this.refresh()
         this.reason =
-          'P' + a + (release ? ' debris and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+          (a < 0 ? 'Debris and P' : 'P' + a + (release ? ' debris and P' : ' and P')) +
+          b +
+          ' · contact at ' +
+          speed.toFixed(1) +
+          ' m/s'
       },
       {
-        owners: pilots,
+        owners: this.debris.detached.length ? [...pilots, ...this.debris.detached] : pilots,
         refresh: (id, f) => {
           this.onEvent?.(id, { type: f.end ? 'ended' : 'notice', message: f.event })
           this.refresh()
@@ -197,21 +207,18 @@ export class FlightRoom {
       before = f.stages.length,
       hull = f.hull,
       wreck = f.wreck,
-      free = f.released?.filter((p) => p.hit == null).length,
+      released = f.released,
       end = f.end
-    const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
+    const start =
+      (this.members.size > 1 || this.debris.detached.length) && freeFlight(f)
+        ? { x: f.x, y: f.y, z: f.z }
+        : undefined
     m.session.tick(Infinity, experiment)
+    if (body !== f.b) this.debris.retain(f, m.vessel, body, released)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
-    if (
-      free !== f.released?.filter((p) => p.hit == null).length ||
-      wreck !== f.wreck ||
-      body !== f.b ||
-      before !== f.stages.length ||
-      hull !== f.hull ||
-      end !== f.end
-    )
+    if (wreck !== f.wreck || body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end)
       this.refresh()
   }
 
@@ -242,9 +249,11 @@ export class FlightRoom {
           if (i) return
         }
       }
-      const experiment = pilots.some((p) => p.f.released)
-        ? { ...this.experiment, observers: pilots.map((p) => railTarget(p.f)) }
-        : this.experiment
+      const experiment =
+        this.debris.detached.length || pilots.some((p) => p.f.released)
+          ? { ...this.experiment, observers: pilots.map((p) => railTarget(p.f)) }
+          : this.experiment
+      this.debris.advance(experiment)
       for (const p of pilots) {
         this.advance(p, experiment)
         if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {

@@ -46,6 +46,7 @@ export function restart(room: FlightRoom, orbit: boolean, disabled: Switch[]) {
     delete m.pauseAt
     launch(room, m, orbit)
   }
+  room.debris.detached.length = 0
 }
 export function pilot(id: number, orbit = false) {
   const room = new FlightRoom()

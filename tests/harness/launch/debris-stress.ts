@@ -38,7 +38,7 @@ async function run(mode: string, count: number, rooms = 1) {
   let due = now(),
     start = due,
     cpu = process.cpuUsage()
-  for (let i = -60; i < ticks; i++) {
+  for (let i = -300; i < ticks; i++) {
     if (i === 0) {
       start = due = now()
       cpu = process.cpuUsage()
@@ -112,7 +112,7 @@ async function run(mode: string, count: number, rooms = 1) {
       wallMs: round(now() - start),
       late,
       resets,
-      finalPieces: worlds[0].ships.reduce((n, f) => n + (f.released?.length ?? 0), 0),
+      finalPieces: worlds[0].room.debris.field(worlds[0].room.active()).size,
     }),
   )
 }

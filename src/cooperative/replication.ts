@@ -1,3 +1,5 @@
+import { DebrisFeed } from './debris-feed.ts'
+import { pilotSnapshot } from './session.ts'
 import { Feed } from './wire.ts'
 import { track } from './model.ts'
 import type { Update } from './protocol.ts'
@@ -8,6 +10,7 @@ class Recipient {
   ack = -1
   revision = -1
   feed = new Feed()
+  debris = new DebrisFeed()
   contacts = new Set<number>()
   cues?: string[]
   notice?: string
@@ -44,7 +47,7 @@ export class Replication {
       this.impact ||= first
       for (const m of room.members.values()) {
         const r = this.recipient(m)
-        r.contacts.add(a)
+        if (a > 0) r.contacts.add(a)
         r.contacts.add(b)
       }
     }
@@ -58,6 +61,7 @@ export class Replication {
     if (!this.impact && !change && this.frame % (clock.rate > 4 ? 2 : 60 / hz)) return
     this.impact = false
     const pilots = clock.active()
+    const field = clock.debris.field(pilots)
     const tracks = pilots.map((p) => {
       const t = track(p)
       t.t += required(clock.members.get(p.id)).session.state.epoch
@@ -87,7 +91,8 @@ export class Replication {
         cues: r.cues,
         stop: m.stop,
         tracks,
-        state: full ? m.session.snapshot() : undefined,
+        state: full ? pilotSnapshot(m.session.state) : undefined,
+        debris: r.debris.take(field, m.session.state.f ?? undefined, clock.tick),
       }
       if (adaptive) r.feed.thin(msg)
       if (geometry) {
@@ -101,7 +106,6 @@ export class Replication {
               id,
               design: f.hull ?? f.config,
               capsule: !!f.capsule,
-              released: f.released,
               wreck: f.wreck && {
                 ...f.wreck,
                 time: f.wreck.time + required(clock.members.get(id)).session.state.epoch,

@@ -1,3 +1,4 @@
+import { visibleDebris } from '../cooperative/debris-view.ts'
 import { releasedLayer } from './released.ts'
 import * as T from 'three'
 import type { Flight } from '../flight/sim.ts'
@@ -105,7 +106,7 @@ export function wreckLayer(scene: T.Scene) {
   const cache = new Map<T.Group, { key: string; models: Map<number, T.Group> }>()
   const visible = new Set<T.Group>()
   function draw(ship: ReturnType<typeof rocket>, f: Flight | null, elapsed?: number, turn = 0) {
-    if (f?.released) released.draw(ship, f, turn, bursts)
+    if (f && visibleDebris(f)?.length) released.draw(ship, f, turn, bursts)
     if (!f?.wreck) return
     ship.root.visible = !f.end
     const frame = sample(f, ship.height, elapsed)

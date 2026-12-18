@@ -1,3 +1,4 @@
+import type { Released, ReleasedGroup } from './separation.ts'
 import { onRail } from './debris-rails.ts'
 import { strike } from './strike.ts'
 import { partRadius } from './joints.ts'
@@ -120,8 +121,8 @@ function candidate(a: Sweep, b: Sweep, left: Core, right: Core) {
 export function resolveContacts(
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
-  damage?: { refresh: (id: number, f: Flight) => void; owners?: Pick<Sweep, 'id' | 'f'>[] },
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
+  damage?: { refresh: (id: number, f: Flight) => void; owners?: { id: number; f: ReleasedGroup }[] },
 ) {
   if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
@@ -219,10 +220,10 @@ function lever(f: Flight, n: Vector, along: number) {
 // A free stage has no pilot or controls. Sweep its centerline against the
 // other live hulls, using the same normal convention as a ship pair.
 function releasedContacts(
-  owners: Pick<Sweep, 'id' | 'f'>[],
+  owners: { id: number; f: ReleasedGroup }[],
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
   refresh: (id: number, f: Flight) => void,
 ) {
   if (!owners.some((owner) => owner.f.released?.length)) return
@@ -331,7 +332,7 @@ function releasedContacts(
         first.candidate.reach = reachOf(f)
         refresh(target.id, f)
       }
-      report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce')
+      report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce', p)
     }
 }
 

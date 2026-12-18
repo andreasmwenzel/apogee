@@ -3,7 +3,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { FlightRoom } from '../../../src/cooperative/room.ts'
 import { Replication } from '../../../src/cooperative/replication.ts'
-import { snapshot as checkpoint } from '../../../src/flight/session-state.ts'
 import { required } from '../../../src/required.ts'
 import { crossing } from './crossing.ts'
 import { command, launch } from './mission.ts'
@@ -13,7 +12,6 @@ for (let i = 0; i < 180; i++) source.step()
 const fragment = required(source.b.released)[0]
 const now = () => performance.now()
 const paced = process.argv.includes('--paced')
-const events = process.argv.includes('--events')
 const trace = process.argv.includes('--trace')
 const ticks = 300,
   period = 1000 / 60,
@@ -36,19 +34,9 @@ async function trial(count: number) {
   const room = new FlightRoom(),
     rep = new Replication(room)
   let integration = 0
-  const published = new Set<number>()
   const members = Array.from({ length: 8 }, () => room.join())
   const ships = members.map((member) => {
     const f = launch(room, member, true)
-    // Lower bound only. Send the initial release, then assume clients retain
-    // the debris independently through pilot corrections. No contacts here.
-    if (events) {
-      const state = member.session.state
-      member.session.snapshot = () =>
-        !published.has(member.id)
-          ? checkpoint(state)
-          : checkpoint({ ...state, f: { ...f, released: undefined } })
-    }
     const tick = member.session.tick
     member.session.tick = (...args) => {
       const start = now()
@@ -88,7 +76,7 @@ async function trial(count: number) {
   let due = now(),
     cpu = process.cpuUsage(),
     start = due
-  for (let i = -60; i < ticks; i++) {
+  for (let i = -Math.max(300, Math.ceil(count / 24) * 6); i < ticks; i++) {
     if (i === 0) {
       start = due = now()
       cpu = process.cpuUsage()
@@ -116,10 +104,7 @@ async function trial(count: number) {
           n = Buffer.byteLength(JSON.stringify(msg))
         stringify += now() - a
         size += n
-        if (msg.state !== undefined) {
-          hasCheckpoint = true
-          if (events) published.add(m.id)
-        }
+        if (msg.state !== undefined) hasCheckpoint = true
         if (m.id === 1) sample = n
       },
     )
@@ -150,7 +135,7 @@ async function trial(count: number) {
     JSON.stringify({
       count,
       scenario: 'dispersed orbital debris without collisions',
-      replication: events ? 'modeled client retention (lower bound)' : 'production',
+      replication: 'production',
       simulatedSeconds,
       checkpointTicks: full.length,
       initialPilotBytes: burst,

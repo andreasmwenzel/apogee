@@ -160,9 +160,21 @@ export function advanceWreckOrigin(f: Flight, dt: number) {
 
 export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experiment?: FlightExperiment) {
   if (!f.released) return
+  advanceGroup(
+    f,
+    dt,
+    start,
+    experiment?.observers ? experiment : { ...experiment, observers: [railTarget(f)] },
+  )
+}
+
+export type ReleasedGroup = Pick<Flight, 'b' | 'released' | 't' | 'impacts'>
+
+export function advanceGroup(f: ReleasedGroup, dt: number, start: number, experiment?: FlightExperiment) {
+  if (!f.released) return
   const b = f.b,
     settings = f.impacts ?? impactDefaults
-  const observers = experiment?.observers ?? [railTarget(f)]
+  const observers = experiment?.observers ?? []
   f.released = f.released.filter((p) => {
     if (advanceRail(p, b, dt, observers)) return true
     const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))

@@ -1,3 +1,4 @@
+import { visibleDebris } from '../cooperative/debris-view.ts'
 import { canvasReleased } from './released.ts'
 import { canvasWreck } from './wreck.ts'
 import { trailHistory } from './trails.ts'
@@ -461,7 +462,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         unit * otherHeight,
       )
     }
-  if (f?.released) canvasReleased(g, f, focusX, center, ship.height, wakeScale)
+  if (f && visibleDebris(f)?.length) canvasReleased(g, f, focusX, center, ship.height, wakeScale)
   const partner = f && s.owned?.find((o) => canExchange(f, o))
   if (f && partner) {
     const other = partner.at(f.t)

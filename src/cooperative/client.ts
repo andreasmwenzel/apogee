@@ -1,4 +1,5 @@
-import { advanceReleased, advanceWreckOrigin } from '../flight/separation.ts'
+import { DebrisView } from './debris-view.ts'
+import { advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
@@ -52,6 +53,7 @@ export function connectMission(
     received = 0,
     latest: Update | undefined
   const prediction = new Prediction()
+  const debris = new DebrisView()
   function sendCommand(command: Command) {
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
@@ -105,6 +107,7 @@ export function connectMission(
   function receive(msg: Update) {
     const before = s.f
     prediction.receive(msg)
+    debris.receive(msg)
     const replaced = prediction.vessel !== status.vessel
     status.vessel = prediction.vessel
     latest = msg
@@ -162,7 +165,6 @@ export function connectMission(
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
         f.impacts = msg.impacts
-        f.released = shape.released
         f.t = msg.tick / 60 - runtime.session.state.epoch
         if (shape.wreck) f.wreck = { ...shape.wreck, time: shape.wreck.time - runtime.session.state.epoch }
         shapes.set(shape.id, {
@@ -195,6 +197,7 @@ export function connectMission(
     const elapsed = Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
+    if (s.f) debris.frame(s.f, tick)
     status.wreckAge =
       s.f?.end && s.f.wreck ? tick / 60 - runtime.session.state.epoch - s.f.wreck.time : undefined
     status.pilots = []
@@ -219,7 +222,6 @@ export function connectMission(
       // of skew at orbital speed can exceed the entire separation.
       const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
       const f = obj.at()
-      const previousTime = f.t
       const { stages: _count, packs, power, ...motion } = point
       obj.stale = point.stale
       Object.assign(f, motion, {
@@ -235,17 +237,14 @@ export function connectMission(
         yaw: t.yaw ?? 0,
         bank: t.bank ?? 0,
       })
-      // A release packet contains the initial conditions. Reuse the same
-      // free-flight step between authoritative impacts, even when tracks thin.
-      if (f.released && f.t > previousTime) advanceReleased(f, f.t - previousTime)
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
       if (t.frozen && !t.landed) {
         f.end = t.status
-        if (f.released && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
+        if (f.wreck && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
       }
-      if (f.released || !t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
+      if (!t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,
         name,

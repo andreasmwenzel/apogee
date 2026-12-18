@@ -1,3 +1,4 @@
+import { visibleDebris, debrisSource } from '../cooperative/debris-view.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import * as T from 'three'
 import { measure, type Flight } from '../flight/sim.ts'
@@ -60,8 +61,12 @@ function hotSkin(root: T.Group) {
 
 // Reconstruct once per cut, including when joining after separation.
 function model(f: Flight, p: Released) {
-  if (p.nodes) return { root: rocket({ nodes: p.nodes, paint: f.config.paint }).root, flames: [] }
-  const ship = rocket(f.hull ?? f.config, p.rank)
+  if (p.nodes)
+    return {
+      root: rocket({ nodes: p.nodes, paint: (debrisSource(p)?.design ?? f.config).paint }).root,
+      flames: [],
+    }
+  const ship = rocket(debrisSource(p)?.design ?? f.hull ?? f.config, p.rank)
   for (const piece of ship.body.children)
     piece.visible =
       piece instanceof RocketPiece && piece.userData.rank === p.rank && piece.userData.side === p.side
@@ -84,8 +89,11 @@ export function releasedLayer(scene: T.Scene) {
   const seen = new Set<string>()
   const up = new T.Vector3(0, 1, 0)
   function draw(ship: ReturnType<typeof rocket>, f: Flight, turn: number, bursts: Burst[]) {
-    for (const p of f.released ?? []) {
-      const key = [ship.root.id, p.nodes ? 'section' : 'stage', p.rank, p.side].join('/')
+    for (const p of visibleDebris(f) ?? []) {
+      const source = debrisSource(p)
+      const key = source
+        ? 'room/' + source.id
+        : [ship.root.id, p.nodes ? 'section' : 'stage', p.rank, p.side].join('/')
       const pos = new T.Vector3().copy(offset(f, p, ship.height)).applyAxisAngle(up, turn)
       if (ship.root.parent && ship.root.parent !== scene) pos.add(ship.root.parent.position)
       if (p.hit != null) {
@@ -135,7 +143,7 @@ export function canvasReleased(
   height: number,
   unit: number,
 ) {
-  for (const p of f.released ?? []) {
+  for (const p of visibleDebris(f) ?? []) {
     const pos = offset(f, p, height)
     g.save()
     g.translate(x + unit * pos.x, y - unit * pos.y)
@@ -145,7 +153,13 @@ export function canvasReleased(
       const r = p.radius * localScale * unit,
         h = p.length * localScale * unit
       if (p.nodes) {
-        drawCanvasVehicle(g, { config: { nodes: p.nodes, paint: f.config.paint } }, 0, 0, h)
+        drawCanvasVehicle(
+          g,
+          { config: { nodes: p.nodes, paint: (debrisSource(p)?.design ?? f.config).paint } },
+          0,
+          0,
+          h,
+        )
       } else {
         g.fillStyle = '#e2e6e9'
         g.beginPath()
