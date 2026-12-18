@@ -10,6 +10,7 @@ export interface Update {
   id: number
   host: number
   roster: number[]
+  ready?: number[]
   tick: number
   rate: number
   ack: number
@@ -22,6 +23,9 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  pad: number
+  ready: boolean
+  readyCount: number
   connected: boolean
   host: boolean
   name: string

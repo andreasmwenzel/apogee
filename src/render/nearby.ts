@@ -1,3 +1,4 @@
+import { crewOffset } from './crew-offset.ts'
 import type { Companion } from '../cooperative/client.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
 import type { RenderState } from './scene.ts'
@@ -19,10 +20,13 @@ export function nearbyVessels(scene: T.Scene, scale: number, discard: (root: T.O
     if (s.view !== 'build')
       for (const object of s.companions?.length ? [...(s.owned ?? []), ...s.companions] : (s.owned ?? [])) {
         if (object.b !== world || ['impact', 'suspended'].includes(object.mode)) continue
-        if (!f && object.mode !== 'surface') continue
+        if (!f && object.mode !== 'surface' && object.mode !== 'shared') continue
         const flight = object.at(f?.t ?? 0)
         let offset
-        if (object.mode === 'surface') {
+        if (object.mode === 'shared') {
+          offset = new T.Vector3().copy(crewOffset(object, f, s.shared?.pad ?? 1))
+          if (offset.length() > 2000) continue
+        } else if (object.mode === 'surface') {
           const p = fixedPosition(flight)
           const q = f ? fixedPosition(f) : { x: 0, y: world.R, z: 0 }
           const dx = p.x - q.x,
@@ -55,7 +59,7 @@ export function nearbyVessels(scene: T.Scene, scale: number, discard: (root: T.O
         close.push({ object, flight, offset, distance })
       }
     close.sort((a, b) => a.distance - b.distance)
-    const visible = close.slice(0, 6)
+    const visible = close.slice(0, s.shared ? 7 : 6)
     for (const [object, craft] of models) {
       if (!visible.some((item) => item.object === object)) {
         discard(craft.root)
@@ -74,7 +78,7 @@ export function nearbyVessels(scene: T.Scene, scale: number, discard: (root: T.O
       }
       if (object.mode === 'shared') for (const flame of craft.flames) flame.visible = !!flight.thrust
       craft.root.position.copy(offset).multiplyScalar(scale)
-      if (flight.landed) craft.root.position.y += (craft.height - height) / 2
+      if (flight.landed || object.mode === 'shared') craft.root.position.y += (craft.height - height) / 2
       craft.root.rotation.set(0, flight.yaw || 0, -(flight.pitch || 0), 'YZX')
       craft.root.rotateY(flight.bank || 0)
     }

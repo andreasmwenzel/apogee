@@ -1,3 +1,5 @@
+import { crewOffset } from './crew-offset.ts'
+import { localScale } from '../world/ground.ts'
 import type { Companion } from '../cooperative/client.ts'
 import type { Models, Paint } from './palette.ts'
 import { setProjection } from './part-inspection.ts'
@@ -41,6 +43,7 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
+  shared?: { pad: number }
   companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string
@@ -356,7 +359,8 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
     }
     const unit = baseH / Math.max(17.3, ship.height)
-    if (f || b.id === 2) drawField(paint, g, f, w, h, { launch: true, unit, y: padY + follow })
+    if (f || b.id === 2)
+      drawField(paint, g, f, w, h, { launch: true, unit, y: padY + follow, crewPad: s.shared?.pad })
     else drawPlatform(g, w / 2, padY + follow, 11 * unit)
     glow(g, w / 2, padY + follow, shipH * 0.128, '#1320387d')
     g.fillStyle = '#0a1023bf'
@@ -379,22 +383,20 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
   const center = underCanopy ? h * 0.64 : lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
-  if (f && m)
+  if (s.shared)
     for (const peer of s.companions ?? []) {
       const other = peer.at()
-      if (other.b !== f.b) continue
-      const dx = other.x - f.x,
-        dy = other.y - f.y,
-        dz = other.z - f.z
+      if (other.b !== b) continue
+      const { x, y } = crewOffset(peer, f, s.shared.pad)
       const unit = height / ship.height
-      const offset = (dx * m.ex + dy * m.ey) * unit
+      const offset = x * unit * localScale
       if (Math.abs(offset) < height * 0.18 || Math.abs(offset) > w) continue
-      const otherHeight = geometry(other.config, other.capsule ? 0 : other.stages.length).height
+      const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
       drawCanvasVehicle(
         g,
         { config: other.config, f: other },
         w / 2 + offset,
-        center - (dx * m.ux + dy * m.uy + dz * m.uz) * unit,
+        center + ((ship.height - otherHeight) / 2 - y * localScale) * unit,
         unit * otherHeight,
       )
     }

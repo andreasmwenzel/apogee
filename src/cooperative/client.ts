@@ -1,3 +1,4 @@
+import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
 import type { AppState } from '../app/profile.ts'
@@ -14,6 +15,7 @@ export interface Companion {
   b: Flight['b']
   at: () => Flight
   signature: string
+  pad?: number
 }
 export function connectMission(
   key: string,
@@ -23,6 +25,9 @@ export function connectMission(
   notify: (message: string) => void,
 ) {
   const status: SharedStatus = {
+    pad: 1,
+    ready: false,
+    readyCount: 0,
     connected: false,
     host: false,
     rate: 1,
@@ -106,7 +111,11 @@ export function connectMission(
     latest = msg
     at = msg.tick
     received = performance.now()
+    if (!status.connected && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
     Object.assign(status, {
+      pad: msg.id,
+      ready: msg.ready?.includes(msg.id) ?? false,
+      readyCount: msg.ready?.length ?? 0,
       connected: true,
       host: msg.host === msg.id,
       name: 'P' + msg.id,
@@ -146,7 +155,8 @@ export function connectMission(
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
-        s.zoom = s.f ? 0.32 : 1
+        if (s.f && modal.open) modal.close()
+        s.zoom = s.f ? 0.32 : 0.42
         Object.assign(s.camera, { zoom: s.zoom, azimuth: 0, tilt: 0 })
         if (s.f) s.config = s.f.config
       }
@@ -162,13 +172,15 @@ export function connectMission(
         }
       for (const shape of msg.shapes) {
         const t = msg.tracks.find((t) => t.id === shape.id)
-        if (!t) continue
-        const signature = JSON.stringify([shape, t.stages, t.body])
+        const pad = msg.ready?.includes(shape.id) ? shape.id : undefined
+        if (!pad && !t) continue
+        const signature = JSON.stringify([shape, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
-        const f = start(s.bodies, t.body, shape.design)
+        const f = start(s.bodies, t?.body ?? 2, shape.design)
         f.capsule = shape.capsule
-        f.stages = f.stages.slice(-t.stages)
-        shapes.set(shape.id, { id: 'crew-' + shape.id, mode: 'shared', signature, b: f.b, at: () => f })
+        if (t) f.stages = f.stages.slice(-t.stages)
+        else f.thrust = f.throttle = 0
+        shapes.set(shape.id, { id: 'crew-' + shape.id, mode: 'shared', pad, signature, b: f.b, at: () => f })
       }
     }
     samples.receive(msg)
@@ -191,8 +203,14 @@ export function connectMission(
       const obj = shapes.get(id),
         t = samples.current.get(id)
       const name = 'P' + id + (id === latest.host ? ' · Host' : '')
+      if (obj?.pad) {
+        obj.b = obj.at().b = s.bodies[2]
+        s.companions.push(obj)
+        status.pilots.push(name + ' · Pad ' + id + ' · Ready')
+        continue
+      }
       if (!obj || !t) {
-        status.pilots.push(name + ' · Preparing')
+        status.pilots.push(name + ' · Pad ' + id + ' · Preparing')
         continue
       }
       const point = estimate(t, at / 60 + (elapsed * status.rate) / 1000, samples.previous.get(id))
@@ -242,6 +260,8 @@ export function connectMission(
     frame,
     send,
     time: () => tick / 60,
+    ready: (enabled: boolean) => sendCommand({ type: 'ready', value: enabled ? s.config : null }),
+    launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),
   }

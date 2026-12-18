@@ -1,3 +1,5 @@
+import { pads } from '../src/cooperative/pads.ts'
+import type { Design } from '../src/vehicle/parts.ts'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { IncomingMessage } from 'node:http'
 import type { UpgradeServer } from './fleet.ts'
@@ -16,6 +18,7 @@ type Member = {
   socket: Pick<WebSocket, 'send' | 'bufferedAmount' | 'terminate' | 'ping'>
   session: Session
   ack: number
+  ready?: Design
   geometry: boolean
   dirty: boolean
   feed: Feed
@@ -37,7 +40,7 @@ export class FlightRoom {
     return this.members.keys().next().value
   }
   join(socket: Member['socket']) {
-    const id = required([1, 2, 3, 4, 5, 6, 7, 8].find((n) => !this.members.has(n)))
+    const id = required(pads.find((p) => !this.members.has(p.id))).id
     const member: Member = {
       id,
       socket,
@@ -91,33 +94,30 @@ export class FlightRoom {
       this.refresh()
       return
     }
+    if (c.type === 'ready' && !m.session.state.f) {
+      if (c.value === null) {
+        if (!m.ready) return
+        delete m.ready
+      } else {
+        const check = createSession()
+        if (!check.dispatch({ type: 'launch', value: { site: 2, config: c.value } })) {
+          m.notice = 'Check the vehicle and liftoff thrust before joining'
+          return
+        }
+        m.ready = required(check.state.f).config
+      }
+      this.refresh()
+      return
+    }
+    if (c.type === 'launchTogether') {
+      const ready = [...this.members.values()].filter((p) => p.ready)
+      if (m.id === this.host && ready.length >= 2) for (const pilot of ready) this.launch(pilot, pilot.ready)
+      return
+    }
     if (!allowed(c)) return
     if (c.type === 'launch') {
       if (m.session.state.f || !record(c.value) || c.value.site !== 2) return
-      const session = createSession({ epoch: clock.tick / 60 })
-      session.subscribe((e) => {
-        if (e.message) m.notice = e.message
-        if (['launch', 'liftoff', 'staged', 'orbit', 'landed', 'ended'].includes(e.type)) {
-          m.cues ??= []
-          if (m.cues.length < 8) m.cues.push(e.type === 'ended' ? 'impact' : e.type)
-        }
-      })
-      if (!session.dispatch({ type: 'launch', value: { site: 2, config: c.value.config } })) {
-        m.notice = 'Launch rejected · Check the vehicle and thrust'
-        return
-      }
-      const f = required(session.state.f)
-      // Give each vehicle a separate launch site in the rotating Terra frame.
-      rotateLanded(f, ((m.id - 1) * 50) / (f.b.R * f.b.spin))
-      const h = terrainAt(f.b, measure(f), 0) + 1
-      f.x *= 1 + h / f.b.R
-      f.y *= 1 + h / f.b.R
-      rotateLanded(f, 0)
-      m.session = session
-      clock.pilots.set(m.id, { id: m.id, f, steer: 0, ack: 0 })
-      clock.rate = 1
-      clock.reason = ''
-      this.refresh()
+      this.launch(m, c.value.config)
       return
     }
     if (!m.session.dispatch(c)) return
@@ -130,6 +130,34 @@ export class FlightRoom {
       clock.rate = 1
       clock.reason = 'P' + m.id + ' · flight control'
     }
+  }
+  private launch(m: Member, config: unknown) {
+    const clock = this.clock
+    const session = createSession({ epoch: clock.tick / 60 })
+    session.subscribe((e) => {
+      if (e.message) m.notice = e.message
+      if (['launch', 'liftoff', 'staged', 'orbit', 'landed', 'ended'].includes(e.type)) {
+        m.cues ??= []
+        if (m.cues.length < 8) m.cues.push(e.type === 'ended' ? 'impact' : e.type)
+      }
+    })
+    if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
+      m.notice = 'Launch rejected · Check the vehicle and thrust'
+      return
+    }
+    const f = required(session.state.f)
+    // Give each vehicle a separate launch site in the rotating Terra frame.
+    rotateLanded(f, pads[m.id - 1].metres / (f.b.R * f.b.spin))
+    const h = terrainAt(f.b, measure(f), 0) + 1
+    f.x *= 1 + h / f.b.R
+    f.y *= 1 + h / f.b.R
+    rotateLanded(f, 0)
+    delete m.ready
+    m.session = session
+    clock.pilots.set(m.id, { id: m.id, f, steer: 0, ack: 0 })
+    clock.rate = 1
+    clock.reason = ''
+    this.refresh()
   }
   advance = (p: Pilot) => {
     const m = required(this.members.get(p.id)),
@@ -159,6 +187,7 @@ export class FlightRoom {
       t.t += required(this.members.get(p.id)).session.state.epoch
       return t
     })
+    const ready = [...this.members.values()].filter((p) => p.ready).map((p) => p.id)
     for (const m of this.members.values()) {
       m.received = 0
       if (m.socket.bufferedAmount > 262144) {
@@ -170,6 +199,7 @@ export class FlightRoom {
         id: m.id,
         host: required(this.host),
         roster: [...this.members.keys()],
+        ready: ready.length ? ready : undefined,
         tick: clock.tick,
         rate: clock.rate,
         reason: clock.reason,
@@ -183,6 +213,9 @@ export class FlightRoom {
       m.feed.thin(msg)
       if (m.geometry) {
         msg.shapes = []
+        for (const pilot of this.members.values())
+          if (pilot.ready && pilot !== m)
+            msg.shapes.push({ id: pilot.id, design: pilot.ready, capsule: false })
         for (const { id, f } of clock.pilots.values())
           if (id !== m.id) msg.shapes.push({ id, design: f.hull ?? f.config, capsule: !!f.capsule })
         m.geometry = false
@@ -213,7 +246,7 @@ export function serveCooperative(
       (origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) ||
       (authorize !== 'local' && (!signal || signal.aborted)) ||
       sockets.clients.size >= 64 ||
-      (rooms.get(key)?.members.size ?? 0) >= 8
+      (rooms.get(key)?.members.size ?? 0) >= pads.length
     ) {
       socket.destroy()
       return

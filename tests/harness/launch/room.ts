@@ -3,15 +3,17 @@ import { FlightRoom } from '../../../server/cooperative.ts'
 import { design } from '../../../src/vehicle/parts.ts'
 import { required } from '../../../src/required.ts'
 
-function trial(steering: boolean) {
+function trial(steering: boolean, sample = false) {
   const room = new FlightRoom()
   const bytes = Array<number>(8).fill(0)
+  let last = ''
   let shapePackets = 0
   const crew = bytes.map((_, i) => {
     const member = room.join({
       bufferedAmount: 0,
       send(data: unknown) {
         if (typeof data !== 'string') return
+        if (sample && !i) last = data
         bytes[i] += Buffer.byteLength(data)
         if (data.includes('"shapes"')) shapePackets++
       },
@@ -21,6 +23,10 @@ function trial(steering: boolean) {
     room.input(member, { seq: 1, command: { type: 'launch', value: { site: 2, config: design() } } })
     return member
   })
+  if (sample) {
+    for (let i = 0; i < 12; i++) room.step()
+    return last
+  }
   const seconds = 10
   for (let frame = 0; frame < seconds * 60; frame++) {
     if (steering && frame % 30 === 0)
@@ -37,4 +43,5 @@ function trial(steering: boolean) {
     maxBytesPerPilotSecond: Math.max(...bytes) / seconds,
   }
 }
-console.log(JSON.stringify([trial(false), trial(true)]))
+if (process.argv.includes('--packet')) console.log(trial(false, true))
+else console.log(JSON.stringify([trial(false), trial(true)]))

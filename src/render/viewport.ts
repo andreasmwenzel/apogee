@@ -1,3 +1,4 @@
+import { pads } from '../cooperative/pads.ts'
 import type { Paint, Models } from './palette.ts'
 import { discard, isMesh } from './resources.ts'
 import { required } from '../required.ts'
@@ -109,6 +110,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   scene.add(sky.mesh, port.site)
   for (const o of port.site.children) o.castShadow = o.receiveShadow = true
   port.tower.material.transparent = true
+  const extensions = new T.Group()
+  port.site.add(extensions)
   const smoke = padSteam()
   const ignition = new T.PointLight(0xff873d, 0, 17)
   scene.add(smoke, ignition)
@@ -226,7 +229,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       crew ??= models.create(astronaut, s.explorer)
       if (crew.root.parent !== scene) scene.add(crew.root)
     }
-    const point = f ? groundPoint(f) : { lon: 0, lat: 0, x: 0, z: 0, stretch: 1 }
+    const stand = s.shared && home ? pads[s.shared.pad - 1] : undefined
+    const point = f
+      ? groundPoint(f)
+      : { lon: (stand?.metres ?? 0) / primary.R, lat: 0, x: stand?.x ?? 0, z: 0, stretch: 1 }
     const { lon: surfaceAngle, lat: latitude, stretch } = point
     const longitudeScale = primary.R * stretch
     const terrain = f && m ? terrainAt(f.b, m, f.t) : 0
@@ -235,7 +241,9 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const basis = inertialBasis(m)
     if (!m && !build) {
       // Before launch the pad turns with its world as the system clock runs.
-      const up = new T.Vector3().copy(launchSite(primary, mapTime(s))).normalize()
+      const up = new T.Vector3()
+        .copy(launchSite(primary, mapTime(s) + (stand ? stand.metres / (primary.R * primary.spin) : 0)))
+        .normalize()
       const east = new T.Vector3(up.y, -up.x, 0).normalize()
       basis.setFromMatrix4(new T.Matrix4().makeBasis(east, up, east.clone().cross(up)))
     }
@@ -247,7 +255,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const deckHeight =
       (build ? required(s.bay).frameHeight : ship.height) / 2 +
       (home ? padHeight : 0.12) +
-      (m?.alt ?? alt) * localScale
+      (m?.alt ?? alt) * localScale +
+      (!f && stand ? stand.y : 0)
     const floor = build
       ? -1.48
       : Math.asin(clamp((1.05 - deckHeight + terrain * localScale) / range, -0.996, 0))
@@ -289,7 +298,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const inValley = home && radar < 520
     if (inValley) {
       if (!valley) {
-        valley = models.create(terraLandscape, discard)
+        valley = models.create(terraLandscape, discard, !!s.shared)
         scene.add(valley.root)
       }
       valley.root.scale.x = stretch
@@ -512,8 +521,17 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     platform.visible = build
     port.site.visible = !build && local && !lunar
+    extensions.visible = !!stand
+    if (stand && !extensions.children.length) {
+      for (const { x, y } of pads.slice(1)) {
+        const station = new T.Group()
+        station.add(port.deck.clone(), port.tower.clone())
+        station.position.set(x, y, 0)
+        extensions.add(station)
+      }
+    }
 
-    const towerDir = Math.atan2(gantry.x - east, gantry.z - south)
+    const towerDir = Math.atan2(gantry.x + (stand?.x ?? 0) - east, gantry.z - south)
     const inline = clamp((Math.cos(azimuth - towerDir) - 0.89) / 0.088)
     port.tower.material.opacity =
       onTerra && f.eva
@@ -634,6 +652,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     smoke.visible = !build && local && !!f?.thrust && alt < 100
     if (smoke.visible && f) {
       smoke.position.copy(platform.position)
+      if (stand) {
+        smoke.position.x += stand.x
+        smoke.position.y += stand.y
+      }
       smoke.position.y += 0.72
       const u = smoke.uniforms
       u.size.value = h * renderer.getPixelRatio() * 4.45

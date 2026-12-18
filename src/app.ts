@@ -283,6 +283,15 @@ function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
   if (runtime.shared) {
+    if (a === 'crewReady') {
+      runtime.shared.ready(!s.shared?.ready)
+      return
+    }
+    if (a === 'crewLaunch') {
+      runtime.shared.launchTogether()
+      return
+    }
+    if (a === 'build' && !s.f) runtime.shared.ready(false)
     if (a === 'crewStop') {
       runtime.shared.stop()
       return

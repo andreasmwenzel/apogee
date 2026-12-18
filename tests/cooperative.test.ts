@@ -1,3 +1,6 @@
+import { pads } from '../src/cooperative/pads.ts'
+import { groundPoint } from '../src/world/ground.ts'
+import { terrainAt } from '../src/world/surface.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FlightRoom } from '../server/cooperative.ts'
@@ -96,4 +99,51 @@ await test('a pilot can request a shared warp stop on a real maneuver without ex
   room.step()
   assert.equal(guest.peer.stop, false)
   assert.ok(!node.armed)
+})
+
+await test('only the host can ignite the ready group, on separate pads at a single epoch', () => {
+  const room = new FlightRoom()
+  const crew = pads.map(() => member(room))
+  const [host, guest, other] = crew
+  host.command('ready', design())
+  guest.command('ready', design())
+  other.command('ready', design())
+  other.command('ready', null)
+  for (let i = 0; i < 60; i++) room.step()
+  assert.equal(room.clock.pilots.size, 0)
+  const preview = required(host.out.find((data) => data.includes('"shapes"')))
+  assert.match(preview, /"ready":\[1,2\]/)
+  assert.match(preview, /"shapes":\[\{"id":2,/)
+  guest.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 0)
+  host.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 2)
+  assert.equal(other.peer.session.state.f, null)
+  for (const p of crew.slice(2)) p.command('ready', design())
+  host.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 8)
+  for (const p of crew) {
+    const { epoch, f } = p.peer.session.state
+    assert.equal(epoch, 1)
+    assert.equal(p.peer.ready, undefined)
+    assert.ok(f)
+    const pad = pads[p.peer.id - 1]
+    assert.ok(Math.abs(groundPoint(f).x - pad.x) < 1e-7)
+    assert.ok(Math.abs(measure(f).alt - terrainAt(f.b, measure(f), 0) - 1) < 1e-7)
+  }
+  room.step()
+  for (const p of crew) assert.equal(p.peer.session.state.f?.t, 1 / 60)
+})
+
+await test('invalid drafts cannot join and independent launch consumes readiness', () => {
+  const room = new FlightRoom()
+  const host = member(room)
+  host.command('ready', {})
+  assert.equal(host.peer.ready, undefined)
+  host.command('ready', design())
+  host.launch()
+  assert.equal(host.peer.ready, undefined)
+  assert.equal(room.clock.pilots.size, 1)
+  host.command('ready', design())
+  assert.equal(host.peer.ready, undefined)
 })
