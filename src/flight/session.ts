@@ -166,6 +166,11 @@ export function createSession(options: SessionOptions = {}) {
         emit('ended', { result: f.end })
         break
       }
+      if (f.landing) {
+        state.warp = 1
+        resetAxes()
+        break
+      }
       if (f.docked) {
         state.warp = 1
         emit('docked')

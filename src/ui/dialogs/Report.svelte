@@ -31,6 +31,12 @@
     <Row i={Flame} label="Peak temperature">{num(f.peakHeat)} <small>K</small></Row>
     <Row i={Gauge} label="Peak load">{num(f.peakG, 1)} <small>g</small></Row>
   </section>
+  {#if f.touchdown?.legs}
+    <p class="impactLog">
+      {f.touchdown.outcome} · {f.touchdown.legs.first} contact · {num(f.touchdown.legs.peak / 1000, 0)} kN peak
+      per foot
+    </p>
+  {/if}
   {#if f.touchdown?.damage?.length}<p class="impactLog">
       Lost · {f.touchdown.damage.map((d) => d.name + ' (' + num(d.speed, 1) + ' m/s)').join(' → ')}
     </p>{/if}

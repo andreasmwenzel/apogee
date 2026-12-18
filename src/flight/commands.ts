@@ -99,6 +99,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       return true
     }
     if (!f || f.end) return false
+    if (f.landing && type !== 'pause') return false
     if (f.docked && !['pause', 'undock', 'refuel', 'warp'].includes(type)) return false
     if (f.landed && f.eva && (type === 'steer' || type === 'trim') && finite(value)) {
       state[type] = clamp(value, -1, 1)

@@ -1,3 +1,5 @@
+import { crushLine } from './crush.ts'
+import { gearFrequency, stroke, type Readings } from './landing.ts'
 import type { Side, StackNode } from '../vehicle/parts.ts'
 import type { Flight } from './sim.ts'
 import { bindStructure, liveNodes } from './structure.ts'
@@ -5,21 +7,19 @@ import { stageMass } from './propulsion.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { capsuleMass, compile, compose, parallel, partOf, radial, separatorOf } from '../vehicle/assembly.ts'
 
-// A critically damped strut compresses by v*t*exp(-omega*t) on impact.
-// Solve for the first stroke limit, if reached, to pass the residual speed
-// into the hull. The spring rate caps out at the load of a 12 tonne lander.
 export interface Touchdown {
   body?: number
   t?: number
   speed: number
   vertical?: number
   damage?: { name: string; copies: number; reason: string; speed: number }[]
+  legs?: Readings
+  outcome?: string
   suspension?: ReturnType<typeof suspension>
 }
-export const stroke = 0.65
-export function gearFrequency(mass: number) {
-  return 10 * Math.min(1, Math.sqrt(12000 / mass))
-}
+// A critically damped strut compresses by v*t*exp(-omega*t) on impact.
+// Solve for the first stroke limit, if reached, to pass the residual speed
+// into the hull. The spring rate caps out at the load of a 12 tonne lander.
 export function suspension(mass: number, vertical: number, alignment: number) {
   const omega = gearFrequency(mass) * alignment
   const peak = vertical / (omega * Math.E)
@@ -91,7 +91,16 @@ function rebuild(f: Flight, nodes: StackNode[]) {
   }
 }
 
-export function impact(f: Flight, speed: number, vertical: number) {
+interface GearResult {
+  reason: string
+  legs: Readings
+  compression: number
+  residual: number
+  speed: number
+  vertical: number
+  t: number
+}
+export function impact(f: Flight, speed: number, vertical: number, gear?: GearResult) {
   const report: Touchdown & { damage: NonNullable<Touchdown['damage']> } = {
     speed,
     vertical,
@@ -108,13 +117,26 @@ export function impact(f: Flight, speed: number, vertical: number) {
   const gearContact = !!f.gear
   if (gearContact) {
     const lateral = Math.sqrt(Math.max(0, speed ** 2 - vertical ** 2))
-    if (alignment > 0.94) {
+    if (gear) {
+      report.speed = gear.speed
+      report.vertical = gear.vertical
+      report.t = gear.t
+      report.outcome = gear.reason
+      report.legs = gear.legs
+      report.suspension = {
+        compression: gear.compression,
+        absorbed: gear.legs.absorbed,
+        residual: gear.residual,
+        bottomed: gear.reason === 'Bottomed out',
+      }
+      if (gear.reason === 'Settled') return true
+    } else if (alignment > 0.94) {
       const mass = f.stages.reduce((m, s) => m + stageMass(s), 0)
       report.suspension = suspension(mass, Math.abs(vertical), alignment)
       remaining = Math.hypot(lateral, report.suspension.residual)
       if (!report.suspension.bottomed && lateral <= 6) return true
     }
-    lose('Landing gear', report.suspension?.bottomed ? 'Bottomed out' : 'Side load')
+    lose('Landing gear', gear?.reason ?? (report.suspension?.bottomed ? 'Bottomed out' : 'Side load'))
     f.gear = false
     f.gearBroken = true
   }
@@ -146,16 +168,18 @@ export function impact(f: Flight, speed: number, vertical: number) {
   }
   // Each failed axial contact dissipates part of the kinetic energy. A
   // broadside hit loads the entire exposed length at once.
+  const line = crushLine(remaining, broadside)
   function crush(p: { name: string; impact: number }) {
     lose(p.name)
-    if (!broadside) remaining = Math.sqrt(Math.max(0, remaining ** 2 - 0.65 * p.impact ** 2))
+    line.absorb(p.impact)
+    remaining = line.speed
   }
   if (alignment >= -0.5) {
     // A broadside tank rupture can disconnect an intact engine below it.
-    const fracture = broadside ? nodes.findIndex((n) => remaining > partOf(n).impact) : -1
+    const fracture = broadside ? nodes.findIndex((n) => line.fails(partOf(n).impact)) : -1
     while (nodes.length > 1) {
       const n = nodes[nodes.length - 1]
-      if (remaining > partOf(n).impact) crush(partOf(n))
+      if (line.fails(partOf(n).impact)) crush(partOf(n))
       else if (fracture >= 0 && nodes.length - 1 > fracture) lose(partOf(n).name, 'Detached')
       else break
       for (const m of n.sides) detach(m, 'Detached')
@@ -163,13 +187,13 @@ export function impact(f: Flight, speed: number, vertical: number) {
       const above = nodes[nodes.length - 1]
       const joint = separatorOf(above)
       if (joint) {
-        if (remaining > joint.impact) crush(joint)
+        if (line.fails(joint.impact)) crush(joint)
         else lose(joint.name, 'Detached')
       }
       delete above.separator
     }
   }
-  if ((nodes.length === 1 || alignment < 0.5) && remaining > partOf(pod).impact) {
+  if ((nodes.length === 1 || alignment < 0.5) && line.fails(partOf(pod).impact)) {
     lose(partOf(pod).name)
     f.end = gearContact ? 'Landing gear failure' : 'Impact'
     return false

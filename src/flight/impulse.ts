@@ -67,5 +67,12 @@ export function contactPoint(
     drag = stick
     return Math.max(change, slip)
   }
-  return { closing, effectiveMass: 1 / normal.inverse, solve }
+  return {
+    closing,
+    effectiveMass: 1 / normal.inverse,
+    solve,
+    impulse: () => load,
+    frictionImpulse: () => drag,
+    speed: normal.speed,
+  }
 }

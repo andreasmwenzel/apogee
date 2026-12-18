@@ -129,7 +129,38 @@ const walk = v.object({
     v.object({ vx: number, vz: number, velocity: number, height: number, jet: v.optional(v.object(vector)) }),
   ),
 })
+const legs = v.object({
+  left: number,
+  right: number,
+  first: text,
+  peak: number,
+  absorbed: number,
+  residual: number,
+  rest: number,
+  travel: number,
+})
+const landing = v.object({
+  axis: v.object(vector),
+  stance: v.object({ height: number, offset: number, halfWidth: v.pipe(number, v.minValue(0.1)) }),
+  body: v.object({
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    angle: number,
+    spin: number,
+    mass: v.pipe(number, v.minValue(1)),
+    inertia: v.pipe(number, v.minValue(1)),
+  }),
+  legs,
+  grip: number,
+  speed: number,
+  vertical: number,
+  time: number,
+})
 const impact = v.object({
+  legs: v.optional(legs),
+  outcome: v.optional(text),
   body: v.optional(body),
   t: maybeNumber,
   speed: number,
@@ -193,6 +224,7 @@ const flight = v.object({
   landed: maybeFlag,
   achieved: maybeFlag,
   touchdown: v.optional(impact),
+  landing: v.optional(landing),
   gearBroken: maybeFlag,
   hull: v.optional(design),
   finState: v.optional(

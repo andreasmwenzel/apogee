@@ -118,7 +118,7 @@
       }
       canvas {
         width: 100%;
-        height: clamp(320px, 51vh, 740px);
+        height: clamp(320px, 46vh, 740px);
         display: block;
       }
       footer {
@@ -169,6 +169,30 @@
           grid-row: 2;
         }
       }
+      #loads,
+      #legs {
+        padding: 10px 16px;
+        background: #152436;
+        color: #ffb67b;
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+      }
+      #legs:not([hidden]) {
+        display: flex;
+        gap: 24px;
+        padding-top: 0;
+      }
+      #legs label {
+        flex: 1;
+        margin: 0;
+      }
+      meter {
+        height: 16px;
+        flex: 1;
+        min-width: 42px;
+      }
     </style>
   </head>
   <body>
@@ -199,6 +223,15 @@
                 aria-label="Time in ticks"
               /><output></output>
             </footer>
+            <div id="loads"></div>
+            <div id="legs">
+              <label
+                >Left stroke <meter id="left" high=".85" optimum="0"></meter
+                ><span id="leftValue"></span></label
+              ><label
+                >Right stroke <meter id="right" high=".85" optimum="0"></meter><span id="rightValue"></span
+              ></label>
+            </div>
             <div id="metrics"></div>
           </article>
           <br />
@@ -214,8 +247,9 @@
           <hr />
           <h2>How to read the test</h2>
           <p>
-            White crosses mark mass centers. Orange rings mark strikes. Each disc represents one part. The log
-            estimates energy available along the contact normal. Simultaneous estimates can overlap.
+            White crosses mark mass centers. Arrows show velocity. Rings mark strikes and separations. Tank
+            windows show fuel. The log estimates energy available along the contact normal. Simultaneous
+            estimates can overlap.
           </p>
           <p>
             Set gravity to zero for free flight. With a second vehicle, both fall together and there is no

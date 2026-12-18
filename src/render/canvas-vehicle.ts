@@ -1,3 +1,4 @@
+import { legRadius } from '../flight/landing.ts'
 import { setProjection } from './part-inspection.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
 import type { ModelDesign } from './rocket.ts'
@@ -365,10 +366,10 @@ export function drawCanvasVehicle(
       g.lineWidth = 0.13
       g.beginPath()
       g.moveTo(side, length - 2.25)
-      g.lineTo(side * 2.32, length)
+      g.lineTo(side * legRadius, length)
       g.lineTo(side, length - 1)
       g.stroke()
-      shell(side * 2.32, length - 0.12, length, 0.31, 0.24, ink)
+      shell(side * legRadius, length - 0.12, length, 0.31, 0.24, ink)
     }
   }
   if (f)
