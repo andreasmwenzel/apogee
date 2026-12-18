@@ -5,14 +5,55 @@ import { rotate } from '../flight/rotation.ts'
 import type { RenderState } from './scene.ts'
 import { localScale } from '../world/ground.ts'
 
-type Puff = { x: number; y: number; z: number; t: number; power: number; air: number }
-export const capacity = 384
+type Sample = {
+  x: number
+  y: number
+  z: number
+  t: number
+  power: number
+  air: number
+  pitch: number
+  yaw: number
+}
+type Puff = Sample & {
+  seed: number
+  curl: number
+  drift: number
+  width: number
+  density: number
+  east: number
+  up: number
+  south: number
+}
+export const capacity = 256
 // Store the wake in rotating coordinates. Even a vertical ascent would
 // otherwise leave a long east-west streak as the planet turns underneath.
 export class Wake {
   points: Puff[] = []
-  previous?: Puff
+  previous?: Sample
   body?: Flight['b']
+  private readonly phase: number
+
+  constructor(pilot = 0) {
+    this.phase = pilot * 17
+  }
+
+  private add(p: Sample) {
+    const seed = p.t * 5.3 + this.phase
+    const curl = Math.sin(seed) + 0.46 * Math.sin(2.73 * seed)
+    const drift = Math.sin(seed * 0.23) + 0.54 * Math.cos(seed * 0.51)
+    const width = 1 + 0.14 * Math.cos(seed * 1.37) + 0.09 * Math.sin(seed * 3.7)
+    const density =
+      p.power * p.air ** 1.6 * (0.84 + 0.22 * Math.cos(seed * 0.81) + 0.15 * Math.sin(seed * 4.7))
+    const east = Math.sin(p.pitch) * Math.cos(p.yaw),
+      up = Math.cos(p.pitch),
+      south = -Math.sin(p.pitch) * Math.sin(p.yaw)
+    // Neighbouring sprites share the large eddies, but sample different
+    // patches of the turbulence texture to avoid repeating bands.
+    this.points.push({ ...p, east, up, south, seed: 41 * Math.sin(seed * 17), curl, drift, width, density })
+    this.previous = p
+  }
+
   sample(f: Flight, stale = false) {
     const { b, t } = f
     const points = this.points
@@ -27,7 +68,14 @@ export class Wake {
       this.previous = undefined
       return
     }
-    const end = { ...rotate(b, f, -t), t, power: f.throttle, air: Math.max(0, 1 - alt / b.H) }
+    const end = {
+      ...rotate(b, f, -t),
+      t,
+      pitch: f.pitch,
+      yaw: f.yaw,
+      power: f.throttle,
+      air: Math.max(0, 1 - alt / b.H),
+    }
     const a = this.previous
     if (a && t <= a.t) return
     if (a && t - a.t < 0.8) {
@@ -35,65 +83,90 @@ export class Wake {
         dy = end.y - a.y,
         dz = end.z - a.z
       const distance = Math.hypot(dx, dy, dz)
-      const spacing = 3 + 30 * (1 - end.air) ** 2
-      if (distance < spacing && t - a.t < 0.14) return
-      const count = Math.ceil(distance / spacing)
-      if (count <= 48)
-        for (let i = 1; i < count; i++) {
-          const k = i / count
-          points.push({ ...end, x: a.x + k * dx, y: a.y + k * dy, z: a.z + k * dz, t: a.t + k * (t - a.t) })
+      // Keep the unsampled remainder for the next frame. Otherwise the
+      // optical density changes with frame rate and multiplayer update rate.
+      const spacing = 5 + 36 * (1 - end.air) ** 2
+      const count = Math.floor(distance / spacing)
+      if (!count && t - a.t < 0.24) return
+      if (count && count <= 48) {
+        for (let i = 1; i <= count; i++) {
+          const k = (i * spacing) / distance
+          this.add({ ...end, x: a.x + k * dx, y: a.y + k * dy, z: a.z + k * dz, t: a.t + k * (t - a.t) })
         }
-    }
-    points.push(end)
-    this.previous = end
+      } else this.add(end)
+    } else this.add(end)
     if (points.length > capacity) points.splice(0, points.length - capacity)
   }
 }
 
+export type TrailState = Pick<RenderState, 'f' | 'view' | 'shared' | 'companions'>
 type Draw = (x: number, y: number, z: number, size: number, alpha: number, seed: number) => void
 export function trailHistory() {
   const wakes = new Map<string, Wake>()
-  return (s: RenderState, m: Measurement | undefined, height: number, draw: Draw) => {
+  return (s: TrailState, m: Measurement | undefined, height: number, draw: Draw) => {
     const own = s.f
     if (!own || !m || s.view !== 'pad' || !own.b.H) {
       wakes.clear()
       return
     }
+    const nozzle = height / 2 + 12 * localScale
     const live = new Set<string>()
     function emit(id: string, f: Flight, stale = false) {
       live.add(id)
       let wake = wakes.get(id)
       if (!wake) {
-        wake = new Wake()
+        wake = new Wake(Number(id.slice(5)))
         wakes.set(id, wake)
       }
       wake.sample(f, stale)
-      for (const p of wake.points) {
+      const ship = f === own ? origin : local(f.x, f.y, f.z)
+      const points = wake.points
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i]
         const age = f.t - p.t
-        if (age < 0 || age >= 24) continue
-        const q = rotate(f.b, p, f.t)
-        const seed = p.t * 6.7 + Number(id.slice(5)) * 17
-        const spread = 1 - p.air
-        const size = 8 + Math.sqrt(age) * 9 + spread * spread * 110
-        const dx = q.x - ownX,
-          dy = q.y - ownY,
-          dz = q.z - ownZ
-        const x =
-          dx * frame.ex + dy * frame.ey + age * (1.8 + Math.sin(seed * 0.17)) + 0.115 * size * Math.sin(seed)
-        const y = dx * frame.ux + dy * frame.uy + dz * frame.uz - 5
-        const z = -dx * frame.nx - dy * frame.ny - dz * frame.nz + age * Math.cos(seed * 0.23)
-        const alpha = 0.56 * p.power * p.air ** 1.6 * (1 - age / 24) ** 2 * Math.min(1, (age + 0.02) * 9)
-        draw(x * localScale, y * localScale - height / 2, z * localScale, size * localScale, alpha, seed)
+        if (age <= 0 || age >= 24) continue
+        const dx = p.x - origin.x,
+          dy = p.y - origin.y,
+          dz = p.z - origin.z
+        const x = dx * east.x + dy * east.y + dz * east.z
+        const y = dx * up.x + dy * up.y + dz * up.z
+        const z = dx * north.x + dy * north.y + dz * north.z
+        // Leave clear air beyond the flame, even during a slow liftoff.
+        const rx = p.x - ship.x,
+          ry = p.y - ship.y,
+          rz = p.z - ship.z
+        const range = Math.sqrt(rx * rx + ry * ry + rz * rz)
+        const bloom = Math.min(1, (range - 32) / 36, age * 6)
+        if (bloom <= 0) continue
+        const spread = (1 - p.air) ** 2
+        const size = (11 + 11 * Math.sqrt(age) + spread * 110) * p.width
+        const tail = Math.min(1, (capacity - points.length + i) / 40)
+        const alpha = Math.min(1, (p.density * bloom * tail * (1 - age / 24) ** 2) / (1 + age * 0.29))
+        if (alpha < 0.004) continue
+        const wind = age * (1.8 + 1.5 * p.drift)
+        const roll = size * Math.min(0.16, age * 0.092)
+        draw(
+          (x + wind + roll * p.curl) * localScale - nozzle * p.east,
+          y * localScale - nozzle * p.up,
+          (z + roll * p.drift) * localScale - nozzle * p.south,
+          size * localScale,
+          alpha,
+          p.seed + age * 0.32,
+        )
       }
     }
-    const frame = m,
-      ownX = own.x,
-      ownY = own.y,
-      ownZ = own.z
+    // Transform the camera basis once instead of rotating every particle.
+    const local = (x: number, y: number, z: number) => rotate(own.b, { x, y, z }, -own.t)
+    const origin = local(own.x, own.y, own.z)
+    const east = local(m.ex, m.ey, 0),
+      up = local(m.ux, m.uy, m.uz),
+      north = local(-m.nx, -m.ny, -m.nz)
     emit('crew-' + (s.shared?.pad ?? 0), own)
-    for (const peer of s.companions ?? [])
-      if (!peer.pad && peer.b === own.b && distance(own, peer.at()) <= 90000 && visiblePeer(own, peer.at()))
-        emit(peer.id, peer.at(), peer.stale)
+    for (const peer of s.companions ?? []) {
+      if (peer.pad || peer.b !== own.b) continue
+      const other = peer.at()
+      if (distance(own, other) <= 90000 && visiblePeer(own, other)) emit(peer.id, other, peer.stale)
+    }
     for (const id of wakes.keys()) if (!live.has(id)) wakes.delete(id)
   }
 }

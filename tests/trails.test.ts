@@ -1,9 +1,10 @@
+import { measure } from '../src/flight/sim.ts'
 import { compose, spine } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pilot, track, visualFlight } from '../src/cooperative/model.ts'
 import { rotate } from '../src/flight/rotation.ts'
-import { Wake, capacity } from '../src/render/trails.ts'
+import { Wake, capacity, trailHistory } from '../src/render/trails.ts'
 import { required } from '../src/required.ts'
 
 await test('exhaust stays in the rotating atmosphere and fades after cutoff', () => {
@@ -62,4 +63,33 @@ await test('a peer reduced to a bare pod has no propulsion stack to compile', ()
   const f = visualFlight(p.f.bodies, { design: hull, capsule: true }, track(p))
   assert.ok(f.capsule)
   assert.equal(f.stages.length, 0)
+})
+
+await test('the wake develops beyond the flame at both local and remote sample rates', () => {
+  function climb(hz: number) {
+    const { f } = pilot(1)
+    const history = trailHistory()
+    const sizes: number[] = []
+    for (let i = 0; i <= hz; i++) {
+      const t = i / hz
+      Object.assign(f, rotate(f.b, { x: 0, y: f.b.R + 1000 + t * 120, z: 0 }, t), {
+        t,
+        thrust: 1,
+        throttle: 1,
+      })
+      sizes.length = 0
+      history({ view: 'pad', f }, measure(f), 10, (_x, y, _z, size, alpha) => {
+        assert.ok(y + size / 2 < -5)
+        assert.ok(alpha > 0 && alpha <= 1)
+        sizes.push(size)
+      })
+      if (t <= 0.25) assert.equal(sizes.length, 0)
+    }
+    assert.ok(sizes.length > 10)
+    return sizes
+  }
+  const remote = climb(10),
+    local = climb(60)
+  assert.equal(remote.length, local.length)
+  for (const [i, size] of local.entries()) assert.ok(Math.abs(size - remote[i]) < 0.1)
 })
