@@ -58,7 +58,7 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 
 - **Soft ground.** Compare rock, sand and regolith. Vary footpad area and vehicle load. Test uneven sinking, a foot catching during a skid and liftoff after settling.
 - **Water.** Test entry and flotation separately. Compare controlled and broadside entries at matched speeds, then vary mass and displaced volume. Check deceleration, immersion, buoyancy, righting or capsizing and whether the crew can exit. Include a capsule and a tall booster.
-- **Damage and recovery.** Start with loss of function and physical separation where it matters. Preserve the mass and geometry of attached hardware. Trace loads through joints, tune failure thresholds in playtests and check that detached debris carries away its share of momentum. Try bringing a surviving pod home after an engine loss. Defer a catalog of persistent damage states until a playtest demonstrates a useful response such as isolating a leak, or a repair and crew-role design gives players something meaningful to do.
+- **Damage and recovery.** Start with loss of function and physical separation where it matters. Preserve the mass and geometry of attached hardware. Trace loads through joints, tune failure thresholds in playtests and check that detached debris carries away its share of momentum. Try bringing a surviving pod home after an engine loss.
 
 ## Later missions
 

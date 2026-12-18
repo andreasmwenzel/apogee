@@ -20,8 +20,6 @@ The same reasoning should carry into orbit. A tug nudging a station through its 
 
 A lost engine can turn a return flight into a rescue mission. That consequence is worth preserving even if the only part information we need is that the engine no longer works. A failed engine that stays attached can still add mass or strike the ground.
 
-Keep failure simple until a distinction changes a decision. A leaking tank might earn a separate state if the pilot can isolate it or transfer the remaining fuel. Before adding repairable states or an engineer role, try describing what the player would diagnose, what they could do about it and why a crewmate would enjoy that job. Keep those questions open.
-
 ## Repeat the experiment
 
 Keep the simulation deterministic and save useful test flights so we can repeat them as the game grows. For the tank example, fly the same design twice and change only the drain order. Compare the center of mass and how the rocket responds to steering as it burns fuel.

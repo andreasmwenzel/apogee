@@ -6,6 +6,7 @@ These are far-reaching goals: where Apogee could go at its best, well beyond the
 
 | Idea                                    | Summary                                                                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [Repairs in flight](repairs.md)         | When would diagnosing a fault or having an engineer aboard change a mission?                                                    |
 | [Steam release](steam.md)               | Ship the browser game as a desktop app on Steam, with optional co-op hosting from the player's machine.                         |
 | [Offline play](offline-play.md)         | Fly offline in local systems on any platform. Uploaded flights stay marked as player-reported.                                  |
 | [Verified flights](verified-flights.md) | Re-run an uploaded flight on the server and accept it only if the same events happen at the same ticks.                         |
