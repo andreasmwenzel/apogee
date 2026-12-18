@@ -6,6 +6,7 @@ Start with the [design principles](VISION.md) and [roadmap](ROADMAP.md). Follow 
 
 New pilots start in Career with an empty vehicle. Let players choose the craft, parts and level of assistance. Preserve their fleets and designs.
 
+- This repository is public. Keep personal details, private hostnames, network addresses, credentials and identifying logs out of commits, research reports and PRs.
 - Use Node 24 and `npm ci`. Playtest in an isolated browser profile so test flights cannot overwrite saves.
 - For the game, run `npm run dev` and edit [Svelte controls](src/ui/Hud.svelte). For accounts and solar systems, run `npm run demo` and edit [SvelteKit routes](web/src/routes). The demo uses a disposable database. `npm start` requires private hosted configuration.
 - For UI changes, follow the [design guide](docs/design.md) and look at the [flight](docs/design/flight.png) or [VAB](docs/design/vab.png) reference. Use `/design.html` to try controls and scaling. Judge layout in the game.

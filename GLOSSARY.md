@@ -38,6 +38,8 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Real time** — When someone played, according to the calendar outside the game.
 
+**Universe time** — The synchronized date scale used across solar systems for ephemerides and the Atlas. Equal dates mean equal instants on this scale even if pilots reach them on different real days.
+
 **System time** — The simulated date and time shared by everyone in the same solar system. **Time warp** speeds up this clock.
 
 **Epoch** — The system time that corresponds to zero on a particular flight’s mission clock.
@@ -50,7 +52,7 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 ## Flight history
 
-**Global flight atlas** — A historical view of flights across solar systems, arranged by system time.
+**Global flight atlas** — A historical view of flights across solar systems, aligned by universe time.
 
 **Trajectory** — The path a craft took through space over time.
 
