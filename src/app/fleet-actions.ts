@@ -202,11 +202,7 @@ export function createFleetActions({
     const plans = rendezvousPlans(f, target)
     if (command === 'fast' || command === 'economy') {
       const plan = plans[command === 'fast' ? 1 : 0]
-      if (!plan) return
-      delete f.dock
-      f.node = plan.node
-      f.meeting = id
-      send('warp', 1)
+      if (!plan || !runtime.session.planMeeting(id, plan.node)) return
       modal.close()
       openMap()
       checkpointFlight()

@@ -5,7 +5,7 @@ import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { FlightHistory } from './history.ts'
 import { createDispatch, type Command } from './commands.ts'
-import { measure, step, type FlightExperiment } from './sim.ts'
+import { measure, step, type Maneuver, type FlightExperiment } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
 import { maxPhysics, onRails, railsLimit, railsRates, railsStep } from './warp.ts'
 import { stepEva } from './eva.ts'
@@ -54,6 +54,7 @@ export function createSession(options: SessionOptions = {}) {
     }
     history?.event(event)
     for (const listen of listeners) listen(event)
+    if (type === 'nodeRemoved' || (type === 'burn' && !state.f?.node)) delete state.f?.meeting
   }
   function clearNode(message?: string) {
     if (!state.f?.node && !state.f?.manualBurn) return
@@ -235,6 +236,19 @@ export function createSession(options: SessionOptions = {}) {
       }
       advance(limit, experiment)
       history?.advanced(state)
+    },
+    // The plan depends on another vessel. Replay from the resulting
+    // maneuver without querying a fleet that may have changed since.
+    planMeeting(target: string, node: Maneuver) {
+      const f = state.f
+      if (!f || !canPlan(f) || f.node) return false
+      history?.flush(state, 'rendezvous')
+      delete f.dock
+      f.node = structuredClone(node)
+      f.meeting = target
+      state.warp = 1
+      history?.restart(state)
+      return true
     },
     restartHistory: () => history?.restart(state),
     flushHistory: (reason: string) => history?.flush(state, reason),
