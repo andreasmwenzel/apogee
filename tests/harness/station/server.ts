@@ -12,7 +12,7 @@ const briefing = readFileSync(new URL('briefing.html', import.meta.url), 'utf8')
 const game = readFileSync('dist/index.html', 'utf8')
 const server = createServer((req, res) => {
   const path = req.url?.split('?')[0]
-  if (path === '/' || path === '/fly') {
+  if (path === '/' || path === '/fly' || path === '/stress') {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -20,18 +20,23 @@ const server = createServer((req, res) => {
     })
     // The game reads the key at startup. Reloading gets a fresh room even
     // when the previous browser socket is still closing.
-    const key = randomBytes(16).toString('hex')
+    const key = (path === '/stress' ? 'ff' : '00') + randomBytes(15).toString('hex')
     res.end(
       path === '/'
         ? briefing
         : game.replace(
             '<head>',
-            "<head><script>history.replaceState(null,'','/fly?mission=" + key + "')</script>",
+            "<head><script>history.replaceState(null,'', '" + path + '?mission=' + key + "')</script>",
           ),
     )
     return
   }
   assets(req, res)
 })
-serveCooperative(server, 'local', () => console.error('Station run stopped'), stationRun)
+serveCooperative(
+  server,
+  'local',
+  () => console.error('Station run stopped'),
+  (room, pilot, key) => stationRun(room, pilot, key.startsWith('ff')),
+)
 server.listen(Number(process.argv[2] ?? 4799), '127.0.0.1')

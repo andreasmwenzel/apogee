@@ -64,6 +64,15 @@
           </ActionButton>
         {/if}
       {/each}
+      {#if s.shared.station && s.shared.host}
+        <ActionButton a="releaseStation" class="primary" disabled={!s.shared.station.armed}>
+          P{s.shared.station.owner} · {s.shared.station.armed
+            ? 'Break apart station'
+            : s.shared.station.remaining
+              ? 'Separating'
+              : 'Core released'} · {s.shared.station.remaining}
+        </ActionButton>
+      {/if}
       <ActionButton a="crewTags" aria-pressed={s.shared.tags} label="Toggle pilot labels">Tags</ActionButton>
     </div>
     {#if s.shared.tags}

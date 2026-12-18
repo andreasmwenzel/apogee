@@ -79,6 +79,7 @@ export class Replication {
       const msg: Update = {
         id: m.id,
         host: required(clock.host),
+        station: clock.station && { ...clock.station },
         impacts: geometry ? clock.impacts : undefined,
         roster: [...clock.members.keys()],
         ready: ready.length ? ready : undefined,

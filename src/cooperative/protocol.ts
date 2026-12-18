@@ -9,7 +9,13 @@ import type { Command } from '../flight/commands.ts'
 
 export const roomKey = /^[a-f0-9]{32}$/
 export const rates = [1, 2, 3, 4, 10]
+export interface StationStatus {
+  owner: number
+  remaining: number
+  armed: boolean
+}
 export interface Update {
+  station?: StationStatus
   id: number
   host: number
   roster: number[]
@@ -29,6 +35,7 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  station?: StationStatus
   wreckAge?: number
   impacts?: ImpactSettings
   vessel?: number

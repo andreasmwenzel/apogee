@@ -1,3 +1,4 @@
+import { moduleInstances } from './module-instances.ts'
 import { visibleDebris, debrisSource } from '../cooperative/debris-view.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import * as T from 'three'
@@ -85,6 +86,7 @@ function model(f: Flight, p: Released) {
 }
 
 export function releasedLayer(scene: T.Scene) {
+  const instances = moduleInstances(scene)
   const models = new Map<string, ReturnType<typeof model> & { tint?: ReturnType<typeof hotSkin> }>()
   const seen = new Set<string>()
   const up = new T.Vector3(0, 1, 0)
@@ -98,6 +100,17 @@ export function releasedLayer(scene: T.Scene) {
       if (ship.root.parent && ship.root.parent !== scene) pos.add(ship.root.parent.position)
       if (p.hit != null) {
         bursts.push(burst(f, p, pos))
+        continue
+      }
+      if (
+        source &&
+        p.nodes?.length === 1 &&
+        p.nodes[0].slot === 'tank' &&
+        !p.force &&
+        !entryGlow(f, p) &&
+        p.nodes[0].sides.every((side) => side.slot === 'utility')
+      ) {
+        instances.put(p.nodes, source.design.paint, pos, p.yaw + turn, p.pitch, p.bank)
         continue
       }
       seen.add(key)
@@ -125,6 +138,7 @@ export function releasedLayer(scene: T.Scene) {
     }
   }
   function flush() {
+    instances.flush()
     for (const [key, item] of models)
       if (!seen.has(key)) {
         discard(item.root)

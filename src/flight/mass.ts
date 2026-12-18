@@ -98,6 +98,11 @@ function compileMass(layout: Layout, count: number) {
   return model
 }
 
+// Detached, empty modules have no command pod, controls or propellant groups to update.
+export function dryModule(layout: Layout) {
+  return (models.get(layout) ?? compileMass(layout, 1)).dry.mass
+}
+
 export function massProperties(f: Flight) {
   const count = f.capsule ? 0 : f.stages.length
   const layout = resolvedGeometry(f.hull ?? f.config, count)

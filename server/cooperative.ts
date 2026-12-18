@@ -29,7 +29,7 @@ export function serveCooperative(
   server: UpgradeServer,
   authorize: 'local' | ((req: IncomingMessage) => AbortSignal | undefined),
   failed?: (error: Error) => void,
-  scenario?: (room: FlightRoom, pilot: Member) => () => void,
+  scenario?: (room: FlightRoom, pilot: Member, key: string) => () => void,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768 })
   const rooms = new Map<string, Channel>()
@@ -58,7 +58,7 @@ export function serveCooperative(
         timer = setInterval(tick, 5)
       }
       const m = channel.room.join()
-      if (scenario) channel.afterStep = scenario(channel.room, m)
+      if (scenario) channel.afterStep = scenario(channel.room, m, key)
       const client = { socket: ws, alive: true, received: 0 }
       channel.clients.set(m, client)
       const close = () => ws.terminate()

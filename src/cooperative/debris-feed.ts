@@ -3,6 +3,7 @@ import type { Flight } from '../flight/sim.ts'
 import type { Design } from '../vehicle/parts.ts'
 
 export interface Fragment {
+  mount?: { x: number; y: number; z: number; separator: number }
   id: number
   body: number
   piece: Released

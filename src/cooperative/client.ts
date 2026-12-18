@@ -115,6 +115,7 @@ export function connectMission(
     received = performance.now()
     if (!status.connected && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
     Object.assign(status, {
+      station: msg.station,
       pad: msg.id,
       ready: msg.ready?.includes(msg.id) ?? false,
       readyCount: msg.ready?.length ?? 0,
@@ -203,7 +204,7 @@ export function connectMission(
     const elapsed = Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
-    s.mapDebris = s.f ? debris.frame(s.f, tick, s.view === 'map' && s.showDebris) : undefined
+
     status.wreckAge =
       s.f?.end && s.f.wreck ? tick / 60 - runtime.session.state.epoch - s.f.wreck.time : undefined
     status.pilots = []
@@ -262,6 +263,8 @@ export function connectMission(
         at: obj.at,
       })
     }
+    const core = status.station && shapes.get(status.station.owner)?.at()
+    s.mapDebris = s.f ? debris.frame(s.f, tick, s.view === 'map' && s.showDebris, core) : undefined
     if (
       status.camera &&
       status.camera !== 'group' &&
@@ -296,6 +299,7 @@ export function connectMission(
     send,
     time: () => prediction.tick / 60,
     ready,
+    releaseStation: () => status.host && status.station?.armed && sendCommand({ type: 'releaseStation' }),
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),

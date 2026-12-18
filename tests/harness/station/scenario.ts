@@ -1,4 +1,5 @@
 import type { FlightRoom, Member } from '../../../src/cooperative/room.ts'
+import { installStation } from './station.ts'
 import { wheel, daylight, collide } from './breakup.ts'
 import { measure } from '../../../src/flight/sim.ts'
 import { required } from '../../../src/required.ts'
@@ -17,7 +18,7 @@ const formation = [
   [10, -78, -8],
 ]
 
-export function stationRun(room: FlightRoom, pilot: Member) {
+export function stationRun(room: FlightRoom, pilot: Member, manual = false) {
   const crew = [pilot, ...formation.slice(1).map(() => room.join())]
   const surge = required(parts.utility.find((part) => part.shape === 'rcs' && part.force === 1500))
   const ships = crew.map((m, i) => {
@@ -37,7 +38,7 @@ export function stationRun(room: FlightRoom, pilot: Member) {
       ),
     })
     const f = required(m.session.state.f)
-    const [x, y, z] = formation[i]
+    const [x, y, z] = manual && i === 7 ? [300, 0, 0] : formation[i]
     Object.assign(f, {
       x,
       y: f.b.R + 200000 + y,
@@ -58,7 +59,8 @@ export function stationRun(room: FlightRoom, pilot: Member) {
   const lead = ships[0]
   // Setup commands predate the socket. The browser sends sequence 1 first.
   pilot.ack = 0
-  const wheels = [0, 1, 2].map((i) => wheel(lead, i))
+  const release = manual ? installStation(room, crew[7], ships[7]) : undefined
+  const wheels = manual ? [] : [0, 1, 2].map((i) => wheel(lead, i))
   for (const [i, ring] of wheels.entries())
     room.debris.retain(
       { ...lead, config: ships[i + 1].config, released: [ring.incoming, ...ring.modules] },
@@ -66,9 +68,10 @@ export function stationRun(room: FlightRoom, pilot: Member) {
     )
   // Wing pilots separate gently with the same RCS commands as a human.
   return () => {
+    release?.step()
     for (const ring of wheels) collide(lead, ring, room)
     for (let i = 1; i < crew.length; i++) {
-      if (ships[i].end) continue
+      if (ships[i].end || (manual && i === 7)) continue
       const age = room.tick - 60 * i
       if (age === 0 || age === 240) command(room, crew[i], 'slide', age === 0 ? (i % 2 ? 1 : -1) : 0)
     }

@@ -293,6 +293,10 @@ function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
   if (runtime.shared) {
+    if (a === 'releaseStation') {
+      runtime.shared.releaseStation()
+      return
+    }
     if (s.shared && a === 'crewTags') {
       s.shared.tags = !s.shared.tags
       return render()

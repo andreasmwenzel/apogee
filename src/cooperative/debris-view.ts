@@ -23,7 +23,7 @@ export class DebrisView {
       sources.set(fragment.piece, fragment)
     }
   }
-  frame(f: Flight, tick: number, map = false) {
+  frame(f: Flight, tick: number, map = false, core?: Flight) {
     const mapped: Released[] | undefined = map ? [] : undefined
     const visible: Released[] = []
     views.set(f, visible)
@@ -31,6 +31,16 @@ export class DebrisView {
       const { piece, body } = entry.fragment
       const b = f.bodies[body]
       if (!b || tick < entry.tick) continue
+      const mount = entry.fragment.mount
+      if (mount) {
+        if (core && core.b === f.b) {
+          piece.x = core.x + mount.x
+          piece.y = core.y + mount.y
+          piece.z = core.z + mount.z
+          if (Math.hypot(piece.x - f.x, piece.y - f.y, piece.z - f.z) <= 2000) visible.push(piece)
+        }
+        continue
+      }
       const elapsed = (tick - entry.tick) / 60
       // After a long absence wait for the next correction on expensive paths.
       if (elapsed > 30) continue

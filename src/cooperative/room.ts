@@ -11,7 +11,7 @@ import { rotateLanded } from '../flight/rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { measure, type FlightExperiment } from '../flight/sim.ts'
 import { blocker, dt, type Pilot } from './model.ts'
-import { allowed, rates } from './protocol.ts'
+import { allowed, rates, type StationStatus } from './protocol.ts'
 import { integer, record } from '../validation.ts'
 import { required } from '../required.ts'
 export type Member = {
@@ -26,6 +26,7 @@ export type Member = {
 export class FlightRoom {
   private forecasts = new EntryForecasts()
   readonly debris = new RoomDebris()
+  station?: StationStatus
   experiment?: FlightExperiment
   tick = 0
   rate = 1
@@ -71,6 +72,10 @@ export class FlightRoom {
     const c = data.command
     if (!record(c)) return
 
+    if (c.type === 'releaseStation') {
+      if (m.id === this.host && this.station?.armed) this.station.armed = false
+      return
+    }
     if (c.type === 'impacts') {
       if (this.host !== m.id || !validImpactSettings(c.value)) return
       this.impacts = { ...c.value }
