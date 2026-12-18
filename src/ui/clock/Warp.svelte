@@ -8,11 +8,21 @@
 </script>
 
 <div class="warp" role="group" aria-label="Time warp" data-mode={mode.toLowerCase() || 'real'}>
-  <ActionButton a="warpDown" i={ChevronsLeft} label="Slow time warp · ," disabled={s.warp === 1} />
-  <ActionButton a="warp" label="Cycle time warp · T">
+  <ActionButton
+    a="warpDown"
+    i={ChevronsLeft}
+    label="Slow time warp · ,"
+    aria-keyshortcuts=","
+    disabled={s.warp === 1}
+  />
+  <ActionButton
+    a="warp"
+    label={'Time warp ' + warpRate(s.warp) + (mode ? ' ' + mode : '') + ' · T cycles'}
+    aria-keyshortcuts="T"
+  >
     <b>{warpRate(s.warp)}</b>{#if mode}<small>{mode}</small>{/if}
   </ActionButton>
-  <ActionButton a="warpUp" i={ChevronsRight} label="Speed up time warp · ." />
+  <ActionButton a="warpUp" i={ChevronsRight} label="Speed up time warp · ." aria-keyshortcuts="." />
 </div>
 
 <style>
@@ -36,10 +46,8 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
+  /* The label names the mode. Rails warp also takes the accent color. */
   [data-mode='warp'] :global(button[data-do='warp']) {
     color: var(--ap-accent);
-  }
-  [data-mode='physics'] :global(button[data-do='warp']) {
-    color: #ffcb8f;
   }
 </style>

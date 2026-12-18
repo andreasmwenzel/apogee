@@ -239,7 +239,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       const east = new T.Vector3(up.y, -up.x, 0).normalize()
       basis.setFromMatrix4(new T.Matrix4().makeBasis(east, up, east.clone().cross(up)))
     }
-    const turn = surfaceBasis(basis, primary, f?.t ?? 0, surfaceAngle, radar)
+    const turn = surfaceBasis(basis, primary, f?.t ?? mapTime(s), surfaceAngle, radar)
     const upper = T.MathUtils.smoothstep(altitudeRatio, 0.055, 0.29)
     const stars = T.MathUtils.smoothstep(altitudeRatio, 0.3, 0.78)
     const followHorizon = T.MathUtils.smoothstep(altitudeRatio, 0, 0.58)

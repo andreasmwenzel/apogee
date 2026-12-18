@@ -11,7 +11,7 @@ import { flightClock } from '../flight-driver.ts'
 export async function manualAscent(page: Page) {
   const clock = await flightClock(page)
   const raw = await page.evaluate(() => {
-    window.flightDriver?.run(['physicsUp', 'physicsUp', 'physicsUp', 'program', 'saveFlight', 'close'])
+    window.flightDriver?.run(['warpUp', 'warpUp', 'warpUp', 'program', 'saveFlight', 'close'])
     return localStorage.getItem('apogee-flight-v1')
   })
   const saved: unknown = JSON.parse(raw ?? 'null')

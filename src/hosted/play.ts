@@ -66,9 +66,9 @@ export function followSystem(
     if (signingOut) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
-    // The browser reports warped time at the pad and on the map. The server
-    // still counts real time in the workshop.
-    const ground = !f && !runtime.sortie
+    // Before launch the browser counts pad and map time itself, including
+    // warp. Only in the workshop does the server count real time.
+    const ground = !f && !runtime.sortie && s.view === 'build'
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),

@@ -72,7 +72,7 @@ button#phase {
   gap: 4px;
   padding: 0 4px 0 10px;
 }
-.padClock #clock {
+.padClock #systemClock {
   font: 13px var(--mono);
   white-space: nowrap;
 }

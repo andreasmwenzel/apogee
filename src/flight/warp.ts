@@ -93,13 +93,30 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
     return used
   }
   const used = Math.min(dt, safe)
-  if (Number.isFinite(m.ap)) drift(f, m, used)
-  else coast(f, m, used)
+  // The elliptic form loses accuracy close to escape speed.
+  const b = f.b,
+    closed =
+      Number.isFinite(m.ap) &&
+      (!b.soi || m.ap + b.R < b.soi) &&
+      (m.ap - m.pe) / (m.ap + m.pe + 2 * b.R) < 0.99
+  if (closed) drift(f, m, used)
+  else if (!coast(f, m, used)) {
+    const short = Math.min(dt, railsMinimum)
+    fallback(short)
+    return short
+  }
   f.t += used
   Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0 })
   recharge(f, used)
   const n = measure(f)
-  f.peak = Math.max(f.peak, n.alt)
+  // A long step can pass the highest or the fastest point of the path.
+  f.peak = Math.max(f.peak, n.alt, m.vr > 0 && n.vr <= 0 ? m.ap : 0)
+  const low = m.pe + b.R
+  f.topSpeed = Math.max(
+    f.topSpeed,
+    n.v,
+    m.vr < 0 && n.vr >= 0 ? Math.sqrt(m.v * m.v + 2 * b.mu * Math.max(0, 1 / low - 1 / m.r)) : 0,
+  )
   settle(f, n)
   return used
 }

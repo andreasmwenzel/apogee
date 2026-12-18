@@ -193,6 +193,53 @@ await test('universal coast matches fine integration on an escape path', () => {
   near(Math.hypot(f.vx - fine.vx, f.vy - fine.vy), 0, 0.05)
 })
 
+await test('rails stay on an escape path that would pass through the planet', () => {
+  // A steep climb above escape speed has its periapsis underground.
+  for (const [ratio, tilt] of [
+    [1.05, 0.05],
+    [1.2, 0.02],
+    [1.5, 0.01],
+  ]) {
+    const { session, f, send } = orbiting(300_000)
+    const r = f.b.R + 300_000,
+      v = Math.sqrt((2 * f.b.mu) / r) * ratio
+    Object.assign(f, { vx: v * Math.sin(tilt), vy: v * Math.cos(tilt), vz: 0 })
+    assert.ok(measure(f).pe < 0)
+    const fine = { ...f }
+    for (let i = 0; i < 6; i++) send('warp', 'up')
+    assert.equal(session.state.warp, 1000)
+    for (let i = 0; i < 20 && f.b.id === 2; i++) session.tick()
+    const used = f.t - fine.t
+    assert.ok(used > 60)
+    coast(fine, measure(fine), used)
+    assert.ok(Number.isFinite(f.x) && f.b.id === 2)
+    near(Math.hypot(f.x - fine.x, f.y - fine.y, f.z - fine.z), 0, 1)
+  }
+})
+
+await test('rails stop at a tracked node and trim ramps the throttle at any physics rate', () => {
+  const { session, f, send } = orbiting(400_000)
+  f.node = { at: 300, prograde: 20, normal: 0, radial: 0, tracking: true }
+  for (let i = 0; i < 5; i++) send('warp', 'up')
+  assert.equal(session.state.warp, 1000)
+  for (let i = 0; i < 40 && session.state.warp > 1; i++) session.tick()
+  assert.ok(f.manualBurn && !f.node)
+  near(f.t, 300, 1e-6)
+  const trimmed = (warp: number, ticks: number) => {
+    const s = createSession()
+    assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config: design() } }))
+    const flight = required(s.state.f)
+    s.state.warp = warp
+    s.state.trim = -1
+    for (let i = 0; i < ticks; i++) s.tick()
+    return flight
+  }
+  const real = trimmed(1, 80),
+    fast = trimmed(4, 20)
+  assert.equal(fast.throttle, real.throttle)
+  assert.deepEqual([fast.x, fast.y, fast.vx, fast.vy], [real.x, real.y, real.vx, real.vy])
+})
+
 await test('a landed ship and the pad turn with their world at any rails rate', () => {
   const { session, f, send } = orbiting(0)
   Object.assign(f, { landed: true, x: 0, y: f.b.R, z: 0 })

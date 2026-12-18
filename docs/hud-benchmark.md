@@ -13,7 +13,7 @@ node scripts/benchmark-hud.ts /tmp/{A,B,C,B,C,A,C,A,B}.html
 The command uses Bash brace expansion. Use the same host and browser for every file. Stop other browser suites first. Each run opens an isolated offline page at 1280 by 800 with reduced motion and Canvas. The driver assembles the reference stack through the controls. It warms each action for 24 frames and measures 120 more.
 
 - Switch between the tank and pod categories without replacing the design.
-- Reset preview time, then inspect a world and Meridian. Advance the frame clock by 110 ms per refresh. The camera can skip work while the HUD still publishes.
+- Open the map at 1× time, then inspect a world and Meridian. Advance the frame clock by 110 ms per refresh. The camera can skip work while the HUD still publishes.
 - Restore a circular parking orbit and advance 17 ms per frame with the map closed.
 - Pause on the map. Change the focused prograde input before each 17 ms frame.
 

@@ -66,7 +66,7 @@ test('the workshop computes performance once per design and launch body', () => 
   }
 })
 
-test('the inspector samples only the selection and replaces it at the same preview time', () => {
+test('the inspector samples only the selection and replaces it at the same system time', () => {
   const { state: s } = loadProfile(undefined)
   const view = surface(Chart)
   s.bodies = system()
@@ -92,6 +92,34 @@ test('the inspector samples only the selection and replaces it at the same previ
     paint()
     expect(sample).toHaveBeenLastCalledWith(42)
     expect(calls[0]).toHaveBeenCalledTimes(1)
+  } finally {
+    view.clear()
+  }
+})
+
+test('before launch the map shows the system clock and the current warp mode', () => {
+  const { state: s } = loadProfile(undefined)
+  const view = surface(Chart)
+  s.bodies = system()
+  s.traffic = createTraffic(s.bodies)
+  const paint = () => view.paint(document.body, { s: displayState(s), editNode: vi.fn() })
+  const warp = () => document.querySelector('[data-do=warp]')
+  try {
+    s.clock = 86_400 + 3661
+    paint()
+    expect(document.querySelector('#systemClock')?.textContent).toBe('Day 2 · 01:01:01')
+    expect(document.querySelector('#clock')).toBeNull()
+    expect(warp()?.textContent).toBe('1×')
+    expect(document.querySelector('[data-do=warpDown]')?.hasAttribute('disabled')).toBe(true)
+    s.warp = 10_000
+    paint()
+    expect(warp()?.textContent).toBe('10k×Warp')
+    expect(warp()?.getAttribute('aria-label')).toBe('Time warp 10k× Warp · T cycles')
+    expect(document.querySelector('.warp')?.getAttribute('data-mode')).toBe('warp')
+    expect(document.querySelector('[data-do=warpDown]')?.hasAttribute('disabled')).toBe(false)
+    s.warp = 3
+    paint()
+    expect(warp()?.textContent).toBe('3×Physics')
   } finally {
     view.clear()
   }

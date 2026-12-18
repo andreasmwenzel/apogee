@@ -259,3 +259,12 @@ await test('a hosted fleet starts at the confirmed epoch and stays in its own sy
   assert.equal(restored.entries.length, 1)
   assert.equal(restored.clock, fleet.clock)
 })
+
+await test('offline warp before launch keeps the system clock across reloads', () => {
+  const db = storage()
+  const fleet = registry(db)
+  fleet.advanceClock(86_400 * 5)
+  assert.equal(registry(db).clock, 86_400 * 5)
+  // Hosted systems take their clock from the server.
+  assert.equal(registry(db, undefined, { id: 'hosted', systemTime: 10 }).clock, 10)
+})

@@ -269,7 +269,7 @@ await test('a circular orbit returns within 5 m after one analytical period at m
   assert.ok(Math.abs(measure(f).r - r) < 0.001)
 })
 
-await test('air follows the tilted rotating planet and drag responds to relative speed', () => {
+await test('air follows the rotating planet and drag responds to relative speed', () => {
   const f = start(system(), 2, defaults, false)
   f.throttle = 0
   assert.ok(measure(f).v > 80)

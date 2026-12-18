@@ -65,7 +65,7 @@ try {
     }
     await play(0, 'build', 100)
     if (!mapOnly) await sample('workshop')
-    await play('pad', 'map', 'previewReset', 100)
+    await play('pad', 'map', 100)
     await sample('world')
     await page.selectOption('#world', 'meridian')
     await sample('ship')

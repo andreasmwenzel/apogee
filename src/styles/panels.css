@@ -189,7 +189,8 @@ input:not([type='range']) {
   gap: 12px;
   padding: 4px 8px;
 }
-#clock {
+#clock,
+#systemClock {
   font: 15px var(--mono);
 }
 .instruments,

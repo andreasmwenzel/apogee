@@ -62,7 +62,7 @@
     <Conditions {s} />
     <ActionButton a="flightPlan" class="openPlan group" i={ClipboardList}>Flight plan</ActionButton>
     <div class="padClock group">
-      <span id="clock" title="System time">{systemDate(s.clock)}</span>
+      <span id="systemClock" title="System time">{systemDate(s.clock)}</span>
       <Warp {s} />
     </div>
   </div>

@@ -68,15 +68,15 @@ export function createFrame({
       if (s.f && now > runtime.autosave) checkpointFlight()
       runtime.dirty = true
     } else if (!s.f?.eva) runtime.credit = 0
-    // Before launch the pad and the map share the system clock. Like the
-    // server, count at most 10 s of a frame delayed by a suspended tab.
+    // Before launch the pad and the map share the system clock. Like a
+    // flight, count at most a quarter second of a delayed frame.
     if (!s.f && s.view !== 'build' && !modal.open && !document.hidden) {
-      if (vessels.advanceClock(Math.min(10, elapsed) * s.warp))
-        s.owned = vessels.objects(s.bodies, runtime.session.state.epoch)
-      runtime.dirty = true
-      if (s.warp > 1 && now - lastHUD > 100) {
+      if (vessels.advanceClock(dt * s.warp)) s.owned = vessels.objects(s.bodies, runtime.session.state.epoch)
+      if (s.warp > 1) runtime.dirty = true
+      if (now - lastHUD > (s.warp > 1 ? 100 : 1000)) {
         paint()
         lastHUD = now
+        runtime.dirty = true
       }
     }
     if (s.breakup != null && s.breakup < 2.25) {

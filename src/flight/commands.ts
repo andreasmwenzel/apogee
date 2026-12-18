@@ -169,6 +169,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       case 'undock': {
         if (!f.docked) return false
         f.docked = false
+        state.warp = 1
         const p = station(f)
         f.vx += (f.x - p.x) * 0.04
         f.vy += (f.y - p.y) * 0.04

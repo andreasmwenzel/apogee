@@ -21,7 +21,7 @@
   <OrbitPanel {s} />
 {:else}
   <div class="flightBar groundClock group">
-    <span id="clock" title="System time">{systemDate(s.clock)}</span>
+    <span id="systemClock" title="System time">{systemDate(s.clock)}</span>
     <Warp {s} />
   </div>
 {/if}

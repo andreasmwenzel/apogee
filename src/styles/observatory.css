@@ -279,7 +279,8 @@ button[aria-pressed='true'] {
     gap: 2px;
     padding: 4px;
   }
-  #clock {
+  #clock,
+  #systemClock {
     font-size: 13px;
   }
 }

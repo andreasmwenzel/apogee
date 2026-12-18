@@ -66,7 +66,7 @@ export function createFlightEvents({
   }
   function newSession(checkpoint?: Checkpoint) {
     // Keep warping at the pad when the system clock moves under the session.
-    const warp = !checkpoint && !s.f ? s.warp : 1
+    const warp = !checkpoint && !s.f && s.view !== 'build' ? s.warp : 1
     runtime.session = createSession({
       canAutoExecute: () => tier(s) >= autoExecuteTier,
       offset: s.offset,
