@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crash chamber · Apogee</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #edf3fb;
+        background: #0a101b;
+        font: 14px system-ui;
+        color-scheme: dark;
+      }
+      main {
+        max-width: 1580px;
+        margin: auto;
+        padding: 22px 3vw;
+      }
+      header,
+      nav,
+      footer,
+      label,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header,
+      label,
+      .row {
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 23px;
+        letter-spacing: -0.6px;
+        margin: 0;
+      }
+      small,
+      h2 {
+        color: #93a9c1;
+        letter-spacing: 1.6px;
+        font-size: 11px;
+        text-transform: uppercase;
+        font-weight: 650;
+      }
+      h2 {
+        margin: 0 0 14px;
+      }
+      nav {
+        margin: 20px 0 16px;
+        gap: 6px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        background: #182534;
+        border: 1px solid #314257;
+        border-radius: 6px;
+        padding: 7px 11px;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        background: #2b3b50;
+      }
+      button[aria-pressed='true'] {
+        border-color: #ef975b;
+        color: #ffad70;
+        background: #33251f;
+      }
+      #play {
+        background: #ff8b4a;
+        color: #141a24;
+        font-weight: 700;
+        min-width: 88px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 295px;
+        gap: 16px;
+      }
+      article,
+      aside {
+        border: 1px solid #263548;
+        background: #101b2a;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      aside {
+        padding: 18px;
+      }
+      label {
+        margin: 7px 0;
+        color: #bdcbdb;
+      }
+      input,
+      aside select {
+        width: 116px;
+        background: #0a1421;
+        color: #fff;
+        padding: 5px 8px;
+      }
+      input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid #263548;
+        margin: 16px 0;
+      }
+      canvas {
+        width: 100%;
+        height: clamp(320px, 51vh, 740px);
+        display: block;
+      }
+      footer {
+        padding: 12px;
+        border-top: 1px solid #263548;
+      }
+      input[type='range'] {
+        padding: 0;
+        flex: 1;
+        min-width: 90px;
+        accent-color: #ff8b4a;
+      }
+      output,
+      #metrics,
+      #events {
+        font:
+          13px/1.65 ui-monospace,
+          monospace;
+        color: #acd3ea;
+      }
+      #metrics {
+        padding: 12px 16px;
+        border-top: 1px solid #263548;
+        white-space: pre-wrap;
+      }
+      #events {
+        max-height: 190px;
+        overflow: auto;
+      }
+      #events button {
+        width: 100%;
+        text-align: left;
+        margin: 3px 0;
+      }
+      b {
+        color: #ffab72;
+      }
+      p {
+        color: #9bacc1;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      @media (max-width: 840px) {
+        section {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          grid-row: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Crash chamber</h1>
+        <small>Apogee &nbsp; / &nbsp; Flight engineering</small>
+      </header>
+      <nav aria-label="Experiments"></nav>
+      <section>
+        <div>
+          <article>
+            <canvas aria-label="Side view of contact fixtures, mass centers and impact points"></canvas>
+            <footer>
+              <button id="play">Run</button><button id="step">+1 tick</button><button id="reset">Reset</button
+              ><select id="rate" aria-label="Playback speed">
+                <option value=".1">0.1×</option>
+                <option value=".25">0.25×</option>
+                <option selected value="1">1×</option>
+                <option value="2">2×</option>
+              </select>
+              <input
+                id="time"
+                type="range"
+                min="0"
+                max="2880"
+                step="1"
+                aria-label="Time in ticks"
+              /><output></output>
+            </footer>
+            <div id="metrics"></div>
+          </article>
+          <br />
+          <div class="row">
+            <h2>Contact log</h2>
+            <small>Select a strike to replay</small>
+          </div>
+          <div id="events"></div>
+        </div>
+        <aside>
+          <h2>Test conditions</h2>
+          <div id="conditions"></div>
+          <hr />
+          <h2>How to read the test</h2>
+          <p>
+            White crosses mark mass centers. Orange rings mark strikes. Each disc represents one part. The log
+            estimates energy available along the contact normal. Simultaneous estimates can overlap.
+          </p>
+          <p>
+            Set gravity to zero for free flight. With a second vehicle, both fall together and there is no
+            floor. Change a value to rewind.
+          </p>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="./view.ts"></script>
+  </body>
+</html>
