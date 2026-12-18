@@ -1,5 +1,5 @@
 import type { Released, ReleasedGroup } from './separation.ts'
-import { onRail } from './debris-rails.ts'
+import { onRail, reachOf } from './debris-rails.ts'
 import { strike } from './strike.ts'
 import { partRadius } from './joints.ts'
 import { inertialForce } from './rcs.ts'
@@ -228,13 +228,6 @@ function releasedContacts(
 ) {
   if (!owners.some((owner) => owner.f.released?.length)) return
   const targets = ships.map((ship) => ({ ship, reach: reachOf(ship.f) }))
-  function reachOf(f: Flight) {
-    const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
-    // Short, wide hulls reduce to a sphere centred halfway up the hull.
-    let reach = layout.height
-    for (const row of layout.rows) reach = Math.max(reach, layout.height / 2 + partRadius(row.p))
-    return reach / localScale
-  }
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
       if (p.hit != null || !p.age || onRail(p)) continue

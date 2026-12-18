@@ -1,3 +1,4 @@
+import { partRadius } from './joints.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { localScale, terrainCeiling } from '../world/surface.ts'
 import type { Body } from '../world/system.ts'
@@ -13,10 +14,17 @@ export const onRail = (p: Released) => coasting.has(p)
 
 export type RailTarget = OrbitalState & { reach: number }
 
-export function railTarget(f: Flight): RailTarget {
+export function reachOf(f: Flight) {
   const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
+  // Short, wide hulls reduce to a sphere centred halfway up the hull.
+  let reach = layout.height
+  for (const row of layout.rows) reach = Math.max(reach, layout.height / 2 + partRadius(row.p))
+  return reach / localScale
+}
+
+export function railTarget(f: Flight): RailTarget {
   const { b, x, y, z, vx, vy, vz } = f
-  return { b, x, y, z, vx, vy, vz, reach: layout.height / localScale }
+  return { b, x, y, z, vx, vy, vz, reach: reachOf(f) }
 }
 
 function floorRadius(p: Released, b: Body) {
