@@ -5,7 +5,7 @@
   import Icon from '../components/Icon.svelte'
   import { dist } from '../components/model.ts'
   import { paintTier, paintNames, partsAtTier } from '../../vehicle/catalog.ts'
-  import { ranks, projects, research } from '../../progress/career.ts'
+  import { autoExecuteTier, ranks, projects, research } from '../../progress/career.ts'
   import { untrack } from 'svelte'
   let { s }: { s: AppState } = $props()
   const { lab } = $derived(s)
@@ -84,6 +84,7 @@
         {level <= lab.level ? 'Available' : 'Unlocks'} · {parts.length}
       </b>{' '}
       {parts.map((p) => p.name).join(' · ')}
+      {#if level === autoExecuteTier}<div>Flight computer · Auto-execute maneuver nodes</div>{/if}
       <div>
         Rocket trim · {paintNames
           .filter((_, i) => paintTier(i, s.system?.primaryColor) === level)

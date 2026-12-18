@@ -210,7 +210,8 @@ const missions: { name: string; options?: SessionOptions; fly: (p: Pilot) => voi
     fly(p) {
       ascend(p)
       p.send('dock')
-      p.until('final approach', (f) => f.guidance === 'Approach')
+      if (p.flight().node) p.send('execute')
+      p.until('final approach', (f) => f.guidance === 'Approach' || (f.node && !f.node.next))
       p.reload()
       p.until('docking', (f) => f.docked)
       p.send('refuel')

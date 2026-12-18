@@ -1,5 +1,7 @@
 import { required } from '../required.ts'
-import type { Flight } from '../flight/sim.ts'
+import type { Flight, Measurement } from '../flight/sim.ts'
+import { burnTarget } from '../flight/maneuvers.ts'
+import { approach } from '../flight/docking.ts'
 
 import { rad, tau, clamp } from '../flight/sim.ts'
 // Project a local east/north/up direction into the pilot's view.
@@ -17,10 +19,28 @@ export function projection(f: Pick<Flight, 'pitch' | 'yaw' | 'bank'>) {
     return [cb * side + sb * vertical, sb * side - cb * vertical, cp * up + sp * along]
   }
 }
+function local(m: Measurement, x: number, y: number, z: number) {
+  return {
+    v: Math.hypot(x, y, z),
+    vt: x * m.ex + y * m.ey,
+    vn: x * m.nx + y * m.ny + z * m.nz,
+    vr: x * m.ux + y * m.uy + z * m.uz,
+  }
+}
+export function navigationTarget(f: Flight, m: Measurement) {
+  const burn = burnTarget(f)
+  if (burn) return { ...local(m, burn.x, burn.y, burn.z), station: false, relative: undefined }
+  if (f.dock && !f.docked) {
+    const p = approach(f)
+    return { ...local(m, p.x, p.y, p.z), station: true, relative: local(m, p.vx, p.vy, p.vz) }
+  }
+}
+
 export function navball(
   canvas: HTMLCanvasElement | null,
   f: Pick<Flight, 'pitch' | 'yaw' | 'bank'>,
-  m: { v: number; vr: number; vt: number; vn: number },
+  motion: { v: number; vr: number; vt: number; vn: number },
+  target?: ReturnType<typeof navigationTarget>,
 ) {
   if (!canvas) return
   const g = required(canvas.getContext('2d')),
@@ -110,7 +130,8 @@ export function navball(
       g.fillText(lat ? String(lat) : ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'][lon / 45], x, y - 4)
       g.shadowBlur = 0
     }
-  if (m.v > 0.25) {
+  const m = target?.relative ?? motion
+  if (m.v > (target?.relative ? 0.01 : 0.25)) {
     const [dx, dy, depth] = project(m.vt / m.v, m.vn / m.v, m.vr / m.v)
     const sign = depth >= 0 ? 1 : -1,
       k = (sign * clamp(r * Math.hypot(dx, dy), 0, 79)) / (Math.hypot(dx, dy) || 1)
@@ -134,6 +155,34 @@ export function navball(
       g.lineTo(5, 5)
       g.stroke()
     }
+    g.restore()
+  }
+  if (target && target.v > 0.001) {
+    const [dx, dy, depth] = project(target.vt / target.v, target.vn / target.v, target.vr / target.v)
+    const k = (depth < 0 ? -1 : 1) * Math.min(r, 75 / (Math.hypot(dx, dy) || 1))
+    g.save()
+    g.translate(k * dx, k * dy)
+    g.beginPath()
+    if (target.station) g.rect(-10, -10, 20, 20)
+    else {
+      g.moveTo(0, -13)
+      g.lineTo(13, 0)
+      g.lineTo(0, 13)
+      g.lineTo(-13, 0)
+      g.closePath()
+    }
+    if (depth < 0) {
+      g.moveTo(-5, -5)
+      g.lineTo(5, 5)
+      g.moveTo(-5, 5)
+      g.lineTo(5, -5)
+    }
+    g.lineWidth = 5
+    g.strokeStyle = '#142136'
+    g.stroke()
+    g.lineWidth = 2.5
+    g.strokeStyle = target.station ? '#75f8ff' : '#ffd65e'
+    g.stroke()
     g.restore()
   }
   g.restore()

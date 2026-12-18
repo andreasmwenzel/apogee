@@ -40,7 +40,7 @@ export function separation(f: OrbitalState, target: OrbitalState) {
 
 // Meet at the line shared by the orbital planes. A half ellipse changes
 // radius, then a whole number of phasing laps brings the two craft together.
-export function rendezvousPlans(f: Flight, target: OrbitalState) {
+export function rendezvousPlans(f: Flight, target: OrbitalState, separationMetres = 76) {
   if (!canPlan(f) || f.node || target.b !== f.b || !safe(f) || !safe(target)) return []
   const line = normal(f).cross(normal(target))
   const waits = line.length() < 1e-9 ? [5, period(f) / 2] : [until(f, line), until(f, line.negate())]
@@ -61,7 +61,7 @@ export function rendezvousPlans(f: Flight, target: OrbitalState) {
     const far = coast(transfer, half)
     const lap = period(target)
     // Arrive a few vehicle lengths behind the target, on its exact path.
-    const gap = Math.min(76 / measure(goal).v, 0.8 / measure(goal).g)
+    const gap = Math.min(separationMetres / measure(goal).v, 0.8 / measure(goal).g)
     let first = (crossing + gap - wait - half) % lap
     if (first <= 0) first += lap
     for (let i = 0; i < 8; i++) {

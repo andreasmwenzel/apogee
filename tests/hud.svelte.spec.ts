@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest'
+import { measure, start } from '../src/flight/sim.ts'
 import { loadProfile } from '../src/app/profile.ts'
 import { draftPerformance } from '../src/flight/propulsion.ts'
 import { createTraffic } from '../src/map/sandbox.ts'
@@ -62,6 +63,36 @@ test('the inspector samples only the selection and replaces it at the same previ
     paint()
     expect(sample).toHaveBeenLastCalledWith(42)
     expect(calls[0]).toHaveBeenCalledTimes(1)
+  } finally {
+    view.clear()
+  }
+})
+
+test('manual flight stays available when the final research tier adds auto-execute', () => {
+  const { state: s } = loadProfile(undefined)
+  s.bodies = system()
+  s.traffic = createTraffic(s.bodies)
+  const f = (s.f = start(s.bodies, 2, design(), false))
+  f.y += 120000
+  f.vx = measure(f).circular
+  f.throttle = 0
+  f.orbit = true
+  f.node = { at: 60, normal: 10, prograde: 20, radial: 0, armed: false }
+  s.editingNode = true
+  const view = surface(Chart)
+  const paint = () => view.paint(document.body, { s: displayState(s), editNode: vi.fn() })
+  try {
+    for (const level of [1, 4, 6, 7]) {
+      s.lab.level = level
+      paint()
+      expect(document.querySelector('[data-do="flyNode"]')).toBeTruthy()
+      expect(!!document.querySelector('[data-do="execute"]')).toBe(level === 7)
+      expect(f.node.armed).toBe(false)
+    }
+    s.career = false
+    s.lab.level = 1
+    paint()
+    expect(document.querySelector('[data-do="execute"]')).toBeTruthy()
   } finally {
     view.clear()
   }

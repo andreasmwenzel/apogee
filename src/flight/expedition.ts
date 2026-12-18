@@ -9,14 +9,23 @@ import { clamp, measure, stats, spendDeltaV, position, step, trialFlight, wrap, 
 
 function manualFlight(f: Flight) {
   return (
-    f && !f.auto && !f.guidance && !f.transfer && !f.node && !f.landed && !f.docked && !f.end && !f.capsule
+    f &&
+    !f.auto &&
+    !f.guidance &&
+    !f.transfer &&
+    !f.node &&
+    !f.manualBurn &&
+    !f.landed &&
+    !f.docked &&
+    !f.end &&
+    !f.capsule
   )
 }
 export function canDeployGear(f: Flight) {
   return manualFlight(f) && !f.gearBroken && ![0, 4].includes(f.b.id)
 }
 export function canGuide(f: Flight) {
-  return canPlan(f) && !f.node && !f.landed
+  return canPlan(f) && !f.node && !f.manualBurn && !f.landed
 }
 export function canLand(f: Flight) {
   if (!canGuide(f) || f.b.H || f.b.id === 0) return false

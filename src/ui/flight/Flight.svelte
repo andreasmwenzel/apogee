@@ -7,11 +7,12 @@
   import { holdModes } from '../../flight/wheels.ts'
   import Clock from '../clock/Clock.svelte'
   import { canExchange, separation } from '../../fleet/rendezvous.ts'
-  import { canDock, range } from '../../flight/docking.ts'
+  import { canDock, approach } from '../../flight/docking.ts'
   import FlightActions from '../expedition/FlightActions.svelte'
   import Surface from '../expedition/Surface.svelte'
   import LoadPanel from '../expedition/LoadPanel.svelte'
   import { manualCue } from '../../flight/coach.ts'
+  import { cost } from '../../flight/maneuvers.ts'
   import { measure } from '../../flight/sim.ts'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
@@ -25,8 +26,19 @@
   let { s, moveStage }: { s: AppState; moveStage: MoveStage } = $props()
   const f = $derived(required(s.f))
   const m = $derived(measure(f))
+  const port = $derived(f.dock && !f.docked ? approach(f) : null)
+  const target = $derived(f.manualBurn)
+  const burnTime = $derived(target?.at ?? f.node?.at)
+  const remaining = $derived(target ? Math.hypot(target.x, target.y, target.z) : f.node ? cost(f.node) : 0)
   const status = $derived(
-    f.node ? (f.node.armed ? 'Burn' : 'Node') + ' in ' + time(Math.ceil(f.node.at - f.t)) : transferStatus(f),
+    burnTime == null
+      ? transferStatus(f)
+      : (f.node?.armed ? 'Burn' : 'Node') +
+          (f.t > burnTime ? ' T+' : ' T−') +
+          time(Math.ceil(Math.abs(burnTime - f.t))) +
+          ' · Δv ' +
+          num(remaining, 1) +
+          ' m/s',
   )
   const hold = $derived(f.hold || (f.align ? 'prograde' : 'free'))
   const partner = $derived(s.owned?.find((o) => canExchange(f, o)))
@@ -69,19 +81,19 @@
           </div>
           <h3>{f.guidance}</h3>
           <small id="tip">
-            {f.dock ? 'Meridian · ' + dist(range(f)) : f.gear ? 'Landing gear deployed' : 'Target · Terra'}
+            {f.gear ? 'Landing gear deployed' : 'Target · Terra'}
           </small>
           <ActionButton class="soft wide" a="abort">Take control</ActionButton>
         </div>{:else}
         {#if f.capsule}<LoadPanel {f} />{/if}
-        {#if (!s.career || f.orbit) && !f.capsule && s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node}<ActionButton
+        {#if (!s.career || f.orbit) && !f.capsule && s.pilot !== 'assist' && !f.auto && !f.transfer && !f.node && !target && !port}<ActionButton
             a="director"
             i={Target}
             aria-expanded={director}
           >
             Flight director <Icon i={director ? ChevronUp : ChevronDown} size={14} />
           </ActionButton>{/if}
-        {#if !s.career && director && !f.transfer && !f.node}<ActionButton
+        {#if !s.career && director && !f.transfer && !f.node && !target && !port}<ActionButton
             a="auto"
             i={Target}
             label="Toggle orbit assist"
@@ -89,13 +101,21 @@
           >
             Orbit assist <b>{f.auto ? 'ON' : 'OFF'}</b>
           </ActionButton>{/if}
-        {#if cue}<PilotCue {cue} {f} />{:else}{#if status || f.auto}<small id="tip" class="activeGuidance">
+        {#if cue && !target && !port}<PilotCue {cue} {f} />{:else}{#if status || f.auto}<small
+              id="tip"
+              class="activeGuidance"
+            >
               {status || assistTip(f)}
             </small>{:else}<Motion {f} {m} />{/if}{/if}
         {#if partner}<ActionButton a={'visit-' + partner.id} class="primary wide" i={Orbit}>
             Transfer fuel
           </ActionButton>{/if}
-        {#if f.node}<ActionButton a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>
+        {#if target}
+          <ActionButton a="finishBurn" class="soft wide" disabled={!!f.throttle} i={Orbit}>
+            {target.next && f.orbit ? 'Next node' : 'Finish burn'}
+          </ActionButton>
+          {#if target.next}<ActionButton a="removeNode" class="soft wide">Discard plan</ActionButton>{/if}
+        {:else if f.node}<ActionButton a={f.node.armed ? 'disarm' : 'map'} class="soft wide" i={Orbit}>
             {f.node.armed ? 'Cancel burn' : 'Edit maneuver'}
           </ActionButton>{:else}{#if f.transfer}<ActionButton a="abort" class="soft wide">
               Stop guidance
@@ -107,8 +127,18 @@
                 Explore moons
               </ActionButton>{/if}{/if}{/if}
         <FlightActions {f} {director} />
-        {#if director && canDock(f)}<ActionButton a="dock" class="soft wide" i={Target}>
-            Dock at Meridian
+        {#if port}
+          <small class="portReadout">
+            Meridian · {dist(port.distance)}<br />Relative {num(port.speed, 2)} m/s<br />Closing {num(
+              port.closing,
+              2,
+            )} m/s
+          </small>
+          {#if !target && !f.node}<ActionButton a="untarget" class="soft wide">
+              Clear target
+            </ActionButton>{/if}
+        {:else if canDock(f)}<ActionButton a="visit-meridian" class="soft wide" i={Target}>
+            Plan docking
           </ActionButton>{/if}
         {#if s.controls || f.wheels === false || (f.wheelCharge ?? 1) < 0.15}<WheelControl
             {f}

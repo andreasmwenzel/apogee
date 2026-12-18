@@ -24,7 +24,9 @@ export function orbitGeometry(f: OrbitalState) {
 }
 
 export function canPlan(f: Flight) {
-  return !!f?.orbit && !f.end && !f.auto && !f.transfer && !f.guidance && !f.docked && !f.throttle
+  return (
+    !!f?.orbit && !f.manualBurn && !f.end && !f.auto && !f.transfer && !f.guidance && !f.docked && !f.throttle
+  )
 }
 
 export function period(f: OrbitalState, m = measure(f)) {
@@ -92,6 +94,24 @@ export function predict(f: Cursor) {
   const at = coast(f, required(f.node).at - f.t)
   const after = { ...at, ...velocity(at, required(f.node)) }
   return { at, after, path: orbitGeometry(after), result: measure(after) }
+}
+
+// Freeze the intended direction in inertial space before the first impulse.
+// Recomputing it from the changing orbit would move the target during the burn.
+export function burnTarget(f: Flight) {
+  if (f.manualBurn) return f.manualBurn
+  if (!f.node || cost(f.node) < minBurn) return
+  const { at, after } = predict(f)
+  return { x: after.vx - at.vx, y: after.vy - at.vy, z: after.vz - at.vz, at: f.node.at, next: f.node.next }
+}
+
+export function trackBurn(f: Flight) {
+  if (!f.node || f.node.armed || !canPlan(f)) return false
+  const target = burnTarget(f)
+  if (!target) return false
+  f.manualBurn = target
+  delete f.node
+  return true
 }
 
 export function circularize(f: Cursor) {

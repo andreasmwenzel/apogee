@@ -16,8 +16,7 @@
 
 {#if replan}<p>Flight interrupted. The target may have moved. Choose a new approach before burning.</p>{/if}
 <p>
-  {dist(range)} away · {num(dv)} m/s available. Three burns will bring you alongside for fuel transfer. Cancel the
-  maneuver to fly manually.
+  {dist(range)} away · {num(dv)} m/s available. Choose a three-burn plan to review on the map.
 </p>
 {#each plans as plan, i}
   <section>
@@ -25,15 +24,16 @@
     <Row i={Flame} label="Cost">{num(plan.dv, 1)} <small>m/s</small></Row>
     <ActionButton
       a={(i ? 'fast-' : 'economy-') + id}
-      label={i ? 'Fly fast approach' : 'Fly economical approach'}
+      label={i ? 'Plan fast approach' : 'Plan economical approach'}
       class={(i ? 'soft' : 'primary') + ' wide'}
-      disabled={plan.dv > dv}
     >
-      {plan.dv > dv
-        ? 'Insufficient fuel'
-        : 'Start rendezvous · ' + plan.turns + (plan.turns === 1 ? ' lap' : ' laps')}
+      {'Plan · ' + plan.turns + (plan.turns === 1 ? ' lap' : ' laps')}{plan.dv > dv ? ' · Over budget' : ''}
     </ActionButton>
   </section>
 {:else}
   <p>No safe path from this orbit. Move clear of the atmosphere and moon orbits first.</p>
 {/each}
+
+{#if id === 'meridian'}<ActionButton a="target-meridian" class="soft wide">
+    Target station only
+  </ActionButton>{/if}

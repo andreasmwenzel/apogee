@@ -90,6 +90,7 @@ export interface Maneuver {
   normal: number
   radial: number
   armed?: boolean
+  tracking?: boolean
   next?: Maneuver
 }
 
@@ -133,6 +134,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   survey?: { x: number; z: number; material: string; site: number; score: number }
   transfer?: Transfer | null
   node?: Maneuver
+  manualBurn?: { x: number; y: number; z: number; at: number; next?: Maneuver }
 
   testFlight?: {
     terraPeak?: number
@@ -145,7 +147,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   eva?: boolean
   guidance?: string | null
   docked?: boolean
-  dock?: { depart?: number; arrival?: number; offset?: { x: number; y: number; z: number; a: number } }
+  dock?: { offset?: { x: number; y: number; z: number; a: number } }
   align?: boolean
   hold?: string | null
   shield?: number
@@ -432,6 +434,13 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       drag * dz +
       lift * ((tz - dot * dz) * bank + (dx * ty - dy * tx) * cross)) /
     mass
+  // Track the impulse actually delivered, including off-axis thrust and RCS.
+  // Gravity, drag and lift change the orbit but do not spend the planned burn.
+  if (f.manualBurn) {
+    f.manualBurn.x -= ((thrust * tx + (jets?.x ?? 0)) * dt) / mass
+    f.manualBurn.y -= ((thrust * ty + (jets?.y ?? 0)) * dt) / mass
+    f.manualBurn.z -= ((thrust * tz + (jets?.z ?? 0)) * dt) / mass
+  }
   // Switch to exact two-body drift only when no force, terrain or sphere
   // crossing can invalidate the conic. Keep the usual attitude/thermal tick.
   if (

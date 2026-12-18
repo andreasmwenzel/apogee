@@ -12,7 +12,13 @@ export function displayState(s: AppState): AppState {
     fleet: { ...s.fleet },
     lab: { ...s.lab },
     evaMenu: walk && s.evaMenu?.walk === f?.walk && s.evaMenu ? { ...s.evaMenu, walk } : undefined,
-    f: f && { ...f, walk, stages: f.stages.map((stage) => ({ ...stage })), node: f.node && { ...f.node } },
+    f: f && {
+      ...f,
+      walk,
+      stages: f.stages.map((stage) => ({ ...stage })),
+      node: f.node && { ...f.node },
+      manualBurn: f.manualBurn && { ...f.manualBurn },
+    },
   }
 }
 

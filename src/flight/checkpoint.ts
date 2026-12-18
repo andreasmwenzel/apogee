@@ -109,6 +109,7 @@ const maneuver: v.GenericSchema<unknown, Maneuver> = v.lazy(() =>
     radial: number,
     normal: number,
     armed: maybeFlag,
+    tracking: maybeFlag,
     next: v.optional(maneuver),
   }),
 )
@@ -252,6 +253,7 @@ const flight = v.object({
   survey: v.optional(v.object({ x: number, z: number, material: text, site: number, score: number })),
   transfer: v.nullable(transfer),
   node: v.optional(maneuver),
+  manualBurn: v.optional(v.object({ ...vector, at: number, next: v.optional(maneuver) })),
   testFlight: v.optional(
     v.object({
       terraPeak: maybeNumber,
@@ -267,8 +269,6 @@ const flight = v.object({
   docked: maybeFlag,
   dock: v.optional(
     v.object({
-      depart: maybeNumber,
-      arrival: maybeNumber,
       offset: v.optional(v.object({ ...vector, a: number })),
     }),
   ),

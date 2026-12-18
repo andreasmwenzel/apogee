@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { newWalk, stepEva, jumpOff, walkSpeed, jumpSpeed } from '../src/flight/eva.ts'
 import { createSession, type Session } from '../src/flight/session.ts'
 import { stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
-import { range } from '../src/flight/docking.ts'
+import { station, range, stationPlans, approach } from '../src/flight/docking.ts'
 import { relative, fixedPosition } from '../src/flight/rotation.ts'
 import { liftX, portOffset } from '../src/world/spaceport.ts'
 import { terraGround } from '../src/world/terra.ts'
@@ -223,7 +223,9 @@ await test('thermal protection and structural margins can be exhausted', () => {
 await test('station approach, checkpoint, transfer and undock conserve propellant', () => {
   let s = launch()
   send(s, 'dock')
-  until(s, (f) => f.guidance === 'Approach')
+  assert.ok(!s.state.f?.node?.armed)
+  send(s, 'execute')
+  until(s, (f) => f.node && !f.node.next)
   s = restore(s)
   until(s, (f) => f.docked)
   const f = required(s.state.f)
@@ -348,4 +350,23 @@ await test('career launch checks both main hardware and attached equipment', () 
   assert.equal(allowed({ mounts: [{ ...camera.mounts[0], index: 11 }] }, 1), false)
   assert.equal(allowed(camera, 1), false)
   assert.equal(allowed(camera, 4), true)
+})
+
+await test('Meridian accepts inclined plans and targeting alone never brakes a fast approach', () => {
+  const s = launch()
+  const f = required(s.state.f)
+  f.vz = 95
+  assert.ok(stationPlans(f).length)
+  send(s, 'dock', 'target')
+  assert.ok(!f.node && !f.guidance)
+  const p = station(f)
+  Object.assign(f, { x: p.x, y: p.y, z: 14, vx: p.vx, vy: p.vy, vz: -1 })
+  const fuel = stats(f.stages).dv
+  s.tick()
+  assert.ok(!f.docked)
+  assert.ok(approach(f).closing > 0.99)
+  assert.equal(stats(f.stages).dv, fuel)
+  f.vz = -0.2
+  s.tick()
+  assert.ok(f.docked)
 })

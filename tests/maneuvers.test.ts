@@ -1,10 +1,13 @@
+import { required } from '../src/required.ts'
+import { navigationTarget, projection } from '../src/ui/navball.ts'
+import { autoExecuteTier, ranks, laboratory, unlock } from '../src/progress/career.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { createSession, type FlightEvent } from '../src/flight/session.ts'
 import { measure, stats, start } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { predict, period, cost, sequence } from '../src/flight/maneuvers.ts'
+import { predict, period, cost, sequence, burnTarget } from '../src/flight/maneuvers.ts'
 
 function setup() {
   const session = createSession()
@@ -91,7 +94,7 @@ await test('unarmed nodes wait a revolution, can be disarmed, and never spend fu
   assert.ok(!f.node)
   assert.ok(!send('execute'))
 })
-await test('insufficient fuel and invalid edits cannot trigger a burn, manual thrust clears the plan', () => {
+await test('insufficient fuel and invalid edits cannot trigger a burn, manual thrust tracks the plan', () => {
   const { send, edit, f } = setup()
   const initial = structuredClone(f.stages)
   assert.ok(!edit('prograde', NaN))
@@ -100,7 +103,7 @@ await test('insufficient fuel and invalid edits cannot trigger a burn, manual th
   assert.ok(!send('execute'))
   assert.deepEqual(f.stages, initial)
   send('throttle', 0.5)
-  assert.ok(!f.node)
+  assert.ok(!f.node && f.manualBurn)
   assert.ok(!edit('normal', 45))
 })
 
@@ -195,4 +198,89 @@ await test('reading a two-burn preview at different cadences preserves replay an
   const baseline = replay(1, 0)
   assert.deepEqual(replay(15, 1), baseline)
   assert.deepEqual(replay(1, 3), baseline)
+})
+
+await test('manual tracking passes the node without spending fuel or moving the planned vector', () => {
+  const { session, f, send, edit } = setup()
+  edit('eta', 0.2)
+  edit('normal', 17)
+  edit('radial', -25)
+  edit('prograde', 32)
+  const fuel = stats(f.stages).dv
+  const target = required(burnTarget(f))
+  assert.ok(send('flyNode'))
+  assert.ok(f.node?.tracking && !f.node.armed)
+  for (let i = 0; i < 60; i++) session.tick()
+  const burn = required(f.manualBurn)
+  assert.ok(f.t > target.at)
+  assert.equal(stats(f.stages).dv, fuel)
+  for (const k of ['x', 'y', 'z'] as const) near(burn[k], target[k], 1e-8)
+  const aim = required(navigationTarget(f, measure(f)))
+  near(aim.v, Math.hypot(17, 25, 32), 1e-8)
+  const pitch = Math.acos(aim.vr / aim.v)
+  const yaw = Math.atan2(aim.vn, aim.vt)
+  for (const sign of [1, -1]) {
+    const view = projection({ pitch: sign === 1 ? pitch : pitch + Math.PI, yaw, bank: 0.38 })
+    const [x, y, depth] = view(aim.vt / aim.v, aim.vn / aim.v, aim.vr / aim.v)
+    near(Math.hypot(x, y), 0, 1e-8)
+    near(depth, sign, 1e-8)
+  }
+  assert.ok(send('finishBurn'))
+  assert.ok(!burnTarget(f))
+})
+
+await test('manual burns subtract delivered thrust, retain steering errors and advance only on request', () => {
+  const { session, f, send, edit } = setup()
+  edit('eta', 2)
+  edit('normal', 20)
+  assert.ok(send('appendNode'))
+  edit('prograde', 4)
+  const first = required(f.node)
+  const arrival = first.at + required(first.next).at
+  const planned = required(burnTarget(f))
+  f.pitch = 0
+  f.align = false
+  assert.ok(send('throttle', 0.5))
+  const m = measure(f)
+  session.tick()
+  assert.ok(!send('finishBurn'))
+  const actual = required(f.manualBurn)
+  const impulse = Math.hypot(actual.x - planned.x, actual.y - planned.y, actual.z - planned.z)
+  assert.ok(impulse > 0)
+  near(actual.x, planned.x - impulse * m.ux, 1e-8)
+  near(actual.y, planned.y - impulse * m.uy, 1e-8)
+  near(actual.z, planned.z - impulse * m.uz, 1e-8)
+  assert.ok(required(navigationTarget(f, measure(f))).v > 20)
+  const saved: unknown = JSON.parse(JSON.stringify(session.snapshot()))
+  assert.ok(isCheckpoint(saved))
+  const copy = createSession({ checkpoint: saved })
+  for (const s of [copy, session]) {
+    s.tick()
+    assert.ok(s.dispatch({ type: 'throttle', value: 0 }))
+    s.tick()
+    assert.ok(s.dispatch({ type: 'finishBurn' }))
+    const next = required(s.state.f?.node)
+    assert.equal(next.at, arrival)
+    assert.equal(next.armed, false)
+    assert.equal(next.prograde, 4)
+  }
+  assert.deepEqual(copy.snapshot(), session.snapshot())
+})
+
+await test('only final-tier research enables automatic burns in Career, including restored plans', () => {
+  assert.equal(autoExecuteTier, ranks.length)
+  const lab = laboratory({ level: 6, balance: 70, earned: ['planet'] })
+  const { session, edit, send } = setup()
+  edit('prograde', 20)
+  assert.ok(send('execute'))
+  const career = createSession({
+    checkpoint: session.snapshot(),
+    canAutoExecute: () => lab.level >= autoExecuteTier,
+  })
+  assert.equal(career.state.f?.node?.armed, false)
+  assert.equal(career.state.warp, 1)
+  assert.ok(!career.dispatch({ type: 'execute' }))
+  assert.ok(unlock(lab))
+  assert.equal(career.state.f?.node?.armed, false)
+  assert.ok(career.dispatch({ type: 'execute' }))
 })

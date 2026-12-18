@@ -59,11 +59,11 @@ For unrestricted building, select **Sandbox** in Mission control. Each mode reta
 
 On the pad, check the instruments and the next staging group with the engines off. Press **Space** or tap **Stage** to ignite immediately. Release Space and press it again to fire the next group. **Manual** is the default. You control the turn, throttle, staging and orbital insertion. The flight instruments show vertical and horizontal velocity and time to apoapsis.
 
-Career launches and relaunches are manual. In Sandbox, **Flight plan** and **Settings** also offer **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. In orbit, open **Flight director** for docking, landing and return maneuvers.
+Career launches and relaunches are manual. In Sandbox, **Flight plan** and **Settings** also offer **Coached** for Terra ascent cues and **Orbit assist** for automatic ascent. In orbit, choose **Plan docking** to target Meridian. Open **Flight director** for landing and return maneuvers.
 
 1. Press **F** and choose **New craft**. Assemble a new vehicle or open a saved blueprint, then launch. Your first ship stays in your solar system.
 2. Press **M** to see your ships in amber. Select one in **My fleet** and choose **Fly this craft**, or switch directly with **[** and **]**. Each handoff pauses the game. Press **P** to resume.
-3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
+3. In a stable orbit, pick another coasting ship around the same body. Choose **Rendezvous** and compare time and fuel cost. Selecting a route adds three editable nodes without firing the engines. If you leave during the approach, review the new intercept when you return. Once within 100 m and below 1 m/s relative speed, use **Transfer fuel** to send or receive propellant. Click the other vessel’s tag to take control.
 4. Open **Fleet** to revisit a recorded event. **Resume from here** starts a separate flight and preserves the original. **Archive** keeps recovered, retired and lost flights. **Reuse design** copies the vehicle into Assembly.
 
 While you fly, ships in stable orbits coast, landed ships stay on the surface and docked ships follow Meridian. Guided transfers keep flying, including fuel use for departure and capture. Free trajectories can cross into another world’s gravity. Unarmed nodes stay editable and roll forward each orbit. Switching ships cancels an armed maneuver, leaving the ship to coast. The game suspends powered manual flight and low approaches. Suspended ships stay on the map and in Fleet.
@@ -151,7 +151,7 @@ The design, settings, site and records are saved locally when browser storage is
 
 ## Other flights
 
-- **Docking** works in a low, nearly circular, eastward Terra orbit. Choose **Dock at Meridian** and watch the approach range. Transfer fuel from the station’s finite depot, then undock.
+- **Plan docking** in Terra orbit to compare routes to Meridian or choose **Target station only**. Fly the nodes, then use the cyan square for the station direction and the velocity markers for relative motion. The crossed square means the station is behind you. The port captures within 14 m at less than 0.3 m/s relative speed with the throttle closed. Transfer fuel from the depot and undock.
 - **Interplanetary flight** starts in a low orbit around a planet. Open the map and use the world selector. The transfer dialog estimates a departure window, coast duration and fuel budget. The planner assumes nearly coplanar orbits. A satellite along the way can still change the flight.
 - **Manual landing** on Terra or a moon works best with the gear down, low sideways drift and an upright vehicle. Deploying gear switches to radar altitude. The suspension can absorb about 17.7 m/s vertically on a light lander. Heavy landers bottom out sooner. Check the surface log for compression, energy absorbed and parts lost.
 - **Impact damage** starts at the point of contact. Engines tolerate 7 m/s, tanks 6 m/s, separators 9 m/s, probes 12 m/s and crew pods 14 m/s. A broken part absorbs some energy before the next part hits. A surviving upper stage can relaunch with enough fuel and thrust. A surviving pod can be recovered.
@@ -168,9 +168,11 @@ Steer or change throttle to take control immediately. Switching assist off by ha
 2. Drag the gold diamond, move the time slider, or snap to the next **Ap** (highest point) or **Pe** (lowest point). To raise your orbit, try **Pe** and enter **100** for prograde.
 3. The dashed gold path and gold figures predict your new orbit. Use the fit icon beside **Maneuver** to see the entire path. **Normal** tilts the orbit and **Radial out** pushes outward in the orbital plane, perpendicular to velocity. Negative values reverse the direction. Type a precise value or use the buttons for 10 m/s steps.
 4. Select **Add next burn**, set the new marker at **Ap** and choose **Circularize**. The second marker uses time since the preceding burn. Each successive path starts from the previous prediction. Queue up to six burns, or remove the last one to change an earlier leg.
-5. Choose **Fly 2 burns** to execute the sequence. For one node use **Warp & burn**. The simulation coasts to each marker and charges the vehicle for the instantaneous velocity change. **Cancel burn** disarms the queue.
+5. Choose **Fly manually**. The gold diamond on the navball points along the planned burn. A crossed diamond points the opposite way. Steer and throttle by hand. The timer counts through the node and the remaining Δv reflects actual thrust, including translation jets. Cut the engines and select **Next node** or **Finish burn**.
 
-The editor shows the total cost and final predicted orbit. Closing its editor keeps it on the map. An unarmed node waits for the next orbit if you pass it. Delete the plan before starting a guided moon transfer. Thrust, orbit assist or a change of gravity source cancels the plan. The preview assumes gravity from the current world alone. Atmospheric drag and encounters with other worlds can change the outcome.
+The editor shows total cost and final predicted orbit. A plan stays editable until the first thrust or until you reach a node selected for manual flight. Without that selection, an unused node rolls forward each orbit. The preview assumes gravity from the current world alone. Finite burns, drag and encounters can change the outcome.
+
+**Auto** becomes available with Heavy lift, Career tier 7, and is always available in Sandbox. Choosing it explicitly arms the sequence. It warps to each marker and spends fuel for an instantaneous velocity change. **Cancel burn** disarms the queue.
 
 ## Camera and map
 

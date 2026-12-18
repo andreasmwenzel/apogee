@@ -2,6 +2,7 @@
   import type { Flight } from '../../flight/sim.ts'
   import type { MapObject } from '../../map/sandbox.ts'
   import { Satellite, RadioTower, Rocket, Timer, Radio, MoveDown } from 'lucide'
+  import { canDock } from '../../flight/docking.ts'
   import { orbitReadout } from '../../map/sandbox.ts'
   import { Orbit, Globe2, MoveUp, Navigation } from 'lucide'
   import { rad } from '../../flight/sim.ts'
@@ -67,6 +68,9 @@
 {#if Number.isFinite(gap)}<div class="periodGap">
     {gap <= 0.01 ? 'In sync' : 'Period difference'} · {num(gap * 100, 2)}%
   </div>{/if}
+{#if object.id === 'meridian' && flight && canDock(flight)}
+  <ActionButton class="primary wide" i={Navigation} a="visit-meridian">Plan docking</ActionButton>
+{/if}
 {#if object.owned}<ActionButton class="primary wide" i={Rocket} a={'take-' + object.id}>
     Fly this craft
   </ActionButton>{/if}
