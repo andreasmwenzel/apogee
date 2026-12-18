@@ -61,6 +61,7 @@ export function createDispatch({
     const f = state.f
     if (type === 'impacts') {
       if (!validImpactSettings(value)) return false
+      state.mode = 'debug'
       state.impacts = { ...value }
       if (f) f.impacts = state.impacts
       return true
@@ -123,6 +124,10 @@ export function createDispatch({
       if (value && (f.landing.body.vy < -0.01 || up <= f.b.gravity * f.landing.body.mass)) return false
     }
     if (f.docked && !['pause', 'undock', 'refuel', 'warp'].includes(type)) return false
+    if (type === 'walkBearing' && f.landed && f.eva && f.walk && finite(value)) {
+      f.walk.bearing = value
+      return true
+    }
     if (f.landed && f.eva && (type === 'steer' || type === 'trim') && finite(value)) {
       state[type] = clamp(value, -1, 1)
       return true

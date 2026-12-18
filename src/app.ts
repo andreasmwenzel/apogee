@@ -1,3 +1,4 @@
+import { recordMode } from './flight/history.ts'
 import type { ImpactSettings } from './flight/impact-settings.ts'
 import { connectMission } from './cooperative/client.ts'
 import { roomKey } from './cooperative/protocol.ts'
@@ -138,7 +139,7 @@ const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, n
   invalidate,
   newSession: () => newSession(),
 })
-const { science, reward, checkpointFlight, newSession } = createFlightEvents({
+const { science, reward, checkpointFlight, newSession, downloadHistory } = createFlightEvents({
   ...host,
   vessels,
   focus,
@@ -265,8 +266,10 @@ function paintDebug() {
       s: displayState(s),
       span: chart.span,
       impacts: s.shared?.impacts ?? s.f?.impacts ?? runtime.session.state.impacts,
+      mode: s.shared?.impacts ? 'debug' : recordMode(runtime.session.state),
+      downloadHistory,
       tune: (value: ImpactSettings) => {
-        send('impacts', value)
+        if (send('impacts', value) && !shared && s.f) checkpointFlight()
         paintDebug()
       },
     })
@@ -455,6 +458,7 @@ window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
   if (shared) return
+  runtime.session.flushHistory('pagehide')
   checkpointFlight()
   vessels.saveClock()
   if (s.f) {

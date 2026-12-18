@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { FlightMode } from '../../flight/history.ts'
   import {
     impactControls,
     impactDefaults,
@@ -7,10 +8,16 @@
   } from '../../flight/impact-settings.ts'
   let {
     value = impactDefaults,
+    mode,
+    shared,
+    downloadHistory,
     tune,
     locked,
     count,
   }: {
+    mode: FlightMode
+    shared: boolean
+    downloadHistory: () => void
     value?: ImpactSettings
     tune: (value: ImpactSettings) => void
     locked: boolean
@@ -21,7 +28,14 @@
 
 <details>
   <summary>Impact physics · {count} detached</summary>
-  <p>{locked ? 'The host controls these settings.' : 'Changes apply to future physics steps.'}</p>
+  {#if mode === 'debug'}
+    <p>Debug physics · Excluded from the Atlas even after reset.</p>
+  {:else if !locked}
+    <p>Changing physics excludes {shared ? 'this room' : 'this flight'} from the Atlas.</p>
+    <button type="button" onclick={() => tune(value)}>Enable debug physics</button>
+  {/if}
+  {#if locked}<p>The host controls these settings.</p>{/if}
+  {#if !shared}<button type="button" onclick={downloadHistory}>Download recent local replays</button>{/if}
   {#each impactKeys as key}
     {@const control = impactControls[key]}
     {@const current = (draft ?? value)[key]}
