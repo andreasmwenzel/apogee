@@ -169,7 +169,7 @@
       {#each tracks as t (t.id)}
         {@const alt = Math.hypot(t.x, t.y, t.z) - (own?.f.bodies[t.body].R ?? 0)}
         <article class:mine={t.id === packet.id}>
-          <b>P{t.id}</b> <span>{Math.round(alt)} m</span>
+          <b>P{t.id}{t.id === packet.id ? ' · YOU' : ''}</b> <span>{Math.round(alt)} m</span>
           <div class="lane">
             <div
               class="craft"
@@ -205,7 +205,7 @@
           {#if t.id !== packet.id && own && t.body === own.f.b.id}<span>
               {distance(t, own.f).toFixed(1)} m away
             </span>{/if}
-          <small>{t.stale ? 'Stale' : t.status} · {t.stages} stages</small>
+          <small>{t.stale && t.t > 0 ? 'Stale' : t.status} · {t.stages} stages</small>
         </article>
       {/each}
     </section>
@@ -244,7 +244,7 @@
           </button>{/each}
       </nav>
     {/if}
-    <details open>
+    <details>
       <summary>Diagnostics · acknowledgment {ackMs} ms · last correction {correction.toFixed(2)} m</summary>
       <label>
         Added round trip <select bind:value={delay}>
@@ -271,7 +271,7 @@
   main {
     max-width: 1120px;
     margin: auto;
-    padding: 3vw;
+    padding: 1vw 3vw;
   }
   header,
   nav,
@@ -292,6 +292,7 @@
     color: var(--ap-muted);
   }
   section {
+    align-items: flex-start;
     flex-wrap: nowrap;
     overflow: auto;
     background: linear-gradient(var(--ap-space), var(--ap-selected));
@@ -308,9 +309,9 @@
     color: var(--ap-ready);
   }
   .lane {
-    height: clamp(160px, 32vh, 440px);
+    height: clamp(94px, 21vh, 340px);
     position: relative;
-    margin: 20px auto 4px;
+    margin: 86px auto 4px;
     border-bottom: 1px solid var(--ap-line);
   }
   .craft {

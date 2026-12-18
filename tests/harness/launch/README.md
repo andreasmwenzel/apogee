@@ -8,7 +8,7 @@ The host can disable air forces, fin response (including contact heat), atmosphe
 
 The server repeats the game's fixed steps at 1–4×. Experimental 10× repeats those steps with an all-ship coast check. Any thrust, low orbit, atmospheric flight, impending orbital boundary or close pass interrupts it. A timed stop 30 seconds ahead exercises maneuver timing. This lab has no maneuver planner, rails acceleration, collisions or docking. The diagram uses one tilt angle. Controls and the simulation run independently of the normal game's debug panel.
 
-Run `npm run test:lab` for an isolated Chrome session with eight browser contexts on real local WebSockets. Run `node --test tests/launch-lab.test.ts` for simulation and protocol checks.
+Run `npm run test:lab` for an isolated Chrome session with eight browser contexts on real local WebSockets. Append `-- 4` for a fourfold Chrome CPU slowdown on each tab. Node and the operating system remain unthrottled. Run `node --test tests/launch-lab.test.ts` for simulation and protocol checks.
 
 ## Repeatable network trials
 
