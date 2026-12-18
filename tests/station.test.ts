@@ -147,6 +147,11 @@ void test('10× clears formation, brakes before a mounted spoke and checks the r
   while (room.station?.remaining === 512 && room.tick < 1100) room.step(run)
   assert.ok(Math.abs(room.tick - warning - 300) <= 1)
   while (room.tick < 1200) room.step(run)
+  command(room, pilot, 'rate', 50)
+  room.step(run)
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /P8 · thrust/)
+  while (room.tick < 1260) room.step(run)
   command(room, pilot, 'rate', 10)
   room.step(run)
   assert.equal(room.rate, 1)
@@ -165,4 +170,29 @@ void test('the default flyby clears all eight rings hands-off at 50×', () => {
   assert.equal(room.tick, 3020)
   assert.equal(room.station?.remaining, 512)
   assert.equal(room.rate, 50)
+})
+
+void test('observer orbits are circular and the command ship clears the ejecting spine', () => {
+  const room = new FlightRoom()
+  const pilot = room.join()
+  const run = stationRun(room, pilot, 'flyby')
+  const altitudes = room
+    .active()
+    .slice(1, 7)
+    .map(({ f }) => {
+      const m = measure(f)
+      assert.ok(Math.abs(m.vr) < 1e-8)
+      assert.ok(Math.abs(Math.hypot(f.vx, f.vy, f.vz) - m.circular) < 1e-8)
+      return Math.round(m.alt - 200000)
+    })
+  assert.deepEqual(
+    altitudes.sort((a, b) => a - b),
+    [-620, -470, -320, 320, 470, 620],
+  )
+  const hits: number[] = []
+  room.onContact = (a, b) => hits.push(a, b)
+  command(room, pilot, 'releaseStation')
+  for (let i = 0; i < 600; i++) room.step(run)
+  assert.equal(room.station?.remaining, 0)
+  assert.deepEqual(hits, [])
 })

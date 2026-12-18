@@ -6,11 +6,15 @@ Build with `npm run build`, then run `node tests/harness/station/server.ts`. Ope
 
 Open `/crash` for a hands-off pass through all eight rings at 18 m/s. P1 starts 22 m sideways from the impact line. Open `/impact` for the direct collision. The first ring is about 316 m ahead of your flight reference. Coast into the spoke, or hold L from mission second 2 through 5 to miss it. Follow P8 for a wide shot, or stay with My rocket. Reload for a new room.
 
+P2–P7 observe from circular orbits 320, 470 and 620 m above and below the station orbit. P8 commands the station from outside the rim, clear of the central spine during release. After the last bank separates, P8 makes a 1.5-second engine burn to exit the cloud. This briefly holds shared warp at 1×. All ships remain physical targets. Steering into a ship or changing the breakup can still cause a collision.
+
 Press period repeatedly to step through 10×, 20× and 50×. Two consecutive server frames over budget above 10× drop the room to 10×. On the direct approach the room returns to 1× around 11.7 seconds, about five simulated seconds before hitting the spoke. For the clear pass, finish the RCS burn before accelerating. Nearby pilots flying in formation can stay at 10×. A predicted debris strike also returns everyone to 1×.
 
 The server sweeps the flight hulls against 512 mounted module capsules, excluding P8 from its own mounts. Each struck module takes the impulse with its own inertia and mass. A touch releases that 64-module bank. A rupture also trips the other banks at 18-tick intervals. The host can still fire the separators manually. Free pieces can hit the pilots again.
 
 This is a breakaway mounting experiment. The eight banks follow fixed offsets until contact. Once released, fragments can hit one another, including pieces from different banks and pilot ships. The server checks swept capsule bounds in a moving frame, tests up to 4,096 candidate pairs per tick and resolves the earliest contact per fragment. Both pieces receive velocity, spin and damage updates. Resting speeds below 1 cm/s are ignored. Multiple near-simultaneous strikes on one body can be missed. The solver does not transmit stress through a continuous station hull or collide free fragments with the still-mounted banks.
+
+Run `node tests/harness/station/clearance.ts 20 480` to release after 20 seconds and check the first eight minutes for unintended pilot contacts. Replace 20 with `impact` for the collision route. P1 can hit the station and free debris.
 
 Run `node tests/harness/station/contacts.ts` to measure repeated and distinct pairs, simulation time and one pilot’s serialized updates in three windows. The first 1,000 ticks cover approach, the next 120 cover the initial collision, and the final 480 include the last release and dispersal. Each window counts distinct pairs independently. This excludes transport and rendering.
 

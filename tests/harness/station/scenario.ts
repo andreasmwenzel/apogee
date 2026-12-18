@@ -19,6 +19,17 @@ const formation = [
   [10, -78, -8],
 ]
 
+// Circular observer orbits above and below the station. Different radii
+// keep the observers apart even as their relative orbital phases change.
+const observers = [
+  [-330, 320, 260],
+  [390, -320, -270],
+  [620, 470, -520],
+  [-230, -470, 350],
+  [10, 620, 140],
+  [45, -620, -165],
+]
+
 export function stationRun(
   room: FlightRoom,
   pilot: Member,
@@ -72,6 +83,17 @@ export function stationRun(
       phase: entry ? 'Descent' : 'In orbit',
     })
     f.vx = entry ? 2100 : measure(f).circular + (crash && i === 0 ? 18 : 0)
+    if (crash && i > 0 && i < 7) {
+      const [along, altitude, north] = observers[i - 1]
+      const radius = f.b.R + 200000 + altitude
+      const speed = Math.sqrt(f.b.mu / radius)
+      f.x = 300 + along
+      f.z = north
+      f.y = Math.sqrt(radius ** 2 - f.x ** 2 - f.z ** 2)
+      const horizontal = Math.hypot(f.x, f.y)
+      f.vx = (speed * f.y) / horizontal
+      f.vy = (-speed * f.x) / horizontal
+    }
     daylight(f, f)
     return f
   })

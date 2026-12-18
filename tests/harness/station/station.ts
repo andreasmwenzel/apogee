@@ -11,6 +11,7 @@ import { resolvedGeometry } from '../../../src/vehicle/resolved.ts'
 import { required } from '../../../src/required.ts'
 import { fragmentContacts } from '../../../src/flight/fragment-contact.ts'
 import { dt } from '../../../src/cooperative/model.ts'
+import { command } from '../launch/mission.ts'
 import { wheel } from './breakup.ts'
 
 // Passive modules have no tanks to drain or engines to schedule. Compile
@@ -44,6 +45,15 @@ export function installStation(
 ) {
   const crash = mode === 'crash',
     explosive = mode === 'descent'
+  // Place the command ship beyond the rim, clear of the spine's ejection
+  // path. Preserve the ring positions and the approach relative to P1.
+  const hub = { x: core.x, y: core.y, z: core.z }
+  if (crash) {
+    const berth = rotate(core.b, { x: 0, y: -76, z: -48 }, 7200)
+    core.x += berth.x
+    core.y += berth.y
+    core.z += berth.z
+  }
   const cache = new Map<string, ReturnType<typeof compileModule>>()
   const rings = Array.from({ length: count }, (_, bank) => {
     const i = bank % 3
@@ -58,11 +68,11 @@ export function installStation(
       p.rank = bank * 64 + j + 1
       p.mass = template.mass + parts.separator[separator].dry
       p.length = template.length
-      p.x = core.x + (p.x - center.x) + shift.x
+      p.x = hub.x + (p.x - center.x) + shift.x
       p.vx = core.vx
-      p.y = core.y + (p.y - center.y) + shift.y
+      p.y = hub.y + (p.y - center.y) + shift.y
       p.vy = core.vy
-      p.z = core.z + (p.z - center.z) + shift.z
+      p.z = hub.z + (p.z - center.z) + shift.z
       p.vz = core.vz
       room.debris.attach(core, p, separator)
       return { p, parent, separator, nodes, offset: { x: p.x - core.x, y: p.y - core.y, z: p.z - core.z } }
@@ -72,7 +82,7 @@ export function installStation(
   if (crash) room.debris.collider = { id: owner.id, core, touched }
   const status = {
     ...(explosive && { kind: 'descent' as const, framingHeight: 164 * localScale }),
-    ...(crash && { kind: 'crash' as const, framingHeight: 205 * localScale }),
+    ...(crash && { kind: 'crash' as const, framingHeight: 290 * localScale }),
     owner: owner.id,
     remaining: count * 64,
     armed: true,
@@ -152,6 +162,7 @@ export function installStation(
     status.remaining -= pieces.length
   }
   let due = 0
+  let cutoff = 0
   function step() {
     if (crash) {
       const pieces: Released[] = []
@@ -182,6 +193,13 @@ export function installStation(
       release()
       due = room.tick + 18
     }
+    // After the last bank detaches, use the command ship's own motor
+    // to leave the cloud on a higher orbit.
+    if (crash && !status.remaining && !cutoff && !core.end) {
+      command(room, owner, 'throttle', 1)
+      cutoff = room.tick + 90
+    }
+    if (room.tick === cutoff) command(room, owner, 'throttle', 0)
   }
   return { step, release, templates: cache.size, rings }
 }
