@@ -31,6 +31,16 @@ const ship = vehicleModels(design).create(importedModel, shipAsset.scene)
 
 These models are starting points for new artwork. They run independently of the game.
 
+### Family and diameter study
+
+Run the [family generator](concepts/families.py) from the repository root with Node 24 and Blender 4.5 LTS. FFmpeg with libwebp makes the portable review smaller when available. The generator reads the game palette and poses the [Terran pilot](concepts/pilot-reference.ts) using the existing EVA rig.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/families.py
+```
+
+Open `.scratch/parts/families/Review.html` offline to compare the common-scale lineup, joined and exploded hardware, engines, cabin sections and a VAB fit prototype. The two editable scenes are `Families.blend` and `Exploded.blend`. Isolate one collection in the Outliner to work on a vehicle. The seat sections and five transitions sit on separate rows. Save edits elsewhere before regenerating. The [interface proposal](concepts/families.md) explains the dimensions and fit tests.
+
 ### Rocket part studies
 
 Run [the part generator](concepts/parts.py) from the repository root with Blender 4.5 LTS and Node 24. The script reads the game palette through Node.
