@@ -1,3 +1,4 @@
+import { FlightRoom } from '../src/cooperative/room.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/flight/session.ts'
@@ -361,4 +362,28 @@ await test('very fast crossing from rails cannot skip a fleet vessel', () => {
   assert.equal(pilot.state.warp, 1)
   assert.ok(events.some((e) => e.includes('contact at')))
   assert.ok(target.checkpoint.flight.vx > initial + 1000)
+})
+
+await test('solo and server resolve the same intercept on the same tick', () => {
+  const { target, pilot, f } = formation(18, 4)
+  const room = new FlightRoom()
+  const parked = room.join(),
+    moving = room.join()
+  parked.session = createSession({ checkpoint: target.checkpoint, externalClock: true })
+  moving.session = createSession({ checkpoint: pilot.snapshot(), externalClock: true })
+  const before = target.checkpoint
+  let hit = false
+  room.onContact = () => {
+    hit = true
+  }
+  for (let i = 0; i < 300 && !hit; i++) {
+    pilot.tick()
+    room.step()
+    assert.equal(hit, target.checkpoint !== before)
+  }
+  assert.ok(hit && parked.session.state.f && moving.session.state.f)
+  for (const axis of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const) {
+    assert.ok(Math.abs(parked.session.state.f[axis] - target.checkpoint.flight[axis]) < 0.01, axis)
+    assert.ok(Math.abs(moving.session.state.f[axis] - f[axis]) < 0.01, axis)
+  }
 })
