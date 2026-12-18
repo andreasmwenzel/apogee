@@ -91,3 +91,34 @@ await test('the active carrier can hit a coasting target with a released stage',
   assert.ok(world.store(pilot))
   assert.equal(registry(db).find(entry.id)?.savedAt, entry.savedAt)
 })
+
+await test('dense close traffic lowers warp without changing the ten individual physics steps', () => {
+  function scenario(warp: number) {
+    const { board } = departure()
+    const { world, pilot } = board()
+    const f = required(pilot.state.f)
+    const pieces = world.debris.groups[0].save.released
+    const template = pieces[0]
+    pieces.length = 0
+    for (let i = 0; i < 129; i++)
+      pieces.push({
+        ...template,
+        serial: i + 1,
+        x: f.x,
+        y: f.y,
+        z: f.z + 20 + i / 100,
+        vx: f.vx,
+        vy: f.vy,
+        vz: f.vz,
+        force: 0,
+      })
+    pilot.state.warp = warp
+    return { world, pilot }
+  }
+  const fast = scenario(100)
+  fast.pilot.tick()
+  assert.equal(fast.pilot.state.warp, 10)
+  const slow = scenario(1)
+  for (let i = 0; i < 10; i++) slow.pilot.tick()
+  assert.deepEqual(fast.world.debris.groups[0].save.released, slow.world.debris.groups[0].save.released)
+})

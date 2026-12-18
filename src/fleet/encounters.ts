@@ -130,12 +130,13 @@ export function fleetTraffic(host: {
     const accelerated = seconds > 1 / 60
     if (accelerated && field.groups.length && encounter([{ id: pilot.number, f }], field.obstacles()))
       warning = 'Debris · collision course'
-    const physical = !!warning || !!near.length || (accelerated && field.close(f, seconds))
+    const fieldLimit = accelerated ? field.physicalLimit(f, seconds) : undefined
+    const physicalLimit = fieldLimit ?? (warning || near.length ? 50 : undefined)
 
     const start = { x: f.x, y: f.y, z: f.z }
     return {
       warning,
-      physical,
+      physicalLimit,
       observers: stagesNear
         ? [railTarget(f), ...near.map(({ rail }) => railTarget(rail.at(now)))]
         : undefined,

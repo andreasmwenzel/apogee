@@ -63,18 +63,23 @@ export class FleetDebris {
   debug(piece: Released) {
     return this.groups.some((g) => g.save.debug && g.save.released.includes(piece))
   }
-  close(f: Flight, seconds: number) {
-    if (!this.groups.length) return false
+  // Return a physical-warp ceiling only when the proposed coast is unsafe.
+  // Use deterministic counts so replay never depends on the host's CPU.
+  physicalLimit(f: Flight, seconds: number) {
+    if (!this.groups.length) return
+    let candidates = 0
     const reach = reachOf(f)
     for (const group of this.groups) {
       if (group.save.body !== f.b.id) continue
       for (const p of group.save.released) {
         if (p.hit != null) continue
         const margin = seconds ** 2 * f.b.gravity
-        if (approach(f, p, reach + pieceReach(p, seconds) + margin + 1, seconds)) return true
+        if (approach(f, p, reach + pieceReach(p, seconds) + margin + 1, seconds)) {
+          if (++candidates > 128) return 10
+        }
       }
     }
-    return false
+    return candidates ? 50 : undefined
   }
   obstacles() {
     return obstacles(this.groups)

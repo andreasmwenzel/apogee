@@ -141,13 +141,16 @@ export function createSession(options: SessionOptions = {}) {
       const local = traffic?.observers ? { ...experiment, observers: traffic.observers } : experiment
       const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, local)
       // Bound the cost of a close formation even at maximum solo warp.
-      if (rails && traffic?.physical) {
+      if (rails && traffic?.physicalLimit) {
         history?.interaction()
-        if (state.warp > 50) {
-          state.warp = 50
-          remaining = Math.min(remaining, 50 / 60)
+        if (state.warp > traffic.physicalLimit) {
+          state.warp = traffic.physicalLimit
+          remaining = Math.min(remaining, state.warp / 60)
           if (f.node) f.node.armed = false
-          if (!traffic.warning) emit('notice', { message: 'Nearby vessel · 50×' })
+          if (!traffic.warning)
+            emit('notice', {
+              message: (state.warp === 10 ? 'Dense debris' : 'Nearby traffic') + ' · ' + state.warp + '×',
+            })
         }
       }
       if (traffic?.warning) {
@@ -158,7 +161,7 @@ export function createSession(options: SessionOptions = {}) {
       }
       // A node already due is handled below without a zero-length step.
       if (dt <= 0) dt = 0
-      else if (rails && !traffic?.physical)
+      else if (rails && !traffic?.physicalLimit)
         dt = railsStep(f, options.traffic ? Math.min(until, lookAhead) : until, fly)
       else fly(dt)
       if (!f.rcs) state.slide = state.heave = state.surge = 0

@@ -47,7 +47,7 @@ export type Traffic = (
   seconds: number,
 ) =>
   | {
-      physical: boolean
+      physicalLimit?: number
       observers?: RailTarget[]
       warning: string
       resolve: (dt: number) => string | undefined
