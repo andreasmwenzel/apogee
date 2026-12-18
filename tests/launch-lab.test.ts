@@ -64,6 +64,9 @@ await test('replayed stage is applied once and remote velocity history expires',
   assert.equal(now.stages, before.stages - 1)
   assert.deepEqual(estimate(now, 0.2, before), estimate(now, 0.2))
   assert.ok(estimate(now, 1).stale)
+  const capped = now.t + 0.5
+  assert.equal(estimate(now, capped, before, 500).stale, false)
+  assert.ok(estimate(now, capped, before, 501).stale)
   assert.equal(distance(estimate(now, 2), estimate(now, 1)), 0)
 })
 await test('lab controls isolate aerodynamic forces, fin response and heat sources', () => {

@@ -44,7 +44,7 @@ export function visualFlight(
   else f.thrust = f.throttle = 0
   return f
 }
-export function estimate(s: Track, time: number, previous?: Track) {
+export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0) {
   // Discard velocity history after discontinuities. No second flight model.
   const before =
     previous &&
@@ -67,7 +67,8 @@ export function estimate(s: Track, time: number, previous?: Track) {
     y: s.y + s.vy * h + (s.vy - before.vy) * scale,
     z: s.z + s.vz * h + (s.vz - before.vz) * scale,
     pitch: s.pitch + s.rate * h,
-    stale: age > 0.5,
+    // Prediction stops at 500 ms, but a stalled connection keeps aging.
+    stale: age > 0.5 || silenceMs > 500,
   }
 }
 export function distance(a: Pick<Track, 'x' | 'y' | 'z'>, b: Pick<Track, 'x' | 'y' | 'z'>) {

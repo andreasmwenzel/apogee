@@ -10,6 +10,7 @@
   let prediction = new Prediction()
   let own = $state.raw<typeof prediction.session.state.f>()
   let received = 0,
+    leadMs = 0,
     sequence = 0
   const sent = new Map<number, number>()
   let correction = $state(0),
@@ -58,7 +59,8 @@
       prediction = new Prediction()
       prediction.experiment = msg.options
     }
-    received = now - delay / 2 - (lead && msg.rate === 1 ? delay / 2 : 0)
+    received = now
+    leadMs = delay / 2 + (lead && msg.rate === 1 ? delay / 2 : 0)
     samples.receive(msg)
     packet = msg
     const at = sent.get(msg.ack)
@@ -93,13 +95,13 @@
     const timer = setInterval(() => {
       if (!packet) return
       const elapsed = packet.run ? performance.now() - received : 0
-      prediction.advance(prediction.target(packet.tick, elapsed, packet.rate))
+      prediction.advance(prediction.target(packet.tick, packet.run ? elapsed + leadMs : 0, packet.rate))
       clock = prediction.tick / 60
       if (own) telemetry = { temperature: own.temperature, drag: own.drag, q: own.q }
       tracks = [...samples.current.values()].map((t) =>
         own && t.id === packet?.id
           ? estimate(track({ ...t, f: own }), own.t)
-          : estimate(t, prediction.tick / 60, samples.previous.get(t.id)),
+          : estimate(t, prediction.tick / 60, samples.previous.get(t.id), elapsed),
       )
     }, 1000 / 60)
     return () => {

@@ -208,10 +208,10 @@ export function connectMission(
       }
       // Compare both poses on the same simulation tick. A fractional tick
       // of skew at orbital speed can exceed the entire separation.
-      const point = estimate(t, tick / 60, samples.previous.get(id))
+      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
       const f = obj.at()
       const { stages: _count, packs, power, ...motion } = point
-      obj.stale = point.stale || elapsed > 500
+      obj.stale = point.stale
       Object.assign(f, motion, {
         b: s.bodies[t.body],
         phase: t.status,

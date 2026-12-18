@@ -100,7 +100,6 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     own: Track
     peer?: ReturnType<typeof estimate>
     pending: number
-    elapsed: number
   }[] = []
   const history = new Map<number, Track[]>()
   const checkpoints = new Map<number, string>()
@@ -204,17 +203,18 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     observations.push({
       frame,
       tick: prediction.tick,
-      elapsed,
       pending: prediction.outstanding,
       own: track({
         id: guest.id,
         vessel: required(prediction.vessel),
         f: required(prediction.session.state.f),
       }),
-      peer: sample && estimate(sample, prediction.tick / 60, samples.previous.get(host.id)),
+      peer:
+        sample &&
+        estimate(sample, prediction.tick / 60, samples.previous.get(host.id), (elapsed * 1000) / 60),
     })
   }
-  for (const { frame, tick, own, peer: view, pending, elapsed } of observations) {
+  for (const { frame, tick, own, peer: view, pending } of observations) {
     const poses = history.get(tick)
     const actual = poses?.find((p) => p.id === guest.id)
     if (!actual || actual.body !== own.body) {
@@ -229,7 +229,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
       if (view || other) unmatched++
       continue
     }
-    if (elapsed > 30 || view.stale) stale++
+    if (view.stale) stale++
     else fresh.push(distance(view, other))
     remote.push(distance(view, other))
     if (actual.body === other.body)
