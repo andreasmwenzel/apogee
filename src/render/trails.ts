@@ -1,3 +1,5 @@
+import { visiblePeer } from './crew-camera.ts'
+import { distance } from '../cooperative/model.ts'
 import type { Flight, Measurement } from '../flight/sim.ts'
 import { rotate } from '../flight/rotation.ts'
 import type { RenderState } from './scene.ts'
@@ -90,7 +92,8 @@ export function trailHistory() {
       ownZ = own.z
     emit('crew-' + (s.shared?.pad ?? 0), own)
     for (const peer of s.companions ?? [])
-      if (!peer.pad && peer.b === own.b) emit(peer.id, peer.at(), peer.stale)
+      if (!peer.pad && peer.b === own.b && distance(own, peer.at()) <= 90000 && visiblePeer(own, peer.at()))
+        emit(peer.id, peer.at(), peer.stale)
     for (const id of wakes.keys()) if (!live.has(id)) wakes.delete(id)
   }
 }

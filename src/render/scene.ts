@@ -1,5 +1,5 @@
 import { trailHistory } from './trails.ts'
-import { cameraSubject, groupFrame, pilotLabel } from './crew-camera.ts'
+import { cameraSubject, groupFrame, pilotLabel, visiblePeer } from './crew-camera.ts'
 import { crewOffset } from './crew-offset.ts'
 import { localScale } from '../world/ground.ts'
 import type { Companion } from '../cooperative/client.ts'
@@ -131,7 +131,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     for (const el of document.querySelectorAll<HTMLElement>('.pilotTag')) el.hidden = true
     s = cameraSubject(s)
   }
-  const group = groupFrame(s, w, h)
+  const group = view ? undefined : groupFrame(s, w, h)
   if (view) setProjection(view.project)
   else setProjection(() => undefined)
   const f = s.f,
@@ -412,11 +412,12 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     for (const peer of s.companions ?? []) {
       const other = peer.at()
       if (other.b !== b) continue
-      const { x, y } = crewOffset(peer, f, s.shared.pad)
+      const { x, y, z } = crewOffset(peer, f, s.shared.pad)
       const unit = height / ship.height
       const offset = x * unit * localScale
       if (Math.abs(offset) > w * 2) continue
-      const range = Math.hypot(x, y)
+      const range = Math.hypot(x, y, z)
+      if (range > 90000 || (f && !peer.pad && !visiblePeer(f, other))) continue
       if (s.shared.tags)
         pilotLabel(
           peer.id,

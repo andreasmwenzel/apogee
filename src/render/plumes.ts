@@ -3,7 +3,7 @@ import { capacity, trailHistory } from './trails.ts'
 import type { RenderState } from './scene.ts'
 import type { Measurement } from '../flight/sim.ts'
 
-export function exhaust(scene: T.Scene) {
+export function plumeLayer(scene: T.Scene) {
   const history = trailHistory()
   const geometry = new T.BufferGeometry()
   const attribute = () =>

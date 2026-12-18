@@ -1,4 +1,4 @@
-import { geometry } from '../vehicle/assembly.ts'
+import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { crewOffset } from './crew-offset.ts'
 import type { Companion } from '../cooperative/client.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
@@ -85,7 +85,7 @@ export function nearbyVessels(
               silhouettes.set(object.id, shape)
               scene.add(shape)
             }
-            const length = geometry(
+            const length = resolvedGeometry(
               flight.hull ?? flight.config,
               flight.capsule ? 0 : flight.stages.length,
             ).height

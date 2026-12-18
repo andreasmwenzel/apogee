@@ -57,13 +57,13 @@
           My rocket
         </ActionButton>{/if}
       {#each s.companions as peer}
-        {#if !peer.pad && peer.b === f.b && !peer.stale}
+        {#if !peer.pad && peer.b === f.b}
           <ActionButton
             a={'camera-' + peer.id}
             aria-pressed={s.shared.camera === peer.id}
             label={'Follow pilot ' + peer.id.slice(5)}
           >
-            P{peer.id.slice(5)}
+            P{peer.id.slice(5)}{peer.stale ? ' · Stale' : ''}
           </ActionButton>
         {/if}
       {/each}

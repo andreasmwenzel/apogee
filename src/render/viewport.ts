@@ -1,4 +1,4 @@
-import { exhaust } from './plumes.ts'
+import { plumeLayer } from './plumes.ts'
 import { pads } from '../cooperative/pads.ts'
 import type { Paint, Models } from './palette.ts'
 import { discard, isMesh } from './resources.ts'
@@ -131,7 +131,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
   port.tower.material.transparent = true
   const extensions = new T.Group()
   port.site.add(extensions)
-  const trails = exhaust(scene)
+  const trails = plumeLayer(scene)
   const steam: ReturnType<typeof padSteam>[] = []
   const smoke = padSteam()
   const ignition = new T.PointLight(0xff873d, 0, 17)
@@ -330,7 +330,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
           : 0.14
         : build
           ? 0.105
-          : Math.max(floor, (home ? -0.035 : -0.124) * (1 - clamp(alt / 85))) +
+          : Math.max(floor, (group && home ? 0.14 : home ? -0.035 : -0.124) * (1 - clamp(alt / 85))) +
             followHorizon * T.MathUtils.lerp(horizonAngle * 0.76, 1.545, overview)
     // Smooth automatic framing only. Drag and wheel input must stay direct.
     const follow = (cam.follow = T.MathUtils.lerp(

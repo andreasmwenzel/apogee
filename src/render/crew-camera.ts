@@ -10,7 +10,7 @@ export function cameraSubject(s: RenderState): RenderState {
   const own = s.f,
     shared = s.shared
   if (!own || !shared?.camera || shared.camera === 'group' || s.view !== 'pad') return s
-  const peer = s.companions?.find((p) => p.id === shared.camera && !p.pad && !p.stale && p.b === own.b)
+  const peer = s.companions?.find((p) => p.id === shared.camera && !p.pad && p.b === own.b)
   if (!peer) return s
   const f = peer.at()
   return {
@@ -61,7 +61,7 @@ export function groupFrame(s: RenderState, w: number, h: number) {
     x: ((right + left) * localScale) / 2,
     y: ((high + low) * localScale) / 2,
     z: ((front + back) * localScale) / 2,
-    units: Math.min((w * 0.65) / (span + 18), (h * 0.52) / (vertical + 28 + span * 0.25)),
+    units: Math.min((w * 0.65) / (span + 18), (h * 0.52) / (vertical + 19 + span * 0.25)),
   }
 }
 

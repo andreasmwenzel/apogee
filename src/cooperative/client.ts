@@ -261,7 +261,7 @@ export function connectMission(
     if (
       status.camera &&
       status.camera !== 'group' &&
-      !s.companions.some((o) => o.id === status.camera && !o.pad && !o.stale && o.b === s.f?.b)
+      !s.companions.some((o) => o.id === status.camera && !o.pad && o.b === s.f?.b)
     )
       status.camera = undefined
     runtime.dirty = true
