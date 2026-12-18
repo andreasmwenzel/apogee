@@ -24,6 +24,7 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  vessel?: number
   camera?: string
   tags?: boolean
   pad: number
@@ -60,9 +61,16 @@ export function allowed(value: unknown): value is Command {
     'removeNode',
     'appendNode',
     'circularize',
+    'flyNode',
     'finishBurn',
     'relaunch',
   ].includes(value.type)
+}
+// Mode permission only. The session still checks the current flight and payload.
+export function available(shared: { host: boolean } | undefined, type: string) {
+  if (!shared) return true
+  if (type === 'warp') return shared.host
+  return allowed({ type })
 }
 export function isUpdate(data: unknown): data is Update {
   return (

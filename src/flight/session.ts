@@ -139,8 +139,10 @@ export function createSession(options: SessionOptions = {}) {
             })
             stop = true
           } else if (f.node.tracking && trackBurn(f)) {
+            // At real time finish the fractional tick so every shared vessel
+            // stays on the room clock. A long solo warp stops at the node.
+            stop = state.warp > 1
             state.warp = 1
-            stop = true
           } else f.node.at += period(f)
         }
       }

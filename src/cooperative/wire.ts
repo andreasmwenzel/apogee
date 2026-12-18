@@ -106,6 +106,7 @@ export class Feed {
         !msg.state &&
         msg.rate === 1 &&
         prev &&
+        prev.vessel === t.vessel &&
         t.t - prev.t < 0.199 &&
         prev.body === t.body &&
         prev.fins === t.fins &&
@@ -134,7 +135,7 @@ export class Samples {
       }
     for (const t of msg.tracks) {
       const last = this.current.get(t.id)
-      if (msg.contacts?.includes(t.id)) this.previous.delete(t.id)
+      if (last?.vessel !== t.vessel || msg.contacts?.includes(t.id)) this.previous.delete(t.id)
       else if (last) this.previous.set(t.id, last)
       this.current.set(t.id, t)
     }

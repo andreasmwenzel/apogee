@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import { vesselStatus } from '../vessel-status.ts'
   import type { AppState } from '../../app/profile.ts'
   import type { MoveStage } from '../../app/controllers.ts'
@@ -68,7 +69,11 @@
   </div>
   <div class="padCareer">
     {#if s.career}<Progress {s} />{/if}
-    {#if s.site === 2}<ActionButton a="fieldTrip" i={canExit ? Footprints : Mountain} class="fieldLink">
+    {#if s.site === 2 && available(s.shared, 'fieldTrip')}<ActionButton
+        a="fieldTrip"
+        i={canExit ? Footprints : Mountain}
+        class="fieldLink"
+      >
         {canExit ? 'EVA on Terra' : 'Explore Terra'}
       </ActionButton>{/if}
   </div>{/if}

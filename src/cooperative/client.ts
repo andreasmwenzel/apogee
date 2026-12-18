@@ -7,13 +7,14 @@ import { createSession } from '../flight/session.ts'
 import type { Flight } from '../flight/sim.ts'
 import { distance, estimate, visualFlight } from './model.ts'
 import { Samples } from './wire.ts'
-import { allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
+import { available, allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
 
 export interface Companion {
   id: string
   mode: 'shared'
   b: Flight['b']
   at: () => Flight
+  vessel?: number
   signature: string
   pad?: number
   stale?: boolean
@@ -73,7 +74,7 @@ export function connectMission(
   }
   const send: Send = (...[type, value]) => {
     if (type === 'warp') {
-      if (!status.host) {
+      if (!available(status, 'warp')) {
         notify('The host controls time')
         return false
       }
@@ -115,6 +116,9 @@ export function connectMission(
   }
   function receive(msg: Update) {
     const before = s.f
+    const vessel = msg.tracks.find((t) => t.id === msg.id)?.vessel
+    const replaced = vessel !== status.vessel
+    status.vessel = vessel
     const changed = latest?.rate !== msg.rate
     latest = msg
     at = msg.tick
@@ -141,7 +145,7 @@ export function connectMission(
       while (pending.length && pending[0].seq <= msg.ack) pending.shift()
       if (msg.state.flight || before) {
         const next = createSession({ checkpoint: msg.state })
-        if (before && next.state.f && runtime.session.state.epoch === next.state.epoch) {
+        if (!replaced && before && next.state.f && runtime.session.state.epoch === next.state.epoch) {
           // Keep body and design identity stable for map targets, geometry and rendering.
           const f = next.state.f
           f.bodies = s.bodies
@@ -159,7 +163,7 @@ export function connectMission(
         }
         advance(target)
       }
-      if (!!before !== !!s.f) {
+      if (replaced || !!before !== !!s.f) {
         status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
@@ -184,10 +188,18 @@ export function connectMission(
         const t = msg.tracks.find((t) => t.id === shape.id)
         const pad = msg.ready?.includes(shape.id) ? shape.id : undefined
         if (!pad && !t) continue
-        const signature = JSON.stringify([shape, t?.stages, t?.body, pad])
+        const signature = JSON.stringify([shape, t?.vessel, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
-        shapes.set(shape.id, { id: 'crew-' + shape.id, mode: 'shared', pad, signature, b: f.b, at: () => f })
+        shapes.set(shape.id, {
+          id: 'crew-' + shape.id,
+          mode: 'shared',
+          vessel: t?.vessel,
+          pad,
+          signature,
+          b: f.b,
+          at: () => f,
+        })
       }
     }
     samples.receive(msg)

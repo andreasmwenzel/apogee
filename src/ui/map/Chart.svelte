@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import type { AppState } from '../../app/profile.ts'
   import type { EditNode } from '../../app/controllers.ts'
   import { Lock, LockOpen, Satellite } from 'lucide'
@@ -35,7 +36,7 @@
 
 {#if f?.node && s.editingNode}<Maneuver
     {f}
-    automatic={tier(s) >= autoExecuteTier}
+    automatic={available(s.shared, 'execute') && tier(s) >= autoExecuteTier}
     edit={editNode}
   />{:else}<div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
     <ActionButton
@@ -83,7 +84,10 @@
         {/each}
       </optgroup>
     </select>
-    {#if object}<ObjectInfo {object} flight={s.fleet?.sharing ? f : null} />{:else}
+    {#if object}<ObjectInfo
+        {object}
+        flight={s.fleet?.sharing && available(s.shared, 'dock') ? f : null}
+      />{:else}
       <div class="planetInfo">
         <img src={planetImage(b)} alt="" />
         <div>
@@ -152,7 +156,7 @@
       </ActionButton>{/if}
     {#if f}<ActionButton a="track" class={pair ? 'soft wide' : 'primary wide'} i={Navigation}>
         Track vehicle
-      </ActionButton>{:else}{#if !object && b.id !== 0}<ActionButton
+      </ActionButton>{:else}{#if !s.shared && !object && b.id !== 0}<ActionButton
           a="site"
           class="primary wide"
           i={MapPin}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import type { AppState } from '../../app/profile.ts'
   import type { MoveStage } from '../../app/controllers.ts'
   import { required } from '../../required.ts'
@@ -127,7 +128,11 @@
           )} m/s
         </small>
         {#if !target && !f.node}<ActionButton a="untarget" class="soft wide">Clear target</ActionButton>{/if}
-      {:else if canDock(f)}<ActionButton a="visit-meridian" class="soft wide" i={Target}>
+      {:else if available(s.shared, 'dock') && canDock(f)}<ActionButton
+          a="visit-meridian"
+          class="soft wide"
+          i={Target}
+        >
           Plan docking
         </ActionButton>{/if}
       {#if s.controls || f.wheels === false || (f.wheelCharge ?? 1) < 0.15}<WheelControl

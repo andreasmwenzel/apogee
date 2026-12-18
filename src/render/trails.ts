@@ -111,7 +111,8 @@ export function trailHistory() {
     }
     const nozzle = height / 2 + 12 * localScale
     const live = new Set<string>()
-    function emit(id: string, f: Flight, stale = false) {
+    function emit(id: string, f: Flight, stale = false, vessel?: number) {
+      if (vessel !== undefined) id = 'ship-' + vessel
       live.add(id)
       let wake = wakes.get(id)
       if (!wake) {
@@ -170,11 +171,12 @@ export function trailHistory() {
     const east = local(m.ex, m.ey, 0),
       up = local(m.ux, m.uy, m.uz),
       north = local(-m.nx, -m.ny, -m.nz)
-    emit('crew-' + (s.shared?.pad ?? 0), own)
+    emit('crew-' + (s.shared?.pad ?? 0), own, false, s.shared?.vessel)
     for (const peer of s.companions ?? []) {
       if (peer.pad || peer.b !== own.b) continue
       const other = peer.at()
-      if (distance(own, other) <= 90000 && visiblePeer(own, other)) emit(peer.id, other, peer.stale)
+      if (distance(own, other) <= 90000 && visiblePeer(own, other))
+        emit(peer.id, other, peer.stale, peer.vessel)
     }
     for (const id of wakes.keys()) if (!live.has(id)) wakes.delete(id)
   }

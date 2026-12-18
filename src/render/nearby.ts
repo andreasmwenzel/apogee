@@ -150,7 +150,8 @@ export function nearbyVessels(
         Number(b.object.mode === 'shared') - Number(a.object.mode === 'shared') || a.distance - b.distance,
     )
     const visible = close.slice(0, s.shared ? 7 : 6)
-    const key = (o: OwnedTraffic | Companion) => (o.mode === 'shared' ? o.id : o)
+    const key = (o: OwnedTraffic | Companion) =>
+      o.mode === 'shared' ? (o.vessel === undefined ? o.id : 'ship-' + o.vessel) : o
     for (const [id, craft] of models) {
       if (!visible.some((item) => key(item.object) === id)) {
         discard(craft.root)

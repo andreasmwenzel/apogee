@@ -8,7 +8,7 @@ import { design } from '../vehicle/parts.ts'
 export const switches = ['noAirForces', 'noFinResponse', 'noEntryHeat', 'noExternalHeat'] as const
 export type Switch = (typeof switches)[number]
 export type Input = { seq: number; steer: number; throttle: number; stage: boolean }
-export type Pilot = { id: number; f: Flight; steer: number; ack: number; pauseAt?: number }
+export type Pilot = { vessel: number; id: number; f: Flight; steer: number; ack: number; pauseAt?: number }
 export const dt = 1 / 60
 export function pilot(id: number, orbit = false): Pilot {
   const f = start(system(), 2, design())
@@ -37,7 +37,7 @@ export function pilot(id: number, orbit = false): Pilot {
     f.y *= 1 + h / f.b.R
     rotateLanded(f, 0)
   }
-  return { id, f, steer: 0, ack: 0 }
+  return { id, vessel: id, f, steer: 0, ack: 0 }
 }
 export function apply(p: Pilot, i: Input) {
   if (
@@ -59,10 +59,11 @@ export function apply(p: Pilot, i: Input) {
 export function advance(p: Pilot, options: FlightExperiment) {
   if (!p.f.end && !p.f.landed) step(p.f, dt, p.steer, 0, 0, undefined, options)
 }
-export function track({ f, id }: Pilot) {
+export function track({ f, id, vessel }: Pilot) {
   const { x, y, z, vx, vy, vz, pitch, rate, t } = f
   return {
     id,
+    vessel,
     x,
     y,
     z,
@@ -104,6 +105,7 @@ export function estimate(s: Track, time: number, previous?: Track) {
   const before =
     previous &&
     previous.id === s.id &&
+    previous.vessel === s.vessel &&
     previous.body === s.body &&
     previous.stages === s.stages &&
     previous.fins === s.fins &&

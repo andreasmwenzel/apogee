@@ -40,9 +40,14 @@
   {/each}
 </nav>
 <aside>
-  <ActionButton a="tracking" i={Satellite} label="Fleet · F · Switch ships with [ and ]" class="trackingLink">
-    <span>Fleet</span>
-  </ActionButton>
+  {#if !shared}<ActionButton
+      a="tracking"
+      i={Satellite}
+      label="Fleet · F · Switch ships with [ and ]"
+      class="trackingLink"
+    >
+      <span>Fleet</span>
+    </ActionButton>{/if}
   {#if shared || (view === 'pad' && !flying)}<ActionButton
       a="room"
       label="Multiplayer"
@@ -53,7 +58,7 @@
     >
       <span>{label}</span>
     </ActionButton>{/if}
-  <ActionButton a="program" i={ClipboardList} label="Mission control" size={20} />
+  {#if !shared}<ActionButton a="program" i={ClipboardList} label="Mission control" size={20} />{/if}
   <ActionButton a="settings" i={Settings} label="Settings" size={20} />
   {#if system}<PilotMenu {system} />{/if}
 </aside>

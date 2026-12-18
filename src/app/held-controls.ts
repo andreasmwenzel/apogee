@@ -76,16 +76,17 @@ export function heldControls({ s, send }: Host<'s' | 'send'>) {
   }
   function flightThrottle(e: KeyboardEvent) {
     const id = e.code
-    const flight = s.f
+    const flight = s.f,
+      vessel = s.shared?.vessel
     const active = () =>
       s.view === 'pad' &&
-      s.f === flight &&
-      flight &&
+      (vessel === undefined ? s.f === flight : s.shared?.vessel === vessel) &&
+      s.f &&
       !s.pause &&
-      !flight.landed &&
-      !flight.docked &&
-      !flight.capsule &&
-      !flight.eva
+      !s.f.landed &&
+      !s.f.docked &&
+      !s.f.capsule &&
+      !s.f.eva
     if (e.repeat || !active()) return
     // Give Shift+H and browser shortcuts a chance to resolve before a
     // modifier alone takes manual control and cancels a guided burn.

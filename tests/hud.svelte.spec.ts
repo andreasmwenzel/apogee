@@ -1,3 +1,4 @@
+import { heldControls } from '../src/app/held-controls.ts'
 import { expect, test, vi } from 'vitest'
 import { measure, start } from '../src/flight/sim.ts'
 import { loadProfile } from '../src/app/profile.ts'
@@ -150,7 +151,51 @@ test('manual flight stays available when the final research tier adds auto-execu
     s.lab.level = 1
     paint()
     expect(document.querySelector('[data-do="execute"]')).toBeTruthy()
+    for (const host of [false, true]) {
+      s.shared = { ...shared, host }
+      paint()
+      expect(document.querySelector('[data-do="flyNode"]')).toBeTruthy()
+      expect(document.querySelector('[data-do="execute"]')).toBeNull()
+    }
   } finally {
     view.clear()
+  }
+})
+
+const shared = {
+  host: false,
+  connected: true,
+  ready: false,
+  readyCount: 0,
+  name: 'P2',
+  vessel: 1,
+  rate: 1,
+  reason: '',
+  stop: false,
+  pilots: [],
+  pad: 2,
+}
+test('a held throttle follows a checkpoint but never a replacement ship', () => {
+  vi.useFakeTimers()
+  try {
+    const { state: s } = loadProfile(undefined)
+    s.shared = { ...shared }
+    s.view = 'pad'
+    s.f = start(system(), 2, design())
+    const send = vi.fn(() => true)
+    const controls = heldControls({ s, send })
+    const shift = new KeyboardEvent('keydown', { code: 'ShiftLeft' })
+    controls.flightThrottle(shift)
+    s.f = { ...s.f }
+    vi.advanceTimersByTime(100)
+    expect(send).toHaveBeenCalledWith('trim', 1)
+    controls.release('ShiftLeft')
+    send.mockClear()
+    controls.flightThrottle(shift)
+    s.shared.vessel = 2
+    vi.advanceTimersByTime(100)
+    expect(send).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
   }
 })

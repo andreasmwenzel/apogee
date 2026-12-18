@@ -136,6 +136,7 @@ export class FlightRoom {
       clock.reason = 'P' + m.id + ' · flight control'
     }
   }
+  private nextVessel = 1
   private launch(m: Member, config: unknown) {
     const clock = this.clock
     const session = createSession({ epoch: clock.tick / 60 })
@@ -161,7 +162,7 @@ export class FlightRoom {
     m.session = session
     for (const key of this.lastTouch.keys())
       if (key.split('-').includes(String(m.id))) this.lastTouch.delete(key)
-    clock.pilots.set(m.id, { id: m.id, f, steer: 0, ack: 0 })
+    clock.pilots.set(m.id, { id: m.id, vessel: this.nextVessel++, f, steer: 0, ack: 0 })
     clock.rate = 1
     clock.reason = ''
     this.refresh()

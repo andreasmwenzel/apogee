@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import type { AppState } from '../../app/profile.ts'
   import { ChevronsLeft, ChevronsRight } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
@@ -8,7 +9,7 @@
 </script>
 
 <div class="warp" role="group" aria-label="Time warp" data-mode={mode.toLowerCase() || 'real'}>
-  {#if s.shared && !s.shared.host}<span title="Host controls time">{warpRate(s.warp)}</span>{:else}
+  {#if !available(s.shared, 'warp')}<span title="Host controls time">{warpRate(s.warp)}</span>{:else}
     <ActionButton
       a="warpDown"
       i={ChevronsLeft}

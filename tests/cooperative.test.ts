@@ -225,3 +225,96 @@ await test('sustained contact uses the regular cadence and survives a blocked so
   assert.match(recovery, /"contacts":\[1,2\]/)
   assert.match(recovery, /"state":/)
 })
+
+import { available, allowed, isUpdate } from '../src/cooperative/protocol.ts'
+import { Samples } from '../src/cooperative/wire.ts'
+await test('mode permissions match the flight commands offered to host and guest', () => {
+  const common = [
+    'launch',
+    'steer',
+    'trim',
+    'bank',
+    'yaw',
+    'throttle',
+    'stage',
+    'stageLock',
+    'staging',
+    'hold',
+    'wheels',
+    'rcs',
+    'slide',
+    'heave',
+    'surge',
+    'gear',
+    'node',
+    'removeNode',
+    'appendNode',
+    'circularize',
+    'flyNode',
+    'finishBurn',
+    'relaunch',
+  ]
+  const solo = [
+    'execute',
+    'dock',
+    'refuel',
+    'undock',
+    'eva',
+    'fieldTrip',
+    'pause',
+    'sample',
+    'disarm',
+    'jump',
+    'lift',
+    'untarget',
+    'refillPack',
+  ]
+  for (const type of [...common, ...solo]) {
+    assert.ok(available(undefined, type))
+    for (const host of [true, false]) assert.equal(available({ host }, type), common.includes(type), type)
+    assert.equal(allowed({ type }), common.includes(type))
+  }
+  assert.ok(available({ host: true }, 'warp'))
+  assert.ok(!available({ host: false }, 'warp'))
+})
+await test('a shared pilot can track a manual burn without arming automatic execution', () => {
+  const room = new FlightRoom(),
+    p = member(room)
+  p.launch()
+  const f = required(p.peer.session.state.f)
+  Object.assign(f, { x: 0, y: f.b.R + 200000, z: 0, vy: 0, vz: 0, throttle: 0, orbit: true })
+  f.vx = measure(f).circular
+  p.command('node')
+  p.command('node', { axis: 'prograde', amount: 10 })
+  p.command('execute')
+  assert.ok(!f.node?.armed)
+  required(f.node).at = 0.051
+  p.command('flyNode')
+  assert.ok(f.node?.tracking)
+  for (let i = 0; i < 60; i++) room.step()
+  assert.ok(f.manualBurn)
+  assert.ok(Math.abs(f.t - 1) < 1e-9)
+})
+await test('replacing an identical rocket between packets discards the previous trajectory', () => {
+  const room = new FlightRoom(),
+    observer = member(room),
+    pilot = member(room),
+    samples = new Samples()
+  const ids = new Set<number>()
+  for (let i = 0; i < 12; i++) {
+    pilot.launch()
+    for (let j = 0; j < 12; j++) room.step()
+    const [first, second] = observer.out.splice(0)
+    const initial: unknown = JSON.parse(first)
+    assert.ok(isUpdate(initial))
+    samples.receive(initial)
+    assert.ok(!samples.previous.has(2))
+    const next: unknown = JSON.parse(second)
+    assert.ok(isUpdate(next))
+    samples.receive(next)
+    assert.ok(samples.previous.has(2))
+    ids.add(required(samples.current.get(2)).vessel)
+    pilot.command('retire')
+  }
+  assert.equal(ids.size, 12)
+})

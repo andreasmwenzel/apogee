@@ -18,10 +18,17 @@ export function cameraSubject(s: RenderState): RenderState {
     bodies: s.bodies,
     f,
     config: f.config,
-    shared: { ...shared, pad: Number(peer.id.slice(5)) },
+    shared: { ...shared, vessel: peer.vessel, pad: Number(peer.id.slice(5)) },
     companions: [
       ...(s.companions ?? []).filter((p) => p !== peer),
-      { id: 'crew-' + shared.pad, mode: 'shared', b: own.b, at: () => own, signature: 'owner' },
+      {
+        id: 'crew-' + shared.pad,
+        mode: 'shared',
+        b: own.b,
+        at: () => own,
+        signature: 'owner',
+        vessel: shared.vessel,
+      },
     ],
   }
 }
