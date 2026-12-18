@@ -90,9 +90,10 @@ await test('a powered lander can lift out of a skid, while an empty one cannot b
 await test('increasing the same side strike overloads successive joints', () => {
   for (const [drift, breaks] of [
     [8, 0],
-    [10, 1],
-    [12, 2],
-    [35, 3],
+    [10, 0],
+    [12, 1],
+    [22, 2],
+    [35, 2],
   ] as const) {
     const w = chamber({ ...trials.Rupture, drift })
     for (let i = 0; i < 420; i++) step(w)

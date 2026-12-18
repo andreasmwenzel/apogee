@@ -1,3 +1,4 @@
+import { pulse } from './fracture.ts'
 import { vehicles } from './drawing.ts'
 import {
   chamber,
@@ -165,6 +166,16 @@ function draw(ctx: CanvasRenderingContext2D) {
   for (const h of w.hits) {
     const age = w.tick * dt - h.time
     if (age > 0.45) continue
+    if (h.mode && age < 0.3 && width > 520) {
+      const x = X(h.x),
+        y = Y(h.y)
+      const end = x + 215 < width ? x + 85 : x - 215
+      line(x, y, end + 65, y, '#ff8669')
+      ctx.fillStyle = '#411f29'
+      ctx.fillRect(end, y - 11, 130, 22)
+      ctx.fillStyle = '#ffe1ce'
+      ctx.fillText(h.mode.toUpperCase() + ' ' + Math.round((h.ratio ?? 0) * 100) + '%', end + 65, y + 4)
+    }
     ctx.strokeStyle = h.cut ? '#ff5368' : '#ffba5b'
     ctx.beginPath()
     ctx.arc(X(h.x), Y(h.y), 6 + age * 35, 0, Math.PI * 2)
@@ -189,15 +200,23 @@ function render() {
         ' kN   /   Damped ' +
         (legs.absorbed / 1000).toFixed(1) +
         ' kJ'
-      : 'Peak joint load   ' +
-        (peak.name || 'Waiting for impact') +
-        '   ' +
-        (peak.ratio * 100).toFixed(0) +
-        '%   /   Axial ' +
-        (peak.axial / 1000).toFixed(2) +
-        ' kN·s   /   Shear ' +
-        (peak.shear / 1000).toFixed(2) +
-        ' kN·s'
+      : peak.name
+        ? peak.name +
+          '   /   ' +
+          peak.mode +
+          ' dominates   /   ' +
+          Math.round(peak.ratio * 100) +
+          '% combined load' +
+          '\nMean over ' +
+          pulse * 1000 +
+          ' ms   ·   Axial ' +
+          (peak.axial / pulse / 1000).toFixed(0) +
+          ' kN   ·   Shear ' +
+          (peak.shear / pulse / 1000).toFixed(0) +
+          ' kN   ·   Bend ' +
+          (peak.bend / pulse / 1000).toFixed(0) +
+          ' kN·m'
+        : 'Waiting for joint load'
   for (const key of ['left', 'right'] as const) {
     const meter = element<HTMLMeterElement>('#' + key)
     meter.value = legs[key] / stroke
@@ -242,10 +261,15 @@ function render() {
         h.name +
         '   ' +
         (h.ratio
-          ? (h.ratio * 100).toFixed(0) + '% of joint limit'
+          ? h.mode +
+            ' · ' +
+            (h.ratio * 100).toFixed(0) +
+            '% of limit · ' +
+            (h.energy / 1000).toFixed(2) +
+            ' kJ fracture work'
           : h.speed.toFixed(2) + ' m/s   ' + (h.energy / 1000).toFixed(1) + ' kJ') +
         (h.cut ? '   • SEPARATION' : '')
-      button.onclick = () => seek(Math.round(h.time / dt))
+      button.onclick = () => seek(Math.ceil(h.time / dt - 1e-9))
       events.prepend(button)
     }
   }

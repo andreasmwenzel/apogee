@@ -11,7 +11,7 @@ import {
 } from '../../../src/flight/landing.ts'
 import { separate, stack, type Assembly as Body } from './sections.ts'
 import { parts } from '../../../src/vehicle/catalog.ts'
-import { collisions, probes } from './contacts.ts'
+import { collisions, probes, firstStrike } from './contacts.ts'
 export { stroke, dt, surfaces, point, probes }
 
 const motor = parts.engine[0],
@@ -93,9 +93,10 @@ interface Hit {
   speed: number
   energy: number
   ratio?: number
+  mode?: string
   cut: boolean
 }
-export function chamber(t: Trial) {
+export function chamber(t: Trial, interval = dt) {
   const a = fixture(t.a, 'A', t),
     plane = t.b === 'Surface'
   const nx = -Math.sin(t.slope * rad),
@@ -130,20 +131,21 @@ export function chamber(t: Trial) {
     grip: surfaces[t.surface],
     bodies,
     hits,
+    interval,
     tick: 0,
     compression: 0,
     gear,
     stance,
     legs: legReadings(),
     result: '',
-    peak: { name: '', ratio: 0, axial: 0, shear: 0 },
+    peak: { name: '', ratio: 0, axial: 0, shear: 0, bend: 0, mode: '', force: 0 },
   }
 }
 export type World = ReturnType<typeof chamber>
 export const settled = (b: Body) => b.rest >= 120
 export function step(w: World) {
   w.tick++
-  const { t, bodies, legs, stance } = w
+  const { t, bodies, legs, stance, interval: dt } = w
   if (bodies.every(settled)) return
   if (w.gear) {
     const b = bodies[0]
@@ -189,7 +191,12 @@ export function step(w: World) {
     }
     return
   }
-  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, dt)
-  const cuts = collisions(w)
+  const interval =
+    !w.plane && !w.hits.length && bodies.length === 2 && bodies.every((b) => !b.spin)
+      ? firstStrike(bodies[0], bodies[1], dt)
+      : dt
+  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, interval)
+  const cuts = collisions(w, (w.tick - 1) * dt + interval)
   if (cuts.size) w.bodies = bodies.flatMap((b) => separate(b, cuts))
+  if (interval < dt) for (const b of w.bodies) drift(b, t.gravity, dt - interval)
 }

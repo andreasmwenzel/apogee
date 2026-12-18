@@ -1,6 +1,7 @@
 import { contactPoint, restitution } from '../../../src/flight/impulse.ts'
-import { converge, point, contactStep as dt } from '../../../src/flight/landing.ts'
-import { jointLoads, type Assembly, type Section, type Push } from './sections.ts'
+import { converge, point } from '../../../src/flight/landing.ts'
+import type { Assembly, Section } from './sections.ts'
+import { jointLoads, budgets, type Push } from './fracture.ts'
 import type { World } from './model.ts'
 
 // A row of overlapping probes spans the compiled part. Rounded ends
@@ -19,8 +20,32 @@ export function probes(b: Assembly) {
 }
 type Probe = ReturnType<typeof probes>[number]
 
-export function collisions(w: World) {
-  const { bodies, nx, ny } = w
+// Before the first hit, the fixtures translate under identical gravity.
+// Solve the relative ray against each summed probe radius. This avoids
+// activating several neighboring probes just because one tick ran long.
+export function firstStrike(a: Assembly, b: Assembly, dt: number) {
+  const vx = a.vx - b.vx,
+    vy = a.vy - b.vy
+  const speed2 = vx * vx + vy * vy
+  if (!speed2) return dt
+  const target = probes(b)
+  let first = dt
+  for (const p of probes(a))
+    for (const q of target) {
+      const x = p.x - q.x,
+        y = p.y - q.y
+      const approach = -(x * vx + y * vy)
+      if (approach <= 0) continue
+      const gap = x * x + y * y - (p.r + q.r) ** 2
+      const disc = approach * approach - speed2 * gap
+      if (disc >= 0) first = Math.min(first, Math.max(0, gap / (approach + Math.sqrt(disc))))
+    }
+  return first
+}
+
+export function collisions(w: World, time: number) {
+  const { bodies, nx, ny, interval: dt } = w
+  const pairs: [Assembly, Assembly][] = []
   const sets = bodies.map(probes)
   const constraints: (() => number)[] = [],
     collect: (() => void)[] = []
@@ -31,9 +56,9 @@ export function collisions(w: World) {
   const strikes = new Map<Section, Map<Section | undefined, World['hits'][number]>>()
   const before = bodies.map((b) => ({ ...b }))
   const pushes = new Map<Assembly, Push[]>()
-  function add(b: Assembly, piece: Section, x: number, y: number) {
+  function add(b: Assembly, piece: Section, x: number, y: number, px: number, py: number) {
     const list = pushes.get(b) ?? []
-    list.push({ piece, x, y })
+    list.push({ piece, x, y, moment: (px - b.x) * y - (py - b.y) * x })
     pushes.set(b, list)
   }
   function touch(
@@ -61,8 +86,11 @@ export function collisions(w: World) {
       if (!j) return
       const u = j * dx - k * dy,
         v = j * dy + k * dx
-      add(a, p.piece, u, v)
-      if (b && q) add(b, q.piece, -u, -v)
+      add(a, p.piece, u, v, x, y)
+      if (b && q) {
+        add(b, q.piece, -u, -v, x, y)
+        pairs.push([a, b])
+      }
       if (c.closing < 0.5) return
       const name =
         a.label + ' ' + p.piece.part.name + ' × ' + (b && q ? b.label + ' ' + q.piece.part.name : w.t.surface)
@@ -72,7 +100,7 @@ export function collisions(w: World) {
       row.set(q?.piece, {
         x,
         y,
-        time: w.tick * dt,
+        time,
         name,
         speed: c.closing,
         energy: (c.effectiveMass * c.closing ** 2) / 2,
@@ -89,7 +117,7 @@ export function collisions(w: World) {
           const dx = p.x - q.x,
             dy = p.y - q.y,
             d = Math.hypot(dx, dy)
-          if (d < p.r + q.r) {
+          if (d <= p.r + q.r + 1e-9) {
             const ux = dx / (d || 1),
               uy = d ? dy / d : 1
             const arm = (d + p.r - q.r) / 2
@@ -107,9 +135,12 @@ export function collisions(w: World) {
           touch(a, p, undefined, undefined, p.x - nx * (p.r - depth), p.y - ny * (p.r - depth), nx, ny, depth)
       }
     }
+  if (!constraints.length) return cuts
   converge(constraints)
   for (const read of collect) read()
   for (const row of strikes.values()) w.hits.push(...row.values())
+  const accounts = budgets(bodies, before, pairs)
+  const candidates = []
   for (const [i, b] of bodies.entries()) {
     if (b.rest >= 120) continue
     if (supported.has(b) && w.t.gravity > 0 && Math.hypot(b.vx, b.vy, b.spin * 4) < 0.002) {
@@ -120,12 +151,25 @@ export function collisions(w: World) {
     for (const load of jointLoads(b, before[i], forces)) {
       const { lower, upper, ratio } = load
       const name = b.label + ' ' + lower.part.name + ' / ' + upper.part.name
-      if (ratio > w.peak.ratio) w.peak = { ratio, name, axial: load.axial, shear: load.shear }
-      if (!w.t.breakable || ratio <= 1) continue
-      cuts.add(lower)
-      const pos = point(b, 0, lower.h + lower.size / 2)
-      w.hits.push({ ...pos, time: w.tick * dt, name, ratio, cut: true, speed: 0, energy: 0 })
+      const { axial, shear, bend, mode, force } = load
+      if (ratio > w.peak.ratio) w.peak = { ratio, name, axial, shear, bend, mode, force }
+      if (w.t.breakable && ratio > 1) candidates.push({ b, name, load, account: accounts[i] })
     }
+  }
+  for (const { b, name, load, account } of candidates.sort((a, b) => b.load.ratio - a.load.ratio)) {
+    if (account.remaining < load.work) continue
+    account.remaining -= load.work
+    cuts.add(load.lower)
+    w.hits.push({
+      ...point(b, 0, load.h),
+      time,
+      name,
+      ratio: load.ratio,
+      mode: load.mode,
+      cut: true,
+      speed: 0,
+      energy: load.work,
+    })
   }
   return cuts
 }

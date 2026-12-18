@@ -18,10 +18,12 @@ try {
   await page.getByText('Rupture', { exact: true }).click()
   await page.locator('#time').fill('150')
   assert.match(await page.locator('#metrics').innerText(), /Bodies 4/)
+  assert.match(await page.locator('#loads').innerText(), /Bend .*kN·m/)
   await page
     .getByText(/SEPARATION/)
     .first()
     .click()
+  assert.equal(await page.getByText(/fracture work.*SEPARATION/).count(), 2)
   if (process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true })
   await page.getByLabel('Allow separation').uncheck()
   await page.locator('#time').fill('150')
