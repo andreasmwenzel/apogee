@@ -15,8 +15,8 @@ type Center = ReturnType<typeof massProperties>
 function prepare(model: Model) {
   return model.fins.map((fin) => ({
     ...fin,
-    nx: Math.sin(fin.angle),
-    nz: Math.cos(fin.angle),
+    probeX: Math.sin(fin.angle),
+    probeZ: Math.cos(fin.angle),
   }))
 }
 
@@ -35,8 +35,8 @@ function probe(
     my = 0,
     mz = 0
   for (const fin of fins) {
-    const nx = 'nx' in fin ? fin.nx : Math.sin(fin.angle)
-    const nz = 'nz' in fin ? fin.nz : Math.cos(fin.angle)
+    const nx = 'probeX' in fin ? fin.probeX : Math.sin(fin.angle)
+    const nz = 'probeZ' in fin ? fin.probeZ : Math.cos(fin.angle)
     const bend = f.finState?.[fin.id]?.bend ?? 0
     const force = 20000 * fin.lift * 5 * (0.08 * nx + 0.03 * nz - bend)
     const fx = force * nx,
