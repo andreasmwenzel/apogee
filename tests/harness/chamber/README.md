@@ -10,13 +10,16 @@ Run `npm run chamber` to open the chamber locally. With the dev server already r
 
 - `npm run harness:chamber --silent` emits one JSON record for each of 15 twelve-second trials including matched controls.
 - `node tests/harness/chamber/sweep.ts` runs 162 stance trials, 16 descents through the game session and seven structural impacts. Each stance row lists outcomes at 0 through 8 m/s in order. The live descents allow 90 seconds.
-- `node --test tests/{landing,chamber,contact}.test.ts` checks the physics and replay. Run `npm run test:chamber` for the browser flow.
+- `node tests/harness/chamber/strikes.ts` sweeps 125 approaches at three solver rates. See the [joint report](../../../research/2026-12-18-joint-fracture.md).
+- `node --test tests/{landing,chamber,contact,fracture}.test.ts` checks the physics and replay. Run `npm run test:chamber` for the browser flow.
 - After `npm run build`, run `node tests/harness/chamber/gallery.ts test-results/landing` for the chamber and in-game reports. Append `--canvas` after a separate output directory to compare renderers. The game captures use isolated test flights.
 
 ## Model and limits
 
 The [fixture builder](sections.ts) uses core dimensions, cylinder inertias, catalog masses and live tank fill. The [gear solver](../../../src/flight/landing.ts) advances at 240 Hz in the plane of travel. Stance is half the distance between two projected supports. The chamber can vary it beyond the stock gear span. Grip is 0.8 on a pad, 0.035 on ice and 1.1 on rock. Compare the first foot, peak strokes, strut force and shear. The hard stop impulse is separate from strut force. A blank outcome at the time limit means the trial has no final gear result.
 
-At each joint, subtract external impulses on the lower section from its change in momentum, including spin. Compare the resulting axial and transverse impulse with a provisional limit based on reduced mass and the weaker adjacent part’s impact speed. Shear is weighted by 1.4. Pieces inherit the parent velocity field. Turn separation off to isolate its effect. No energy is spent on fracture. Local strike energy estimates overlap across simultaneous contacts. Use the isolated run’s change in kinetic energy to measure loss.
+At each joint, subtract external impulses from the change in linear and angular momentum below the joint. Shift the resulting moment to the interface. The combined load uses axial impulse, 1.4 times shear impulse and bending impulse divided by 1.04 m. For each adjacent part multiply dry mass by rated impact speed. The smaller product sets joint capacity. Fuel changes the motion and load. The rating stays fixed.
 
-The chamber samples discrete contact probes and can miss grazing hits. It does not reproduce arbitrary VAB assemblies. Live multiplayer uses swept 3D cores. Flight uses axial crushing for hull damage. The experimental joint model stays in the chamber. See the [measured results](../../../research/2026-12-18-landing-loads.md).
+The chamber estimates mean loads over a 12 ms pulse. Each separation reserves half the rated force times 20 mm of travel from the contact group's kinetic loss. Fragments inherit the parent velocity field. Red edges show which interfaces tore. Turn separation off to compare a rigid control. Never sum individual strike estimates across simultaneous contacts.
+
+Free-flight probes sweep through translation and rotation with up to 24 refinements per pair and 12 events per step. Remaining overlaps and ground contacts resolve at tick boundaries. Grazes and sustained contact remain approximate. The chamber does not reproduce arbitrary VAB assemblies. Live multiplayer uses swept 3D cores. Flight uses axial crushing for hull damage. The experimental joint model stays in the chamber.
