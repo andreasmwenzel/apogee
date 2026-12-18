@@ -87,18 +87,29 @@ export function sunlight(
   const origin = points[b.id]
   const observer = offset ? { x: origin.x + offset.x, y: origin.y + offset.y, z: offset.z } : origin
   const sun = direction(observer, points[0])
-  const radius = Math.asin(clamp(bodies[0].R / sun.distance))
+  const sine = clamp(bodies[0].R / sun.distance)
+  const radius = Math.asin(sine)
   let blocked = 0,
     occluder = null
-  for (const other of bodies.slice(1)) {
+  for (let i = 1; i < bodies.length; i++) {
+    const other = bodies[i]
     if (!offset && other === b) continue
-    const d = direction(observer, points[other.id])
-    if (d.distance >= sun.distance) continue
-    const separation = Math.atan2(
-      Math.hypot(sun.y * d.z - sun.z * d.y, sun.z * d.x - sun.x * d.z, sun.x * d.y - sun.y * d.x),
-      dot(sun, d),
-    )
-    const size = Math.asin(clamp(other.R / d.distance))
+    const p = points[other.id]
+    const x = p.x - observer.x,
+      y = p.y - observer.y,
+      z = p.z - observer.z
+    const distance2 = x * x + y * y + z * z
+    if (distance2 >= sun.distance * sun.distance) continue
+    // A disjoint disc cannot shade the craft. Bound the perpendicular
+    // distance to the solar ray by R + distance * sin(solar radius).
+    // Use the cross product to retain precision at grazing incidence.
+    const reach = other.R + Math.sqrt(distance2) * sine
+    const cx = sun.y * z - sun.z * y,
+      cy = sun.z * x - sun.x * z,
+      cz = sun.x * y - sun.y * x
+    if (cx * cx + cy * cy + cz * cz > reach * reach) continue
+    const separation = Math.atan2(Math.hypot(cx, cy, cz), sun.x * x + sun.y * y + sun.z * z)
+    const size = Math.asin(clamp(other.R / (Math.sqrt(distance2) || 1)))
     const amount = obscuration(radius, size, separation)
     if (amount > blocked) {
       blocked = amount

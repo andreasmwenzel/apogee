@@ -1,4 +1,4 @@
-import { emission, hullCapacity } from './thermal.ts'
+import { emission, hullCapacity, thermalLimit } from './thermal.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { measure, type Flight } from './sim.ts'
 import { massProperties, inertialForce } from './rcs.ts'
@@ -270,7 +270,7 @@ export function advanceStructure(
   }
   f.temperature = Math.max(3, f.temperature - energy / (model.hullArea * hullCapacity(f)))
   f.peakHeat = Math.max(f.peakHeat, f.temperature)
-  if (f.temperature > 960 && !f.end) {
+  if (energy < 0 && f.temperature > thermalLimit(f) && !f.end) {
     f.end = 'Thermal failure'
     f.throttle = 0
   }
