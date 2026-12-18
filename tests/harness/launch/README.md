@@ -85,4 +85,4 @@ node tests/harness/launch/debris-drift.ts
 - Chain asserts that a released booster hitting a second ship and the resulting engine hitting a third produce matching outcomes with different publication rates, blocked sends, pilot order and clock rates.
 - Drift requires local Chrome and Playwright Firefox (`npx playwright install firefox`). It opens disposable browser contexts and compares orbital positions with Node and an analytic circular orbit. It runs for two simulated hours with production settings.
 
-See the [stress report](../../../research/2026-12-18-debris-stress.md) for the workload, units, limitations and results.
+See the [persistent room results](../../../research/2026-12-18-room-debris.md) and the [earlier stress report](../../../research/2026-12-18-debris-stress.md) for the workload, units, limitations and results.
