@@ -1,3 +1,4 @@
+import { restitution } from '../src/flight/impulse.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { freeFlight, resolveContacts, type Sweep } from '../src/flight/contact.ts'
@@ -37,11 +38,12 @@ function collide(...ships: Sweep[]) {
 await test('fast cores cannot tunnel past each other in a tick, even after staging', () => {
   const a = ship(1, -12, 1500),
     b = ship(2, 12, -1500)
+  const closing = a.f.vx - b.f.vx
   stage(b.f)
   assert.ok(massProperties(a.f).mass > massProperties(b.f).mass)
   assert.deepEqual(collide(a, b), [[1, 2]])
   assert.ok(a.f.x < b.f.x)
-  assert.ok(Math.abs(b.f.vx - a.f.vx - 600) < 0.1)
+  assert.ok(Math.abs(b.f.vx - a.f.vx - closing * restitution) < 0.1)
   assert.ok(1500 - a.f.vx < b.f.vx + 1500)
 })
 await test('a glancing impact deflects both ships and a nearby miss leaves velocities unchanged', () => {
