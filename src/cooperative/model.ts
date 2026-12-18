@@ -144,29 +144,8 @@ export class Mission {
     this.options = Object.fromEntries(switches.filter((k) => disabled.includes(k)).map((k) => [k, true]))
     for (const id of this.pilots.keys()) this.pilots.set(id, pilot(id, orbit))
   }
-  // The lab repeats real physics even at 10x. Check the whole fleet before
-  // every tick, so a frame change never waits for a packet or a display frame.
   blocker() {
-    const active = [...this.pilots.values()].filter((p) => !p.f.end && !p.f.landed)
-    for (const { f, id } of active)
-      if (horizon(f, measure(f)) <= railsMinimum && measure(f).alt > f.b.H + 1000)
-        return 'P' + id + ' · orbital boundary'
-    for (const { f, id } of active) {
-      if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
-      if (railsLimit(f) < 10) return 'P' + id + ' · atmosphere or low orbit'
-      for (const other of active)
-        if (
-          other.id < id &&
-          f.b.id === other.f.b.id &&
-          distance(f, other.f) <
-            100 + dt * Math.hypot(f.vx - other.f.vx, f.vy - other.f.vy, f.vz - other.f.vz)
-        )
-          return 'P' + id + ' · proximity'
-    }
-    for (const p of this.pilots.values())
-      if (p.pauseAt !== undefined && p.pauseAt <= (this.tick + 1) * dt + 1e-8)
-        return 'P' + p.id + ' · maneuver'
-    return ''
+    return blocker([...this.pilots.values()], this.tick)
   }
   frame(integrate: typeof advance = advance, afterTick?: () => void) {
     if (!this.running) return
@@ -190,4 +169,25 @@ export class Mission {
       afterTick?.()
     }
   }
+}
+
+export function blocker(pilots: Pilot[], tick: number) {
+  const active = pilots.filter((p) => !p.f.end && !p.f.landed)
+  for (const { f, id } of active)
+    if (horizon(f, measure(f)) <= railsMinimum && measure(f).alt > f.b.H + 1000)
+      return 'P' + id + ' · orbital boundary'
+  for (const { f, id } of active) {
+    if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
+    if (railsLimit(f) < 10) return 'P' + id + ' · atmosphere or low orbit'
+    for (const other of active)
+      if (
+        other.id < id &&
+        f.b.id === other.f.b.id &&
+        distance(f, other.f) < 100 + dt * Math.hypot(f.vx - other.f.vx, f.vy - other.f.vy, f.vz - other.f.vz)
+      )
+        return 'P' + id + ' · proximity'
+  }
+  for (const p of pilots)
+    if (p.pauseAt !== undefined && p.pauseAt <= (tick + 1) * dt + 1e-8) return 'P' + p.id + ' · maneuver'
+  return ''
 }

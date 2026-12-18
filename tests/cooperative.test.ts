@@ -3,24 +3,28 @@ import { groundPoint } from '../src/world/ground.ts'
 import { terrainAt } from '../src/world/surface.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FlightRoom } from '../server/cooperative.ts'
+import { FlightRoom as Authority, type Member } from '../src/cooperative/room.ts'
+import { Replication } from '../src/cooperative/replication.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { required } from '../src/required.ts'
 import { measure } from '../src/flight/sim.ts'
 
+class FlightRoom extends Authority {
+  replication = new Replication(this)
+  inbox = new Map<Member, string[]>()
+  blocked = new Set<Member>()
+  override step() {
+    super.step()
+    this.replication.publish(
+      (m) => !this.blocked.has(m),
+      (m, msg) => required(this.inbox.get(m)).push(JSON.stringify(msg)),
+    )
+  }
+}
 function member(room: FlightRoom) {
   const out: string[] = []
-  let queued = 0
-  const peer = room.join({
-    get bufferedAmount() {
-      return queued
-    },
-    send(data: unknown) {
-      if (typeof data === 'string') out.push(data)
-    },
-    ping() {},
-    terminate() {},
-  })
+  const peer = room.join()
+  room.inbox.set(peer, out)
   const command = (type: string, value?: unknown) =>
     room.input(peer, { seq: peer.ack + 1, command: { type, value } })
   return {
@@ -28,7 +32,8 @@ function member(room: FlightRoom) {
     out,
     command,
     backlog: (bytes: number) => {
-      queued = bytes
+      if (bytes) room.blocked.add(peer)
+      else room.blocked.delete(peer)
     },
     launch: () => command('launch', { site: 2, config: design() }),
   }
@@ -46,26 +51,26 @@ await test('flight rooms isolate clocks, designs and control authority across ei
   for (const { peer } of crew) {
     const f = required(peer.session.state.f)
     assert.ok(!f.end && measure(f).alt > 100)
-    assert.ok(Math.abs(peer.session.state.epoch + f.t - room.clock.tick / 60) < 1e-6)
+    assert.ok(Math.abs(peer.session.state.epoch + f.t - room.tick / 60) < 1e-6)
   }
   guest.command('rate', 4)
-  assert.equal(room.clock.rate, 1)
+  assert.equal(room.rate, 1)
   host.command('rate', 2)
   room.step()
-  assert.equal(room.clock.tick, 610)
-  assert.equal(other.clock.tick, 0)
+  assert.equal(room.tick, 610)
+  assert.equal(other.tick, 0)
   guest.command('throttle', 0)
   room.input(guest.peer, { seq: guest.peer.ack, command: { type: 'throttle', value: 1 } })
   assert.equal(guest.peer.session.state.f?.throttle, 0)
   assert.equal(host.peer.session.state.f?.throttle, 1)
   guest.command('rate', 1)
-  assert.equal(room.clock.rate, 2)
+  assert.equal(room.rate, 2)
   host.command('rate', 10)
   room.step()
-  assert.equal(room.clock.rate, 1)
-  assert.match(room.clock.reason, /thrust/)
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /thrust/)
   guest.command('retire')
-  assert.equal(room.clock.pilots.size, 7)
+  assert.equal(room.active().length, 7)
   room.leave(host.peer.id)
   assert.equal(room.host, guest.peer.id)
 })
@@ -105,8 +110,8 @@ await test('a pilot can request a shared warp stop on a real maneuver without ex
   guest.command('stop')
   host.command('rate', 10)
   room.step()
-  assert.equal(room.clock.rate, 1)
-  assert.match(room.clock.reason, /maneuver/)
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /maneuver/)
   room.step()
   assert.equal(guest.peer.stop, false)
   assert.ok(!node.armed)
@@ -121,18 +126,18 @@ await test('only the host can ignite the ready group, on separate pads at a sing
   other.command('ready', design())
   other.command('ready', null)
   for (let i = 0; i < 60; i++) room.step()
-  assert.equal(room.clock.pilots.size, 0)
+  assert.equal(room.active().length, 0)
   const preview = required(host.out.find((data) => data.includes('"shapes"')))
   assert.match(preview, /"ready":\[1,2\]/)
   assert.match(preview, /"shapes":\[\{"id":2,/)
   guest.command('launchTogether')
-  assert.equal(room.clock.pilots.size, 0)
+  assert.equal(room.active().length, 0)
   host.command('launchTogether')
-  assert.equal(room.clock.pilots.size, 2)
+  assert.equal(room.active().length, 2)
   assert.equal(other.peer.session.state.f, null)
   for (const p of crew.slice(2)) p.command('ready', design())
   host.command('launchTogether')
-  assert.equal(room.clock.pilots.size, 8)
+  assert.equal(room.active().length, 8)
   for (const p of crew) {
     const { epoch, f } = p.peer.session.state
     assert.equal(epoch, 1)
@@ -157,7 +162,7 @@ await test('invalid drafts cannot join and independent launch consumes readiness
   assert.equal(host.peer.ready, submitted)
   host.launch()
   assert.equal(host.peer.ready, undefined)
-  assert.equal(room.clock.pilots.size, 1)
+  assert.equal(room.active().length, 1)
   host.command('ready', design())
   assert.equal(host.peer.ready, undefined)
 })
@@ -173,14 +178,14 @@ await test('proximity interrupts warp and the server rebounds approaching pilots
     f.vx = measure(f).circular + sign * 5
     return f
   })
-  room.clock.rate = 10
-  while (room.clock.tick < 600) room.step()
-  assert.equal(room.clock.rate, 1)
-  assert.match(room.clock.reason, /proximity/)
-  room.clock.rate = 4
-  while (room.clock.tick < 720) room.step()
-  assert.equal(room.clock.rate, 1)
-  assert.match(room.clock.reason, /contact/)
+  room.rate = 10
+  while (room.tick < 600) room.step()
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /proximity/)
+  room.rate = 4
+  while (room.tick < 720) room.step()
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /contact/)
   for (const p of crew) {
     const packet = required(p.out.find((data) => data.includes('"contacts"')))
     assert.match(packet, /"contacts":\[1,2\]/)
@@ -317,4 +322,33 @@ await test('replacing an identical rocket between packets discards the previous 
     pilot.command('retire')
   }
   assert.equal(ids.size, 12)
+})
+
+await test('publication cadence and blocked recipients cannot change an eight-ship mission', () => {
+  function run(hz: number, blocked = false) {
+    const room = new Authority()
+    const replication = hz ? new Replication(room) : undefined
+    const pilots = pads.map(() => room.join())
+    for (const m of pilots) room.input(m, { seq: 1, command: { type: 'ready', value: design() } })
+    room.input(pilots[0], { seq: 2, command: { type: 'launchTogether' } })
+    let published = 0
+    for (let i = 0; i < 120; i++) {
+      if (i === 30) room.input(pilots[0], { seq: 3, command: { type: 'rate', value: 2 } })
+      if (i === 50) room.input(pilots[1], { seq: 2, command: { type: 'stage' } })
+      room.step()
+      replication?.publish(
+        () => !blocked,
+        (_, msg) => {
+          JSON.stringify(msg)
+          published++
+        },
+        hz,
+      )
+    }
+    assert.equal(published > 0, !!hz && !blocked)
+    return { tick: room.tick, rate: room.rate, states: pilots.map((m) => m.session.snapshot()) }
+  }
+  const expected = run(0)
+  for (const hz of [5, 10, 30]) assert.deepEqual(run(hz), expected)
+  assert.deepEqual(run(10, true), expected)
 })
