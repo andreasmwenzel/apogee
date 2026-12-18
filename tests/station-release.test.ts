@@ -58,3 +58,28 @@ void test('precompiled modules match full rebuilds and decouplers conserve linea
   }
   assert.deepEqual(release(false), release(true))
 })
+
+void test('the descending station waits for the host and detonates four tanks per ring in air', () => {
+  const room = new FlightRoom(),
+    pilot = room.join(),
+    step = stationRun(room, pilot, 'descent')
+  const owner = required(room.members.get(8)),
+    core = required(owner.session.state.f)
+  command(room, owner, 'releaseStation')
+  for (let i = 0; i < 900; i++) room.step(step)
+  assert.ok(core.q > 0)
+  assert.ok(Math.hypot(core.x, core.y, core.z) - core.b.R < 41000)
+  const initial = room.debris.field(room.active())
+  assert.equal(initial.size, 384)
+  for (const { mount } of initial.values()) {
+    const { x, y, z } = required(mount)
+    assert.ok(Math.hypot(x, y, z) < 140)
+  }
+  command(room, pilot, 'releaseStation')
+  for (let i = 0; i < 96; i++) room.step(step)
+  const field = [...room.debris.field(room.active()).values()]
+  assert.equal(field.filter((f) => f.mount).length, 0)
+  assert.equal(field.filter((f) => f.piece.hit != null).length, 24)
+  assert.equal(field.filter((f) => f.piece.hit == null && required(f.piece.temperature) > 285).length, 360)
+  assert.equal(room.station?.remaining, 0)
+})

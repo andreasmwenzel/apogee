@@ -16,7 +16,7 @@ export function daylight(f: Flight, p: Pick<Flight, 'x' | 'y' | 'z' | 'vx' | 'vy
 
 // Three independently frangible wheels. During the short approach their
 // modules share an inertial velocity and drift under the actual gravity field.
-export function wheel(f: Flight, index: number) {
+export function wheel(f: Flight, index: number, rimTank = 8) {
   const x = 260 + (index - 1) * 44
   const r = f.b.R + 200000
   const modules: Released[] = []
@@ -55,7 +55,13 @@ export function wheel(f: Flight, index: number) {
   }
   for (let j = 0; j < 32; j++) {
     const a = (j * Math.PI) / 16
-    build(61 * Math.cos(a), 61 * Math.sin(a), -a - Math.PI / 2, 8, j % 4 === 0 ? [2, 7, 1][index] : undefined)
+    build(
+      61 * Math.cos(a),
+      61 * Math.sin(a),
+      -a - Math.PI / 2,
+      j % 8 === 0 ? rimTank : 8,
+      j % 4 === 0 ? [2, 7, 1][index] : undefined,
+    )
   }
   for (let j = 0; j < 4; j++) {
     const a = (j * Math.PI) / 2
@@ -87,7 +93,7 @@ export function wheel(f: Flight, index: number) {
   incoming.vz = -45 * Math.sin(a)
   for (const p of modules) daylight(f, p)
   modules.pop()
-  return { modules, incoming, target }
+  return { modules, incoming, target, center: rotate(f.b, { x, y: r, z: 0 }, 7200) }
 }
 
 function capsule(f: Flight, p: Released) {

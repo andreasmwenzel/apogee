@@ -2,6 +2,12 @@
 
 Build with `npm run build`, then run `node tests/harness/station/server.ts`. Open the loopback server on port 4799 in an isolated browser profile. An optional port argument overrides the default. Keep the host private. No account or database is required.
 
+## Station descent
+
+Choose **Detonate the station in atmosphere**. Click **P8** to follow the six rings, then **Detonate station**. The formation starts near 46 km descending into Terra's atmosphere. Around 15 seconds in, P8 is near 40 km. Four rim charges per ring rupture their tanks and impart opposite impulses to the adjacent modules. Six banks release 18 ticks apart. A thermal loss of the core frees the mounts without firing the charges. Try `--descent` with the Chrome runner below.
+
+The command core is a flight craft. The 384 mounted modules use the same compiled templates and fixed mount approximation as the orbital test. They inherit core temperature at separation. Their individual mass and projected area determine their subsequent drag. The attached rings do not yet contribute to core aerodynamic forces or heating.
+
 ## Atmospheric breakup
 
 Choose **Fly the suborbital breakup**. You pilot P1. Click P8 for a tracking shot, then **Break apart ship** before heat destroys the stack. Try 10, 30 and 60 seconds after joining. The instruments still belong to P1. P8 goes through ordinary launch validation and compilation. The harness seeds all eight positions and velocities in descent at about 46 km, then the host can command one normal staging action every 12 ticks. This tests radial release, twelve axial releases and the remaining capsule. No external impactors run in this mode.

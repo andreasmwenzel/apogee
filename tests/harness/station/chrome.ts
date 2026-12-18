@@ -7,11 +7,14 @@ import { percentile } from '../launch/network.ts'
 
 const port = Number(process.argv[2] ?? 4799)
 const renderer = process.argv.includes('--gl') ? 'webgl' : 'canvas'
-const route = process.argv.includes('--entry')
-  ? '/entry'
-  : process.argv.includes('--impacts')
-    ? '/fly'
-    : '/stress'
+const descent = process.argv.includes('--descent')
+const route = descent
+  ? '/descent'
+  : process.argv.includes('--entry')
+    ? '/entry'
+    : process.argv.includes('--impacts')
+      ? '/fly'
+      : '/stress'
 const browser = await launchChrome(renderer)
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -46,15 +49,18 @@ try {
   }
   await page.waitForTimeout(3000)
   assert.equal(attached.size, route === '/entry' ? 0 : route === '/fly' ? 192 : 384)
-  assert.equal([...attached.values()].filter(Boolean).length, route === '/stress' ? 384 : 0)
+  assert.equal([...attached.values()].filter(Boolean).length, descent || route === '/stress' ? 384 : 0)
   await button('camera-crew-8').click()
   await page.locator('[data-do=camera-crew-8][aria-pressed=true]').waitFor()
-  await button('camera-own').click()
+  if (!descent) await button('camera-own').click()
   const before = await frames()
   await button('releaseStation').click()
   const during = await frames()
   assert.equal(ack, 1)
-  assert.equal(attached.size, route === '/entry' ? 16 : route === '/fly' ? 195 : 384)
+  if (descent) {
+    assert.ok(attached.size >= 384)
+    await button('camera-own').click()
+  } else assert.equal(attached.size, route === '/entry' ? 16 : route === '/fly' ? 195 : 384)
   assert.ok([...attached.values()].every((v) => !v))
   assert.ok(await button('releaseStation').isDisabled())
   await page.keyboard.press('m')

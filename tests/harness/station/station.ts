@@ -33,13 +33,12 @@ function connection(i: number) {
     : { parent: (i - Math.sign(side) + 32) % 32, separator: 2 }
 }
 
-export function installStation(room: FlightRoom, owner: Member, core: Flight, count = 6) {
+export function installStation(room: FlightRoom, owner: Member, core: Flight, count = 6, explosive = false) {
   const cache = new Map<string, ReturnType<typeof compileModule>>()
   const rings = Array.from({ length: count }, (_, bank) => {
     const i = bank % 3
-    const { modules } = wheel(core, i)
-    const dx = 300 + (bank - (count - 1) / 2) * 44 - (260 + (i - 1) * 44)
-    const shift = rotate(core.b, { x: dx, y: 0, z: 0 }, 7200)
+    const { modules, center } = wheel(core, i, explosive ? 10 : 8)
+    const shift = rotate(core.b, { x: (bank - (count - 1) / 2) * 44, y: 0, z: 0 }, 7200)
     return modules.map((p, j) => {
       const nodes = required(p.nodes)
       const key = JSON.stringify(nodes)
@@ -49,17 +48,26 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
       p.rank = bank * 64 + j + 1
       p.mass = template.mass + parts.separator[separator].dry
       p.length = template.length
-      p.x += shift.x
-      p.y += shift.y
-      p.z += shift.z
+      p.x = core.x + (p.x - center.x) + shift.x
+      p.vx = core.vx
+      p.y = core.y + (p.y - center.y) + shift.y
+      p.vy = core.vy
+      p.z = core.z + (p.z - center.z) + shift.z
+      p.vz = core.vz
       room.debris.attach(core, p, separator)
       return { p, parent, separator, nodes, offset: { x: p.x - core.x, y: p.y - core.y, z: p.z - core.z } }
     })
   })
-  const status = { owner: owner.id, remaining: count * 64, armed: true }
+  const status = {
+    ...(explosive && { kind: 'descent' as const, framingHeight: 164 * localScale }),
+    owner: owner.id,
+    remaining: count * 64,
+    armed: true,
+  }
   room.station = status
   let attachedMass = rings.flat().reduce((sum, m) => sum + m.p.mass, 0)
   let next = 0
+  let detonate = false
   // The baseline deliberately recompiles each child at separation. The live
   // path uses its already resolved template and processes each joint once.
   function release(rebuild = false) {
@@ -78,6 +86,7 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
       p.vx = core.vx
       p.vy = core.vy
       p.vz = core.vz
+      if (explosive) p.temperature = core.temperature
       pieces.push(p)
     }
     attachedMass -= ring.reduce((sum, m) => sum + m.p.mass, 0)
@@ -99,11 +108,34 @@ export function installStation(room: FlightRoom, owner: Member, core: Flight, co
       other.vy -= (y * impulse) / mass
       other.vz -= (z * impulse) / mass
     }
+    if (explosive && detonate) {
+      // Each rim charge destroys its tank and drives the adjacent pair apart.
+      // Opposite impulses leave the ring's net momentum unchanged.
+      for (const i of [0, 8, 16, 24]) {
+        const charge = pieces[i],
+          a = pieces[(i + 31) % 32],
+          b = pieces[i + 1]
+        charge.hit = charge.age
+        const impulse = (4 * speed) / (1 / a.mass + 1 / b.mass)
+        const distance = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+        for (const [x, v] of [
+          ['x', 'vx'],
+          ['y', 'vy'],
+          ['z', 'vz'],
+        ] as const) {
+          const j = (impulse * (a[x] - b[x])) / distance
+          a[v] += j / a.mass
+          b[v] -= j / b.mass
+        }
+      }
+    }
     room.debris.retain(core, owner.vessel, core.b, pieces)
     status.remaining -= pieces.length
   }
   let due = 0
   function step() {
+    if (!next) detonate = !status.armed
+    // Hull loss frees the structure without arming the charges.
     if (core.end) status.armed = false
     if (!status.armed && status.remaining && room.tick >= due) {
       release()

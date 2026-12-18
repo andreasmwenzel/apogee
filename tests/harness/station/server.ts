@@ -10,9 +10,16 @@ import { stationRun } from './scenario.ts'
 const assets = sirv('dist')
 const briefing = readFileSync(new URL('briefing.html', import.meta.url), 'utf8')
 const game = readFileSync('dist/index.html', 'utf8')
+const modes = {
+  '/entry': ['aa', 'entry'],
+  '/fly': ['00', 'impacts'],
+  '/stress': ['ff', 'station'],
+  '/descent': ['dd', 'descent'],
+} as const
 const server = createServer((req, res) => {
-  const path = req.url?.split('?')[0]
-  if (path === '/' || path === '/fly' || path === '/stress' || path === '/entry') {
+  const path = req.url?.split('?')[0] ?? ''
+  const route = Object.entries(modes).find(([url]) => url === path)?.[1]
+  if (path === '/' || route) {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -20,8 +27,7 @@ const server = createServer((req, res) => {
     })
     // The game reads the key at startup. Reloading gets a fresh room even
     // when the previous browser socket is still closing.
-    const key =
-      (path === '/stress' ? 'ff' : path === '/entry' ? 'aa' : '00') + randomBytes(15).toString('hex')
+    const key = (route?.[0] ?? '00') + randomBytes(15).toString('hex')
     res.end(
       path === '/'
         ? briefing
@@ -39,6 +45,10 @@ serveCooperative(
   'local',
   () => console.error('Station run stopped'),
   (room, pilot, key) =>
-    stationRun(room, pilot, key.startsWith('ff') ? 'station' : key.startsWith('aa') ? 'entry' : 'impacts'),
+    stationRun(
+      room,
+      pilot,
+      Object.values(modes).find(([prefix]) => key.startsWith(prefix))?.[1] ?? 'impacts',
+    ),
 )
 server.listen(Number(process.argv[2] ?? 4799), '127.0.0.1')

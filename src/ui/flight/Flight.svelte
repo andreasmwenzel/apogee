@@ -78,7 +78,9 @@
                 : 'Sequence ended'}
           {:else}
             P{s.shared.station.owner} · {s.shared.station.armed
-              ? 'Break apart station'
+              ? s.shared.station.kind === 'descent'
+                ? 'Detonate station'
+                : 'Break apart station'
               : s.shared.station.remaining
                 ? 'Separating'
                 : 'Core released'} · {s.shared.station.remaining}

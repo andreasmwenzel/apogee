@@ -138,7 +138,7 @@ export function connectMission(
       }
       if (replaced || !!before !== !!s.f) {
         // A formation launch benefits from a wide shot. Joining in orbit starts on the pilot.
-        const entry = msg.station?.kind === 'entry'
+        const entry = msg.station?.kind === 'entry' || msg.station?.kind === 'descent'
         const airborne = s.f?.orbit || entry
         status.camera = s.f && !airborne && msg.tracks.length > 1 ? 'group' : undefined
         status.alternateZoom = status.camera === 'group' ? 1 : 0.32
@@ -266,7 +266,11 @@ export function connectMission(
       })
     }
     const core = status.station && shapes.get(status.station.owner)?.at()
-    s.mapDebris = s.f ? debris.frame(s.f, tick, s.view === 'map' && s.showDebris, core) : undefined
+    const subject =
+      s.view === 'pad' && status.camera
+        ? (s.companions.find((o) => o.id === status.camera && o.b === s.f?.b)?.at() ?? s.f)
+        : s.f
+    s.mapDebris = subject ? debris.frame(subject, tick, s.view === 'map' && s.showDebris, core) : undefined
     if (
       status.camera &&
       status.camera !== 'group' &&
