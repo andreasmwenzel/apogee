@@ -41,6 +41,18 @@ export interface Released {
   hit?: number
   groundHit?: boolean
 }
+// The flight anchor sits half a hull height radially below the pivot.
+// Shortening the stack also moves the pivot along the pitched body axis.
+export function retainNose(f: Flight, before: number, after: number) {
+  const m = measure(f),
+    axis = noseDirection(f, m)
+  const shift = (before - after) / (2 * localScale)
+  f.x += shift * (m.ux + axis.x)
+  f.y += shift * (m.uy + axis.y)
+  f.z += shift * (m.uz + axis.z)
+  return { m, axis }
+}
+
 export function release(f: Flight) {
   const stage = f.stages[0],
     rank = f.stages.length
@@ -57,9 +69,9 @@ export function release(f: Flight) {
     lit = false,
   ) {
     const copies = stage.copies ?? 1
-    const along = side == null ? -length / 2 : y - layout.height / 2
+    const along = y - layout.height / 2
     const pos = inertialForce(f, m, { x, y: along, z })
-    const base = side == null ? 0 : layout.height / 2
+    const base = layout.height / 2
     // The separator pushes opposing copies apart at equal speeds.
     const speed = f.impacts?.kick ?? impactDefaults.kick
     const kick = side == null ? 0 : speed * localScale
@@ -133,6 +145,7 @@ export function release(f: Flight) {
     if (!rows.length) return
     const length = rows[0].top
     spawn(0, length / 2, 0, length, Math.max(...rows.map((r) => r.p.diameter / 2)), rows[0].p.impact)
+    retainNose(f, layout.height, resolvedGeometry(f.hull ?? f.config, rank - 1).height)
   }
 }
 

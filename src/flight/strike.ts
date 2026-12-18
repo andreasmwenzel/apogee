@@ -8,7 +8,8 @@ import { splitHull } from './wreck.ts'
 import { rebuild } from './impact.ts'
 import { localScale } from '../world/ground.ts'
 import { inertialForce } from './rcs.ts'
-import { measure, noseDirection, type Flight } from './sim.ts'
+import type { Flight } from './sim.ts'
+import { retainNose } from './separation.ts'
 
 // Redirect a small share of the dissipated energy into axial separation.
 // The two sides get opposite impulses. Include the destroyed row as ejecta
@@ -105,15 +106,10 @@ export function strike(
   bindStructure(f)
   // Keep the surviving nose in place as the model shrinks around a new
   // midpoint. Its new center inherits the old rigid velocity field.
-  const m = measure(f),
-    axis = noseDirection(f, m),
-    retained = massProperties(f)
-  const shift = (mass.length - retained.length) / (2 * localScale)
+  const retained = massProperties(f)
+  const { m, axis } = retainNose(f, mass.length, retained.length)
   const distance = (retained.y - mass.y) / localScale
   const v = inertialForce(f, m, { x: f.rate * distance, y: 0, z: -(f.yawRate ?? 0) * distance })
-  f.x += shift * (m.ux + axis.x)
-  f.y += shift * (m.uy + axis.y)
-  f.z += shift * (m.uz + axis.z)
   if (f.wreck) f.wreck.coast = { body: f.b.id, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz }
   f.vx += v.x + axis.x * recoil
   f.vy += v.y + axis.y * recoil
