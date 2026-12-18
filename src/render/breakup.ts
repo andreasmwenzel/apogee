@@ -74,10 +74,10 @@ export function breakup(scene: T.Scene) {
       rate: number
     }[] = []
   return function update(s: RenderState, ship: ReturnType<typeof rocket>, height: number) {
-    const active = s.breakup != null && !!s.f?.end
+    const active = s.breakup != null && !!s.f?.end && !s.f.wreck
     group.visible = smoke.visible = flash.visible = active
     ship.root.visible = !active
-    if (!s.f?.end || s.breakup == null) {
+    if (!s.f?.end || s.breakup == null || s.f.wreck) {
       if (source) {
         group.clear()
         source = null

@@ -1,3 +1,4 @@
+import { advanceStructure } from './structure.ts'
 import { groundPoint, groundTurn } from '../world/ground.ts'
 import { terrainAt } from '../world/surface.ts'
 import { seaLevel, valleyFloor } from '../world/terra.ts'
@@ -180,7 +181,16 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   f.vz = v.z + dir.z * body.vx + m.uz * body.vy
   f.pitch = -body.angle
   f.rate = -body.spin
-  loads(f, f.b.rho, speed, dt)
+  const radiation = loads(f, f.b.rho, speed, dt, -1, !!f.finState)
+  if (f.finState)
+    advanceStructure(
+      f,
+      (body.vx * Math.cos(f.pitch) - body.vy * Math.sin(f.pitch)) / (speed || 1),
+      dt,
+      0,
+      undefined,
+      radiation,
+    )
   recharge(f, dt)
   if (f.end) {
     delete f.landing

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Impact bursts · Apogee</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        color: #edf3fb;
+        background: #0a101b;
+        font: 14px system-ui;
+        color-scheme: dark;
+      }
+      nav,
+      main {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      nav {
+        margin-bottom: 14px;
+      }
+      a {
+        color: #9fc4ff;
+      }
+      figure {
+        position: relative;
+        margin: 0;
+      }
+      figcaption {
+        margin-bottom: 6px;
+        color: #aebbd0;
+      }
+      canvas {
+        display: block;
+        max-width: 100%;
+      }
+      .overlay {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="?mode=scene&air=1">Stack in air</a>
+      <a href="?mode=scene&air=0">Stack in vacuum</a>
+      <a href="?mode=sheet&air=1">Sheet in air</a>
+      <a href="?mode=sheet&air=0">Sheet in vacuum</a>
+    </nav>
+    <main></main>
+    <script type="module" src="./view.ts"></script>
+  </body>
+</html>

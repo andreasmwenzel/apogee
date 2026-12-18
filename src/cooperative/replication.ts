@@ -95,7 +95,16 @@ export class Replication {
           if (pilot.ready && pilot !== m)
             msg.shapes.push({ id: pilot.id, design: pilot.ready, capsule: false })
         for (const { id, f } of pilots)
-          if (id !== m.id) msg.shapes.push({ id, design: f.hull ?? f.config, capsule: !!f.capsule })
+          if (id !== m.id)
+            msg.shapes.push({
+              id,
+              design: f.hull ?? f.config,
+              capsule: !!f.capsule,
+              wreck: f.wreck && {
+                ...f.wreck,
+                time: f.wreck.time + required(clock.members.get(id)).session.state.epoch,
+              },
+            })
         r.revision = clock.revision
       }
       send(m, msg)

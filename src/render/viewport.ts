@@ -1,3 +1,4 @@
+import { wreckLayer } from './wreck.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { plumeLayer } from './plumes.ts'
 import { pads } from '../cooperative/pads.ts'
@@ -165,7 +166,10 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
         canopy.rotateZ(panel.angle)
       }
   }
+  const wrecks = wreckLayer(scene)
   const updateNearby = nearbyVessels(scene, localScale, discard, camera, (ship, flight) => {
+    ship.root.position.set(0, 0, 0)
+    wrecks.draw(ship, flight)
     const info = measure(flight)
     engineLight(ship, flight, info.alt / (flight.b.H || 2800))
     renderCanopies(ship, flight, info, 0)
@@ -729,6 +733,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     field.material.opacity = 0.75 * Math.max(stars, nightSky)
     vehicle.updateDebris(f)
     aftermath(s, ship, h * renderer.getPixelRatio())
+    wrecks.draw(ship, f, s.breakup ?? s.shared?.wreckAge, f?.landed ? 0 : turn)
+    wrecks.flush()
     if (f?.fieldTrip && !padVehicle(f)) ship.root.visible = false
     assembly.update(build ? s.bay : undefined, w, h)
     // The hangar is scenery. A low drag should never bury hardware under

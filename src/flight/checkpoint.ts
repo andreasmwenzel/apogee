@@ -171,7 +171,35 @@ const impact = v.object({
     v.object({ compression: number, absorbed: number, residual: number, bottomed: flag }),
   ),
 })
+const wreck = v.object({
+  coast: v.optional(v.object({ body, ...vector, vx: number, vy: number, vz: number })),
+  time: number,
+  ground: flag,
+  pitch: number,
+  yaw: number,
+  bank: number,
+  spin: number,
+  sideways: number,
+  vertical: number,
+  gravity: nonnegative,
+  air: nonnegative,
+  height: nonnegative,
+  duration: nonnegative,
+  pieces: v.pipe(
+    v.array(
+      v.object({
+        nodes: v.pipe(v.array(node), v.minLength(1), v.maxLength(128)),
+        center: number,
+        height: v.pipe(number, v.minValue(0.01)),
+        radius: v.pipe(number, v.minValue(0.01)),
+        destroy: maybeNumber,
+      }),
+    ),
+    v.maxLength(128),
+  ),
+})
 const flight = v.object({
+  wreck: v.optional(wreck),
   ...vector,
   vx: number,
   vy: number,
@@ -324,6 +352,12 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
           const block = parts.utility[b.index]
           return block.shape !== 'rcs' || b.fuel < 0 || b.fuel > block.capacity
         }),
+    )
+  )
+    return false
+  if (
+    f.wreck?.pieces.some((p) =>
+      p.nodes.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])),
     )
   )
     return false

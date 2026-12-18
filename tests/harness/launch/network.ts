@@ -1,3 +1,6 @@
+import { localScale } from '../../../src/world/ground.ts'
+import { geometry } from '../../../src/vehicle/assembly.ts'
+import { measure, noseDirection, type Flight } from '../../../src/flight/sim.ts'
 import assert from 'node:assert/strict'
 import { FlightRoom } from '../../../src/cooperative/room.ts'
 import { Prediction } from '../../../src/cooperative/prediction.ts'
@@ -25,6 +28,7 @@ export const scenarios = [
   'boundary',
   'formation',
   'contact',
+  'breakup',
   'replacement',
   'departure',
 ] as const
@@ -70,7 +74,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     rep = new Replication(room)
   const host = room.join(),
     guest = room.join()
-  const orbit = ['formation', 'contact', 'boundary'].includes(kind)
+  const orbit = ['formation', 'contact', 'breakup', 'boundary'].includes(kind)
   if (kind === 'group') {
     for (const p of [host, guest]) command(room, p, 'ready', design())
     command(room, host, 'launchTogether')
@@ -80,13 +84,33 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
   }
   const a = required(guest.session.state.f),
     b = host.session.state.f
-  if (kind === 'contact' && b) {
-    Object.assign(b, { x: -8, y: a.y, vy: 0, vx: a.vx + 5 })
-    Object.assign(a, { x: 8, vy: 0, vx: a.vx - 5 })
+  if ((kind === 'contact' || kind === 'breakup') && b) {
+    const speed = kind === 'breakup' ? 5 : 2
+    const start = kind === 'breakup' ? 8 : 5.8
+    Object.assign(b, { x: -start, y: a.y, vy: 0, vx: a.vx + speed })
+    Object.assign(a, { x: start, vy: 0, vx: a.vx - speed })
   }
   if (kind === 'boundary' && b) {
     Object.assign(b, { x: 0, y: b.b.soi - 1, vx: 0, vy: 5000 })
     command(room, host, 'rate', 10)
+  }
+  // The breakup fixture loses everything below the pod. Its base jumps by
+  // the discarded stack length. Measure the same physical point on both
+  // sides of that discontinuity, including while the packet is in flight.
+  const layout = geometry(a.config)
+  const capsuleHeight = geometry(a.config, 0).height
+  function reference(p: Track | Flight) {
+    if (kind !== 'breakup') return p
+    const pose = 'b' in p ? p : { ...p, b: a.b, yaw: p.yaw ?? 0 }
+    const m = measure(pose)
+    const axis = noseDirection(pose, m)
+    const pod = 'b' in p ? p.capsule : p.stages === 1
+    const half = (pod ? capsuleHeight : layout.height) / (2 * localScale)
+    return {
+      x: p.x + half * (m.ux + axis.x),
+      y: p.y + half * (m.uy + axis.y),
+      z: p.z + half * (m.uz + axis.z),
+    }
   }
   const prediction = new Prediction(),
     samples = new Samples()
@@ -148,7 +172,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     if (msg.state) cost.push(performance.now() - start)
     const after = prediction.session.state.f
     if (msg.state && before && after && oldTick === prediction.tick && before.b.id === after.b.id)
-      corrections.push(distance(before, after))
+      corrections.push(distance(reference(before), reference(after)))
     if (stage && msg.ack >= stage && ackFrames === undefined) ackFrames = frame - 45
   }
   for (let frame = 1; frame <= 240; frame++) {
@@ -221,7 +245,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
       missing++
       continue
     }
-    const error = distance(own, actual)
+    const error = distance(reference(own), reference(actual))
     local.push(error)
     if (error > 1e-6 || pending) lastDivergence = frame
     const other = poses?.find((p) => p.id === host.id)
@@ -230,8 +254,8 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
       continue
     }
     if (view.stale) stale++
-    else fresh.push(distance(view, other))
-    remote.push(distance(view, other))
+    else fresh.push(distance(reference(view), reference(other)))
+    remote.push(distance(reference(view), reference(other)))
     if (actual.body === other.body)
       relative.push(
         Math.hypot(
@@ -253,7 +277,10 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     assert.equal(a.stages.length, 2)
     assert.ok(ackFrames !== undefined)
   }
-  if (kind === 'contact') assert.ok(contacts)
+  if (kind === 'contact' || kind === 'breakup') {
+    assert.ok(contacts)
+    assert.equal(!!a.wreck, kind === 'breakup')
+  }
   if (kind === 'departure') assert.equal(lastHost, guest.id)
   if (kind === 'replacement') assert.equal(samples.current.get(host.id)?.vessel, host.vessel)
   if (kind === 'boundary') assert.match(room.reason, /boundary/)

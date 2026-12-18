@@ -1,3 +1,4 @@
+import { splitHull } from './wreck.ts'
 import { crushLine } from './crush.ts'
 import { gearFrequency, stroke, type Readings } from './landing.ts'
 import type { Side, StackNode } from '../vehicle/parts.ts'
@@ -44,7 +45,7 @@ export function suspension(mass: number, vertical: number, alignment: number) {
 
 // Build a separate live hull so a damaged flight never overwrites its blueprint.
 // Reuse the remaining fuel fraction and ignition state, even after a relaunch.
-function rebuild(f: Flight, nodes: StackNode[]) {
+export function rebuild(f: Flight, nodes: StackNode[]) {
   const hull = compose(f.config, nodes)
   f.hull = hull
   f.podMass = capsuleMass(hull)
@@ -143,6 +144,21 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
 
   const nodes = liveNodes(f)
   delete nodes[nodes.length - 1].separator
+  const original = nodes.slice()
+  const destroyed = new Set<number>()
+  function record(keep: number) {
+    splitHull(
+      f,
+      original,
+      keep,
+      destroyed,
+      new Set(),
+      true,
+      speed,
+      Math.sqrt(Math.max(0, speed ** 2 - vertical ** 2)),
+      f.rate,
+    )
+  }
   const pod = nodes[0]
   const broadside = Math.abs(alignment) < 0.5
   function detach(m: Side, reason: string) {
@@ -179,8 +195,10 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
     const fracture = broadside ? nodes.findIndex((n) => line.fails(partOf(n).impact)) : -1
     while (nodes.length > 1) {
       const n = nodes[nodes.length - 1]
-      if (line.fails(partOf(n).impact)) crush(partOf(n))
-      else if (fracture >= 0 && nodes.length - 1 > fracture) lose(partOf(n).name, 'Detached')
+      if (line.fails(partOf(n).impact)) {
+        destroyed.add(nodes.length - 1)
+        crush(partOf(n))
+      } else if (fracture >= 0 && nodes.length - 1 > fracture) lose(partOf(n).name, 'Detached')
       else break
       for (const m of n.sides) detach(m, 'Detached')
       nodes.pop()
@@ -195,10 +213,13 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
   }
   if ((nodes.length === 1 || alignment < 0.5) && line.fails(partOf(pod).impact)) {
     lose(partOf(pod).name)
+    destroyed.add(0)
+    record(0)
     f.end = gearContact ? 'Landing gear failure' : 'Impact'
     return false
   }
   if (report.damage.length) {
+    record(nodes.length)
     rebuild(f, nodes)
     bindStructure(f)
   }

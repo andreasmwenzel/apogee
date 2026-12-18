@@ -109,12 +109,10 @@ export function createDispatch({
     if (f.landing && type !== 'pause' && type !== 'warp') {
       // A pilot may lift clear of a skid after the initial compression.
       // Wait for actual vertical thrust, so an empty tank can't skip a crash.
-      if (type !== 'throttle' || !finite(value) || value <= 0 || state.pause || !f.landing.legs.first)
+      if (type !== 'throttle' || !finite(value) || value < 0 || state.pause || !f.landing.legs.first)
         return false
       const up = availableThrust(f.stages, f.b.rho) * clamp(value) * Math.cos(f.pitch)
-      if (f.landing.body.vy < -0.01 || up <= f.b.gravity * f.landing.body.mass) return false
-      delete f.landing
-      f.phase = 'Ascent'
+      if (value && (f.landing.body.vy < -0.01 || up <= f.b.gravity * f.landing.body.mass)) return false
     }
     if (f.docked && !['pause', 'undock', 'refuel', 'warp'].includes(type)) return false
     if (f.landed && f.eva && (type === 'steer' || type === 'trim') && finite(value)) {
@@ -214,6 +212,7 @@ export function createDispatch({
         break
       case 'relaunch': {
         if (!canRelaunch(f)) return false
+        delete f.wreck
         // Canopies collapse on the surface. Fired packs are spent.
         for (const pack of f.chutes) if (pack.deployed) pack.open = 0
         f.chutes = f.chutes.filter((p) => !p.deployed)

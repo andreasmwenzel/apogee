@@ -89,6 +89,7 @@ export function vehicleLayer(
         if (
           s.f &&
           !s.f.landed &&
+          (!s.f.wreck || s.f.wreck.time < lastTime) &&
           (samePilot || s.f === lastFlight) &&
           s.f.t - lastTime < 5 &&
           count === ship.count - 1 &&

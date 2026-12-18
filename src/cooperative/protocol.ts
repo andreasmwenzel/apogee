@@ -1,3 +1,4 @@
+import type { Wreck } from '../flight/wreck.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
 import type { Design } from '../vehicle/parts.ts'
 import type { Track } from './model.ts'
@@ -19,11 +20,12 @@ export interface Update {
   cues?: string[]
   contacts?: number[]
   tracks: Track[]
-  shapes?: { id: number; design: Design; capsule: boolean }[]
+  shapes?: { id: number; design: Design; capsule: boolean; wreck?: Wreck }[]
   state?: Checkpoint
   stop: boolean
 }
 export interface SharedStatus {
+  wreckAge?: number
   vessel?: number
   camera?: string
   tags?: boolean

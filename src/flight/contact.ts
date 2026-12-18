@@ -1,3 +1,6 @@
+import { strike } from './strike.ts'
+import { partRadius } from './joints.ts'
+import { inertialForce } from './rcs.ts'
 import { normalImpulse, restitution } from './impulse.ts'
 import type { Vector } from '../world/ephemeris.ts'
 import { localScale } from '../world/ground.ts'
@@ -9,12 +12,13 @@ const dot = (a: Vector, b: Vector) => a.x * b.x + a.y * b.y + a.z * b.z
 const sub = (a: Vector, b: Vector) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
 const shift = (a: Vector, b: Vector, k: number) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k })
 const velocity = (f: Flight) => ({ x: f.vx, y: f.vy, z: f.vz })
-const radius = 1 / localScale
 
 // The nearby renderer places the midpoint half a hull height above the
 // reference position, then rotates about that midpoint. Ignore appendages.
 function core(f: Flight) {
-  const height = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length).height / localScale
+  const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
+  const radius = Math.max(...layout.rows.map((r) => partRadius(r.p))) / localScale
+  const height = layout.height / localScale
   const length = Math.max(0, height - 2 * radius)
   const m = measure(f),
     axis = noseDirection(f, m)
@@ -23,7 +27,14 @@ function core(f: Flight) {
     axis,
     -length / 2,
   )
-  return { axis, length, base, height }
+  return {
+    axis,
+    length,
+    base,
+    height,
+    radius,
+    center: height + massProperties(f).y / localScale - (height - length) / 2,
+  }
 }
 type Core = ReturnType<typeof core>
 
@@ -35,10 +46,19 @@ function gap(a: Core, b: Core, delta: Vector) {
     u = dot(a.axis, d),
     v = dot(b.axis, d)
   const det = 1 - c * c
-  let s = det > 1e-12 ? clamp((u - c * v) / det, 0, a.length) : 0
+  // Parallel side contact spans an interval. Apply its resultant at the
+  // shared center of pressure instead of arbitrarily striking the engine at one end.
+  const low = Math.max(0, Math.min(u, u + c * b.length)),
+    high = Math.min(a.length, Math.max(u, u + c * b.length))
+  let s =
+    det > 1e-7
+      ? clamp((u - c * v) / det, 0, a.length)
+      : low <= high
+        ? clamp((a.center + u + c * b.center) / 2, low, high)
+        : clamp((low + high) / 2, 0, a.length)
   const t = clamp(c * s - v, 0, b.length)
   s = clamp(u + c * t, 0, a.length)
-  return shift(shift(d, b.axis, t), a.axis, -s)
+  return { d: shift(shift(d, b.axis, t), a.axis, -s), s, t }
 }
 
 // Move to the earliest possible contact along the separating normal.
@@ -46,9 +66,9 @@ function gap(a: Core, b: Core, delta: Vector) {
 function sweep(a: Core, b: Core, start: Vector, travel: Vector) {
   let time = 0
   for (let i = 0; i < 24 && time <= 1; i++) {
-    const d = gap(a, b, shift(start, travel, time))
+    const { d, s, t } = gap(a, b, shift(start, travel, time))
     const length = Math.sqrt(dot(d, d))
-    const clearance = length - 2 * radius
+    const clearance = length - a.radius - b.radius
     if (clearance <= 1e-7) {
       const fallback = Math.sqrt(dot(travel, travel))
       const normal =
@@ -57,7 +77,13 @@ function sweep(a: Core, b: Core, start: Vector, travel: Vector) {
           : fallback > 0
             ? { x: -travel.x / fallback, y: -travel.y / fallback, z: -travel.z / fallback }
             : { x: 1, y: 0, z: 0 }
-      return { time, normal, overlap: Math.max(0, -clearance) }
+      return {
+        time,
+        normal,
+        left: (a.height - a.length) / 2 + s,
+        right: (b.height - b.length) / 2 + t,
+        overlap: Math.max(0, -clearance),
+      }
     }
     const closing = -dot(d, travel) / length
     if (closing <= 0) return
@@ -76,7 +102,7 @@ export interface Sweep {
 }
 
 function candidate(a: Sweep, b: Sweep, left: Core, right: Core) {
-  if (a.f.b.id !== b.f.b.id) return
+  if (a.f.end || b.f.end || a.f.b.id !== b.f.b.id) return
   const start = sub(b.start, a.start),
     travel = sub(sub(b.f, a.f), start)
   const reach = left.height + right.height + Math.sqrt(dot(travel, travel))
@@ -94,6 +120,7 @@ export function resolveContacts(
   ships: Sweep[],
   dt: number,
   report: (a: number, b: number, speed: number) => void,
+  damage?: { refresh: (id: number, f: Flight) => void },
 ) {
   if (ships.length < 2) return
   ships.sort((a, b) => a.id - b.id)
@@ -113,7 +140,11 @@ export function resolveContacts(
     const ma = massProperties(a.f).mass,
       mb = massProperties(b.f).mass
     const inverse = 1 / ma + 1 / mb
-    const impulse = normalImpulse(closing, inverse, restitution)
+    const left = lever(a.f, normal, first.left),
+      right = lever(b.f, normal, first.right)
+    const angular = damage ? left.inverse + right.inverse : 0
+    const contactSpeed = damage ? Math.max(0, closing + left.speed - right.speed) : closing
+    const impulse = normalImpulse(contactSpeed, inverse + angular, restitution)
     const separation = overlap / inverse
     function apply(s: Sweep, weight: number) {
       const f = s.f
@@ -128,6 +159,55 @@ export function resolveContacts(
     }
     apply(a, -1 / ma)
     apply(b, 1 / mb)
-    report(a.id, b.id, closing)
+    if (damage && impulse) {
+      const loss = (impulse * contactSpeed * (1 - restitution)) / 2
+      for (const [s, arm, sign, m] of [
+        [a, left, -1, ma],
+        [b, right, 1, mb],
+      ] as const) {
+        const f = s.f
+        f.rate += sign * impulse * arm.pitch
+        f.yawRate = (f.yawRate ?? 0) + sign * impulse * arm.yaw
+        const previous = { x: f.x, y: f.y, z: f.z }
+        if (
+          strike(
+            f,
+            arm.at,
+            sign * impulse * arm.axial,
+            sign * impulse * arm.side,
+            contactSpeed,
+            loss / (inverse * m),
+          )
+        ) {
+          // A shorter stack moves the reference point at both ends of the sweep.
+          s.start = shift(s.start, sub(f, previous), 1)
+          cores[ships.indexOf(s)] = core(f)
+          damage.refresh(s.id, f)
+        }
+      }
+    }
+    report(a.id, b.id, contactSpeed)
+  }
+}
+
+// Project the impulse onto the local pitch and yaw axes. Hull dimensions
+// are in scene units, while the sweep and translational velocity use metres.
+function lever(f: Flight, n: Vector, along: number) {
+  const m = measure(f),
+    mass = massProperties(f)
+  const at = along * localScale
+  const h = (at - mass.length - mass.y) / localScale
+  const x = dot(n, inertialForce(f, m, { x: 1, y: 0, z: 0 })),
+    z = -dot(n, inertialForce(f, m, { x: 0, y: 0, z: 1 }))
+  const pitch = (h * x * localScale ** 2) / mass.pitch,
+    yaw = (h * z * localScale ** 2) / mass.yaw
+  return {
+    at,
+    pitch,
+    yaw,
+    axial: dot(n, noseDirection(f, m)),
+    side: Math.hypot(x, z),
+    inverse: h * (x * pitch + z * yaw),
+    speed: h * (x * f.rate + z * (f.yawRate ?? 0)),
   }
 }

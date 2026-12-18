@@ -51,7 +51,12 @@ await test('a glancing impact deflects both ships and a nearby miss leaves veloc
     b = ship(2, 0, 0, 4)
   assert.deepEqual(collide(a, b), [[1, 2]])
   assert.ok(a.f.vz < 0 && b.f.vz > 0 && a.f.vx > 0)
-  assert.deepEqual(collide(ship(1, -10, 1200), ship(2, 0, 0, 7)), [])
+  // The Meridian stage is now three scene units wide.
+  assert.equal(collide(ship(1, -10, 1200), ship(2, 0, 0, 7)).length, 1)
+  const fast = ship(1, -10, 1200),
+    clear = ship(2, 0, 0, 9)
+  assert.deepEqual(collide(fast, clear), [])
+  assert.deepEqual([fast.f.vx, fast.f.vz, clear.f.vx, clear.f.vz], [1200, 0, 0, 0])
 })
 await test('separating overlap is corrected without adding a rebound', () => {
   const a = ship(1, -2, -1),

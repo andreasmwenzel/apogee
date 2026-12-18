@@ -40,10 +40,12 @@ npm run replay:cooperative -- /tmp/burst.json burst interrupted 42
 npm run replay:cooperative -- /tmp/burst.json
 ```
 
-Choose `group`, `staggered`, `stage`, `burst`, `warp`, `boundary`, `formation`, `contact`, `replacement` or `departure`. The link can be `local`, `good`, `remote`, `poor` or `interrupted`. The last two stall for 500 ms and two seconds respectively.
+Choose `group`, `staggered`, `stage`, `burst`, `warp`, `boundary`, `formation`, `contact`, `breakup`, `replacement` or `departure`. The link can be `local`, `good`, `remote`, `poor` or `interrupted`. The last two stall for 500 ms and two seconds respectively.
 
 ## Record a shared launch
 
 Run `node tests/harness/launch/film.ts .scratch/launch.mp4` with an existing output directory, Chrome and FFmpeg with libx264. Choose a new filename for each run. The harness renders a silent 34-second MP4 at 30 frames per second. It uses the game's room authority, stock parts and Canvas renderer. Three synthetic pilots opt in, launch together and stage at fuel exhaustion. The opening countdown holds the initial state. The first six seconds of ascent run at real time, then three tracking cameras show the same ticks at 4×. The crossing times on screen mark the first displayed frame above Terra's atmosphere. The script fails if a rocket is lost or misses space. This is a suborbital ascent test and does not exercise network timing.
 
 For a real outbound application message from an eight-ship room, run `node tests/harness/launch/room.ts --packet`. At tick 12 the roster contains all pilots. Only nearby tracks need a fresh update on this tick. Room rate is a time multiplier, while each track's rate is angular velocity. Track positions are in metres relative to the body's centre and velocities are in metres per second. An owner checkpoint or a change in vehicle geometry produces a larger message.
+
+The contact pair closes at 4 m/s and rebounds intact. Breakup repeats the 10 m/s approach and measures both noses through pod separation, since the base reference moves when hardware falls away. Both trials check the complete corrected checkpoint.
