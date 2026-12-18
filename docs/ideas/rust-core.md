@@ -24,7 +24,7 @@ Current measurements don't justify it. Eight rockets took about 0.02 ms per tick
 - **A populated system exceeds the budget.** Many satellites, stations and debris, or several active craft under physical warp.
 - **Browser physics competes with rendering** on lower-end devices.
 
-Try the algorithmic savings first, because each is likely to buy more than the language change. Coasting craft follow their orbits on rails. Each pilot receives only the vessels that matter to them. Warp steps where it needs to. Rust helps raw speed, steady timing and memory. It does not help bandwidth or latency.
+Try the algorithmic savings first, because each is likely to buy more than the language change. Coasting craft follow their orbits on rails. Each pilot receives updates for other craft at a rate set by relevance: full rate for craft near any of the pilot's own ships, such as during formation flying or docking, or in view, and sparse updates for distant ones. Warp steps where it needs to. Rust helps raw speed, steady timing and memory. It does not help bandwidth or latency.
 
 ## Keep the door open
 
