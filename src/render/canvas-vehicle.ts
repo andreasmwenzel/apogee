@@ -1,5 +1,6 @@
 import { centerHeight } from './ground-clearance.ts'
 import { legRadius } from '../flight/landing.ts'
+import { bells as bellStyles, bellWidth, tanks, type EngineModel, type TankModel } from './families.ts'
 import { setProjection } from './part-inspection.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
 import type { ModelDesign } from './rocket.ts'
@@ -73,7 +74,15 @@ export function drawCanvasVehicle(
     g.fillStyle = shade
     g.fill()
   }
-  function engine(cx: number, r: number, height: number, bells = 1, scale = 1, side = false) {
+  function engine(
+    cx: number,
+    r: number,
+    height: number,
+    model: EngineModel,
+    bells = 1,
+    scale = 1,
+    side = false,
+  ) {
     const firing = f?.thrust && (!parallel(f.stages[0]) || engines(f.stages).includes(f.stages[side ? 0 : 1]))
     const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
     const azimuth = s.camera?.azimuth ?? 0
@@ -87,14 +96,14 @@ export function drawCanvasVehicle(
     for (const { x } of positions) {
       const y = length
       shell(x, y - height, y - 0.7 * height, 0.38 * r, 0.5 * r, '#ad724c')
-      // Curved skirt, three reinforcement bands and a recessed exit.
-      const width = (t: number) => r * (1 - 0.24 * t - 0.42 * t * t)
-      for (let i = 6; i >= 0; i--) {
-        const t = i / 7,
+      const { bands, jacket } = bellStyles[model]
+      const width = (t: number) => r * (bellWidth(model, t) + 0.043)
+      for (let i = 9; i >= 0; i--) {
+        const t = i / 10,
           base = y - 0.7 * height * t
-        shell(x, base - 0.1 * height, base + 0.002, width(t), width(t + 1 / 7), '#566780')
-        if (i % 2 === 1)
-          shell(x, base - 0.026 * height, base + 0.017 * height, width(t) + 0.02, width(t), '#b8c2ce')
+        shell(x, base - 0.07 * height, base + 0.002, width(t), width(t + 0.1), jacket)
+        if (bands.includes(i))
+          shell(x, base - 0.018 * height, base + 0.017 * height, width(t) + 0.02, width(t), metal.silver)
       }
       g.beginPath()
       g.ellipse(x, y, r, r * 0.12, 0, 0, Math.PI * 2)
@@ -124,16 +133,48 @@ export function drawCanvasVehicle(
   const sides: Bay['sides'] = s.view === 'build' ? [] : undefined
   if (s.bay && sides) s.bay.sides = sides
   const ink = '#14213a'
+  function tankShell(model: TankModel, cx: number, top: number, h: number, r: number) {
+    const { hoops, ribs, shell: color } = tanks[model]
+    shell(cx, top, top + h, r, r, model === 'panelled' ? '#e0e6eb' : color)
+    if (ribs) {
+      for (let i = 1; i < ribs / 2; i++) {
+        const offset = r * Math.cos((i * 2 * Math.PI) / ribs)
+        shell(cx + offset, top, top + h, 0.024, 0.024, metal.structuralSteel)
+        if (model === 'panelled')
+          shell(
+            cx + offset,
+            top + h * 0.21 - 0.14,
+            top + h * 0.21 + 0.14,
+            0.044,
+            0.044,
+            i % 3 ? metal.silver : paint,
+          )
+      }
+    }
+    if (model === 'insulated') {
+      const rows = Math.ceil(h / 0.85)
+      for (let i = 1; i < rows; i++)
+        shell(cx, top + (h * i) / rows, top + (h * i) / rows + 0.019, r, r, '#8c482e')
+    }
+    for (const t of hoops) {
+      const y = top + h * t
+      shell(cx, y - 0.05, y + 0.05, r + 0.028, r + 0.028, model === 'insulated' ? '#eef2fa' : ink)
+      if (model === 'banded' || model === 'panelled')
+        shell(cx, y - 0.017, y + 0.017, r + 0.034, r + 0.034, paint)
+    }
+  }
   for (const { n, p, base, top, i } of rows) {
     if (lifted?.i != null && lifted.j == null && i >= lifted.i) continue
     const a = length - top,
       b = length - base
     if (p.slot === 'engine') {
-      if (base > 0) shell(0, a, b, 1.045, 1.045, '#384459')
-      else {
+      if (base > 0) {
+        shell(0, a, b, 1.045, 1.045, '#384459')
+        shell(0, b - 0.905, b - 0.76, 1.073, 1.073, bellStyles[p.model].jacket)
+      } else {
         const height = p.bells > 1 ? 0.8 : 0.68 + p.r * 0.4
         shell(0, a, b - height, 0.97, 1.03, ink)
-        engine(0, p.r, height, p.bells)
+        engine(0, p.r, height, p.model, p.bells)
       }
     }
     if (p.slot !== 'tank') continue
@@ -142,7 +183,8 @@ export function drawCanvasVehicle(
       shell(0, a + 0.1, a + 0.35, 1, 1, paint)
       shell(0, b - 1.18, b, 1, 1, ink)
       shell(0, b - 0.55, b - 0.32, 1, 1, paint)
-      if (p.length < 4.4) {
+      tankShell(p.model, 0, a + 0.62, p.length, 1.04)
+      if (p.model === 'banded') {
         // Short tanks carry the same round insignia as the WebGL skin.
         const center = a + 0.62 + p.length / 2
         g.fillStyle = paint
@@ -156,7 +198,7 @@ export function drawCanvasVehicle(
         g.lineTo(0, center + 0.08)
         g.lineTo(-0.2, center + 0.2)
         g.fill()
-      } else {
+      } else if (p.model === 'classic') {
         g.fillStyle = ink
         g.font = 'bold .38px sans-serif'
         g.textAlign = 'center'
@@ -289,13 +331,22 @@ export function drawCanvasVehicle(
           region(cx, start - 1.65, end - 0.78, r, false, angle)
           shell(cx, start - 1.65, start, r, 0.04, paint)
           shell(cx, start, end - 0.78, r)
+          if (m.slot === 'tank') tankShell(parts.tank[m.index].model, cx, start, body.length, r)
           shell(cx, end - 1.65, end - 0.78, r, r, ink)
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)
             region(cx, end - 0.9, end, 0.51, m.slot === 'tank')
             const motor = m.engine == null ? undefined : parts.engine[m.engine]
-            engine(cx, motor?.r ?? parts.boost[m.index].r * 0.8, 0.8, motor?.bells, motor ? 0.78 : 1, true)
+            engine(
+              cx,
+              motor?.r ?? parts.boost[m.index].r * 0.8,
+              0.8,
+              motor?.model ?? 'sustainer',
+              motor?.bells,
+              motor ? 0.78 : 1,
+              true,
+            )
             g.restore()
           }
         }

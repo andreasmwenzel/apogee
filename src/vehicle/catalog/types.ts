@@ -36,8 +36,12 @@ interface FuelStorage {
 }
 type Specs = {
   pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
-  tank: FuelStorage & { length: number }
-  engine: Motor & { r: number; bells: number }
+  tank: FuelStorage & { model: 'classic' | 'insulated' | 'banded' | 'panelled' | 'blanket'; length: number }
+  engine: Motor & {
+    model: 'starter' | 'sustainer' | 'lift' | 'cluster' | 'vacuum' | 'halo'
+    r: number
+    bells: number
+  }
   boost: Motor & FuelStorage & { r: number; offset: number }
   fins: { lift: number; width: number; height: number }
   separator: { radial?: boolean }

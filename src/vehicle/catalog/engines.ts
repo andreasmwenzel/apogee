@@ -1,8 +1,9 @@
 import type { Definition } from './types.ts'
 
-export const engine: Definition<'engine'>[] = [
+const definitions: Omit<Definition<'engine'>, 'info'>[] = [
   {
     id: 'engine-swift',
+    model: 'sustainer',
     name: 'Swift',
     tier: 4,
     dry: 1200,
@@ -14,6 +15,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-vector',
+    model: 'lift',
     name: 'Vector',
     tier: 4,
     dry: 2200,
@@ -25,6 +27,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-titan',
+    model: 'lift',
     name: 'Titan',
     tier: 5,
     dry: 3400,
@@ -36,6 +39,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-midge',
+    model: 'vacuum',
     name: 'Midge',
     tier: 4,
     dry: 820,
@@ -47,6 +51,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-peregrine',
+    model: 'sustainer',
     name: 'Peregrine',
     tier: 5,
     dry: 1650,
@@ -58,6 +63,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-aurora',
+    model: 'sustainer',
     name: 'Aurora',
     tier: 6,
     dry: 2480,
@@ -69,6 +75,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-trident',
+    model: 'cluster',
     name: 'Trident',
     tier: 6,
     dry: 4100,
@@ -80,6 +87,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-atlas',
+    model: 'cluster',
     name: 'Atlas',
     tier: 7,
     dry: 5000,
@@ -91,6 +99,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-tempest',
+    model: 'cluster',
     name: 'Tempest',
     tier: 7,
     dry: 5600,
@@ -102,6 +111,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-kite',
+    model: 'starter',
     name: 'Kite',
     tier: 1,
     dry: 800,
@@ -113,6 +123,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-kestrel',
+    model: 'starter',
     name: 'Kestrel',
     tier: 3,
     dry: 820,
@@ -124,6 +135,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-meridian',
+    model: 'vacuum',
     name: 'Meridian',
     tier: 4,
     dry: 500,
@@ -135,6 +147,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-firefly',
+    model: 'vacuum',
     name: 'Firefly',
     tier: 4,
     dry: 240,
@@ -146,6 +159,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-argon',
+    model: 'vacuum',
     name: 'Argon',
     tier: 4,
     dry: 360,
@@ -157,6 +171,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-artemis',
+    model: 'vacuum',
     name: 'Artemis',
     tier: 5,
     dry: 620,
@@ -168,6 +183,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-pulsar',
+    model: 'vacuum',
     name: 'Pulsar',
     tier: 6,
     dry: 780,
@@ -179,6 +195,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-eclipse',
+    model: 'vacuum',
     name: 'Eclipse',
     tier: 7,
     dry: 960,
@@ -190,6 +207,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-halo',
+    model: 'halo',
     name: 'Halo',
     tier: 6,
     dry: 310,
@@ -201,6 +219,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-wisp',
+    model: 'starter',
     name: 'Wisp',
     tier: 1,
     dry: 180,
@@ -212,6 +231,7 @@ export const engine: Definition<'engine'>[] = [
   },
   {
     id: 'engine-vela',
+    model: 'starter',
     name: 'Vela',
     tier: 3,
     dry: 300,
@@ -221,4 +241,9 @@ export const engine: Definition<'engine'>[] = [
     r: 0.51,
     bells: 1,
   },
-].map((p) => ({ ...p, info: (p.force / 1000).toLocaleString('en-US') + ' kN · ' + p.isp + ' s' }))
+]
+
+export const engine: Definition<'engine'>[] = definitions.map((p) => ({
+  ...p,
+  info: (p.force / 1000).toLocaleString('en-US') + ' kN · ' + p.isp + ' s',
+}))

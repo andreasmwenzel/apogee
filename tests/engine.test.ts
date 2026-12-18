@@ -37,3 +37,14 @@ await test('each engine plume lines up with an open bell and a recessed throat',
 await test('separation exposes the upper stage bell without a cap across the exit', () => {
   checkBells(rocket({ ...defaults, sideOnly: true }, 1), 1)
 })
+
+await test('Midge and Kestrel have distinct bell profiles at the same exit radius', () => {
+  function wallDepth(id: string) {
+    const engine = parts.engine.findIndex((part) => part.id === id)
+    const craft = rocket({ ...defaults, upper: null, tank: null, engine })
+    craft.root.updateMatrixWorld(true)
+    const origin = craft.flames[0].position.clone().add(new Vector3(0.4, -1, 0))
+    return new Raycaster(origin, new Vector3(0, 1, 0)).intersectObject(craft.body, true)[0].distance
+  }
+  assert.ok(Math.abs(wallDepth('engine-midge') - wallDepth('engine-kestrel')) > 0.01)
+})
