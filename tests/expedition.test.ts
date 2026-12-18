@@ -251,7 +251,7 @@ await test('a gentle sideways landing loses the gear but spares the hull', () =>
     f.vy = -2
     send(s, 'throttle', 0)
     send(s, 'gear')
-    for (let i = 0; i < 40; i++) s.tick()
+    until(s, (flight) => flight.landed)
     assert.ok(f.landed)
     if (!angle) assert.ok(f.gear && required(f.touchdown?.suspension).absorbed > 0)
     else assert.ok(f.gearBroken && !f.gear && !required(f.touchdown).suspension)

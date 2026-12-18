@@ -28,7 +28,7 @@
       {f.b.terrain}
     </p>
     <div class="summaryLine">
-      <small>Landing speed</small>
+      <small>Contact speed</small>
       <b>{num(f.touchdown?.speed ?? 0, 2)} m/s</b>
     </div>
     {#if f.touchdown?.suspension}<div class="summaryLine">
@@ -38,6 +38,16 @@
           {num(f.touchdown.suspension.absorbed / 1000, 1)} kJ
         </b>
       </div>{/if}
+    {#if f.touchdown?.legs}
+      <div class="summaryLine">
+        <small>{f.touchdown.outcome}</small><b>{num(Math.abs(f.touchdown.legs.travel), 2)} m drift</b>
+      </div>
+      <div class="summaryLine">
+        <small>Stroke L / R</small><b>
+          {num(f.touchdown.legs.left * 100, 0)} / {num(f.touchdown.legs.right * 100, 0)} cm
+        </b>
+      </div>
+    {/if}
     {#if !!f.touchdown?.damage?.length}<div class="impactLog">
         Lost ·{' '}
         {f.touchdown.damage.map((d) => (d.copies > 1 ? d.copies + '× ' : '') + d.name).join(', ')}

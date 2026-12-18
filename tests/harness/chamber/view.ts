@@ -1,3 +1,4 @@
+import { vehicles } from './drawing.ts'
 import {
   chamber,
   step,
@@ -5,7 +6,6 @@ import {
   fixtures,
   surfaces,
   probes,
-  point,
   totals,
   settled,
   dt,
@@ -77,7 +77,7 @@ function controls() {
     field('surface', 'Surface', Object.keys(surfaces))
     field('slope', 'Slope · °', [-35, 35])
     if (config.a === 'Lander') field('stance', 'Half stance · m', [1.2, 4])
-  } else field('offset', 'A height offset · m', [-8, 8])
+  } else field('offset', 'A height offset · m', [-15, 15])
   field('gravity', 'Gravity · m/s²', [0, 25])
   field('drift', 'A horizontal · m/s', [-40, 40])
   field('descent', 'A downward · m/s', [-20, 40])
@@ -111,7 +111,7 @@ function draw(ctx: CanvasRenderingContext2D) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.fillStyle = '#0b1522'
   ctx.fillRect(0, 0, width, height)
-  const points = w.bodies.flatMap((b) => probes(b, config))
+  const points = w.bodies.flatMap((b) => probes(b))
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y)
   const left = Math.min(...xs),
@@ -161,43 +161,7 @@ function draw(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = '#b4c5d9'
   ctx.fillText('GRID ' + grid + ' m   /   ' + config.gravity + ' m/s²', 16, 24)
   ctx.textAlign = 'center'
-  for (const b of w.bodies) {
-    const color = b.label === 'A' ? '#ff9859' : '#70d3ff'
-    for (const p of probes(b, config)) {
-      let x = X(p.x),
-        y = Y(p.y)
-      if (p.foot) {
-        const distance = Math.max(0, Math.min(stroke, p.r - p.x * w.nx - p.y * w.ny))
-        x += distance * w.nx * scale
-        y -= distance * w.ny * scale
-        const root = point(b, 0, p.piece.h)
-        line(X(root.x), Y(root.y), x, y, '#9fb9ca', 4)
-        line(x - 0.25 * scale, y, x + 0.25 * scale, y, color, 5)
-        continue
-      }
-      ctx.fillStyle = b.label === 'A' ? '#4d3027' : '#153749'
-      ctx.strokeStyle = color
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.arc(x, y, scale, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-      line(
-        x + 0.68 * scale * Math.cos(b.angle),
-        y - 0.68 * scale * Math.sin(b.angle),
-        x + scale * Math.cos(b.angle),
-        y - scale * Math.sin(b.angle),
-        color,
-        3,
-      )
-      ctx.fillStyle = '#fff'
-      if (scale > 20) ctx.fillText(p.piece.part.name, x, y - 6)
-    }
-    const x = X(b.x),
-      y = Y(b.y)
-    line(x - 6, y, x + 6, y, 'white', 2)
-    line(x, y - 6, x, y + 6, 'white', 2)
-  }
+  vehicles(ctx, w, X, Y, scale)
   for (const h of w.hits) {
     const age = w.tick * dt - h.time
     if (age > 0.45) continue
@@ -212,6 +176,34 @@ function render() {
   slider.value = String(w.tick)
   element('output').textContent = (w.tick * dt).toFixed(3) + ' s'
   play.textContent = running ? 'Pause' : w.tick === 2880 ? 'Replay' : 'Run'
+  const { legs, peak } = w
+  element('#loads').textContent =
+    w.gear || !!w.result
+      ? (w.result || (legs.first ? 'Contact' : 'Approach')) +
+        '   /   First foot ' +
+        (legs.first || '–') +
+        '   /   Strut ' +
+        (legs.peak / 1000).toFixed(1) +
+        ' kN   /   Shear ' +
+        (legs.shear / 1000).toFixed(1) +
+        ' kN   /   Damped ' +
+        (legs.absorbed / 1000).toFixed(1) +
+        ' kJ'
+      : 'Peak joint load   ' +
+        (peak.name || 'Waiting for impact') +
+        '   ' +
+        (peak.ratio * 100).toFixed(0) +
+        '%   /   Axial ' +
+        (peak.axial / 1000).toFixed(2) +
+        ' kN·s   /   Shear ' +
+        (peak.shear / 1000).toFixed(2) +
+        ' kN·s'
+  for (const key of ['left', 'right'] as const) {
+    const meter = element<HTMLMeterElement>('#' + key)
+    meter.value = legs[key] / stroke
+    element('#' + key + 'Value').textContent = (legs[key] * 100).toFixed(1) + ' cm'
+  }
+  element<HTMLElement>('#legs').hidden = !(w.gear || !!w.result)
   element('#metrics').textContent =
     'Kinetic ' +
     (totals(w.bodies).K / 1000).toFixed(1) +
@@ -249,10 +241,9 @@ function render() {
         ' s   ' +
         h.name +
         '   ' +
-        h.speed.toFixed(2) +
-        ' m/s   ' +
-        (h.energy / 1000).toFixed(1) +
-        ' kJ' +
+        (h.ratio
+          ? (h.ratio * 100).toFixed(0) + '% of joint limit'
+          : h.speed.toFixed(2) + ' m/s   ' + (h.energy / 1000).toFixed(1) + ' kJ') +
         (h.cut ? '   • SEPARATION' : '')
       button.onclick = () => seek(Math.round(h.time / dt))
       events.prepend(button)

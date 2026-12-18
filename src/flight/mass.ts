@@ -6,7 +6,7 @@ import type { Flight } from './sim.ts'
 
 // Unit mass at body coordinates relative to the nose. The diagonal moments
 // include the cylinder's own inertia and the displacement from the nose.
-function cylinder(x: number, y: number, z: number, h = 0, r = 0) {
+export function cylinder(x: number, y: number, z: number, h = 0, r = 0) {
   const transverse = (h * h + 3 * r * r) / 12
   return {
     mass: 1,

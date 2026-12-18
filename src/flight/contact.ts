@@ -66,7 +66,7 @@ function sweep(a: Core, b: Core, start: Vector, travel: Vector) {
 }
 
 export function freeFlight(f: Flight) {
-  return !f.end && !f.landed && !f.docked && !f.eva
+  return !f.end && !f.landing && !f.landed && !f.docked && !f.eva
 }
 
 export interface Sweep {
