@@ -32,3 +32,13 @@ For manual inspection, run `npm run dev` and open `/tests/structure.html?case=lo
 3. Temporarily break the behavior you care about, confirm the harness fails and undo the fault. Keep a small regression in the normal suite for a confirmed bug. Keep long experiments, screenshots and machine-dependent timing out of CI.
 
 For timing comparisons, run on the same machine while idle and record the revision and Node version. The benchmark combines [reference flights](../../scripts/flight-baseline.ts) with [synthetic stacks](../../scripts/benchmark-structure.ts) of 10 to 1,000 instances on a single rigid body. The first script reports milliseconds per 600 ticks. The second reports median, p95 and maximum milliseconds per operation or labeled batch. Heap deltas after collection can be noisy. Neither script measures rendering.
+
+## Can aerodynamics reuse the structural geometry?
+
+Run `node tests/harness/aerodynamics.ts` on Node 24. The experiment samples a simplified transverse force at each fin using its installed angle, current bend and an imposed flow at 20 kPa. It sums the moments about the current center of mass. Flight still advances with the production solver. The probe never feeds forces back into motion or failure, so these checks establish cache consistency only.
+
+- Move a fixed amount of propellant between two tanks in 101 splits. Compare each live state with a fresh craft built through the editor's tank fill function. Both use the same probe. The fixture changes tank contents directly, bypassing pump rates.
+- Check fresh and cached loads at every step of a ten-second burn and three short failure cases, then stage each craft. The reported change count tracks model identity before staging. The stale control uses launch mass properties with final bend to isolate the error from freezing the center of mass.
+- Compare the current flight step alone (`baseline`), adding a freshly compiled structure and probe (`fresh`), reusing the existing structure (`reuse`), and caching fin directions and translating the summed moment from the nose (`prepared`). Each probe also calls the production mass calculation again. An integrated solver could share the mass sample for the same instant.
+
+The timing rows report median and p95 of 28 batch averages in microseconds per step after eight warmup batches. Each batch advances one synthetic stack for 60 steps. Order rotates between batches. Initial construction, correctness checks, staging and fin loss are outside the timed runs. Compare modes within a run on an idle machine. These numbers exclude rendering and do not measure individual worst-case frame times.
