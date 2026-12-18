@@ -2,6 +2,8 @@
 
 **Release status — pre-launch.** Save formats may change. Keep saving and restoring the current build working. Skip backward compatibility work, migrations and testing historical saves unless the task specifically requires them. Never delete player data to accommodate a format change. Revisit this policy before public launch.
 
+**Hosted-first.** Design new features for signed-in players. Keep the standalone build working where practical, but don’t add complexity or compromise architecture to support it. Standalone distribution may end before launch.
+
 Start with the [design principles](VISION.md) and [roadmap](ROADMAP.md). Follow the topic links in the vision as needed.
 
 New pilots start in Career with an empty vehicle. Let players choose the craft, parts and level of assistance. Preserve their fleets and designs.
