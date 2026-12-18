@@ -102,7 +102,16 @@ The [generator](concepts/components.py) writes editable Blender scenes, GLBs and
 | Argent · Attitude thruster | `HullPad` at the origin. The part extends along +Z. Four `Exhaust` markers point along ±X and ±Y.                |
 | Summit · Inline separator  | `StackBase` at the origin and `StackTop` at Y = 0.384. The 3.25 m joint has an open centre and external clamps.  |
 
-The named empties are reference points for assembly. The exports are static and do not change the playable catalogue.
+The game fits Kestrel to Pioneer, Argent to Puff and Surge RCS, and Summit to the inline separator. Scout keeps the white shell. These are visual replacements within the existing attachment dimensions. The game adds a forward-facing nozzle to Argent for radial thrust.
+
+After editing the Blender generator, regenerate the checked-in game data from the repository root.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/components.py -- --game
+node --test tests/components.test.ts
+```
+
+The [game renderer](../src/render/components.ts) unpacks each model on first use. The [asset file](../src/render/components.json) contains compressed profiles for round surfaces, indexed meshes for other shapes, and transforms for repeated fittings. It ships in both the web and standalone builds. The GLBs and Blender scenes stay out of the game download.
 
 ### Surveyor spacecraft
 

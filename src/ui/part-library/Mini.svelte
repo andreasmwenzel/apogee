@@ -20,7 +20,23 @@
       <stop offset="1" stop-color="#9aaabe" />
     </linearGradient>
   </defs>
-  {#if part.slot === 'chute'}<g stroke="#ffe2be" stroke-width="1.2">
+  {#if part.id === 'pod-pioneer'}
+    <path d="M14 9H30L39 38H5Z" fill={dark} stroke="#8193ae" />
+    <path d="M15 5H29V12H15ZM6 38H38V43H6Z" fill={metallic} />
+    <path d="M14 16H20V29H10ZM24 16H30L34 29H24Z" fill="#18496e" stroke="#cedce9" stroke-width="1.5" />
+    <path d="M6 34H38V37H6ZM15 5H29V7H15Z" fill={trim} />
+  {:else if part.slot === 'utility' && part.shape === 'rcs'}
+    <path d="M16 3H28L25 14H19ZM16 45H28L25 34H19ZM2 18V30L14 27V21ZM42 18V30L30 27V21Z" fill={metallic} />
+    <rect x="12" y="14" width="20" height="20" rx="4" fill={metallic} />
+    <circle cx="22" cy="24" r="6" fill={dark} stroke={trim} stroke-width="3" />
+  {:else if part.id === 'separator-inline-separator'}
+    <ellipse cx="22" cy="27" rx="17" ry="8" fill="none" stroke={metallic} stroke-width="4" />
+    <path d="M4 19V27Q22 42 40 27V19Q22 33 4 19" fill={dark} />
+    <ellipse cx="22" cy="19" rx="17" ry="7" fill="none" stroke={metallic} stroke-width="4" />
+    {#each [7, 14, 22, 30, 37] as x}
+      <rect x={x - 2} y={29 - (x - 22) ** 2 * 0.026} width="4" height="5" rx="1" fill={trim} />
+    {/each}
+  {:else if part.slot === 'chute'}<g stroke="#ffe2be" stroke-width="1.2">
       <path d="M3 23Q5 3 22 3T41 23Z" fill={canopyColor(i, trim)} />
       <path d="M14 23Q15 5 22 3Q29 5 30 23Z" fill="#fff2d9" />
       <path d="M3 23L20 40L14 23M30 23L24 40L41 23" fill="none" />
@@ -35,6 +51,7 @@
           <path d={part.probe ? 'M8 36V20Q8 4 22 4T36 20V36Z' : 'M7 36L17 7H27L37 36Z'} fill={metallic} />
           <path d="M12 19H32L34 25H10Z" fill={dark} />
           <path d="M7 35H37V39H7Z" fill={trim} />
+          {#if part.id === 'pod-scout'}<path d="M9 30H35V32H9Z" fill={trim} />{/if}
         </g>{:else}{#if part.slot === 'engine'}
           <rect x="9" y="7" width="26" height="11" fill={metallic} />
           <path d="M11 15H33V20H11Z" fill={trim} />

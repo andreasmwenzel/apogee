@@ -1,4 +1,5 @@
 import { vehicleModels, metal, panel, safety } from './palette.ts'
+import { component } from './components.ts'
 import { required } from '../required.ts'
 import { canopyColor } from './canopies.ts'
 import { pipePaths } from './pipe-path.ts'
@@ -16,6 +17,7 @@ type Jet = {
   jet: T.Mesh<T.ConeGeometry, T.MeshBasicMaterial>
   origin: T.Vector3
   axis: number
+  offset: number
   direction: T.Vector3
   id: string
 }
@@ -281,26 +283,25 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     box(x + dir * (r + size - 0.06), y + 0.2, 0, 0.055, 0.78, 0.15, black)
     slot = previous
   }
+  let argent: ReturnType<typeof component> | undefined
   function equipment(mount: Surface & { id: string }, frame: ReturnType<typeof mountFrame>) {
     const { x, y, z, radius: r } = frame
     slot = 'utility'
     const device = parts.utility[mount.index],
       { shape } = device,
       base = body.children.length
-    box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
-    box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
+    if (shape !== 'rcs') {
+      box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
+      box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
+    }
     if (shape === 'rcs') {
-      box(0, 0, 0.32, 0.44, 0.44, 0.34, steel)
-      box(0, 0, 0.5, 0.29, 0.29, 0.04, paint)
-      for (const sign of [-1, 1])
-        for (const axis of ['x', 'y'] as const) {
-          const nozzle = part(thrusterGeometry(), jacket, 0, 0, 0.32)
-          nozzle.position[axis] = sign * 0.2
-          nozzle.rotation.z = axis === 'x' ? (-sign * Math.PI) / 2 : sign === 1 ? 0 : Math.PI
-        }
-      const front = part(thrusterGeometry(), jacket, 0, 0, 0.51)
+      const scale = device.id === 'utility-puff-rcs' ? 1.36 : 1.68
+      argent ??= models.create(component, 'Argent')
+      for (const { geometry, material } of argent) part(geometry, material, 0, 0).scale.setScalar(scale)
+      // The flight mixer also commands an outward exhaust along the pad normal.
+      const front = part(thrusterGeometry(), jacket, 0, 0, 0.23 * scale)
       front.rotation.x = Math.PI / 2
-      front.scale.y = 0.8
+      front.scale.setScalar(0.65 * scale)
       for (let axis = 0; axis < 3; axis++) {
         const jet = new T.Mesh(
           new T.ConeGeometry(0.12, 1.25, 10),
@@ -313,13 +314,14 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
           }),
         )
         jet.visible = false
+        const depth = (axis === 2 ? 0.23 + 0.18 * 0.65 : 0.118) * scale
         const origin = new T.Vector3(
-          x + (r + 0.31) * Math.sin(mount.angle),
+          x + (r + depth) * Math.sin(mount.angle),
           y - layout.height / 2,
-          z + (r + 0.31) * Math.cos(mount.angle),
+          z + (r + depth) * Math.cos(mount.angle),
         )
         const direction = new T.Vector3().setComponent(axis, 1).applyAxisAngle(up, mount.angle)
-        jets.push({ jet, origin, axis, direction, id: mount.id })
+        jets.push({ jet, origin, axis, direction, id: mount.id, offset: axis === 2 ? 0 : 0.23 * scale })
       }
     } else if (shape === 'wheel') {
       const radius = device.radius
@@ -465,7 +467,15 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     meta = { node: row.i, rank: row.rank }
 
     const above = !preview ? layout.rows[row.i - 1]?.n : undefined
-    if (above?.separator != null && above.separator >= 0) {
+    if (above?.separator === 0) {
+      // Pick the joint on its upper host, but release it with the lower stage.
+      for (const { geometry, material } of models.create(component, 'Summit')) {
+        const clamp = part(geometry, material, 0, row.top - 0.28)
+        clamp.userData.slot = 'separator'
+        clamp.userData.node = row.i - 1
+        clamp.scale.set(1.12 / 1.625, 0.32 / 0.384, 1.12 / 1.625)
+      }
+    } else if (above?.separator != null && above.separator >= 0) {
       const y = row.top - 0.28
       tube(0, y, 1.1, 0.32, black)
       tube(0, y + 0.08, 1.115, 0.16, above.separator === 2 ? '#73e3c8' : safety.stripe)
@@ -546,7 +556,15 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
       }
       if (config.sideOnly || preview) continue
       const pod = p
-      if (pod.probe) {
+      if (pod.id === 'pod-pioneer') {
+        // Retain the assembly envelope and leave the top 0.85 m for the recovery pack.
+        const collar = 0.69
+        tube(0, y, 1.05, collar, steel)
+        strip(0, y + 0.07, 1.05, collar - 0.14, alloy, 32)
+        tube(0, y + 0.04, 1.063, 0.078, paint)
+        for (const { geometry, material } of models.create(component, 'Kestrel'))
+          part(geometry, material, 0, y + collar).scale.set(1.68, (row.size - 0.85 - collar) / 1.32, 1.68)
+      } else if (pod.probe) {
         tube(0, y, 1.05, 1.45 * pod.length, white)
         tube(0, y + pod.length, 1.06, 0.32, paint)
         part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45 * pod.length)
@@ -556,6 +574,15 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
         tube(0, y, 1.06, 0.22, black)
         tube(0, y + 0.22, 1.055, 0.06, alloy)
         const sill = y + 0.28 + 1.13 * h
+        if (pod.id === 'pod-scout') {
+          tube(0, y + 0.55, 1.039, 0.068, paint, 1.033)
+          tube(0, sill - 0.058, 0.909, 0.058, silver, 0.895)
+          for (let i = 0; i < 8; i++) {
+            const a = ((i + 0.5) * tau) / 8
+            const seam = box(0.958 * Math.sin(a), y + 1.074, 0.958 * Math.cos(a), 0.016, 0.565, 0.015, silver)
+            seam.rotation.set(-0.194, a, 0, 'YXZ')
+          }
+        }
         profile(y + 0.28, white, [
           [1.05, 0],
           [1.05, 0.1 * h],

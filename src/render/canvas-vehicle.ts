@@ -211,8 +211,12 @@ export function drawCanvasVehicle(
             const cx = offset + Math.sin(angle) * (frame.radius + 0.11)
             const equipment = parts.utility[m.index]
             if (equipment.shape === 'rcs') {
-              shell(cx, pos - 0.35, pos + 0.35, 0.13, 0.13, ink)
-              shell(cx, pos - 0.12, pos + 0.12, 0.35, 0.35, ink)
+              const extent = equipment.id === 'utility-puff-rcs' ? 0.313 : 0.386
+              shell(cx, pos - extent, pos + extent, 0.085, 0.085, ink)
+              shell(cx, pos - 0.082, pos + 0.082, extent, extent, ink)
+              shell(cx, pos - 0.166, pos + 0.166, 0.169, 0.169)
+              shell(cx, pos - 0.116, pos + 0.116, 0.119, 0.119, paint)
+              shell(cx, pos - 0.074, pos + 0.074, 0.077, 0.077, ink)
               const jet = f?.jets?.[m.ids?.[k] ?? mountId(i, j, k)]
               if (jet) {
                 g.save()
@@ -231,6 +235,8 @@ export function drawCanvasVehicle(
                 }
                 g.restore()
               }
+              region(cx, pos - extent, pos + extent, extent)
+              continue
             }
             if (equipment.shape === 'wheel') {
               const radius = equipment.radius
@@ -298,20 +304,39 @@ export function drawCanvasVehicle(
   }
   const pod = rows.find((r) => r.n.slot === 'pod')?.size
   if (pod && !config.sideOnly && !(lifted?.i === 0 && lifted.j == null)) {
-    shell(0, 0, 0.72, 0.4, 0.045)
-    shell(0, 0.68, 1, 0.56, 0.4, paint)
-    shell(0, 1, pod - 0.26, 1, 0.56)
-    shell(0, 1.62, 2.11, 0.83, 0.75, ink)
-    for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
-    shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
+    if (rows[0].p.id === 'pod-pioneer') {
+      shell(0, 0.85, 1.24, 0.53, 0.46, metal.steel)
+      shell(0, 0.94, 1.01, 0.52, 0.52, paint)
+      shell(0, 1.23, 1.53, 0.575, 0.56)
+      shell(0, 1.52, pod - 0.69, 1.06, 0.57, ink)
+      for (const side of [-1, 1]) {
+        shell(side * 0.33, 1.91, 2.59, 0.25, 0.197, metal.silver)
+        shell(side * 0.33, 1.98, 2.51, 0.19, 0.149, '#1d5270')
+      }
+      shell(0, pod - 1.01, pod - 0.9, 1.06, 1.06, paint)
+      shell(0, pod - 0.69, pod, 1.05, 1.05, metal.steel)
+      shell(0, pod - 0.12, pod - 0.04, 1.06, 1.06, paint)
+    } else {
+      shell(0, 0, 0.72, 0.4, 0.045)
+      shell(0, 0.68, 1, 0.56, 0.4, paint)
+      shell(0, 1, pod - 0.26, 1, 0.56)
+      shell(0, 1.62, 2.11, 0.83, 0.75, ink)
+      for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
+      shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
+      if (rows[0].p.id === 'pod-scout') shell(0, pod - 0.62, pod - 0.55, 1.02, 1.01, paint)
+    }
   }
   for (const row of rows) {
     if (lifted?.i != null && row.i >= lifted.i && lifted.j == null) continue
     const above = rows[row.i - 1]?.n
     if (above?.separator != null && above.separator >= 0) {
-      const a = length - row.top
+      const a = length - row.top - (above.separator === 0 ? 0.04 : 0)
       shell(0, a, a + 0.32, 1.1, 1.1, ink)
-      shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : safety.stripe)
+      if (above.separator === 0) {
+        shell(0, a, a + 0.08, 1.12, 1.12)
+        shell(0, a + 0.24, a + 0.32, 1.12, 1.12)
+        for (let j = -3; j <= 3; j++) shell(j * 0.324, a + 0.093, a + 0.23, 0.092, 0.092, paint)
+      } else shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : safety.stripe)
     }
   }
   if (pod)

@@ -100,6 +100,12 @@ def turn(name, mat, profile, n=64, bevel=0):
     else:
         faces.extend([tuple(reversed(range(n))), tuple(range(len(verts) - n, len(verts)))])
     obj = mesh(name, verts, faces, mat, bevel)
+    if "--game" in sys.argv and n >= 24:
+        # Preserve revolved components as profiles instead of storing every longitude.
+        obj["segments"] = n
+        if profile[0] != profile[-1]:
+            profile = [(profile[0][0], 0), *profile, (profile[-1][0], 0)]
+        obj["profile"] = [[float(z), float(r)] for z, r in profile]
     if n >= 32 and not bevel:
         for p in obj.data.polygons:
             p.use_smooth = abs(p.normal.z) < 0.999
