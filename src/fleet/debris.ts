@@ -19,7 +19,7 @@ export class FleetDebris {
   private dirty = new Set<Source>()
   private attach(source: Source, save: Group) {
     for (const piece of save.released) {
-      sources.set(piece, { id: source.id + '-' + piece.serial, design: save.design })
+      sources.set(piece, { id: source.number + '-' + piece.serial, design: save.design })
     }
     this.groups.push({
       id: -source.number,

@@ -1,3 +1,4 @@
+import { isDebrisSave } from '../src/flight/checkpoint.ts'
 import { crossing } from './harness/launch/crossing.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -121,4 +122,31 @@ await test('dense close traffic lowers warp without changing the ten individual 
   const slow = scenario(1)
   for (let i = 0; i < 10; i++) slow.pilot.tick()
   assert.deepEqual(fast.world.debris.groups[0].save.released, slow.world.debris.groups[0].save.released)
+})
+
+await test('a debug motor marks only the affected flight and the flag survives reload', () => {
+  const { db, board } = departure()
+  const { world, pilot } = board()
+  const group = world.debris.groups[0].save
+  group.debug = true
+  pilot.state.mode = 'standard'
+  pilot.tick()
+  assert.equal(pilot.state.mode, 'standard')
+  for (let i = 1; i < 78; i++) pilot.tick()
+  assert.equal(pilot.state.mode, 'debug')
+  assert.ok(world.store(pilot))
+  assert.equal(registry(db).find(required(world.active).id)?.checkpoint.mode, 'debug')
+})
+
+await test('reject ambiguous serials and impossible detached masses', () => {
+  const { fleet } = departure()
+  const data = required(fleet.entries[0].debris)
+  assert.ok(isDebrisSave(data))
+  const [a, b] = data.groups[0].released
+  const old = b.serial
+  b.serial = a.serial
+  assert.ok(!isDebrisSave(data))
+  b.serial = old
+  a.mass = a.fuel
+  assert.ok(!isDebrisSave(data))
 })

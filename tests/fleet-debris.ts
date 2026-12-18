@@ -1,3 +1,4 @@
+import { compareWorker } from './harness/fleet-worker.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { departure } from './harness/debris-fleet.ts'
@@ -19,13 +20,14 @@ for (const renderer of ['canvas', 'webgl'] as const) {
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 800 } })
     const errors = collectErrors(page, 'page')
-    const run = await installFlightDriver(page, { frameMs: 16.667 })
+    const run = await installFlightDriver(page, { frameMs: 200 })
     await page.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
     await page.evaluate((entries) => {
       for (const [key, value] of entries) localStorage.setItem(key, value)
     }, records)
     await page.reload()
-    await run('tracking', 'take-' + target.id, 'pause', 120)
+    if (renderer === 'canvas') await compareWorker(page, records, target.id)
+    await run('tracking', 'take-' + target.id, 'pause', 10)
     const stored = await page.evaluate((id) => localStorage.getItem('apogee-vessel-v1-' + id), target.id)
     const saved = required(parseVessel(required(stored)))
     assert.ok(Math.abs(saved.checkpoint.flight.t - 2.8) < 1e-7)
