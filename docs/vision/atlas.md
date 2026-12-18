@@ -8,7 +8,7 @@ Or follow one program through its shared flight log. Find the first vehicle that
 
 ## What to preserve now
 
-As we build hosted flight records, we need to be able to reconstruct which spacecraft existed at a given simulated time, where they were and what they were doing. That includes ships whose flights have since ended. Record events by simulated date so flights played months apart can appear together.
+As we build hosted flight records, we need to be able to reconstruct which spacecraft existed at a given simulated time, where they were and what they were doing. That includes ships whose flights have since ended. Record the system, epoch and elapsed simulation time so flights played months apart can appear together at the same universe time. Leave gaps where a system has no recorded history.
 
 ## What players share
 

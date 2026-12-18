@@ -16,6 +16,18 @@ On **Play**, [Convex](convex/systems.ts) checks ownership and selection and gran
 
 [Local save keys](src/app/storage.ts) include the confirmed system ID during hosted play. The standalone game and **Open local saves** retain their original keys. Authoritative flight physics and cross-device ship storage are [planned separately](docs/solar-systems.md).
 
+## Cooperative flight design
+
+The current fleet relay shares orbital tracks and scores. The first multiplayer experiment runs separately with disposable flights. Production admission and recovery still depend on the [hosted plan](docs/solar-systems.md).
+
+One dedicated process owns each active system's clock and authoritative flight outcomes. Convex coordinates access and durable records. Pilots send sequenced inputs. The server verifies control, advances the same deterministic TypeScript engine used offline and acknowledges applied inputs by tick. The controlling browser predicts its own flight immediately, reconciles to authoritative checkpoints and replays outstanding inputs. Restore a fresh checkpoint after reconnecting.
+
+For other ships, interpolate timestamped position and attitude. Extrapolate briefly on late samples and mark stale tracks. Discard obsolete predictions on staging, damage, frame changes or contact. Send engineering state on events or inspection. Spend bandwidth where screen error, closing speed or predicted closest approach warrants it. Test metre-scale error for distant launches and tighten tolerances for formation and docking. Only the authority decides contact, damage, resource use and history.
+
+The host chooses a rate for this system alone. Repeat fixed physics ticks at 1–4× while deadlines permit. Before a rails step, take the earliest safe boundary across all ships. Give sphere-of-influence transitions priority at ties, resolve the frame with ordinary physics and recompute every bound. Interrupt high warp for any airborne ship in atmosphere or under thrust, imminent impact, close encounter or maneuver node with pause enabled. Show the blocking ship and event. Return to 1× before applying a burn. A node stops acceleration without executing the maneuver. Parked ships follow their surfaces. Map mission time through its system epoch to the shared universe calendar for Atlas queries.
+
+Keep experiments reproducible through the same named options in development controls and scripts. Reset to production defaults. Physics options belong to the whole experiment, never to an individual guest. Compare cost and observable errors against full physics before skipping work. Record tick deadlines, bytes, acknowledgment delay, prediction corrections and stale time separately from rendering.
+
 ## Where a new feature belongs
 
 The simulation owns what happens, including calculations that determine the next tick. Svelte decides when a view needs a fresh answer. A flight must produce the same events and checkpoint with the map closed or with no UI at all.

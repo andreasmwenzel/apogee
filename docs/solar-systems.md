@@ -28,6 +28,8 @@ Use [Svelte 5 for the game controls and SvelteKit for the hosted SPA](../ARCHITE
 - One game server advances the clock for an active solar system. Commands and live state travel directly between the pilot and that server.
 - Large saves belong in private storage. Write and verify each candidate before publishing a new revision in Convex. A stale writer must never overwrite another device's work. Back up the referenced objects and database together.
 
+The [cooperative launch experiment](../ROADMAP.md#next--fly-a-cooperative-launch) can run independently with disposable ships before Phase 1. It grants no access to hosted saves.
+
 ## After Phase 1
 
 Friends can join the host's solar system and fly different ships. The host controls warp. A pilot keeps grants on individual control units when ships dock. Docking can succeed even if the pilot cannot control the combined ship. Unless the host locks the port, the pilot can undock their own ship and fly it again.
