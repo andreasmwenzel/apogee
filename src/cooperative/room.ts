@@ -249,7 +249,7 @@ export class FlightRoom {
     let blocked = false
     for (let i = 0; i < this.rate; i++) {
       if (this.rate > 4) {
-        this.reason = blocker(pilots, this.tick)
+        this.reason = blocker(pilots, this.tick, this.debris)
         blocked = !!this.reason
         if (this.reason) {
           this.rate = 1

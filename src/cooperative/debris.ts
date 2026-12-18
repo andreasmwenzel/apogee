@@ -19,7 +19,14 @@ export class RoomDebris {
   }
   // A mounted module follows the host until the contact solver transfers an
   // impulse. The scenario must detach struck modules before the next tick.
-  collider?: { id: number; core: Flight; touched: Set<Released> }
+  collider?: { id: number; core: Flight; touched: Set<Released> };
+  // Read the last completed poses without advancing mount ages a second time.
+  *obstacles() {
+    if (this.collider && this.mounted.size)
+      yield { id: this.collider.id, body: this.collider.core.b, pieces: this.mounted.keys(), station: true }
+    for (const { id, f } of this.detached)
+      if (f.released) yield { id, body: f.b, pieces: f.released, station: false }
+  }
   contactOwners(pilots: Pilot[]) {
     if (!this.collider || !this.mounted.size)
       return this.detached.length ? [...pilots, ...this.detached] : pilots

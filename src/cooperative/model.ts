@@ -1,3 +1,5 @@
+import { encounter } from './encounter.ts'
+import type { RoomDebris } from './debris.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { measure, start, type Flight } from '../flight/sim.ts'
 import { horizon, railsLimit, railsMinimum } from '../flight/warp.ts'
@@ -74,7 +76,7 @@ export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0
 export function distance(a: Pick<Track, 'x' | 'y' | 'z'>, b: Pick<Track, 'x' | 'y' | 'z'>) {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
-export function blocker(pilots: Pilot[], tick: number) {
+export function blocker(pilots: Pilot[], tick: number, debris?: RoomDebris) {
   const active = pilots.filter((p) => !p.f.end && !p.f.landed)
   for (const { f, id } of active) {
     const state = measure(f)
@@ -83,14 +85,9 @@ export function blocker(pilots: Pilot[], tick: number) {
   for (const { f, id } of active) {
     if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
     if (railsLimit(f) < 10) return 'P' + id + ' · atmosphere or low orbit'
-    for (const other of active)
-      if (
-        other.id < id &&
-        f.b.id === other.f.b.id &&
-        distance(f, other.f) < 100 + dt * Math.hypot(f.vx - other.f.vx, f.vy - other.f.vy, f.vz - other.f.vz)
-      )
-        return 'P' + id + ' · proximity'
   }
+  const risk = encounter(pilots, debris)
+  if (risk) return risk
   for (const p of pilots)
     if (p.pauseAt !== undefined && p.pauseAt <= (tick + 1) * dt + 1e-8) return 'P' + p.id + ' · maneuver'
   return ''

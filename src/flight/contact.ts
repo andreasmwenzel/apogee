@@ -17,7 +17,7 @@ const velocity = (f: Flight) => ({ x: f.vx, y: f.vy, z: f.vz })
 
 // The nearby renderer places the midpoint half a hull height above the
 // reference position, then rotates about that midpoint. Ignore appendages.
-function core(f: Flight) {
+export function contactHull(f: Flight) {
   const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
   const radius = Math.max(...layout.rows.map((r) => partRadius(r.p))) / localScale
   const height = layout.height / localScale
@@ -38,7 +38,7 @@ function core(f: Flight) {
     center: height + massProperties(f).y / localScale - (height - length) / 2,
   }
 }
-type Core = ReturnType<typeof core>
+type Core = ReturnType<typeof contactHull>
 
 // Shortest vector from segment A to B. Clamp the line solution to A,
 // then recompute A's parameter if B's closest point lies on an end cap.
@@ -128,7 +128,7 @@ export function resolveContacts(
   ships.sort((a, b) => a.id - b.id)
   if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh)
   if (ships.length < 2) return
-  const cores = ships.map((s) => core(s.f))
+  const cores = ships.map((s) => contactHull(s.f))
   // Bound work for pathological piles of overlapping vehicles.
   for (let pass = 0; pass < ships.length * 2; pass++) {
     let first: ReturnType<typeof candidate>
@@ -186,7 +186,7 @@ export function resolveContacts(
         ) {
           // A shorter stack moves the reference point at both ends of the sweep.
           s.start = shift(s.start, sub(f, previous), 1)
-          cores[ships.indexOf(s)] = core(f)
+          cores[ships.indexOf(s)] = contactHull(f)
           damage.refresh(s.id, f)
         }
       }
@@ -219,6 +219,19 @@ function lever(f: Flight, n: Vector, along: number) {
 
 // A free stage has no pilot or controls. Sweep its centerline against the
 // other live hulls, using the same normal convention as a ship pair.
+export function releasedShape(p: Released, b: Flight['b']): Core {
+  const axis = noseDirection({ ...p, b })
+  const length = Math.max(0, p.length - 2 * p.radius)
+  return {
+    axis,
+    length,
+    height: p.length,
+    radius: p.radius,
+    center: length / 2,
+    base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
+  }
+}
+
 function releasedContacts(
   owners: { id: number; f: ReleasedGroup }[],
   ships: Sweep[],
@@ -249,21 +262,10 @@ function releasedContacts(
           outside(target.start.z - z, target.f.z - p.z, reach)
         )
           continue
-        if (!shape) {
-          const axis = noseDirection({ ...p, b: owner.f.b })
-          const length = Math.max(0, p.length - 2 * p.radius)
-          shape = {
-            axis,
-            length,
-            height: p.length,
-            radius: p.radius,
-            center: length / 2,
-            base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
-          }
-        }
+        shape ??= releasedShape(p, owner.f.b)
         const delta = sub(target.start, { x, y, z })
         const travel = sub(sub(target.f, p), delta)
-        const hit = sweep(shape, core(target.f), delta, travel)
+        const hit = sweep(shape, contactHull(target.f), delta, travel)
         if (hit && (!first || hit.time < first.time)) first = { ...hit, target, candidate }
       }
       if (!first || !shape) continue

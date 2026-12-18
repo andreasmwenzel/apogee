@@ -133,3 +133,25 @@ await test('ended and landed tracks stay fixed while a shared deadline still fir
   assert.equal(p.pauseAt, undefined)
   assert.equal(p.session.state.f?.t, 0)
 })
+
+await test('warp watches closing hulls rather than formation spacing', () => {
+  const m = room(true, [], 2)
+  const [{ f: a }, { f: b }] = m.active()
+  a.pitch = 0
+  Object.assign(b, { x: a.x + 30, y: a.y, z: a.z, vx: a.vx, vy: a.vy, vz: a.vz, pitch: 0 })
+  const reason = () => blocker(m.active(), m.tick)
+  assert.equal(reason(), '')
+  b.vx += 10
+  assert.equal(reason(), '')
+  b.vx = a.vx - 10
+  assert.match(reason(), /P1 and P2 · collision course/)
+  b.z += 20
+  assert.equal(reason(), '')
+  b.z = a.z
+  b.x = a.x + 300
+  assert.equal(reason(), '')
+  b.vx = a.vx - 100
+  assert.match(reason(), /collision course/)
+  b.docked = true
+  assert.equal(reason(), '')
+})

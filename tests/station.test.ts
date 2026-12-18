@@ -114,7 +114,9 @@ void test('a pilot can hit a mounted spoke or steer through the same station int
     assert.equal(field().size, 512)
     const contacts: number[][] = []
     room.onContact = (a, b) => contacts.push([a, b])
-    for (let i = 0; i < 1500; i++) {
+    while (room.tick < 1500) {
+      const i = room.tick
+      if (dodge && i === 310) command(room, pilot, 'rate', 10)
       if (dodge && (i === 120 || i === 300)) command(room, pilot, 'heave', i === 120 ? 1 : 0)
       room.step(run)
       if (!dodge && room.station?.remaining === 448 && room.debris.detached.length === 1) {
@@ -124,7 +126,29 @@ void test('a pilot can hit a mounted spoke or steer through the same station int
     }
     assert.equal(room.station?.remaining, dodge ? 512 : 0)
     assert.equal([...field().values()].filter((p) => p.mount).length, dodge ? 512 : 0)
-    if (dodge) assert.deepEqual(contacts, [])
-    else assert.ok(contacts.some(([owner, target]) => owner < 0 && target === 1))
+    if (dodge) {
+      assert.deepEqual(contacts, [])
+      assert.equal(room.rate, 10)
+    } else assert.ok(contacts.some(([owner, target]) => owner < 0 && target === 1))
   }
+})
+
+void test('10× clears formation, brakes before a mounted spoke and checks the released cloud', () => {
+  const room = new FlightRoom()
+  const pilot = room.join()
+  const run = stationRun(room, pilot, 'crash')
+  command(room, pilot, 'rate', 10)
+  room.step(run)
+  assert.equal(room.tick, 10)
+  while (room.rate === 10 && room.tick < 1000) room.step(run)
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /P1 · station on collision course/)
+  const warning = room.tick
+  while (room.station?.remaining === 512 && room.tick < 1100) room.step(run)
+  assert.ok(Math.abs(room.tick - warning - 300) <= 1)
+  while (room.tick < 1200) room.step(run)
+  command(room, pilot, 'rate', 10)
+  room.step(run)
+  assert.equal(room.rate, 1)
+  assert.match(room.reason, /debris on collision course/)
 })
