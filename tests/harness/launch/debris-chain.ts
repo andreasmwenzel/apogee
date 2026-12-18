@@ -15,13 +15,13 @@ function chain(hz: number, warp: boolean, block: boolean, swap: boolean) {
     if (first) ticks.push(room.tick)
     contact?.(x, y, first)
   }
-  let notifications = 0
+  const notifications: number[] = []
   function frame() {
     step()
     rep.publish(
       (m) => m.id === 3 && (!block || room.tick < 490 || room.tick >= 530),
       (_, msg) => {
-        if (msg.contacts?.includes(3)) notifications++
+        if (msg.contacts?.includes(3)) notifications.push(msg.tick)
       },
       hz,
     )
@@ -49,7 +49,9 @@ function chain(hz: number, warp: boolean, block: boolean, swap: boolean) {
     vz: -40,
   })
   until(600)
-  assert.ok(notifications > 0)
+  assert.equal(notifications.length, 1)
+  if (block) assert.ok(notifications[0] >= 530)
+  else assert.equal(notifications[0], ticks.at(-1))
   assert.ok(engine.hit && c.vz > -39.9)
   const hash = createHash('sha256')
     .update(
@@ -66,4 +68,4 @@ for (const hz of [5, 10, 30])
     for (const block of [false, true])
       for (const swap of [false, true])
         assert.deepEqual(chain(hz, warp, block, swap), reference, JSON.stringify({ hz, warp, block, swap }))
-console.log({ variants: 24, ...reference })
+console.log({ physicsCases: 4, deliveryCasesPerPhysicsCase: 6, ...reference })
