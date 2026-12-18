@@ -4,7 +4,7 @@ Apogee is a spaceflight sandbox where players design spacecraft, learn to fly th
 
 ## Design principles
 
-- **Engineering is gameplay.** Give players design choices with consequences they can observe and explain.
+- **Engineering is gameplay.** Give players design choices with consequences they can observe and explain. A pilot who tips a lander should be able to tell whether to change the approach, the landing site or the vehicle.
 - **Complexity earns its place.** Add realism when it changes what players can discover or decide.
 - **Players are the pilots.** Keep manual flight possible throughout a mission. Let players choose their level of assistance.
 - **Make experimentation quick.** Let pilots diagnose a failure, change one part and fly again in seconds.

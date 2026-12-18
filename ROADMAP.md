@@ -28,7 +28,7 @@ Select a pilot as a target independently of camera follow. Show range, closing s
 
 ### Contact and capture
 
-The first server pass sweeps rounded core hulls and exchanges linear momentum. Confirm head-on and glancing contacts, unequal masses, rapid crossings, near misses and multi-ship impacts. Check that both clients recover from the authoritative correction and warp returns to real time. Next test off-center torque, appendages, rotating shapes, structural damage and debris. Tune damage thresholds against real playtests before enabling them.
+Use the [collision physics trials](#collision-physics) to check glancing contact and rebound before tuning port capture. Verify that both clients agree after the server corrects their paths and returns warp to real time.
 
 Require compatible ports, safe closing speed, alignment and permission from both pilots for capture. A failed capture should leave both pilots able to back away if their ships are intact. Show who has control, allow a handoff and test pilot responsibilities while connected. Decide the authority model after trying it with two people.
 
@@ -43,6 +43,22 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 **Solo acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
 
 **Two-pilot acceptance flight.** Repeat the rescue with independent clients and no prepared orbit. Recompile the joined craft on capture and both ships on separation. Update mass, center of mass and inertia as fuel moves. Check conservation of fuel and momentum, crossfeed permissions, loss of a connection during transfer and recovery without duplicate vessels. Each pilot must retain a viable return path.
+
+## Collision physics
+
+**Starting point.** The [shared server](src/flight/contact.ts) already exchanges linear momentum between moving core hulls. [Ground impact](src/flight/impact.ts) already models suspension travel and can crush or detach parts, but a surviving craft immediately stops upright. Terra's sea surface currently acts like solid ground.
+
+**Suggested first experiment · Land with sideways drift.** Start with one lander, a hard pad and a patch of ice. Repeat the same descent with the same sideways speed, then change only the slope, fuel distribution or gear stance. Let each leg compress independently. Follow the vehicle through rebound, sliding, tipping and rest. Show which foot touched first, whether a strut bottomed out and where the center of mass sat relative to the supporting feet.
+
+**Share what the experiment needs.** Use the contact point, local surface normal, relative velocity at that point, mass and inertia to compute impulses and rotation. Account for energy stored in suspension, returned by rebound or dissipated by friction, damping and crushing. Use compiled geometry with live mass properties. Skip detailed contact work for distant craft and let settled vehicles sleep until disturbed.
+
+**Check the result in orbit.** Repeat a push through the center of mass and off center with the same two vehicles. Check linear and angular momentum, energy loss and the direction of spin. Keep the [unequal mass, fast crossing, near miss and chained impact tests](tests/contact.test.ts). Extend contact to rotating hulls and exposed hardware as these trials demand.
+
+**Decision point.** Can a pilot explain a slide or tip and prevent it on the next attempt? Can the same contact calculations explain a glancing collision in orbit? Use those results to decide how far to generalize the model before adding more surfaces.
+
+- **Soft ground.** Compare rock, sand and regolith. Vary footpad area and vehicle load. Test uneven sinking, a foot catching during a skid and liftoff after settling.
+- **Water.** Test entry and flotation separately. Compare controlled and broadside entries at matched speeds, then vary mass and displaced volume. Check deceleration, immersion, buoyancy, righting or capsizing and whether the crew can exit. Include a capsule and a tall booster.
+- **Damage and recovery.** Start with loss of function and physical separation where it matters. Preserve the mass and geometry of attached hardware. Trace loads through joints, tune failure thresholds in playtests and check that detached debris carries away its share of momentum. Try bringing a surviving pod home after an engine loss. Defer a catalog of persistent damage states until a playtest demonstrates a useful response such as isolating a leak, or a repair and crew-role design gives players something meaningful to do.
 
 ## Later missions
 
