@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bells, bellWidth, tanks } from '../../render/families.ts'
   import type { Part } from '../../vehicle/parts.ts'
   import { X, HardDrive } from 'lucide'
   import Icon from '../components/Icon.svelte'
@@ -20,7 +21,23 @@
       <stop offset="1" stop-color="#9aaabe" />
     </linearGradient>
   </defs>
-  {#if part.slot === 'chute'}<g stroke="#ffe2be" stroke-width="1.2">
+  {#if part.id === 'pod-pioneer'}
+    <path d="M14 9H30L39 38H5Z" fill={dark} stroke="#8193ae" />
+    <path d="M15 5H29V12H15ZM6 38H38V43H6Z" fill={metallic} />
+    <path d="M14 16H20V29H10ZM24 16H30L34 29H24Z" fill="#18496e" stroke="#cedce9" stroke-width="1.5" />
+    <path d="M6 34H38V37H6ZM15 5H29V7H15Z" fill={trim} />
+  {:else if part.slot === 'utility' && part.shape === 'rcs'}
+    <path d="M16 3H28L25 14H19ZM16 45H28L25 34H19ZM2 18V30L14 27V21ZM42 18V30L30 27V21Z" fill={metallic} />
+    <rect x="12" y="14" width="20" height="20" rx="4" fill={metallic} />
+    <circle cx="22" cy="24" r="6" fill={dark} stroke={trim} stroke-width="3" />
+  {:else if part.id === 'separator-inline-separator'}
+    <ellipse cx="22" cy="27" rx="17" ry="8" fill="none" stroke={metallic} stroke-width="4" />
+    <path d="M4 19V27Q22 42 40 27V19Q22 33 4 19" fill={dark} />
+    <ellipse cx="22" cy="19" rx="17" ry="7" fill="none" stroke={metallic} stroke-width="4" />
+    {#each [7, 14, 22, 30, 37] as x}
+      <rect x={x - 2} y={29 - (x - 22) ** 2 * 0.026} width="4" height="5" rx="1" fill={trim} />
+    {/each}
+  {:else if part.slot === 'chute'}<g stroke="#ffe2be" stroke-width="1.2">
       <path d="M3 23Q5 3 22 3T41 23Z" fill={canopyColor(i, trim)} />
       <path d="M14 23Q15 5 22 3Q29 5 30 23Z" fill="#fff2d9" />
       <path d="M3 23L20 40L14 23M30 23L24 40L41 23" fill="none" />
@@ -35,19 +52,64 @@
           <path d={part.probe ? 'M8 36V20Q8 4 22 4T36 20V36Z' : 'M7 36L17 7H27L37 36Z'} fill={metallic} />
           <path d="M12 19H32L34 25H10Z" fill={dark} />
           <path d="M7 35H37V39H7Z" fill={trim} />
+          {#if part.id === 'pod-scout'}<path d="M9 30H35V32H9Z" fill={trim} />{/if}
         </g>{:else}{#if part.slot === 'engine'}
-          <rect x="9" y="7" width="26" height="11" fill={metallic} />
-          <path d="M11 15H33V20H11Z" fill={trim} />
-          {#each Array.from({ length: Math.min(3, part.bells) }) as _, j}
-            <g transform={part.bells > 1 ? 'translate(' + j * 11 + ' 9) scale(.5 .75)' : ''}>
-              <path d="M16 19H28L36 40H8Z" fill={metallic} />
-              <path d="M9 36H35L36 40H8Z" fill="#566377" />
+          {@const style = bells[part.model]}
+          {@const radius = part.bells === 1 ? 6 + (17 * part.r) / part.diameter : 18 / part.bells}
+          <rect x="6" y="7" width="32" height="10" rx="2" fill={metallic} />
+          <path d="M6 13H38V17H6Z" fill={trim} />
+          {#each Array.from({ length: part.bells }) as _, j}
+            {@const neck = radius * style.throat}
+            {@const mid = radius * bellWidth(part.model, 0.5)}
+            <g transform={'translate(' + (22 + (j - (part.bells - 1) / 2) * radius * 2.1) + ' 0)'}>
+              <path
+                d={`M${-neck} 17 Q${-mid} 24 ${-radius} 40 H${radius} Q${mid} 24 ${neck} 17Z`}
+                fill={style.jacket}
+                stroke="#a1adbb"
+                stroke-width=".8"
+              />
+              {#each style.bands as t}
+                {@const w = radius * bellWidth(part.model, t / 10)}
+                <rect x={-w} y={39 - t * 2.2} width={2 * w} height="1.4" fill={metallic} />
+              {/each}
+              <ellipse cy="40" rx={radius} ry="1.8" fill={dark} stroke="#abbacd" />
             </g>
           {/each}
-        {:else}{#if part.slot === 'tank'}<g transform={'translate(0 ' + (i % 3) * 2 + ')'}>
-              <rect x="10" y="5" width="24" height="36" rx="4" fill={metallic} />
-              <path d="M10 9H34V14H10Z" fill={trim} />
-              <path d="M10 33H34V38H10Z" fill={dark} />
+        {:else}{#if part.slot === 'tank'}
+            {@const style = tanks[part.model]}
+            {@const height = 20 + Math.min(20, part.length * 2.5)}
+            <g transform={'translate(0 ' + (24 - height / 2) + ')'}>
+              <rect
+                x="9"
+                width="26"
+                {height}
+                rx="3"
+                fill={part.model === 'classic' || part.model === 'banded' ? metallic : style.shell}
+              />
+              {#if style.ribs}
+                {#each [10, 16, 22, 28] as x}
+                  <rect
+                    {x}
+                    y="3"
+                    width="5"
+                    height={height - 6}
+                    fill={part.model === 'panelled' ? '#dbe4ef' : style.shell}
+                    stroke={dark}
+                    stroke-width=".55"
+                  />
+                {/each}
+              {/if}
+              {#each style.hoops as t}
+                <rect
+                  x="8"
+                  y={height * t - 1}
+                  width="28"
+                  height="2"
+                  fill={part.model === 'insulated' ? 'white' : dark}
+                />
+              {/each}
+              <rect x="9" y="0" width="26" height="3" fill={trim} />
+              <rect x="9" y={height - 4} width="26" height="4" fill={dark} />
             </g>{:else}{#if part.slot === 'fins' && i}
               <path d={'M9 6L' + (28 + part.width * 6) + ' 32V40H9Z'} fill={metallic} />
               <path d="M9 5L15 12V40H9Z" fill={trim} />

@@ -23,4 +23,12 @@ export const separator: Definition<'separator'>[] = [
     dry: 15,
     info: '15 kg \u00b7 Stack joint',
   },
+  {
+    id: 'separator-tapered',
+    name: 'Tapered separator',
+    tier: 2,
+    dry: 120,
+    tapered: true,
+    info: '120 kg · Adapts stack widths',
+  },
 ]

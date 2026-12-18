@@ -494,13 +494,13 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     ship.root.rotateY(f?.bank || 0)
     ignition.position.set(0, -ship.height / 2 - 0.85, 0).applyQuaternion(ship.root.quaternion)
     ignition.intensity = f?.thrust ? f.throttle * (6.5 + 0.4 * Math.sin(f.t * 42)) : 0
-    for (const { jet, origin, axis, id, direction: nozzle } of ship.jets) {
+    for (const { jet, origin, axis, id, offset, direction: nozzle } of ship.jets) {
       const power = f?.jets?.[id]?.[axis] ?? 0
       jet.visible = Math.abs(power) > 0.01
       if (!jet.visible || !f) continue
       const direction = nozzle.clone().multiplyScalar(-Math.sign(power))
       jet.scale.y = Math.sqrt(Math.abs(power)) * (1 + 0.06 * Math.sin(41 * f.t))
-      jet.position.copy(origin).addScaledVector(direction, 0.35 + 0.625 * jet.scale.y)
+      jet.position.copy(origin).addScaledVector(direction, offset + 0.625 * jet.scale.y)
       jet.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction)
     }
     engineLight(ship, f, altitudeRatio)

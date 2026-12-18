@@ -21,7 +21,7 @@ await test('same approach on ice and pad, both settle without drifting in sleep'
 })
 await test('support width changes the outcome, slope loads the uphill foot first', () => {
   const narrow = run('Tip test'),
-    wide = run('Tip test', { stance: 2.5 }),
+    wide = run('Tip test', { stance: 2.8 }),
     slope = run('Hillside', { angle: 0 }),
     level = run('Hillside', { angle: 0, slope: 0 })
   assert.equal(level.hits[0].time, level.hits[1].time)

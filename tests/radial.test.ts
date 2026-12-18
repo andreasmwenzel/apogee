@@ -41,7 +41,7 @@ for (const parent of [parts.tank[9], parts.boost[1]])
       assert.deepEqual(drop(fitted, 1, 1), core)
       const m = sides[1]
       assert.ok(radial(m))
-      const body = radialBody(parts.tank[8].length, geometry(core).rows[1].base, m)
+      const body = radialBody(parts.tank[8], geometry(core).rows[1].base, m)
       const items = installedParts(fitted)
       for (let k = 0; k < copies; k++) {
         const fin = required(items.find((t) => t.key === '1-2-' + k))

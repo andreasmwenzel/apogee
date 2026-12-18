@@ -1,8 +1,9 @@
 import type { Definition } from './types.ts'
 
-export const pod: Definition<'pod'>[] = [
+const definitions: Omit<Definition<'pod'>, 'info'>[] = [
   {
     id: 'pod-scout',
+    diameter: 2,
     name: 'Scout',
     tier: 1,
     dry: 2900,
@@ -14,6 +15,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-relay',
+    diameter: 0.75,
     name: 'Relay',
     tier: 4,
     dry: 1200,
@@ -25,6 +27,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-orion',
+    diameter: 3,
     name: 'Orion',
     tier: 4,
     dry: 4700,
@@ -36,9 +39,10 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-pico',
+    diameter: 0.75,
     name: 'Pico',
     tier: 5,
-    dry: 760,
+    dry: 175,
     probe: true,
     torque: 6000,
     rollTorque: 1125,
@@ -47,6 +51,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-pioneer',
+    diameter: 2,
     name: 'Pioneer',
     tier: 5,
     dry: 3450,
@@ -58,6 +63,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-odyssey',
+    diameter: 3,
     name: 'Odyssey',
     tier: 6,
     dry: 5450,
@@ -69,6 +75,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-quasar',
+    diameter: 3,
     name: 'Quasar',
     tier: 6,
     dry: 1820,
@@ -80,6 +87,7 @@ export const pod: Definition<'pod'>[] = [
   },
   {
     id: 'pod-nomad',
+    diameter: 3,
     name: 'Nomad',
     tier: 7,
     dry: 6150,
@@ -89,4 +97,20 @@ export const pod: Definition<'pod'>[] = [
     battery: 480,
     length: 1.55,
   },
-].map((p) => ({ ...p, info: p.dry / 1000 + ' t · ' + (p.probe ? 'Probe' : 'Crew') }))
+  {
+    id: 'pod-freight',
+    name: 'Freight probe',
+    diameter: 4.5,
+    tier: 7,
+    dry: 7200,
+    probe: true,
+    torque: 56000,
+    rollTorque: 10500,
+    battery: 500,
+    length: 1.5,
+  },
+]
+export const pod: Definition<'pod'>[] = definitions.map((p) => ({
+  ...p,
+  info: p.dry / 1000 + ' t · ' + (p.probe ? 'Probe' : 'Crew'),
+}))

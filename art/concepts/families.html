@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apogee · Family studies</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 8px auto;
+      max-width: 960px;
+      font: 14px/1.4 var(--font-sans, system-ui);
+      color: var(--foreground, #16253d);
+      font-variant-numeric: tabular-nums;
+    }
+    button,
+    select {
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+      border: 1px solid var(--border, #bcc9d6);
+      border-radius: 8px;
+      background: transparent;
+      padding: 8px 12px;
+    }
+    button:hover,
+    button[aria-pressed='true'],
+    select {
+      background: var(--secondary, #edf4fa);
+      border-color: var(--ring, #527596);
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    nav button {
+      font-weight: 550;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .stage {
+      position: relative;
+      background-color: #0d192d;
+      background-image:
+        linear-gradient(#81b8dd10 1px, transparent 1px),
+        linear-gradient(90deg, #81b8dd10 1px, transparent 1px),
+        radial-gradient(ellipse at center, #223955, transparent 85%);
+      background-size:
+        32px 32px,
+        32px 32px,
+        auto;
+      color: #ecf5ff;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #scale {
+      aspect-ratio: 45/36.6;
+      background-size:
+        11.111% 13.6612%,
+        11.111% 13.6612%,
+        auto;
+      background-position:
+        left 1.66%,
+        left 1.66%,
+        center;
+    }
+    #scale img {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      display: block;
+    }
+    #scale button {
+      position: absolute;
+      transform: translateX(-50%);
+      color: #e7f4ff;
+      font: 600 clamp(9px, 1.6vw, 14px) var(--font-mono, monospace);
+      border: 0;
+      background: transparent;
+      padding: 5px 3px;
+    }
+    #scale button:focus-visible {
+      outline: 2px solid #8edaff;
+    }
+    #scale button:hover {
+      background: #325070;
+    }
+    #scale button::after {
+      content: '';
+      display: block;
+      width: 1px;
+      height: 13px;
+      margin: 4px auto 0;
+      background: #b1cfe59c;
+    }
+    #scale .legend {
+      position: absolute;
+      top: 7%;
+      left: 5%;
+      color: #c0d4e8;
+      font-size: clamp(10px, 1.7vw, 16px);
+    }
+    .legend b {
+      color: white;
+      display: block;
+      font-size: 1.35em;
+    }
+    #choices {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
+    #choices button {
+      padding: 7px 0;
+      font-size: 13px;
+      min-width: 0;
+    }
+    small {
+      color: var(--muted-foreground, #54687d);
+      font-size: 12px;
+      display: block;
+    }
+    #detail {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    figure {
+      margin: 0;
+      text-align: center;
+      padding: 12px 4px;
+    }
+    figcaption {
+      font-size: 12px;
+      color: #bdcee8;
+      margin-bottom: 6px;
+    }
+    figure img {
+      height: clamp(276px, 55vw, 425px);
+      width: 100%;
+      object-fit: contain;
+    }
+    #engines {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #engines button {
+      padding: 5px;
+      color: #e5f2ff;
+    }
+    #engines img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: contain;
+    }
+    #engines small {
+      color: #a9c6dd;
+    }
+    @media (max-width: 560px) {
+      #engines {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      nav {
+        gap: 4px;
+      }
+    }
+    #parts {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 10px 0 2px;
+      font-size: 12px;
+    }
+    #parts span {
+      border: 1px solid var(--border, #ced8e4);
+      padding: 5px 7px;
+      border-radius: 6px;
+    }
+    #parts span + span:before {
+      content: '↑ ';
+      color: var(--muted-foreground, #516889);
+    }
+    .full {
+      padding: 16px;
+      display: block;
+      width: 100%;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .grid div {
+      padding: 10px 0;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+    }
+    select {
+      width: 100%;
+      min-height: 44px;
+    }
+    #result {
+      background: #12243a;
+      color: #bdd3e7;
+      border-radius: 9px;
+      padding: 16px;
+    }
+    #result b {
+      display: block;
+      color: #90ebcf;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    #result b.transition {
+      color: #ffd289;
+    }
+    #result b.blocked {
+      color: #ffb2a5;
+    }
+    p {
+      margin: 9px 0;
+      font-size: 13px;
+    }
+    #sizes {
+      display: grid;
+      grid-template-columns: 2.6fr 2.6fr 4.4fr 4.4fr 7.6fr;
+      margin-inline: 16px;
+      font-size: 12px;
+      text-align: center;
+      margin-top: 6px;
+    }
+    @media (max-width: 560px) {
+      #choices {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      nav button {
+        flex: 1;
+        font-size: 12px;
+        padding: 9px 3px;
+      }
+      #scale button::after {
+        height: 5px;
+        margin-top: 1px;
+      }
+      #sizes {
+        margin-inline: 8px;
+        letter-spacing: -0.5px;
+        font-size: 10px;
+      }
+      select {
+        padding: 4px;
+        font-size: 12px;
+      }
+      .full {
+        padding: 8px;
+      }
+    }
+  </style>
+  <nav aria-label="Study"></nav>
+  <section id="lineup">
+    <div id="scale" class="stage">
+      <img alt="Terran pilot and six vehicles at a common scale" data-image="Lineup" />
+      <div class="legend"><b>Stack diameters</b>Metres · 5 m grid</div>
+    </div>
+  </section>
+  <section id="models" hidden>
+    <div id="detail">
+      <figure class="stage">
+        <figcaption id="height"></figcaption>
+        <img alt="Joined vehicle" id="stack" />
+      </figure>
+      <figure class="stage">
+        <figcaption>Exploded view</figcaption>
+        <img alt="Separated hardware" id="pieces" />
+      </figure>
+    </div>
+    <div id="parts"></div>
+  </section>
+  <section id="engines" hidden></section>
+  <section id="cabins" hidden>
+    <img
+      class="stage full"
+      data-image="Seats"
+      alt="Terran at left, cutaway of the single and double cabins"
+    />
+    <div class="grid">
+      <div>
+        <strong>Stratus · 2 m</strong><br />One pilot · 2.72 m tall<small
+          >187 mm minimum radial clearance</small
+        >
+      </div>
+      <div>
+        <strong>Zenith · 3 m</strong><br />Two pilots · 3.06 m tall<small
+          >134 mm minimum radial clearance</small
+        >
+      </div>
+    </div>
+    <p>
+      The 1.95 m Terran keeps the same suit and pack in both seats. Clearance is measured from the seated mesh
+      to the assumed inner wall. Both cabins take the same 0.75 m parachute pack.
+    </p>
+    <small>Static fit study. Controls, moving limbs and hatch access still need clearance checks.</small>
+  </section>
+  <section id="fit" hidden>
+    <img class="stage full" data-image="Reducers" alt="Five tapered reversible stack adapters" />
+    <div id="sizes"></div>
+    <div class="grid">
+      <label>Exposed socket<select id="lower"></select></label>
+      <label>Part to attach<select id="upper"></select></label>
+    </div>
+    <div id="result" aria-live="polite"></div>
+    <p>
+      Proposed VAB behavior · Show the adapter path before placement. Let the pilot choose whether to add the
+      extra hardware. Family names are suggestions.
+    </p>
+  </section>
+  <div id="choices"></div>
+  <p id="caption"></p>
+  <script type="application/json" id="catalogue">CATALOGUE_JSON</script>
+  <script type="application/json" id="renders">RENDERS_JSON</script>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const ships = JSON.parse($('catalogue').textContent)
+    const images = JSON.parse($('renders').textContent)
+    for (const img of document.querySelectorAll('[data-image]')) img.src = images[img.dataset.image]
+    const views = ['lineup', 'models', 'engines', 'cabins', 'fit']
+    const roles = [
+      'Probe and solar bus',
+      'Sounding rocket',
+      'Crew launcher',
+      'Orbital service craft',
+      'Heavy launcher',
+      'Super-heavy launcher',
+    ]
+    const dims = ships.map((s) => s.diameter)
+    let selected = 2
+    function control(parent, label, action) {
+      const b = document.createElement('button')
+      b.textContent = label
+      b.onclick = action
+      parent.append(b)
+      return b
+    }
+    function show(index) {
+      views.forEach((id, i) => {
+        $(id).hidden = i !== index
+        document.querySelectorAll('nav button')[i].setAttribute('aria-pressed', i === index)
+      })
+      $('choices').hidden = index >= 2
+      $('caption').hidden = index >= 2
+      const s = ships[selected]
+      $('caption').textContent =
+        index === 0
+          ? 'Choose a diameter to inspect its hardware. All six vehicles share a baseline with the pilot at left.'
+          : roles[selected] + ' · Main stack listed from engine to nose. Views fitted separately.'
+      Array.from($('choices').children).forEach((b, i) =>
+        b.setAttribute('aria-pressed', index === 1 && i === selected),
+      )
+      if (index !== 1) return
+      $('stack').src = images[selected + '-stack']
+      $('pieces').src = images[selected + '-parts']
+      $('height').textContent = s.family + ' · ' + Number(s.height.toFixed(3)) + ' m tall'
+      $('parts').replaceChildren()
+      const parts = s.parts.map((p) => p.part)
+      if (selected === 5) parts[1] += ' + 2 side boosters'
+      if (selected === 0) parts[3] += ' + solar wings'
+      if (selected === 3) parts[1] += ' + solar wings'
+      for (const label of parts) {
+        const tag = document.createElement('span')
+        tag.textContent = label
+        $('parts').append(tag)
+      }
+    }
+    ;['Lineup', 'Hardware', 'Engines', 'Cabins', 'VAB fit'].forEach((name, i) =>
+      control(document.querySelector('nav'), name, () => show(i)),
+    )
+    ships.forEach((s, i) => {
+      const open = () => {
+        selected = i
+        show(1)
+      }
+      const engine = control($('engines'), s.parts[0].part, open)
+      engine.className = 'stage'
+      const image = document.createElement('img')
+      image.src = images[i + '-engine']
+      image.alt = ''
+      engine.prepend(image)
+      const info = document.createElement('small')
+      info.textContent = s.family + ' · ' + s.diameter + ' m'
+      engine.append(info)
+      const button = control($('choices'), s.family, open)
+      const size = document.createElement('small')
+      size.textContent = s.diameter + ' m'
+      button.append(size)
+      const label = control($('scale'), s.diameter, open)
+      label.style.left = ((s.center + 19.1) / 45) * 100 + '%'
+      label.style.bottom = ((s.height + 0.94) / 36.6) * 100 + '%'
+      label.setAttribute('aria-label', s.family + ' ' + s.diameter + ' m hardware')
+      $('lower').add(new Option(s.family + ' · ' + s.diameter + ' m', i))
+      $('upper').add(new Option(s.parts[1].part + ' · ' + s.diameter + ' m', i))
+      if (i > 0) {
+        const tag = document.createElement('span')
+        tag.textContent = dims[i - 1] + '↔' + dims[i]
+        $('sizes').append(tag)
+      }
+    })
+    $('lower').add(new Option('Capsule · recovery', 6))
+    $('upper').add(new Option('Main parachute', 6))
+    function fit() {
+      const a = +$('lower').value,
+        b = +$('upper').value
+      const answer = $('result')
+      if (a === b) {
+        answer.innerHTML =
+          '<b>Direct fit</b>' +
+          (a === 6
+            ? 'The pack seats on the capsule’s recovery socket.'
+            : 'Both axial faces are ' + dims[a] + ' m. No adapter needed.')
+      } else if (a === 6 || b === 6) {
+        answer.innerHTML =
+          '<b class="blocked">Different mount types</b>A recovery socket only accepts a parachute pack, even when the diameters match.'
+      } else {
+        const path = dims.slice(Math.min(a, b), Math.max(a, b) + 1)
+        if (a > b) path.reverse()
+        const n = path.length - 1
+        const length = Number((Math.abs(dims[a] - dims[b]) * 0.92).toFixed(3))
+        answer.innerHTML =
+          '<b class="transition">' +
+          n +
+          ' adapter' +
+          (n === 1 ? '' : 's') +
+          ' needed</b>' +
+          path.join(' → ') +
+          ' m · Adds ' +
+          length +
+          ' m to the stack'
+      }
+    }
+    $('lower').value = 4
+    $('upper').value = 3
+    $('lower').onchange = $('upper').onchange = fit
+    fit()
+    show(0)
+  </script>
+</html>

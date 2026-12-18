@@ -68,6 +68,19 @@ These flights describe what players should eventually be able to do. Choose the 
 - **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
 
+## Rendering pipeline for parts, worlds and pilots
+
+Plan for **300–500 selectable parts** across reusable families. Try 1,000 entries as a stress test for search, icons and Career performance previews. These are planning targets. The catalogue, installed hardware and objects visible in a frame have separate costs. The builder currently allows 32 axial nodes and up to 16 side entries on a host. Symmetry can draw several copies of one entry.
+
+Run `node tests/harness/render-cost.ts` to count geometry in the current models. The first three Blender parts total 14,108 packed bytes before base64 and 868,248 bytes of vertex and index buffers for one decoded copy of each. At that average, 500 unique models would take about 2.35 MB packed and 145 MB decoded, before textures, GPU copies or repeated hardware. One current EVA character uses roughly 2–3.5 MB of geometry. Measure terrain, atmosphere, water, shadows, animation and nearby ships in the same scene before setting device limits.
+
+After building, run `node tests/harness/render-scene.ts` for a scene comparison. At 1366 × 800, the reference vehicle took 92 WebGL draw calls in the VAB and 193 on the pad across all passes. These counts include the environment. They measure submitted work, and frame time still needs testing on real devices.
+
+1. **Show a usable vehicle immediately.** Keep catalogue metadata, small SVG icons and simple procedural family meshes available at startup. Preserve attachment points, picking, paint, plume origins and silhouettes across detail levels. Keep Canvas usable on its own. Check whether Canvas-only clients can skip downloading WebGL assets.
+2. **Load detail where the pilot looks.** The game already unpacks embedded models on first use. As artwork grows, split hosted detail into cacheable family downloads. Prioritize the current craft, then parts being inspected. Prefetch likely choices while idle. Keep the standalone file self-contained and defer decoding there. A slow or failed fetch must leave the basic mesh usable.
+3. **Share a frame budget.** Choose detail by projected size with different thresholds for zooming in and out. Use close detail in the VAB and for nearby pilots on foot. Simplify distant craft, terrain tiles, planets and animation. Share immutable buffers across repeated parts, batch compatible materials and release unused detail when switching scenes. Keep physics, saved designs and multiplayer timing independent of loaded assets.
+4. **Test the whole scene.** Try 25, 50 and 100 visible part copies on a phone and desktop. Inspect a stack, stage during ascent, approach a second ship, then walk near a landed craft with another pilot in view. Repeat with eight ships at different distances. Compare cold and cached startup, first inspection stalls, draw calls, texture and geometry memory, and 95th percentile frame time. Aim for 33 ms on phones and 16.7 ms on desktop. Verify memory settles after repeated trips between the VAB, orbit and surface.
+
 ## Hosted solar systems
 
 Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks invitations, save import, recovery and monitoring.

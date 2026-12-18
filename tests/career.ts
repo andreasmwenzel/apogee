@@ -9,7 +9,7 @@ import { boosterPair, returnFlight } from './vehicle.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-function twoStages(upper: string, tank: string, engine: string) {
+function twoStages(upper: string, tank: string, engine: string, relay = false) {
   return [
     'defaults',
     'fit-pod-scout',
@@ -21,14 +21,16 @@ function twoStages(upper: string, tank: string, engine: string) {
     'fit-tank-' + upper,
     'category-engine',
     'fit-engine-' + upper,
+    // Quick-fit uses the last tank. Keep the relay on the stage that reaches orbit.
+    ...(relay ? ['category-utility', 'fit-utility-relay-dish'] : []),
     'category-separator',
     'fit-separator-inline-separator',
     'category-tank',
     'fit-tank-' + tank,
     'category-engine',
     'fit-engine-' + engine,
-    'category-fins',
-    'fit-fins-swept',
+    // The tier-three relay flight trades the fins for payload mass.
+    ...(relay ? [] : ['category-fins', 'fit-fins-swept']),
     'paint-2',
   ]
 }
@@ -72,7 +74,7 @@ try {
   await run('category-tank')
   assert.match(await page.locator('.testStand').innerText(), /14.1 km/)
   await run('fit-tank-t-9')
-  assert.match(await page.locator('.testStand').innerText(), /28.1 km/)
+  assert.match(await page.locator('.testStand').innerText(), /28\.2 km/)
   await run('undo', 'pad')
   await page.setViewportSize({ width: 390, height: 844 })
   // Native hit testing on touch-size layouts catches overlays intercepting taps.
@@ -170,13 +172,12 @@ try {
   await run('flightPlan', 'recall-0', 'toWorkshop', 'category-tank')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
-    ...twoStages('vela', 't-24', 'kestrel'),
+    ...twoStages('vela', 't-24', 'kestrel', true),
     ...boosterPair('spark-8'),
     'category-separator',
     'fit-separator-radial-separator',
     'category-utility',
     'fit-utility-survey-camera',
-    'fit-utility-relay-dish',
     'pad',
     'flightPlan',
   )
