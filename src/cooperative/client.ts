@@ -192,7 +192,13 @@ export function connectMission(
     }
     samples.receive(msg)
     frame(received)
-    if (msg.reason && msg.reason !== lastReason && msg.rate === 1 && status.host) notify(msg.reason)
+    if (
+      msg.reason &&
+      msg.reason !== lastReason &&
+      msg.rate === 1 &&
+      (status.host || msg.contacts?.includes(msg.id))
+    )
+      notify(msg.reason)
     lastReason = msg.reason
     render()
   }

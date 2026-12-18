@@ -8,7 +8,11 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior with the developer in their own playtests.
 
-## Next · Playtest shared flight across devices
+## Cooperative milestone · Fly a tanker mission together
+
+Two pilots design their own rockets, launch from neighboring pads, reach orbit, rendezvous, dock, transfer fuel and return safely. Coordinate externally. Keep the equivalent single-player fleet mission playable throughout.
+
+### Next · Playtest shared flight across devices
 
 The in-game Multiplayer dialog now opens a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
 
@@ -16,8 +20,19 @@ The in-game Multiplayer dialog now opens a temporary shared Sandbox. Two browser
 2. Scale from two to eight connected pilots. Test host-controlled time, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
 3. Measure input response, drift and bandwidth under latency, jitter, stalls and constrained CPU. Compare remote update rates against server truth. Verify formation flight before trusting proximity estimates for docking.
 4. Have two pilots watch each other launch from separate devices, coordinate a rendezvous externally and verify that another system's clock remains independent. See the [cooperative flight design](ARCHITECTURE.md#cooperative-flight-design).
+5. Rejoin after a short disconnect. Reserve the pilot slot and vessel for a bounded grace period, authenticate the returning pilot and reject duplicate controls. Test host succession separately. Today leaving removes the ship.
 
-## Then · Dock two ships in orbit
+### Find and approach a friend
+
+Select a pilot as a target independently of camera follow. Show range, closing speed, relative velocity, closest approach and time to intercept in a common frame. Add relative prograde and retrograde guidance. Test a delayed launch, an intentional flyby and a braking approach. Compare both pilots’ instruments with server truth during packet stalls, staging and a change of primary.
+
+### Contact and capture
+
+The first server pass sweeps rounded core hulls and exchanges linear momentum. Confirm head-on and glancing contacts, unequal masses, rapid crossings, near misses and multi-ship impacts. Check that both clients recover from the authoritative correction and warp returns to real time. Next test off-center torque, appendages, rotating shapes, structural damage and debris. Tune damage thresholds against real playtests before enabling them.
+
+Require compatible ports, safe closing speed, alignment and permission from both pilots for capture. A failed capture should leave both pilots able to back away if their ships are intact. Show who has control, allow a handoff and test pilot responsibilities while connected. Decide the authority model after trying it with two people.
+
+### Dock two ships in orbit
 
 Pilots can already refuel at Meridian. The next step is to fly a tanker to a ship they launched earlier. Start with two ships in one pilot’s fleet.
 
@@ -25,7 +40,9 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 - **Dock.** Align the ports manually. Once they connect, the ships fly as one craft. Use the existing tank transfer controls across the connection when crossfeed is open.
 - **Undock.** Fly each ship independently again. Each keeps its own parts, damage and remaining fuel.
 
-**Acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
+**Solo acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
+
+**Two-pilot acceptance flight.** Repeat the rescue with independent clients and no prepared orbit. Recompile the joined craft on capture and both ships on separation. Update mass, center of mass and inertia as fuel moves. Check conservation of fuel and momentum, crossfeed permissions, loss of a connection during transfer and recovery without duplicate vessels. Each pilot must retain a viable return path.
 
 ## Later missions
 

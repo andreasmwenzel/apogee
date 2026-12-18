@@ -17,6 +17,7 @@ export interface Update {
   reason: string
   message?: string
   cues?: string[]
+  contacts?: number[]
   tracks: Track[]
   shapes?: { id: number; design: Design; capsule: boolean }[]
   state?: Checkpoint

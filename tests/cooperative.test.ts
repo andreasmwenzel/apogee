@@ -151,10 +151,11 @@ await test('invalid drafts cannot join and independent launch consumes readiness
   assert.equal(host.peer.ready, undefined)
 })
 
-await test('proximity interrupts rails warp while crossing pilots still fly independently', () => {
+await test('proximity interrupts warp and the server rebounds approaching pilots', () => {
   const room = new FlightRoom()
-  const [a, b] = [1, -1].map((sign) => {
-    const pilot = member(room)
+  const crew = [member(room), member(room)]
+  const [a, b] = [1, -1].map((sign, i) => {
+    const pilot = crew[i]
     pilot.launch()
     const f = required(pilot.peer.session.state.f)
     Object.assign(f, { x: -sign * 60, y: f.b.R + 200000, z: 0, vy: 0, vz: 0, orbit: true, throttle: 0 })
@@ -162,11 +163,22 @@ await test('proximity interrupts rails warp while crossing pilots still fly inde
     return f
   })
   room.clock.rate = 10
-  while (room.clock.tick < 720) room.step()
+  while (room.clock.tick < 600) room.step()
   assert.equal(room.clock.rate, 1)
   assert.match(room.clock.reason, /proximity/)
-  assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.1)
+  room.clock.rate = 4
+  while (room.clock.tick < 720) room.step()
+  assert.equal(room.clock.rate, 1)
+  assert.match(room.clock.reason, /contact/)
+  for (const p of crew) {
+    const packet = required(p.out.find((data) => data.includes('"contacts"')))
+    assert.match(packet, /"contacts":\[1,2\]/)
+    assert.match(packet, /"state":/)
+    assert.match(packet, /"rate":1/)
+  }
+  assert.ok(a.x < b.x)
+  assert.ok(b.vx > a.vx)
   for (let i = 0; i < 360; i++) room.step()
-  assert.ok(a.x - b.x > 59 && !a.end && !b.end && !a.docked && !b.docked)
-  assert.ok(Math.abs(a.vx - b.vx - 10) < 0.01)
+  assert.ok(b.x - a.x > 15 && !a.end && !b.end && !a.docked && !b.docked)
+  assert.ok(Math.abs(b.vx - a.vx - 2) < 0.02)
 })

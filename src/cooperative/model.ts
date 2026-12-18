@@ -166,7 +166,7 @@ export class Mission {
         return 'P' + p.id + ' · maneuver'
     return ''
   }
-  frame(integrate: typeof advance = advance) {
+  frame(integrate: typeof advance = advance, afterTick?: () => void) {
     if (!this.running) return
     for (let i = 0; i < this.rate; i++) {
       if (this.rate > 4) {
@@ -185,6 +185,7 @@ export class Mission {
         }
       }
       this.tick++
+      afterTick?.()
     }
   }
 }

@@ -126,7 +126,7 @@ export class Feed {
 export class Samples {
   current = new Map<number, Track>()
   previous = new Map<number, Track>()
-  receive(msg: Pick<Packet, 'roster' | 'tracks'>) {
+  receive(msg: Pick<Packet, 'roster' | 'tracks'> & { contacts?: number[] }) {
     for (const id of this.current.keys())
       if (!msg.roster.includes(id)) {
         this.current.delete(id)
@@ -134,7 +134,8 @@ export class Samples {
       }
     for (const t of msg.tracks) {
       const last = this.current.get(t.id)
-      if (last) this.previous.set(t.id, last)
+      if (msg.contacts?.includes(t.id)) this.previous.delete(t.id)
+      else if (last) this.previous.set(t.id, last)
       this.current.set(t.id, t)
     }
   }

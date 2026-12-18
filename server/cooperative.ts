@@ -1,3 +1,4 @@
+import { resolveContacts, freeFlight, type Sweep } from '../src/flight/contact.ts'
 import { pads } from '../src/cooperative/pads.ts'
 import type { Design } from '../src/vehicle/parts.ts'
 import { WebSocketServer, type WebSocket } from 'ws'
@@ -7,7 +8,7 @@ import { createSession, type Session } from '../src/flight/session.ts'
 import { rotateLanded } from '../src/flight/rotation.ts'
 import { terrainAt } from '../src/world/surface.ts'
 import { measure } from '../src/flight/sim.ts'
-import { Mission, track, type Pilot } from '../src/cooperative/model.ts'
+import { Mission, track, dt, type Pilot } from '../src/cooperative/model.ts'
 import { Feed } from '../src/cooperative/wire.ts'
 import { allowed, rates, roomKey, type Update } from '../src/cooperative/protocol.ts'
 import { integer, record } from '../src/validation.ts'
@@ -161,6 +162,17 @@ export class FlightRoom {
     clock.reason = ''
     this.refresh()
   }
+  private moving: Sweep[] = []
+  private contacts = new Set<number>()
+  private resolveContacts = () => {
+    resolveContacts(this.moving, dt, (a, b, speed) => {
+      this.contacts.add(a)
+      this.contacts.add(b)
+      this.clock.rate = 1
+      this.clock.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+    })
+    this.moving.length = 0
+  }
   advance = (p: Pilot) => {
     const m = required(this.members.get(p.id)),
       f = p.f
@@ -168,7 +180,9 @@ export class FlightRoom {
       before = f.stages.length,
       hull = f.hull,
       end = f.end
+    const start = this.clock.pilots.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
     m.session.tick()
+    if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.clock.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
     if (body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end) this.refresh()
@@ -179,11 +193,12 @@ export class FlightRoom {
       const p = clock.pilots.get(m.id)
       if (p) p.pauseAt = m.stop && p.f.node ? m.session.state.epoch + p.f.node.at : undefined
     }
-    clock.frame(this.advance)
+    this.contacts.clear()
+    clock.frame(this.advance, this.resolveContacts)
     const change = this.rate !== clock.rate
     this.rate = clock.rate
     this.frame++
-    if (!change && this.frame % (clock.rate > 4 ? 2 : 6)) return
+    if (!this.contacts.size && !change && this.frame % (clock.rate > 4 ? 2 : 6)) return
     const tracks = [...clock.pilots.values()].map((p) => {
       const t = track(p)
       t.t += required(this.members.get(p.id)).session.state.epoch
@@ -196,13 +211,14 @@ export class FlightRoom {
         m.dirty = true
         continue
       }
-      const full = change || m.dirty || this.frame % 60 === 0
+      const full = this.contacts.size > 0 || change || m.dirty || this.frame % 60 === 0
       const msg: Update = {
         id: m.id,
         host: required(this.host),
         roster: [...this.members.keys()],
         ready: ready.length ? ready : undefined,
         tick: clock.tick,
+        contacts: this.contacts.size ? [...this.contacts] : undefined,
         rate: clock.rate,
         reason: clock.reason,
         ack: m.ack,
