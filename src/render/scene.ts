@@ -45,7 +45,7 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
-  shared?: { pad: number; camera?: string; tags?: boolean }
+  shared?: { vessel?: number; pad: number; camera?: string; tags?: boolean }
   companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string

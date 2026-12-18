@@ -22,7 +22,6 @@ import {
   editNode,
   appendNode,
   minBurn,
-  burnWarp,
   trackBurn,
 } from './maneuvers.ts'
 import { start, measure } from './sim.ts'
@@ -41,9 +40,17 @@ interface CommandContext {
   clearNode: (message?: string) => void
   resetAxes: () => void
   canAutoExecute: () => boolean
+  maneuverRate: (eta: number) => number
 }
 
-export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute }: CommandContext) {
+export function createDispatch({
+  state,
+  emit,
+  clearNode,
+  resetAxes,
+  canAutoExecute,
+  maneuverRate,
+}: CommandContext) {
   const { bodies } = state
   function manual() {
     if (state.f?.node?.armed) clearNode('Manual control · maneuver cancelled')
@@ -301,7 +308,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         resetAxes()
         f.node.armed = true
         state.pause = false
-        state.warp = burnWarp(f.node.at - f.t)
+        state.warp = maneuverRate(f.node.at - f.t)
         emit('nodeArmed', { at: f.node.at, dv })
         break
       }

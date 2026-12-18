@@ -26,7 +26,7 @@
   <div class="status">
     <i></i>
     {#if f}<span id="phase">{f.b.name} / {f.phase}</span>
-    {:else}<ActionButton id="phase" a="map" label="Choose launch site">
+    {:else}<ActionButton id="phase" a="map" label={s.shared ? 'System map' : 'Choose launch site'}>
         {s.bodies[s.site].name} / On pad <Icon i={ChevronDown} size={13} />
       </ActionButton>{/if}
   </div>

@@ -2,7 +2,7 @@ import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { createDispatch } from './commands.ts'
-import { measure, step } from './sim.ts'
+import { measure, step, type FlightExperiment } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
 import { maxPhysics, onRails, railsLimit, railsRates, railsStep } from './warp.ts'
 import { stepEva } from './eva.ts'
@@ -31,6 +31,8 @@ type Listener = (event: FlightEvent) => void
 // The host supplies 60 ticks per real second. Only simulation time is warped.
 export function createSession(options: SessionOptions = {}) {
   const state = createSessionState(options)
+  // An external clock supplies one fixed tick at a time, including across a burn.
+  const maneuverRate = options.externalClock ? () => 1 : burnWarp
   const canAutoExecute = options.canAutoExecute ?? (() => true)
   if (state.f?.node?.armed && !canAutoExecute()) {
     state.f.node.armed = false
@@ -59,7 +61,7 @@ export function createSession(options: SessionOptions = {}) {
     state.slide = state.heave = state.surge = state.lift = 0
     if (state.f) delete state.f.jets
   }
-  function tick(limit = Infinity) {
+  function tick(limit = Infinity, experiment?: FlightExperiment) {
     if (state.pause || state.f?.end) return
     state.tick++
     const f = state.f
@@ -110,7 +112,7 @@ export function createSession(options: SessionOptions = {}) {
       // Stop the integrator at the exact burn time, even at maximum warp.
       const at = f.node?.armed || f.node?.tracking ? f.node.at : Infinity
       const until = Math.min(remaining, Math.max(0, at - f.t))
-      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state)
+      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, experiment)
       let dt = Math.min(until, 1 / 60)
       // A node already due is handled below without a zero-length step.
       if (dt <= 0) dt = 0
@@ -132,7 +134,7 @@ export function createSession(options: SessionOptions = {}) {
             clearNode()
             if (ok && next && f.orbit) {
               f.node = { ...next, at: f.t + next.at, armed: true }
-              state.warp = burnWarp(next.at)
+              state.warp = maneuverRate(next.at)
             }
             emit(ok ? 'burn' : 'nodeRemoved', {
               dv,
@@ -142,8 +144,10 @@ export function createSession(options: SessionOptions = {}) {
             })
             stop = true
           } else if (f.node.tracking && trackBurn(f)) {
+            // At real time finish the fractional tick so every shared vessel
+            // stays on the room clock. A long solo warp stops at the node.
+            stop = state.warp > 1
             state.warp = 1
-            stop = true
           } else f.node.at += period(f)
         }
       }
@@ -189,12 +193,12 @@ export function createSession(options: SessionOptions = {}) {
         state.warp = 1
         break
       }
-      if (stop) break
+      if (stop && !options.externalClock) break
     }
   }
   return {
     state,
-    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute }),
+    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute, maneuverRate }),
     tick,
     snapshot: () => snapshot(state),
     subscribe(fn: Listener) {

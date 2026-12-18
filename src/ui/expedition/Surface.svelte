@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import type { AppState } from '../../app/profile.ts'
   import { required } from '../../required.ts'
   import { Footprints, Rocket, ShieldCheck, Save } from 'lucide'
@@ -60,16 +61,24 @@
       <small>Samples</small>
       <b>{f.samples.length + (f.fieldSamples ?? 0)}</b>
     </div>
-    <ActionButton a="program" class="soft wide" i={Save}>Mission control</ActionButton>
+    {#if !s.shared}<ActionButton a="program" class="soft wide" i={Save}>Mission control</ActionButton>{/if}
   </div>
   <div class="surfaceActions group">
-    {#if !water && crewed(f.config)}<ActionButton a="eva" class="soft" i={Footprints}>
+    {#if available(s.shared, 'eva') && !water && crewed(f.config)}<ActionButton
+        a="eva"
+        class="soft"
+        i={Footprints}
+      >
         {terra ? 'Explore Terra' : 'Start EVA'}
       </ActionButton>{/if}
     {#if canRelaunch(f)}<ActionButton a="relaunch" i={Rocket} class="primary">Relaunch</ActionButton>{/if}
-    <ActionButton a="recover" class={f.capsule ? 'primary' : 'soft'} i={ShieldCheck}>
-      {f.capsule ? 'Recover flight' : 'End flight'}
-    </ActionButton>
+    {#if s.shared}<ActionButton a="room" class="soft">Crew</ActionButton>{:else}<ActionButton
+        a="recover"
+        class={f.capsule ? 'primary' : 'soft'}
+        i={ShieldCheck}
+      >
+        {f.capsule ? 'Recover flight' : 'End flight'}
+      </ActionButton>{/if}
   </div>
   <div class="flightZoom">
     <Zoom {s} />

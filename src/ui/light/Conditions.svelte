@@ -21,11 +21,11 @@
   <div class={'conditions ' + (s.conditions ? 'open panel' : 'group')}>
     <ActionButton
       a="conditions"
-      i={s.system ? (h > 0 ? Sun : Moon) : selected[2]}
+      i={s.system || s.shared ? (h > 0 ? Sun : Moon) : selected[2]}
       aria-expanded={!!s.conditions}
       label="Launch conditions"
     >
-      {s.system ? 'Sunlight' : selected[1]}
+      {s.system || s.shared ? 'Sunlight' : selected[1]}
       <Icon i={s.conditions ? ChevronUp : ChevronDown} size={15} />
     </ActionButton>
     {#if s.conditions}
@@ -56,7 +56,7 @@
           <strong>{num(h, 1)}°</strong>
         </div>
       </div>
-      {#if !s.system}
+      {#if !s.system && !s.shared}
         <div class="lightOptions">
           {#each times as [key, name, i]}
             <ActionButton a={'epoch-' + key} {i} aria-pressed={selected[0] === key}>

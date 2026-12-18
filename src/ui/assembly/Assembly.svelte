@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { available } from '../../cooperative/protocol.ts'
   import type { AppState } from '../../app/profile.ts'
   import type { MoveStage } from '../../app/controllers.ts'
   import Progress from '../research/Progress.svelte'
@@ -159,7 +160,11 @@
       <h3>Propellant</h3>
       <StageList stack={stats.stack} />
     {/if}
-    {#if !stats && s.site === 2}<ActionButton a="fieldTrip" class="soft wide" i={Mountain}>
+    {#if !stats && s.site === 2 && available(s.shared, 'fieldTrip')}<ActionButton
+        a="fieldTrip"
+        class="soft wide"
+        i={Mountain}
+      >
         Explore Terra
       </ActionButton>{/if}
   </div>

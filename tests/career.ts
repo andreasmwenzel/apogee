@@ -1,5 +1,7 @@
 import { required } from '../src/required.ts'
-import { measure } from '../src/flight/sim.ts'
+import { dist } from '../src/ui/components/model.ts'
+import { rehearse } from '../src/vehicle/rehearsal.ts'
+import { measure, system } from '../src/flight/sim.ts'
 import { loadFlight } from './harness/load-flight.ts'
 import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
 import { manualAscent } from './harness/manual-ascent.ts'
@@ -72,10 +74,19 @@ try {
   await run('undo', 'category-separator')
   assert.ok(await page.locator('[data-do=fit-separator-inline-separator]').isDisabled())
   await run('category-tank')
-  assert.match(await page.locator('.testStand').innerText(), /14.1 km/)
+  const apogee = page.locator('.testStand strong')
+  const checkStand = async () => {
+    const { site, config } = await profile(page)
+    const expected = dist(required(rehearse(system(), site, config).ap))
+    assert.equal(await apogee.innerText(), expected)
+    return expected
+  }
+  const original = await checkStand()
   await run('fit-tank-t-9')
-  assert.match(await page.locator('.testStand').innerText(), /28\.2 km/)
-  await run('undo', 'pad')
+  assert.notEqual(await checkStand(), original)
+  await run('undo')
+  assert.equal(await apogee.innerText(), original)
+  await run('pad')
   await page.setViewportSize({ width: 390, height: 844 })
   // Native hit testing on touch-size layouts catches overlays intercepting taps.
   await page.locator('[data-do=fieldTrip]').click({ timeout: 3000, force: true })
@@ -227,7 +238,9 @@ try {
   const descent = lunarDescent(config)
   Object.assign(required(descent.state.f), { origin: 2, testFlight: { earned: [], separations: [] } })
   await loadFlight(page, descent)
-  await run(2, 'eva', 'sample', 1, 'eva', 'relaunch')
+  // Let the landing gear settle before starting the surface mission.
+  for (let i = 0; i < 40 && !(await page.locator('[data-do=eva]').count()); i++) await run(1)
+  await run('eva', 'sample', 1, 'eva', 'relaunch')
   assert.ok((await lab()).earned.includes('sample'))
   const home = parkingOrbit(config)
   const f = required(home.state.f)

@@ -3,17 +3,18 @@ import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Command } from '../flight/commands.ts'
-import { createSession } from '../flight/session.ts'
+import { Prediction } from './prediction.ts'
 import type { Flight } from '../flight/sim.ts'
 import { distance, estimate, visualFlight } from './model.ts'
 import { Samples } from './wire.ts'
-import { allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
+import { available, allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
 
 export interface Companion {
   id: string
   mode: 'shared'
   b: Flight['b']
   at: () => Flight
+  vessel?: number
   signature: string
   pad?: number
   stale?: boolean
@@ -46,11 +47,10 @@ export function connectMission(
   const samples = new Samples()
   const shapes = new Map<number, Companion>()
   let seq = 0,
-    tick = 0,
     at = 0,
     received = 0,
     latest: Update | undefined
-  const pending: { seq: number; tick: number; command: Command }[] = []
+  const prediction = new Prediction()
   function sendCommand(command: Command) {
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
@@ -61,6 +61,7 @@ export function connectMission(
       notify('Vehicle too large for shared flight')
       return false
     }
+    if (allowed(command) && command.type !== 'launch' && !prediction.apply(seq + 1, command)) return false
     ws.send(data)
     seq++
     return true
@@ -73,7 +74,7 @@ export function connectMission(
   }
   const send: Send = (...[type, value]) => {
     if (type === 'warp') {
-      if (!status.host) {
+      if (!available(status, 'warp')) {
         notify('The host controls time')
         return false
       }
@@ -97,25 +98,13 @@ export function connectMission(
       notify('Unavailable in shared flight')
       return false
     }
-    if (type === 'launch') return sendCommand(command)
-    if (!status.connected || !runtime.session.dispatch(command)) return false
-    if (!sendCommand(command)) return false
-    pending.push({ seq, tick, command })
-    return true
-  }
-  function advance(target: number) {
-    if (!s.f) {
-      tick = target
-      return
-    }
-    while (tick < target) {
-      runtime.session.tick()
-      tick++
-    }
+    return status.connected && sendCommand(command)
   }
   function receive(msg: Update) {
     const before = s.f
-    const changed = latest?.rate !== msg.rate
+    prediction.receive(msg)
+    const replaced = prediction.vessel !== status.vessel
+    status.vessel = prediction.vessel
     latest = msg
     at = msg.tick
     received = performance.now()
@@ -137,29 +126,11 @@ export function connectMission(
     // Only the authority plays flight events. Prediction can replay a command several times.
     if (s.sound) for (const cue of msg.cues ?? []) runtime.sound?.cue(cue)
     if (msg.state) {
-      const target = changed ? msg.tick : Math.max(tick, msg.tick)
-      while (pending.length && pending[0].seq <= msg.ack) pending.shift()
-      if (msg.state.flight || before) {
-        const next = createSession({ checkpoint: msg.state })
-        if (before && next.state.f && runtime.session.state.epoch === next.state.epoch) {
-          // Keep body and design identity stable for map targets, geometry and rendering.
-          const f = next.state.f
-          f.bodies = s.bodies
-          f.b = s.bodies[f.b.id]
-          f.config = before.config
-          Object.assign(runtime.session.state, next.state, { bodies: s.bodies })
-        } else {
-          runtime.session = next
-          s.traffic = createTraffic(s.bodies)
-        }
-        tick = msg.tick
-        for (const item of pending) {
-          advance(Math.min(target, item.tick))
-          runtime.session.dispatch(item.command)
-        }
-        advance(target)
+      if (runtime.session !== prediction.session) {
+        runtime.session = prediction.session
+        s.traffic = createTraffic(s.bodies)
       }
-      if (!!before !== !!s.f) {
+      if (replaced || !!before !== !!s.f) {
         status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
@@ -184,10 +155,18 @@ export function connectMission(
         const t = msg.tracks.find((t) => t.id === shape.id)
         const pad = msg.ready?.includes(shape.id) ? shape.id : undefined
         if (!pad && !t) continue
-        const signature = JSON.stringify([shape, t?.stages, t?.body, pad])
+        const signature = JSON.stringify([shape, t?.vessel, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
-        shapes.set(shape.id, { id: 'crew-' + shape.id, mode: 'shared', pad, signature, b: f.b, at: () => f })
+        shapes.set(shape.id, {
+          id: 'crew-' + shape.id,
+          mode: 'shared',
+          vessel: t?.vessel,
+          pad,
+          signature,
+          b: f.b,
+          at: () => f,
+        })
       }
     }
     samples.receive(msg)
@@ -207,8 +186,8 @@ export function connectMission(
     if (!latest || !status.connected) return
     if (readyDraft && readyDraft !== s.config) ready(false)
     const elapsed = Math.max(0, now - received)
-    const target = at + Math.floor(Math.min(500, elapsed) * 0.06 * status.rate)
-    if (target - tick < 600) advance(target)
+    prediction.advance(prediction.target(at, elapsed, status.rate))
+    const tick = prediction.tick
     status.pilots = []
     s.companions = []
     s.fleet.peers = []
@@ -229,10 +208,10 @@ export function connectMission(
       }
       // Compare both poses on the same simulation tick. A fractional tick
       // of skew at orbital speed can exceed the entire separation.
-      const point = estimate(t, tick / 60, samples.previous.get(id))
+      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
       const f = obj.at()
       const { stages: _count, packs, power, ...motion } = point
-      obj.stale = point.stale || elapsed > 500
+      obj.stale = point.stale
       Object.assign(f, motion, {
         b: s.bodies[t.body],
         phase: t.status,
@@ -293,7 +272,7 @@ export function connectMission(
   return {
     frame,
     send,
-    time: () => tick / 60,
+    time: () => prediction.tick / 60,
     ready,
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),

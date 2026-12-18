@@ -1,3 +1,4 @@
+import { restitution } from '../src/flight/impulse.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chamber, dt, step, settled, stroke, totals, trials, type Trial } from './harness/chamber/model.ts'
@@ -66,11 +67,10 @@ await test('direct and offset strikes and separation conserve momentum at every 
 })
 await test('surface and free target use the same restitution, a clear miss stays clear', () => {
   const fall = run('Pad landing', { a: 'Scout', drift: 0, gravity: 0, descent: 4 })
-  assert.ok(Math.abs(fall.bodies[0].vy - 0.8) < 1e-8)
-  const [a, b] = run('Direct hit').bodies
-  assert.ok(Math.abs(b.vx - a.vx - 0.8) < 1e-8)
+  assert.ok(Math.abs(fall.bodies[0].vy - restitution * fall.hits[0].speed) < 1e-8)
+  const hit = run('Direct hit')
+  const [a, b] = hit.bodies
+  assert.ok(Math.abs(b.vx - a.vx - restitution * hit.hits[0].speed) < 1e-8)
   assert.equal(run('Direct hit', { offset: 10, drift: 40 }).hits.length, 0)
-  assert.ok(
-    Math.abs(run('Direct hit', { gravity: 9.81 }).hits[0].speed - run('Direct hit').hits[0].speed) < 1e-9,
-  )
+  assert.ok(Math.abs(run('Direct hit', { gravity: 9.81 }).hits[0].speed - hit.hits[0].speed) < 1e-9)
 })
