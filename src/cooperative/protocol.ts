@@ -56,3 +56,8 @@ export function allowed(value: unknown): value is Command {
     'relaunch',
   ].includes(value.type)
 }
+export function isUpdate(data: unknown): data is Update {
+  return (
+    !!data && typeof data === 'object' && 'tick' in data && 'tracks' in data && Array.isArray(data.tracks)
+  )
+}

@@ -56,6 +56,14 @@ For browser changes, install Google Chrome and run the relevant suite after buil
 
 ## Test harnesses
 
+### Shared flight
+
+Run `npm run dev` and open Sandbox in an isolated browser profile. Build a rocket, return to the pad and choose **Multiplayer → Start shared flight**. Open **Multiplayer** again to copy the invite. Open it in a second profile on the same server. Each pilot can build and launch independently. The host controls time. Closing a tab removes its ship. Keep invite links private and keep the development server off the public internet.
+
+After building, run `npm run test:cooperative` for the two-pilot Canvas and WebGL flow. Run `node tests/harness/launch/room.ts` to measure serialized server output for eight launches. For repeatable network impairment and physics switches, see the [launch lab](tests/harness/launch/README.md).
+
+### Other harnesses
+
 Harnesses in `tests/harness` look for problems that single test cases miss. Run them when a change touches their area. CI formats, lints and typechecks them with the rest of the code but never runs them.
 
 | Run                       | Use it to answer                                                                                                                                                                     |

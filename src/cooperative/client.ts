@@ -5,7 +5,7 @@ import { createSession } from '../flight/session.ts'
 import { start, type Flight } from '../flight/sim.ts'
 import { distance, estimate } from './model.ts'
 import { Samples } from './wire.ts'
-import { allowed, rates, type Update, type SharedStatus } from './protocol.ts'
+import { allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
 
 export interface Companion {
   id: string
@@ -239,9 +239,4 @@ export function connectMission(
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),
   }
-}
-function isUpdate(data: unknown): data is Update {
-  return (
-    !!data && typeof data === 'object' && 'tick' in data && 'tracks' in data && Array.isArray(data.tracks)
-  )
 }

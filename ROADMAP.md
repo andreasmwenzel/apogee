@@ -8,10 +8,12 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior with the developer in their own playtests.
 
-## Next · Fly a cooperative launch
+## Next · Playtest shared flight across devices
 
-1. Give developers and agents repeatable physics experiments with resettable controls and machine-readable results. Record dated reports, tested commit, settings and limitations in `research/`.
-2. Fly two to eight disposable rockets under one authority. Test host-controlled time, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
+The in-game Multiplayer dialog now opens a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
+
+1. Run the game server privately for the first cross-device test. Record dated reports, tested commit, settings and limitations in `research/`.
+2. Scale from two to eight connected pilots. Test host-controlled time, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
 3. Measure input response, drift and bandwidth under latency, jitter, stalls and constrained CPU. Compare remote update rates against server truth. Verify formation flight before trusting proximity estimates for docking.
 4. Have two pilots watch each other launch from separate devices, coordinate a rendezvous externally and verify that another system's clock remains independent. See the [cooperative flight design](ARCHITECTURE.md#cooperative-flight-design).
 
