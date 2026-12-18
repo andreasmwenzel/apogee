@@ -134,14 +134,6 @@ dialog[data-kind='program'] .wide {
     padding: 0 4px;
   }
 }
-@media (max-width: 420px) {
-  aside {
-    gap: 0;
-  }
-  aside button {
-    padding: 0 5px;
-  }
-}
 
 .recovery .attitude {
   visibility: hidden;

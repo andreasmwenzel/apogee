@@ -1,6 +1,5 @@
 /* Flight instruments live on the edges of the viewport. */
 .cockpit {
-  --head: 0px;
   --edge: 16px;
 }
 :is(.cockpit, [data-view='build']) {
@@ -10,25 +9,6 @@
 .cockpit main {
   height: 100dvh;
 }
-:is(.cockpit, [data-view='build']) header {
-  position: absolute;
-  right: var(--edge);
-  top: var(--edge);
-  background: var(--metal);
-  padding: 3px;
-  height: 39px;
-  border: var(--trim);
-  border-radius: 6px;
-}
-.cockpit nav button:not([data-do='map']) {
-  display: none;
-}
-:is(.cockpit, [data-view='build']) nav {
-  position: static;
-  transform: none;
-  gap: 0;
-}
-:is(.cockpit, [data-view='build']) header :is(nav, aside) button,
 .hudTools button {
   min-height: 31px;
   height: 31px;
@@ -38,16 +18,8 @@
   border-radius: 4px;
   color: #e6f1fa;
 }
-:is(.cockpit, [data-view='build']) header nav button {
-  color: var(--ap-accent);
-  border-right: var(--trim);
-}
-:is(.cockpit, [data-view='build']) header svg,
 .hudTools svg {
   width: 17px;
-}
-:is(.cockpit, [data-view='build']) aside {
-  gap: 0;
 }
 .cockpit #shade {
   background: linear-gradient(#040e226e, transparent 20%, transparent 72%, #03091380);
@@ -313,14 +285,6 @@
   .cockpit {
     --edge: 9px;
   }
-  :is(.cockpit, [data-view='build']) header {
-    width: auto;
-    height: 35px;
-    padding: 2px;
-  }
-  :is(.cockpit, [data-view='build']) header :is(aside, nav) button {
-    padding: 0 6px;
-  }
   .cockpit .flightBar {
     min-height: 34px;
     gap: 1px;
@@ -437,9 +401,6 @@
   }
   .cockpit .flightBar button {
     padding: 0 3px;
-  }
-  :is(.cockpit, [data-view='build']) header :is(nav, aside) button {
-    padding: 0 5px;
   }
   .cockpit #clock {
     font-size: 10px;

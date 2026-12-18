@@ -129,7 +129,7 @@ function audio() {
 // Services shared by browser controllers. Only runtime holds the replaceable session.
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
-const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet })
+const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels })
 const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels })
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,

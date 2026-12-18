@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Unified top bar</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        background: #030810;
+        color: #f6f9ff;
+        font-family: 'Inter Tight', sans-serif;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+      .intro {
+        color: #adc2da;
+        max-width: 960px;
+        margin: 0 0 28px;
+        line-height: 1.5;
+      }
+      section {
+        margin: 0 0 44px;
+      }
+      h2 {
+        font-size: 16px;
+        color: #8ddfff;
+        margin: 0 0 4px;
+      }
+      .why {
+        margin: 0 0 10px;
+        color: #adc2da;
+        font-size: 14px;
+      }
+      .frame {
+        zoom: var(--fit, 1);
+        position: relative;
+        width: 1600px;
+        height: 900px;
+        border: 1px solid #395069;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .frame > img {
+        position: absolute;
+        inset: 0;
+        width: 1600px;
+        height: 900px;
+      }
+      .patch {
+        position: absolute;
+        background: #0a1426;
+        border-radius: 6px;
+      }
+      .bar {
+        justify-content: flex-end;
+        min-width: var(--w, 0);
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        display: flex;
+        align-items: center;
+        height: 39px;
+        box-sizing: border-box;
+        padding: 3px;
+        background: linear-gradient(180deg, #172330f5, #080f19f0);
+        border: 1px solid #bdd6ea40;
+        border-radius: 6px;
+        box-shadow: 0 4px 14px #0006;
+        outline: 2px dashed #80efca;
+        outline-offset: 4px;
+      }
+      .b {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 31px;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: #e6f1fa;
+        padding: 0;
+      }
+      .b.v {
+        color: #8ddfff;
+      }
+      .sep {
+        width: 1px;
+        height: 22px;
+        background: #bdd6ea40;
+        margin: 0 3px;
+      }
+      .av {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #8ddfff;
+        color: #081426;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .badge {
+        position: absolute;
+        top: 2px;
+        right: 4px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ff763c;
+      }
+      .chip {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 31px;
+        padding: 0 8px;
+        border: 0;
+        background: none;
+        color: #f6f9ff;
+        font:
+          600 15px 'Inter Tight',
+          sans-serif;
+      }
+      .menu {
+        position: absolute;
+        top: 62px;
+        right: 16px;
+        width: 278px;
+        box-sizing: border-box;
+        padding: 6px;
+        background: linear-gradient(135deg, #14253a, #081321);
+        border: 1px solid #395069;
+        border-radius: 9px;
+        box-shadow: 0 10px 30px #0008;
+        outline: 2px dashed #80efca;
+        outline-offset: 4px;
+      }
+      .menu strong,
+      .menu small {
+        display: block;
+        margin: 6px 10px;
+      }
+      .menu small {
+        color: #b4c9de;
+        margin-bottom: 10px;
+      }
+      .mi {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 0;
+        background: none;
+        color: #edf5ff;
+        font:
+          15px 'Inter Tight',
+          sans-serif;
+        border-radius: 6px;
+      }
+      .code {
+        justify-content: space-between;
+        background: #0e1c30;
+        border: 1px solid #2a4058;
+      }
+      .lbl {
+        font:
+          600 10px 'Inter Tight',
+          sans-serif;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #adc2da;
+      }
+      .mono {
+        font:
+          700 14px 'Space Mono',
+          monospace;
+        color: #f6f9ff;
+      }
+      .exits {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        border-top: 1px solid #395069;
+        margin-top: 5px;
+        padding-top: 5px;
+      }
+      .note {
+        position: absolute;
+        max-width: 330px;
+        padding: 10px 12px;
+        background: #060d1ae6;
+        border: 1px solid #80efca;
+        border-radius: 8px;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #d5e2f0;
+      }
+      .note b {
+        color: #80efca;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 14px;
+        margin: 6px 0 36px;
+        min-width: 900px;
+      }
+      th,
+      td {
+        border: 1px solid #2a4058;
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #0e1c30;
+        color: #8ddfff;
+        font-weight: 600;
+      }
+      td.y {
+        color: #80efca;
+      }
+      td.n {
+        color: #6a819b;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol
+        id="pad"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+        <path
+          d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"
+        />
+        <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+        <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+      </symbol>
+      <symbol
+        id="build"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linejoin="round"
+      >
+        <path d="M21 16V8l-9-5-9 5v8l9 5 9-5z" />
+        <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+      </symbol>
+      <symbol id="map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3" />
+        <circle cx="19" cy="5" r="2" />
+        <path d="M20.4 10.6a9 9 0 1 1-7-7" />
+      </symbol>
+      <symbol
+        id="fleet"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="m13.5 6.5-3.15-3.15a1.2 1.2 0 0 0-1.7 0L6.4 5.6a1.2 1.2 0 0 0 0 1.7l3.15 3.15" />
+        <path d="m16.5 9.5 3.15 3.15a1.2 1.2 0 0 1 0 1.7l-2.25 2.25a1.2 1.2 0 0 1-1.7 0L12.5 13.5" />
+        <path d="m9 15 1.5-1.5M14 10l1.5-1.5" />
+        <path d="M16 21a5 5 0 0 0 5-5" />
+      </symbol>
+      <symbol
+        id="mission"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <rect x="8" y="2" width="8" height="4" rx="1" />
+        <path
+          d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"
+        />
+      </symbol>
+      <symbol
+        id="friends"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+        />
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol
+        id="down"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+    </svg>
+
+    <h1>One top bar, shown when needed</h1>
+    <p class="intro">
+      Today there are four looks: the picker's own header, the cockpit style on the pad and in flight, a
+      variant in Assembly, and the map's split bar with views top-left. Proposed:
+      <b>one component, always top-right, always in the same order</b>. Views on the left, then context tools,
+      then Friends and the pilot menu at the far right. Each button follows a rule, so buttons appear and
+      disappear without the others moving. Settings moves into the pilot menu, and the pad-only Multiplayer
+      button merges into Friends. Green dashed outlines mark the proposed bar drawn over real screenshots.
+    </p>
+
+    <table>
+      <tr>
+        <th>Button</th>
+        <th>Picker</th>
+        <th>Pad</th>
+        <th>Flight</th>
+        <th>Assembly</th>
+        <th>Map</th>
+        <th>Rule</th>
+      </tr>
+      <tr>
+        <td>Launchpad / Flight</td>
+        <td class="n">–</td>
+        <td class="n">here</td>
+        <td class="n">here</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td>Every game view except the current one</td>
+      </tr>
+      <tr>
+        <td>Assembly</td>
+        <td class="n">–</td>
+        <td class="y">●</td>
+        <td class="n">–</td>
+        <td class="n">here</td>
+        <td class="y">●</td>
+        <td>Not while a flight is in progress (disabled today, hidden instead)</td>
+      </tr>
+      <tr>
+        <td>System Map</td>
+        <td class="n">–</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="n">here</td>
+        <td>Every game view except the map</td>
+      </tr>
+      <tr>
+        <td>Fleet</td>
+        <td class="n">–</td>
+        <td class="y">2+ ships</td>
+        <td class="y">2+ ships</td>
+        <td class="n">–</td>
+        <td class="y">2+ ships</td>
+        <td>Only with something to switch to. The F, [ and ] shortcuts keep working</td>
+      </tr>
+      <tr>
+        <td>Mission control</td>
+        <td class="n">–</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td>Every game view. In flight it holds Save and Load flight checkpoint</td>
+      </tr>
+      <tr>
+        <td>Friends</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td>Signed in. Offline, the same slot opens the public and invite-link room dialog</td>
+      </tr>
+      <tr>
+        <td>Pilot menu</td>
+        <td class="y">● with name</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td class="y">●</td>
+        <td>Always. Signed out it becomes ⋯ (Settings, Multiplayer)</td>
+      </tr>
+    </table>
+
+    <section>
+      <h2>Solar system picker</h2>
+      <p class="why">The same component with two buttons. There's room for the name, so the chip keeps it.</p>
+      <div class="frame">
+        <img src="screens/picker-menu.png" alt="" />
+        <div
+          class="patch"
+          style="left: 1340px; top: 70px; width: 250px; height: 120px; background: #06101f"
+        ></div>
+        <div class="bar" style="top: 22px; right: 18px">
+          <button class="b" aria-label="Friends">
+            <svg width="17" height="17"><use href="#friends" /></svg><i class="badge"></i></button
+          ><span class="sep"></span
+          ><button class="chip" aria-label="Pilot menu">
+            <span class="av">P</span>Pilot<svg width="14" height="14"><use href="#down" /></svg>
+          </button>
+        </div>
+        <div class="note" style="right: 18px; top: 96px">
+          <b>Same pilot menu as in game</b>, minus Leave system. Friend code, Settings and Account &amp;
+          preferences, then Sign out.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Launchpad, with the pilot menu open</h2>
+      <p class="why">A new pilot with no ships: Fleet is hidden. Settings has moved into the menu.</p>
+      <div class="frame">
+        <img src="screens/pad-menu.png" alt="" />
+        <div
+          class="patch"
+          style="left: 1296px; top: 52px; width: 300px; height: 236px; background: #0b1730"
+        ></div>
+        <div class="bar" style="--w: 214px">
+          <button class="b v" aria-label="Assembly">
+            <svg width="17" height="17"><use href="#build" /></svg></button
+          ><button class="b v" aria-label="System Map">
+            <svg width="17" height="17"><use href="#map" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Mission control">
+            <svg width="17" height="17"><use href="#mission" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Friends">
+            <svg width="17" height="17"><use href="#friends" /></svg></button
+          ><button class="b" aria-label="Pilot menu" style="background: #ffffff23">
+            <span class="av">P</span>
+          </button>
+        </div>
+        <div class="menu">
+          <strong>Pilot</strong><small>Selene Station</small>
+          <button class="mi code">
+            <span style="display: flex; flex-direction: column; align-items: flex-start"
+              ><span class="lbl">Friend code</span><span class="mono">APX-7KQ3-M9XD</span></span
+            ><svg width="15" height="15" style="color: #adc2da"><use href="#copy" /></svg>
+          </button>
+          <button class="mi" style="margin-top: 4px">
+            <svg width="16" height="16"><use href="#gear" /></svg>Settings
+          </button>
+          <button class="mi">
+            <svg width="16" height="16"><use href="#friends" /></svg>Account &amp; preferences
+          </button>
+          <div class="exits">
+            <button class="mi" style="color: #8ddfff; justify-content: center">Leave system</button
+            ><button
+              class="mi"
+              style="
+                color: #ffc390;
+                justify-content: center;
+                border-left: 1px solid #395069;
+                border-radius: 0;
+              "
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Flight</h2>
+      <p class="why">
+        The calmest view: System Map, Mission control (for flight checkpoints), Friends and the pilot menu.
+        Fleet appears once there's a second ship.
+      </p>
+      <div class="frame">
+        <img src="../flight.png" alt="" />
+        <div class="bar" style="top: 14px; --w: 108px">
+          <button class="b v" aria-label="System Map">
+            <svg width="17" height="17"><use href="#map" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Mission control">
+            <svg width="17" height="17"><use href="#mission" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Friends">
+            <svg width="17" height="17"><use href="#friends" /></svg><i class="badge"></i></button
+          ><button class="b" aria-label="Pilot menu"><span class="av">P</span></button>
+        </div>
+        <div class="note" style="right: 16px; top: 72px">
+          The corner below stays empty for friend requests. A request lights the badge, and its card appears
+          under the bar.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Assembly</h2>
+      <p class="why">
+        Same order as on the pad. Only the view button changes, so nothing jumps under the cursor when
+        switching between Assembly and the pad.
+      </p>
+      <div class="frame">
+        <img src="screens/build-menu.png" alt="" />
+        <div
+          class="patch"
+          style="left: 1300px; top: 60px; width: 290px; height: 225px; background: #1a2a44"
+        ></div>
+        <div
+          class="patch"
+          style="left: 1256px; top: 66px; width: 300px; height: 284px; background: #0f1d33; opacity: 0.9"
+        ></div>
+        <div class="bar" style="--w: 216px">
+          <button class="b v" aria-label="Launchpad">
+            <svg width="17" height="17"><use href="#pad" /></svg></button
+          ><button class="b v" aria-label="System Map">
+            <svg width="17" height="17"><use href="#map" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Mission control">
+            <svg width="17" height="17"><use href="#mission" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Friends">
+            <svg width="17" height="17"><use href="#friends" /></svg></button
+          ><button class="b" aria-label="Pilot menu"><span class="av">P</span></button>
+        </div>
+        <div class="note" style="right: 16px; top: 80px">
+          (The screenshot's open menu is hidden here.) Panels opened from the bar close when you go back to
+          placing parts, so the vehicle panel stays usable.
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>System Map</h2>
+      <p class="why">
+        The view buttons move from the top-left into the shared bar. The top-left corner is left to the map's
+        own controls.
+      </p>
+      <div class="frame">
+        <img src="screens/map.png" alt="" />
+        <div
+          class="patch"
+          style="left: 14px; top: 14px; width: 84px; height: 46px; background: #0b1424"
+        ></div>
+        <div class="bar">
+          <button class="b v" aria-label="Launchpad">
+            <svg width="17" height="17"><use href="#pad" /></svg></button
+          ><button class="b v" aria-label="Assembly">
+            <svg width="17" height="17"><use href="#build" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Mission control">
+            <svg width="17" height="17"><use href="#mission" /></svg></button
+          ><span class="sep"></span
+          ><button class="b" aria-label="Friends">
+            <svg width="17" height="17"><use href="#friends" /></svg></button
+          ><button class="b" aria-label="Pilot menu"><span class="av">P</span></button>
+        </div>
+        <div class="note" style="left: 16px; top: 16px; border-color: #ffc390">
+          <b style="color: #ffc390">Removed</b> from here: the old Launchpad and Assembly buttons.
+        </div>
+      </div>
+    </section>
+
+    <script>
+      const fit = () =>
+        document.querySelectorAll('.frame').forEach((f) => {
+          f.style.zoom = Math.min(1, (innerWidth - 64) / 1600)
+        })
+      fit()
+      addEventListener('resize', fit)
+    </script>
+  </body>
+</html>
