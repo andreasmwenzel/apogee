@@ -111,3 +111,10 @@ await test('every physical catalogue item survives construction and file exchang
     assert.deepEqual(readBlueprint(writeBlueprint(id, design)).config, design, id)
   }
 })
+
+await test('export accepts exactly the names import can read', () => {
+  const craft = fourBoosters()
+  for (const name of ['', '   ', 'x'.repeat(81)]) assert.throws(() => writeBlueprint(name, craft))
+  for (const name of ['X', 'x'.repeat(80)])
+    assert.equal(readBlueprint(writeBlueprint(name, craft)).name, name)
+})

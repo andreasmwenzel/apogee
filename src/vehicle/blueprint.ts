@@ -159,21 +159,19 @@ function canonical(value: unknown): string {
   )
 }
 
+function validName(name: unknown): name is string {
+  return typeof name === 'string' && !!name.trim() && name.length <= 80
+}
+
 export function writeBlueprint(name: string, design: Design) {
+  if (!validName(name)) throw Error('Invalid blueprint name')
   const config = validate(design)
   return JSON.stringify({ format, name, config, parts: hardware(config).map((p) => p.id) }, null, 2)
 }
 
 export function readBlueprint(text: string) {
   const data: unknown = JSON.parse(text)
-  if (
-    !record(data) ||
-    data.format !== format ||
-    typeof data.name !== 'string' ||
-    !data.name.trim() ||
-    data.name.length > 80
-  )
-    throw Error('Invalid blueprint')
+  if (!record(data) || data.format !== format || !validName(data.name)) throw Error('Invalid blueprint')
   const config = validate(data.config)
   if (
     canonical(config) !== canonical(data.config) ||
