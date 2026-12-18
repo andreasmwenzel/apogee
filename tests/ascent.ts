@@ -20,7 +20,8 @@ try {
   await p.mouse.move(245, 343)
   await p.mouse.up()
   let previous = 0
-  for (const frame of [7, 10, 14]) {
+  // 4× physics warp: 6.25 times the frames of the old 25× climb.
+  for (const frame of [44, 63, 88]) {
     const state = await clock.evaluate((advance, n) => {
       advance(n)
       return ['clock', 'phase', 'alt', 'tip', 'percent', 'pitch'].map(
@@ -30,7 +31,7 @@ try {
     previous = frame
     console.log(...state)
     const shot = await p.screenshot({ path: '/tmp/ascent-' + frame + '.jpg', quality: 91 })
-    if (frame === 14) {
+    if (frame === 88) {
       assert.equal(await p.locator('.pilotCue, [data-do=director]').count(), 0)
       assert.equal(state[4], '100%')
       // Above the limb at 38 km the sky should be dark, without a second
@@ -138,7 +139,7 @@ try {
   console.log('Actual', actual)
   for (const v of predicted) assert.ok(actual.includes(v), v)
   assert.equal(await p.locator('.planner').count(), 0)
-  assert.equal(await p.locator('[data-do=warp]').textContent(), '1× ')
+  assert.equal(await p.locator('[data-do=warp]').textContent(), '1×')
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

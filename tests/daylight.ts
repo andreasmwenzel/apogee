@@ -57,16 +57,19 @@ try {
   })
   const sample = () => sampler.evaluate((read) => read())
   const first = await sample()
-  await play(900000)
+  // Warp before launch turns the system clock, so Terra turns under the orbit plane.
+  await play('warpUp', 'warpUp', 'warpUp', 'warpUp', 'warpUp', 'warpUp', 1000)
   const later = await sample()
   console.log({ first, later, errors })
   assert.deepEqual(errors, [])
   assert.ok(first.lit > first.dark * 2.5, 'The hemisphere facing Sol must receive more light')
   assert.ok(later.delta > 3, 'the surface of Terra stayed fixed under the orbit plane')
-  await play('previewPause', 1000)
-  assert.equal((await sample()).delta, 0)
-  await play('preview-1800', 1000)
+  // Real time barely turns Terra.
+  await play('warpDown', 'warpDown', 'warpDown', 'warpDown', 'warpDown', 'warpDown', 1000)
+  assert.ok((await sample()).delta < 1)
+  await play('warpUp', 'warpUp', 'warpUp', 'warpUp', 'warpUp', 'warpUp', 1000)
   assert.ok((await sample()).delta > 3)
+  await play('warpDown', 'warpDown', 'warpDown', 'warpDown', 'warpDown', 'warpDown', 100)
   await play('pad', 100, 'conditions', 'epoch-night', 100)
   await shot('night')
   await play('epoch-noon', 100)
@@ -88,10 +91,11 @@ try {
   await play('ground', 100)
   await shot('ground')
   await play('north', 100)
-  await play('warp', 'warp', 'warp', 'warp', 'warp')
+  // A low parking orbit allows 50× on rails.
+  await play('warpUp', 'warpUp', 'warpUp')
   let eclipsed = false
-  for (let i = 0; i < 16; i++) {
-    await play(200)
+  for (let i = 0; i < 40; i++) {
+    await play(...Array<number>(10).fill(200))
     if (await page.locator('.sunStatus.shadow').count()) {
       eclipsed = true
       break

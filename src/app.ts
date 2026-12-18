@@ -79,7 +79,20 @@ Object.defineProperty(s, 'following', { get: () => chart.following })
 for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
   Object.defineProperty(s, k, { get: () => runtime.session.state[k] })
 const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
+// Null cycles through the rates.
+const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 1 | null> = {
+  warp: null,
+  warpUp: 'up',
+  warpDown: 'down',
+  warpStop: 1,
+  physicsUp: 'physicsUp',
+  physicsDown: 'physicsDown',
+}
 const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'), play?.system)
+Object.defineProperty(s, 'groundTime', { get: () => vessels.clock - runtime.session.state.epoch })
+Object.defineProperty(s, 'clock', {
+  get: () => (s.f ? runtime.session.state.epoch + s.f.t : vessels.clock),
+})
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 function audio() {
   if (s.sound && window.AudioContext) runtime.sound ??= createSound()
@@ -286,6 +299,8 @@ function action(a: string): void {
   if (a === 'name') return rename()
   if (changeSetting(a, { s, save, render })) return
   navigate(a)
+  // The system clock only turns at the pad and on the map.
+  if (s.view === 'build' && !s.f && s.warp !== 1) send('warp', 1)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {
     if (!document.fullscreenEnabled) return notify('Fullscreen unavailable in this window')
@@ -302,6 +317,8 @@ function action(a: string): void {
   if (a === 'stage' && !s.f) {
     const warning = problem(s.config)
     if (warning) return notify(warning)
+    // Start the mission clock at the current system time.
+    if (vessels.clock !== runtime.session.state.epoch) newSession()
     if (!send('launch', { site: s.site, config: s.config, tier: tier(s) }))
       notify('Check ignition and liftoff thrust in Assembly')
     return
@@ -329,6 +346,12 @@ function action(a: string): void {
     resetCamera()
     modal.close()
   }
+  if (a in warpActions && (s.f || s.view !== 'build')) {
+    const speed = warpActions[a]
+    if (speed === null) send('warp')
+    else send('warp', speed)
+    return render()
+  }
   if (s.f) return flightAction(a, { s, send, notify, render, focus, editNode, expedition })
   render()
 }
@@ -343,6 +366,7 @@ window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
   checkpointFlight()
+  vessels.saveClock()
   if (s.f) {
     s.best = Math.max(s.best, s.f.peak)
     save()

@@ -66,6 +66,16 @@ button#phase {
 .padSetup .group {
   min-height: 44px;
 }
+.padClock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 10px;
+}
+.padClock #systemClock {
+  font: 13px var(--mono);
+  white-space: nowrap;
+}
 .cockpit .padFleet {
   top: 30%;
   max-height: 32%;

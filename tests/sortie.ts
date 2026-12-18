@@ -9,7 +9,7 @@ try {
   assert.equal(await page.locator('.debugPanel:visible').count(), 1)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.debugPanel').count(), 0)
-  await play('map', 100, 'previewReset', 'inspector', 100)
+  await play('map', 100, 'inspector', 100)
   assert.ok(await page.locator('#world').isHidden())
   // Use the actual browser wheel handler at the projected position of Terra.
   // At solar scale its radius is less than 0.01 CSS pixels.
@@ -75,7 +75,8 @@ try {
       if (block[i] > 220 && block[i + 1] > 155 && block[i + 2] < 230) area++
     return area
   })
-  await play('pad', 100, 'stage', 'warp', 'warp', 'warp', ...Array<number>(4).fill(250))
+  // Physics warp tops out at 4×, so the same climb takes 6.25 times the frames.
+  await play('pad', 100, 'stage', 'warp', 'warp', 'warp', ...Array<number>(25).fill(250))
   await shot('climb')
   // In the original climb the orange cloud tower occupied this clear sky patch.
   const frame = await page.screenshot({ clip: { x: 470, y: 160, width: 80, height: 100 } })
@@ -118,7 +119,8 @@ try {
   assert.deepEqual(errors, [])
   assert.ok(warm < 100, 'cloud tower above ceiling')
   assert.ok(sun > 60, 'Sol missing in local map')
-  assert.ok(hud.panels < 0.115, 'instrument panels cover too much of the view')
+  // The warp control adds slower and faster buttons beside the rate.
+  assert.ok(hud.panels < 0.12, 'instrument panels cover too much of the view')
 } finally {
   await browser.close()
 }

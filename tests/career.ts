@@ -70,7 +70,7 @@ try {
   await run('undo', 'category-separator')
   assert.ok(await page.locator('[data-do=fit-separator-inline-separator]').isDisabled())
   await run('category-tank')
-  assert.match(await page.locator('.testStand').innerText(), /14.0 km/)
+  assert.match(await page.locator('.testStand').innerText(), /14.1 km/)
   await run('fit-tank-t-9')
   assert.match(await page.locator('.testStand').innerText(), /28.1 km/)
   await run('undo', 'pad')
@@ -114,7 +114,8 @@ try {
   await page.keyboard.press('b')
   await run(1, 'flightPlan', 'rehearse')
   assert.match(await page.locator('.planGrid').innerText(), /Apogee/)
-  await run('acceptPlan', 'stage', 'warp', 'warp', 'warp', 7)
+  // Physics warp tops out at 4×, so ascents take 6.25 times the old 25× frames.
+  await run('acceptPlan', 'stage', 'warp', 'warp', 'warp', 44)
   assert.equal((await lab()).balance, 10)
   await run(
     'program',
@@ -129,13 +130,14 @@ try {
     'warp',
     'warp',
     'warp',
-    6,
+    38,
     'stage',
-    12,
+    75,
   )
   assert.equal((await lab()).balance, 5)
   await returnFlight(page)
-  await run(100, 'eva', 3, 'eva', 'recover')
+  // Parachute descents run at 4× physics warp instead of 25×.
+  await run(625, 'eva', 3, 'eva', 'recover')
   assert.equal((await lab()).balance, 15)
   await run('restart', 'build', 'category-tank')
   assert.equal((await lab()).level, 2)
@@ -150,9 +152,9 @@ try {
     'warp',
     'warp',
     'warp',
-    12,
+    75,
     'stage',
-    20,
+    125,
   )
   assert.ok((await lab()).earned.includes('space'))
   await run('program', 'unlock', 'close', 'tracking', 'spaceCenter')
@@ -234,7 +236,8 @@ try {
   await loadFlight(page, home)
   await run(1)
   await returnFlight(page)
-  await run(84)
+  // Parachute descents run at 4× physics warp instead of 25×.
+  await run(525)
   assert.ok((await lab()).earned.includes('return'))
   await run('recover', 'researchAfterFlight', 'unlock', 'close')
   assert.equal((await lab()).level, 6)

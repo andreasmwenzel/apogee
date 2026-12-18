@@ -2,9 +2,10 @@ import type { Body } from '../world/system.ts'
 import type { Vector } from '../world/ephemeris.ts'
 import type { Flight, Measurement, OrbitalState } from './sim.ts'
 // Angular velocity is expressed in the inertial orbit frame. Positive spin
-// carries the launch meridian east. Moons are tidally locked.
+// carries the launch meridian east. Moons are tidally locked. Terra spins
+// upright, so its equatorial launch site stays in the plane of the system.
 export function spinOf(b: { id: number; parent: number | null; rate: number }) {
-  const tilt = (([0, 7, 23.4, 25, 3, 62][b.id] ?? 0) * Math.PI) / 180
+  const tilt = (([0, 7, 0, 25, 3, 62][b.id] ?? 0) * Math.PI) / 180
   const rate = b.parent ? b.rate : (2 * Math.PI) / (([500, 42, 12, 15, 9, 27][b.id] ?? 24) * 3600)
   return { tilt, spin: rate, wy: rate * Math.sin(tilt), wz: -rate * Math.cos(tilt) }
 }

@@ -88,7 +88,7 @@ try {
   } else if (process.argv.includes('--navigation')) {
     await run('program', 'saveFlight', 'close', 'visit-meridian', 'economy-meridian', 2)
     assert.ok(await p.locator('[data-do=flyNode]').isEnabled())
-    assert.equal(await p.locator('[data-do=warp]').textContent(), '1× ')
+    assert.equal(await p.locator('[data-do=warp]').textContent(), '1×')
     await shot('station')
     await run('flyNode', 2)
     assert.match(await p.locator('#tip').innerText(), /Node T.*Δv/)

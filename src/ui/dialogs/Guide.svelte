@@ -22,6 +22,7 @@
     ['M', 'System map'],
     ['P', 'Pause / resume'],
     [', .', 'Slow down / speed up time'],
+    ['Alt , .', 'Physics warp'],
     ['/', 'Return to 1× time'],
     ['T', 'Cycle time warp'],
   ]
@@ -110,10 +111,10 @@
 </div>
 <h3>Sunlight and rotation</h3>
 <p>
-  {#if !s.system}Choose the launch time above Meridian.{/if} In System Map, use Locate launch site and 300× to watch
-  Terra turn. Preview time resets when you leave. In flight the map follows mission time. Select Sunlit or Eclipse
-  by the clock to see the next transition. In orbit, Show ground track draws one coast around the planet as a gold
-  dotted line. The grid button hides both the grid and the ground track.
+  {#if !s.system}Choose the launch time above Meridian.{/if} Before launch, warp the clock on the pad or in System
+  Map to wait for daylight. Locate launch site turns the map with the pad. In flight the map follows mission time.
+  Select Sunlit or Eclipse by the clock to see the next transition. In orbit, Show ground track draws one coast
+  around the planet as a gold dotted line. The grid button hides both the grid and the ground track.
 </p>
 <h3>Maneuver nodes</h3>
 <p>
@@ -153,7 +154,8 @@
 </p>
 <h3>Navigation</h3>
 <p>
-  Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to
+  Physics warp runs the full simulation at up to 4×, under power and in air. Above the atmosphere a coasting
+  ship goes on rails up to 100,000×. Higher orbits allow higher rates. Drag to orbit the vehicle. Press 0 to
   reset the view. On the map, the orange arrow shows where your ship points. A dot means the nose faces you
   and a cross means it faces away. Select a world or vehicle to follow it. Double-click to frame it closely.
   Backspace returns to your ship. Pan or press Following to release the camera. Traffic hides or shows other

@@ -47,9 +47,10 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   view: WorkshopView | 'map'
   workshopView: WorkshopView
   offset: number
-  previewTime: number
-  previewRate: number
-  lastRate?: number
+  // Seconds the system clock has turned since the session epoch.
+  groundTime: number
+  // System time in seconds.
+  clock: number
   grid: boolean
   showTraffic: boolean
   blueprints: { name: string; config: Design }[]
@@ -192,8 +193,8 @@ export function loadProfile(
   const s: AppState = {
     view: initial.workshopView,
     offset: system ? 0 : finite(saved.offset) ? saved.offset : epochs.dawn,
-    previewTime: 0,
-    previewRate: 1,
+    groundTime: 0,
+    clock: 0,
     grid: false,
     showTraffic: true,
     ...initial,

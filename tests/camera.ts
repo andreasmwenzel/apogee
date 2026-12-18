@@ -1,5 +1,5 @@
 import { launchChrome } from './browser-helpers.ts'
-import { prepareCameraView } from './vehicle.ts'
+import { prepareCameraView, sameView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 
 const browser = await launchChrome('webgl')
@@ -20,16 +20,14 @@ try {
     const forward = await detail()
     await drag(900, 332)
     const side = await detail()
-    assert.ok(!side.equals(forward), 'the landscape must move with the camera')
+    assert.ok(!(await sameView(p, side, forward)), 'the landscape must move with the camera')
     await drag(620, 515)
-    assert.ok(!(await detail()).equals(side), 'the horizon must move with elevation')
+    assert.ok(!(await sameView(p, await detail(), side)), 'the horizon must move with elevation')
     await p.keyboard.press('0')
-    assert.ok((await detail()).equals(forward), 'reset should restore the original viewpoint')
+    assert.ok(await sameView(p, await detail(), forward), 'reset should restore the original viewpoint')
   }
   await orbit()
   await click('map')
-  await click('previewPause')
-  await click('previewReset')
   await p.waitForSelector('#model[hidden]', { state: 'attached' })
   // A single click now recenters the solar view on Ares. Reset for the next pick.
   await p.mouse.click(841, 323)

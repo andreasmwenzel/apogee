@@ -12,7 +12,7 @@ try {
   }
   const selected = () => page.locator('#world').inputValue()
   const locked = () => page.locator('[data-do=follow]').getAttribute('aria-pressed')
-  await run(0, 'map', 'previewReset', 100)
+  await run(0, 'map', 100)
   await shot('solar')
   await page.mouse.dblclick(748, 411)
   await run(100)
@@ -32,7 +32,8 @@ try {
   await run(...Array.from({ length: 16 }, () => ['in', 100]).flat())
   assert.equal(await selected(), 'wayfarer')
   await select('osprey')
-  await run('preview-1800', 1000)
+  // The system clock turns at 1000× before launch.
+  await run('warpUp', 'warpUp', 'warpUp', 'warpUp', 'warpUp', 1000)
   await shot('ship')
   const before = await page.locator('.objectData').innerText()
   await page.keyboard.press('ArrowDown')

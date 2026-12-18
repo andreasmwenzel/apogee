@@ -1,6 +1,7 @@
 import type { Host, NodeAxis } from './controllers.ts'
 import { required } from '../required.ts'
-import { localVector, sunlight, epochs } from '../world/ephemeris.ts'
+import { localVector, sunlight } from '../world/ephemeris.ts'
+import { presetOffset, times } from '../ui/light/model.ts'
 import { mapTarget } from '../map/sandbox.ts'
 import { canPlan } from '../flight/maneuvers.ts'
 import { clamp, measure } from '../flight/sim.ts'
@@ -64,12 +65,7 @@ export function createNavigation({
   }
   function openMap() {
     const first = s.view !== 'map'
-    if (first) {
-      s.mapFrom = s.view
-      s.previewTime = 0
-      s.previewRate = 1
-      s.lastRate = 1
-    }
+    if (first) s.mapFrom = s.view
     s.editingNode = !!s.f?.node
     s.view = 'map'
     s.selected = s.f?.b.id ?? s.site
@@ -174,22 +170,10 @@ export function createNavigation({
     if (a === 'lighting') s.lightPanel = !s.lightPanel
     if (a === 'conditions') s.conditions = !s.conditions
     if (a === 'grid') s.grid = !s.grid
-    if (a === 'previewReset') {
-      s.previewTime = 0
-      s.previewRate = 0
-      s.lastRate = 1
-    }
-    if (a === 'previewPause') {
-      if (s.previewRate) {
-        s.lastRate = s.previewRate
-        s.previewRate = 0
-      } else s.previewRate = s.lastRate || 1
-    }
-    if (a.startsWith('preview-')) s.previewRate = Number(a.slice(8))
     if (a.startsWith('epoch-') && !s.system && !s.f) {
-      const epoch = Object.entries(epochs).find(([key]) => key === a.slice(6))
-      if (!epoch) return
-      s.offset = epoch[1]
+      const time = times.find(([key]) => key === a.slice(6))
+      if (!time) return
+      s.offset = presetOffset(s.bodies[2], time[0], s.clock)
       newSession()
       save()
     }

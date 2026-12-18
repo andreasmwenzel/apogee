@@ -10,7 +10,7 @@ Use Svelte 5 for the pilot interface and game controls. There are two browser en
 
 [The private server](server/start.ts) requires a configured identity provider. [Vite](vite.config.ts) serves the game directly for development and local previews. Both use the [fleet relay](server/fleet.ts) for visible orbits and room scores. The hosted server passes a session check and disconnects sockets on sign-out. Vite explicitly enables local play. Hosted solar systems start outside the public relay.
 
-On **Play**, [Convex](convex/systems.ts) checks ownership and selection and grants one active session per pilot. The [game server](server/clock.ts) measures foreground time between check-ins in the workshop and on the pad. During flight the browser supplies elapsed simulation time including warp. A checkpoint carries a session identifier and sequence so a delayed write cannot undo a later one. Reopening starts from the last confirmed checkpoint with no offline catch-up. The map preview stays local.
+On **Play**, [Convex](convex/systems.ts) checks ownership and selection and grants one active session per pilot. The [game server](server/clock.ts) measures foreground time between check-ins in the workshop and on the pad. During flight the browser supplies elapsed simulation time including warp. A checkpoint carries a session identifier and sequence so a delayed write cannot undo a later one. Reopening starts from the last confirmed checkpoint with no offline catch-up. Before launch the browser also reports warped time from the pad and the map.
 
 [Failure reports](docs/failure-reports.md) exist only in hosted play. The server passes their configuration to signed-in pages. One [shared module](src/hosted/report.ts) decides what a report may contain and how many leave each day. Report a failure where the app handles it. Never call the reporter from the simulation.
 
@@ -105,7 +105,9 @@ See [issue 32](https://github.com/andreasmwenzel/apogee/issues/32) for measureme
 
 System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
 
-Flight uses SI units and radians. At system time zero the launch site is on +Y, north points along −Z and orbital angles increase clockwise. [Ground coordinates](src/world/ground.ts) undo spin over the full system time. Advance parked ships by elapsed time alone. [Terrain](src/world/surface.ts) uses these same coordinates during descent, contact and EVA. Use inertial velocity for orbits, [air-relative velocity](src/flight/rotation.ts) for drag and ground-relative velocity for touchdown.
+[Time warp](src/flight/warp.ts) has two modes. Physics warp repeats the 1/60 s step up to 4×, so a flight follows the same path at any of those rates. Rails warp needs a coasting ship above the atmosphere. It moves the ship along its conic in steps that stop short of the atmosphere, the edge of the current sphere of influence or a moon's sphere. The ordinary step handles each crossing. Landed and docked ships turn in closed form at any rate.
+
+Flight uses SI units and radians. At system time zero the launch site is on +Y, north points along −Z and orbital angles increase clockwise. [Ground coordinates](src/world/ground.ts) undo spin over the full system time. Advance parked ships by elapsed time alone. [Terrain](src/world/surface.ts) uses these same coordinates during descent, contact and EVA. Terra spins upright, so its equatorial pad stays in the plane of the system. Use inertial velocity for orbits, [air-relative velocity](src/flight/rotation.ts) for drag and ground-relative velocity for touchdown.
 
 ## Orbital sandbox
 

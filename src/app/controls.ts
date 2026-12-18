@@ -160,7 +160,7 @@ export function bindControls({
     if (
       document.querySelector('dialog')?.open ||
       e.target.matches('input:not([type=range]),select,[contenteditable]') ||
-      e.altKey
+      (e.altKey && e.code !== 'Period' && e.code !== 'Comma')
     )
       return
     const k = e.key.toLowerCase()
@@ -269,23 +269,29 @@ export function bindControls({
     if (k === '0') action('resetZoom')
     if (k === 'm') action(s.view === 'map' ? 'closeMap' : 'map')
     if (k === ' ' && s.view === 'pad') return action(s.f?.eva ? 'jump' : 'stage')
-    if (!s.f) return
-    if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
     // Accept the shifted characters too, since Left Shift also raises throttle.
-    const warp = {
-      '.': 'warpUp',
-      '>': 'warpUp',
-      ',': 'warpDown',
-      '<': 'warpDown',
-      '/': 'warpStop',
-      '?': 'warpStop',
-    }[k]
-    if (warp) {
+    // Alt chooses physics warp. Read the key position, since Alt changes the
+    // character on some layouts.
+    const physics = e.altKey && ({ Period: 'physicsUp', Comma: 'physicsDown' } as const)[e.code]
+    const warp =
+      physics ||
+      {
+        '.': 'warpUp',
+        '>': 'warpUp',
+        ',': 'warpDown',
+        '<': 'warpDown',
+        '/': 'warpStop',
+        '?': 'warpStop',
+        t: 'warp',
+      }[k]
+    if (warp && s.view !== 'build') {
       // Firefox opens its quick find bar on slash.
       e.preventDefault()
       return action(warp)
     }
-    const a = { p: 'pause', t: 'warp', x: 'cut', z: 'max' }[k]
+    if (!s.f) return
+    if (axes[aliases[k] || k]) hold(aliases[k] || k, k)
+    const a = { p: 'pause', x: 'cut', z: 'max' }[k]
     if (a) action(a)
   })
   document.addEventListener('keyup', (e) => {

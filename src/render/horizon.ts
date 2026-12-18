@@ -1,6 +1,7 @@
 import { coverage, coastWidth, coastHeight } from '../world/coast.ts'
 import { afloat } from '../world/terra.ts'
 import type { sunlight } from '../world/ephemeris.ts'
+import { mapTime } from '../world/ephemeris.ts'
 import type { RenderState } from './scene.ts'
 import { planetLight, setShadow, geographicMatrix } from './planet-light.ts'
 import * as T from 'three'
@@ -406,7 +407,7 @@ export function horizon(images: Scenery & { terra: HTMLImageElement }) {
     u.ground.value.y = layers.distanceFromSurface
     u.inertial.value.copy(layers.basis)
     u.basis.value.copy(layers.basis)
-    u.basis.value.premultiply(geographicMatrix(body, s.f?.t ?? 0))
+    u.basis.value.premultiply(geographicMatrix(body, mapTime(s)))
     u.sunlight.value.copy(layers.ray)
     u.solarRadius.value = layers.light.radius
     u.solarVisible.value = layers.light.visibility

@@ -66,7 +66,9 @@ export function followSystem(
     if (signingOut) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
-    const ground = !f && s.view !== 'map' && !runtime.sortie
+    // Before launch the browser counts pad and map time itself, including
+    // warp. Only in the workshop does the server count real time.
+    const ground = !f && !runtime.sortie && s.view === 'build'
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
@@ -111,7 +113,6 @@ export function followSystem(
     }
     form.submit()
   })
-  // Map preview is speculative. Only the actual flight contributes warped seconds.
   const pulse = () => void sync()
   window.setInterval(() => {
     if (!document.hidden) pulse()

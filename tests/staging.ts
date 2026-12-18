@@ -232,10 +232,10 @@ try {
         'warp',
         'warp',
         'warp',
-        6,
+        38,
       )
       await page.keyboard.press('Space')
-      await run(12)
+      await run(75)
       await page.keyboard.press('Space')
       await run(1)
       assert.equal(await rows.count(), 2)
@@ -250,7 +250,8 @@ try {
       await page.keyboard.press('Space')
       await run(4)
       assert.match(await page.locator('#phase').innerText(), /Parachute/)
-      await run(240)
+      // The descent runs at 4× physics warp instead of 25×.
+      await run(1500)
       assert.ok(await page.locator('.surfaceLog').isVisible())
     }
     if (!touch) {

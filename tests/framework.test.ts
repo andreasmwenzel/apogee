@@ -137,13 +137,13 @@ await test('flight events work with a headless mission observer and maneuver sna
   assert.ok(b.state.f.orbit && !b.state.f.node?.armed)
 })
 
-await test('a manual vertical climb has the same motion at 1× and 25×', () => {
+await test('a manual vertical climb has the same motion at 1× and 4× physics warp', () => {
   const real = fly(),
     warped = fly()
   for (let i = 0; i < 3; i++) warped.dispatch({ type: 'warp' })
-  assert.equal(warped.state.warp, 25)
-  for (let i = 0; i < 51; i++) {
-    for (let j = 0; j < 25; j++) real.tick()
+  assert.equal(warped.state.warp, 4)
+  for (let i = 0; i < 51 * 6; i++) {
+    for (let j = 0; j < 4; j++) real.tick()
     warped.tick()
   }
   assert.ok(real.state.f && warped.state.f)
@@ -171,33 +171,38 @@ await test('time warp steps up and down without wrapping', () => {
     s.dispatch({ type: 'warp', value })
     return s.state.warp
   }
+  // Under power in air only physics warp is available.
   assert.equal(warp('down'), 1)
   assert.deepEqual(
     Array.from({ length: 4 }, () => warp('up')),
-    [5, 10, 25, 25],
+    [2, 3, 4, 4],
   )
-  assert.equal(warp('down'), 10)
+  assert.equal(warp('down'), 3)
   assert.equal(warp(1), 1)
 
+  // Coasting in space, up chooses rails up to the altitude limit.
   const f = s.state.f
   assert.ok(f)
   f.throttle = 0
-  f.y = f.b.R + f.b.H + 50000
+  f.y = f.b.R + f.b.H + 300_000
   f.x = f.z = 0
-  s.state.warp = 2000
-  assert.equal(warp('up'), 5000)
-  assert.equal(warp('up'), 5000)
-  assert.equal(warp('down'), 1000)
+  assert.deepEqual(
+    Array.from({ length: 6 }, () => warp('up')),
+    [5, 10, 50, 100, 1000, 1000],
+  )
+  assert.equal(warp('down'), 100)
   s.state.warp = 250
   assert.equal(warp('down'), 100)
   // Thrust limits the available rates but leaves slowing down possible.
   s.state.warp = 250
   f.throttle = 1
   assert.equal(warp('up'), 250)
-  assert.equal(warp('down'), 25)
+  assert.equal(warp('down'), 4)
 
+  // A docked ship turns with the station at any rails rate.
   f.docked = true
-  assert.equal(s.dispatch({ type: 'warp', value: 'up' }), false)
+  s.state.warp = 1
+  assert.equal(warp('up'), 5)
 })
 
 await test('valid holds take manual control and an unknown hold leaves the pilot alone', () => {

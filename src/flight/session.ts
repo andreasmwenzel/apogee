@@ -4,6 +4,7 @@ import { createSessionState, snapshot, type SessionOptions } from './session-sta
 import { createDispatch } from './commands.ts'
 import { measure, step } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
+import { maxPhysics, onRails, railsLimit, railsRates, railsStep } from './warp.ts'
 import { stepEva } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
 import { burn, burnWarp, canPlan, cost, period, trackBurn } from './maneuvers.ts'
@@ -63,19 +64,30 @@ export function createSession(options: SessionOptions = {}) {
     state.tick++
     const f = state.f
     if (!f) return
+    // A ship held by a port or the ground turns in closed form at any rate.
+    if (f.eva) state.warp = 1
     if (f.docked) {
-      dockedTick(f)
+      dockedTick(f, Math.min(limit, state.warp / 60))
       return
     }
     if (f.landed) {
-      f.t += 1 / 60
-      rotateLanded(f, 1 / 60)
+      const dt = Math.min(limit, state.warp / 60)
+      f.t += dt
+      rotateLanded(f, dt)
       if (f.eva) stepEva(f, state)
       return
     }
-    f.throttle = clamp(f.throttle + (state.trim * 0.7) / 60)
+    // Armed burns choose their own rates. A pilot's rails rate steps down
+    // as the ship descends.
+    const automatic = !!f.node?.armed
+    if (onRails(state.warp) && !automatic) {
+      const ceiling = railsLimit(f)
+      if (state.warp > ceiling) state.warp = railsRates.findLast((rate) => rate <= ceiling) ?? 1
+    }
     let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
+      // Trim once per real-time step so physics warp repeats the same path.
+      if (state.trim) f.throttle = clamp(f.throttle + state.trim * 0.7 * Math.min(remaining, 1 / 60))
       const losses = f.finLosses?.length ?? 0
       const n = f.stages.length,
         b = f.b,
@@ -89,17 +101,19 @@ export function createSession(options: SessionOptions = {}) {
         !state.heave &&
         !state.surge &&
         (f.node?.armed || measure(f).alt > f.b.H + 1000)
-      if (!coast && state.warp > 25) {
+      if (!coast && state.warp > maxPhysics) {
         remaining = 1 / 60
         state.warp = 1
       }
       // Stop the integrator at the exact burn time, even at maximum warp.
-      const dt = Math.min(
-        remaining,
-        coast && state.warp >= 100 ? 0.5 : 1 / 60,
-        f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
-      )
-      step(f, dt, state.steer, state.yaw, state.bank, state)
+      const at = f.node?.armed || f.node?.tracking ? f.node.at : Infinity
+      const until = Math.min(remaining, Math.max(0, at - f.t))
+      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state)
+      let dt = Math.min(until, 1 / 60)
+      // A node already due is handled below without a zero-length step.
+      if (dt <= 0) dt = 0
+      else if (coast && onRails(state.warp)) dt = railsStep(f, until, fly)
+      else fly(dt)
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt
       let stop = false

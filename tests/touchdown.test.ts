@@ -105,7 +105,7 @@ await test('Meridian stays put on approach, EVA and relaunch. Inland slopes and 
   close(measure(hill).alt * localScale + padHeight, terraGround(250, 130))
   for (const [lon, lat] of [
     [0, -200 / radius],
-    [0.7, 0],
+    [0.6, 0],
   ]) {
     const ocean = approach(2, lon, lat)
     const pod = required(ocean.state.f)
@@ -147,7 +147,8 @@ await test('a new epoch preserves the launch meridian and the parent-facing side
 })
 
 await test('a landed ship keeps its heading through contact, rotation and manual relaunch', () => {
-  const s = approach(2, -1, 0)
+  // Terra spins upright, so use a tilted moon where inertial east turns against the ground.
+  const s = approach(3, -1, 0.47)
   const f = required(s.state.f)
   const turn = () => surfaceBasis(inertialBasis(measure(f)), f.b, f.t, groundPoint(f).lon, 0)
   const heading = turn()

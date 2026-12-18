@@ -15,6 +15,8 @@
     SlidersHorizontal,
   } from 'lucide'
   import Conditions from '../light/Conditions.svelte'
+  import Warp from '../clock/Warp.svelte'
+  import { systemDate } from '../clock/model.ts'
   import ActionButton from '../components/ActionButton.svelte'
   import Zoom from '../components/Zoom.svelte'
   import { crewed } from '../../vehicle/parts.ts'
@@ -59,6 +61,10 @@
   <div class="padSetup">
     <Conditions {s} />
     <ActionButton a="flightPlan" class="openPlan group" i={ClipboardList}>Flight plan</ActionButton>
+    <div class="padClock group">
+      <span id="systemClock" title="System time">{systemDate(s.clock)}</span>
+      <Warp {s} />
+    </div>
   </div>
   <div class="padCareer">
     {#if s.career}<Progress {s} />{/if}

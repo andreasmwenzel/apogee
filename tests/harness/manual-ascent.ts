@@ -11,7 +11,7 @@ import { flightClock } from '../flight-driver.ts'
 export async function manualAscent(page: Page) {
   const clock = await flightClock(page)
   const raw = await page.evaluate(() => {
-    window.flightDriver?.run(['warp', 'program', 'saveFlight', 'close'])
+    window.flightDriver?.run(['warpUp', 'warpUp', 'warpUp', 'program', 'saveFlight', 'close'])
     return localStorage.getItem('apogee-flight-v1')
   })
   const saved: unknown = JSON.parse(raw ?? 'null')
@@ -60,12 +60,12 @@ export async function manualAscent(page: Page) {
 export function flyAscent(session: ReturnType<typeof createSession>) {
   const { f } = session.state
   assert.ok(f && !f.orbit)
-  if (session.state.warp === 1) session.dispatch({ type: 'warp' })
-  assert.equal(session.state.warp, 5)
-  // At 5× warp, three 60 Hz ticks per input give a quarter second of flight.
+  for (let i = 0; i < 3 && session.state.warp < 4; i++) session.dispatch({ type: 'warp', value: 'physicsUp' })
+  assert.equal(session.state.warp, 4)
+  // At 4× physics warp, three 60 Hz ticks per input give a fifth of a second of flight.
   const inputs: { steer: number; key: string }[] = []
   let coast = false
-  for (let i = 0; i < 1600 && !f.end && !f.orbit; i++) {
+  for (let i = 0; i < 2000 && !f.end && !f.orbit; i++) {
     const m = measure(f)
     const { mass, thrust } = stats(f.stages)
     const target = f.b.id === 2 ? 67200 : 18000

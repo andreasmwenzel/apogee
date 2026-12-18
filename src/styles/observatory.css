@@ -100,33 +100,6 @@ button[aria-pressed='true'] {
   color: var(--dim);
   line-height: 1.48;
 }
-.previewClock {
-  position: absolute;
-  bottom: 4%;
-  left: calc(50% + 122px);
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5px;
-}
-.previewClock span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--dim);
-  font-size: 13px;
-  white-space: nowrap;
-  padding-right: 10px;
-}
-.previewClock span b {
-  color: #fff;
-  font: 14px var(--mono);
-}
-.previewClock button {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 .worldClock {
   margin: -6px 0 15px;
   padding: 8px 0;
@@ -162,7 +135,6 @@ button[aria-pressed='true'] {
   margin: 13px 0;
 }
 .mapTools,
-.previewClock,
 .flightBar {
   border-radius: 14px;
 }
@@ -300,12 +272,6 @@ button[aria-pressed='true'] {
     top: auto;
     bottom: 15%;
   }
-  .previewClock {
-    left: calc(50% + 138px);
-  }
-  .previewClock button {
-    padding: 0 8px;
-  }
   .flightBar button {
     padding: 0 5px;
   }
@@ -313,7 +279,8 @@ button[aria-pressed='true'] {
     gap: 2px;
     padding: 4px;
   }
-  #clock {
+  #clock,
+  #systemClock {
     font-size: 13px;
   }
 }
@@ -340,29 +307,6 @@ button[aria-pressed='true'] {
   }
   .worldClock {
     display: none;
-  }
-  .previewClock {
-    left: 50%;
-    bottom: auto;
-    top: 51px;
-    padding: 3px;
-    gap: 1px;
-  }
-  .previewClock span {
-    font-size: 11px;
-    gap: 5px;
-    padding: 0 4px;
-  }
-  .previewClock span b {
-    font-size: 11px;
-  }
-  .previewClock button {
-    font-size: 11px;
-    padding: 0 7px;
-    min-height: 31px;
-  }
-  .previewClock button svg {
-    width: 14px;
   }
   .mapTools {
     left: 50%;
@@ -394,9 +338,6 @@ button[aria-pressed='true'] {
   }
   .mapTools button {
     padding: 0 4px;
-  }
-  .previewClock span {
-    font-size: 0;
   }
 }
 .groundView {

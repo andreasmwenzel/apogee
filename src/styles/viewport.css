@@ -165,7 +165,7 @@ body header button:hover {
     top: 52%;
     right: var(--edge);
   }
-  [data-view='map'] :is(.flightBar, .previewClock) {
+  [data-view='map'] .flightBar {
     top: 52px;
   }
   [data-view='map'] .mapInfo.planner {

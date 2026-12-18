@@ -4,18 +4,19 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { num } from '../components/model.ts'
-  import { epochs, sunlight, launchSite } from '../../world/ephemeris.ts'
+  import { sunlight, launchSite, mapTime } from '../../world/ephemeris.ts'
   import { fixedPosition } from '../../flight/rotation.ts'
   import { clamp, rad } from '../../flight/sim.ts'
-  import { times } from './model.ts'
+  import { times, nearestTime } from './model.ts'
   let { s }: { s: AppState } = $props()
 </script>
 
 {#if s.site === 2}
-  {@const selected = times.find(([key]) => epochs[key] === s.offset) ?? times[0]}
   {@const b = s.bodies[s.site]}
-  {@const pad = launchSite(b, 0)}
-  {@const light = fixedPosition({ b, t: 0, ...sunlight(s.bodies, b, 0, pad) })}
+  {@const selected = nearestTime(b, s.offset, s.clock)}
+  {@const t = mapTime(s)}
+  {@const pad = launchSite(b, t)}
+  {@const light = fixedPosition({ b, t, ...sunlight(s.bodies, b, t, pad) })}
   {@const h = Math.asin(clamp(light.y, -1, 1)) / rad}
   <div class={'conditions ' + (s.conditions ? 'open panel' : 'group')}>
     <ActionButton
@@ -58,13 +59,14 @@
       {#if !s.system}
         <div class="lightOptions">
           {#each times as [key, name, i]}
-            <ActionButton a={'epoch-' + key} {i} aria-pressed={s.offset === epochs[key]}>
+            <ActionButton a={'epoch-' + key} {i} aria-pressed={selected[0] === key}>
               {name}
             </ActionButton>
           {/each}
         </div>
         <small>
-          Sets the planets’ starting positions around Sol. Your launch site stays fixed on Terra.
+          Turns the planets around Sol so the pad reaches this hour now. Your launch site stays fixed on
+          Terra.
         </small>
       {/if}
     {/if}

@@ -5,7 +5,7 @@ import type { Point, Frame, Viewport, BodyMarker, ShipMarker, MapContext, MapRen
 import { mapObjects } from './sandbox.ts'
 import { drawMap, orbitSegments } from './draw.ts'
 import { sequence } from '../flight/maneuvers.ts'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { clamp, measure, tau } from '../flight/sim.ts'
 import { positions, mapTime, launchSite } from '../world/ephemeris.ts'
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -30,6 +30,8 @@ export function mapCamera() {
     marker: Point | null,
     points: Vector3Like[],
     bodies: Body[],
+    // A launch site view turns with its world as the clock runs.
+    site: { id: number; at: Vector3 } | null = null,
     changed = true
   function size(w: number, h: number) {
     const mobile = w < 760,
@@ -55,6 +57,7 @@ export function mapCamera() {
   }
   function focus(s: MapState, id: number, mode: string, instant = false, key: MapKey | null = null) {
     locked = null
+    site = null
     const now = mapTime(s)
     sampledAt = now
     objects = mapObjects(s, now)
@@ -108,6 +111,7 @@ export function mapCamera() {
     sampledAt = t
     points = positions(s.bodies, t)
     objects = mapObjects(s, t)
+    if (site) turnWith(s.bodies[site.id], t, site)
     if (s.objectId && !objects.some((o) => o.id === s.objectId)) {
       const wasFollowing = following === s.objectId
       s.objectId = null
@@ -189,6 +193,7 @@ export function mapCamera() {
   function interrupt() {
     following = null
     locked = null
+    site = null
     transition = null
     wheel = null
     changed = true
@@ -238,14 +243,30 @@ export function mapCamera() {
     }
     orient()
   }
+  function axis(b: Body) {
+    return new Vector3(0, Math.sin(b.tilt), -Math.cos(b.tilt))
+  }
+  // Rotate the view about the spin axis by the angle the site has turned.
+  function turnWith(b: Body, t: number, from: { at: Vector3 }) {
+    const spin = axis(b),
+      to = new Vector3().copy(launchSite(b, t))
+    const a = from.at.clone().projectOnPlane(spin),
+      c = to.clone().projectOnPlane(spin)
+    from.at = to
+    const angle = Math.atan2(spin.dot(a.clone().cross(c)), a.dot(c))
+    if (!angle) return
+    camera.quaternion.premultiply(new Quaternion().setFromAxisAngle(spin, angle))
+    orient()
+  }
   function ground(s: MapState, track: boolean) {
     interrupt()
     const b = s.bodies[s.selected]
     const target = track && s.f ? s.f : launchSite(b, mapTime(s))
+    if (!track) site = { id: b.id, at: new Vector3().copy(target) }
     const direction = new Vector3().copy(target).normalize()
     // Look a little ahead of the vehicle, north up. Once framed, the
     // camera remains inertial so the ground moves under a fixed orbit.
-    const north = new Vector3(0, Math.sin(b.tilt), -Math.cos(b.tilt))
+    const north = axis(b)
     if (track && s.f) {
       // A view out of the orbital plane separates the orbit and its projection.
       const velocity = new Vector3(s.f.vx, s.f.vy, s.f.vz)
@@ -279,6 +300,7 @@ export function mapCamera() {
   }
   function north() {
     transition = wheel = null
+    site = null
     changed = true
     orbitPivot(() => camera.quaternion.identity())
   }

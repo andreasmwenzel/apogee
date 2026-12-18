@@ -12,7 +12,8 @@ export interface Vector {
 }
 export const terraFlux = 1360
 export const epochs = { dawn: -0.8, noon: Math.PI - 5.3, dusk: Math.PI / 2 + 0.2 - 5.3, night: 0 }
-export const mapTime = (s: { f?: { t: number } | null; previewTime?: number }) => s.f?.t ?? s.previewTime ?? 0
+// Seconds from the session epoch: mission time in flight, else the system clock.
+export const mapTime = (s: { f?: { t: number } | null; groundTime?: number }) => s.f?.t ?? s.groundTime ?? 0
 
 export function positions(bodies: Body[], t: number) {
   const points = [{ x: 0, y: 0, z: 0 }]

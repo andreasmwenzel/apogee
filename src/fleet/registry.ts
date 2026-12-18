@@ -254,6 +254,8 @@ export function registry(
   system?: { id: string; systemTime: number },
 ) {
   const prefix = localKey('apogee-vessel-v1-', system)
+  // Offline, the system clock also moves before launch. Keep it across reloads.
+  const clockKey = system ? null : localKey('apogee-clock-v1')
   const entries = new Map<string, Vessel>()
   let active: ActiveVessel | null = null,
     clock = system?.systemTime ?? 0,
@@ -273,11 +275,25 @@ export function registry(
           if (!system) clock = Math.max(clock, e.savedAt)
         }
       }
+      const saved = clockKey ? Number(storage.getItem(clockKey)) : NaN
+      if (Number.isFinite(saved)) clock = Math.max(clock, saved)
     } catch {
       onFailure()
     }
   }
   read()
+  let written = 0
+  function keepClock(force = false) {
+    if (!clockKey || !storage || (!force && Date.now() - written < 1000)) return
+    written = Date.now()
+    try {
+      // Another tab may have moved the clock further. Never write an older time.
+      const stored = Number(storage.getItem(clockKey))
+      storage.setItem(clockKey, String(Number.isFinite(stored) ? Math.max(stored, clock) : clock))
+    } catch {
+      onFailure()
+    }
+  }
   function begin(name: string, session?: Session) {
     const source = session?.state.f
     if (active) throw Error('Park the current flight before launching another')
@@ -368,6 +384,7 @@ export function registry(
     if (!active || !session.state.f) return true
     const f = session.state.f
     clock = base + f.t
+    keepClock(true)
     const saved: Vessel = Object.assign(active, {
       mode: terminal || vesselMode(f),
       savedAt: clock,
@@ -459,6 +476,17 @@ export function registry(
     get active() {
       return active
     },
+    // Turn the system clock before launch. Ships under way follow it.
+    advanceClock(seconds: number) {
+      if (active || !(seconds > 0)) return false
+      clock += seconds
+      keepClock()
+      return advance(clock)
+    },
+    // Write the pre-launch clock now, for example as the page closes.
+    saveClock() {
+      keepClock(true)
+    },
     syncClock(now: number) {
       if (active || now <= clock) return false
       clock = now
@@ -475,10 +503,11 @@ export function registry(
       return [...entries.values()].sort((a, b) => b.updated - a.updated || b.number - a.number)
     },
     find: (id: string) => entries.get(id),
-    objects(bodies: Body[]) {
+    // Map samples count from the session epoch.
+    objects(bodies: Body[], start = active ? base : clock) {
       return [...entries.values()]
         .filter((e) => e !== active)
-        .map((e) => vesselObject(e, bodies, active ? base : clock))
+        .map((e) => vesselObject(e, bodies, start))
         .filter((o) => o !== undefined)
     },
   }
