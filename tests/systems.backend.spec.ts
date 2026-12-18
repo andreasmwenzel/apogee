@@ -141,6 +141,48 @@ test('a system opens at creation time and restores its own confirmed clock and m
   expect((await jo.query(api.systems.list))?.systems[0].systemTime).toBe(b.systemTime)
 })
 
+test('a handoff replaces only the confirmed run and starts at its latest saved time', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const db = createTest()
+  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  const laptop = db.withIdentity(owner)
+  const phone = db.withIdentity({ ...owner, sid: 'phone' })
+  await laptop.mutation(api.systems.create, { name: 'A', mode: 'career', primaryColor: 'red' })
+  const system = (await laptop.query(api.systems.list))?.systems[0]
+  if (!system) throw Error('Missing system')
+  const { id, systemTime } = system
+  await laptop.mutation(api.systems.open, { id, run: 'first' })
+  const request = { id, run: 'second' }
+  expect(await phone.mutation(api.systems.open, request)).toMatchObject({ transfer: 'first' })
+  const save = { sequence: 1, run: 'first', systemTime: systemTime + 5 }
+  expect(await laptop.mutation(api.systems.checkpoint, save)).toBe(true)
+  // Reloading on the original device invalidates the outstanding confirmation.
+  expect(await laptop.mutation(api.systems.open, { id, run: 'reload' })).toMatchObject({ id })
+  expect(await phone.mutation(api.systems.open, { ...request, transfer: 'first' })).toMatchObject({
+    transfer: 'reload',
+  })
+  const later = { ...save, run: 'reload', systemTime: systemTime + 15 }
+  expect(await laptop.mutation(api.systems.checkpoint, later)).toBe(true)
+  expect(await phone.mutation(api.systems.open, { ...request, transfer: 'reload' })).toMatchObject({
+    id,
+    systemTime: later.systemTime,
+  })
+  expect(await laptop.mutation(api.systems.checkpoint, { ...later, sequence: 2, leaving: true })).toBe(false)
+  expect(await phone.mutation(api.systems.checkpoint, { ...later, run: 'second', leaving: true })).toBe(true)
+  expect(await laptop.mutation(api.systems.open, { id, run: 'back' })).toMatchObject({ id })
+  vi.advanceTimersByTime(25_000)
+  expect(await laptop.mutation(api.systems.checkpoint, { ...later, run: 'back' })).toBe(true)
+  vi.advanceTimersByTime(10_000)
+  expect(await phone.mutation(api.systems.open, request)).toMatchObject({ transfer: 'back' })
+  vi.advanceTimersByTime(21_000)
+  expect(await phone.mutation(api.systems.open, request)).toMatchObject({ id })
+})
+
 test('theme follows the pilot and leaves system colors alone', async () => {
   const db = createTest()
   await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })

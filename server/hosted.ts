@@ -8,7 +8,7 @@ import type { Accounts, Identity } from './identity.ts'
 import type { ServerReports } from './reports.ts'
 
 type Session = {
-  play?: Awaited<ReturnType<typeof startPlay>>
+  play?: Extract<Awaited<ReturnType<typeof startPlay>>, { run: string }>
   identity: Identity
   viewId: string
   close: AbortController
@@ -139,10 +139,17 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       const session = await active(id, req.headers['x-apogee-refresh'] === 'true')
       if (!session) return res.writeHead(401).end()
       if (pathname === '/system/open') {
-        const play = await startPlay(convexUrl, session.identity, searchParams.get('id') ?? '')
+        const transfer = req.headers['x-apogee-transfer']
+        const play = await startPlay(
+          convexUrl,
+          session.identity,
+          searchParams.get('id') ?? '',
+          typeof transfer === 'string' ? transfer : undefined,
+        )
         if (!play) return res.writeHead(409).end()
-        session.play = play
         res.writeHead(200, { 'Content-Type': 'application/json' })
+        if ('transfer' in play) return res.end(JSON.stringify(play))
+        session.play = play
         return res.end(JSON.stringify({ system: play.system, run: play.run }))
       }
       if (pathname === '/system/save' || pathname === '/pilot') {

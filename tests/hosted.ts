@@ -312,9 +312,20 @@ try {
     JSON.stringify({ name: 'Local rocket' }),
   )
   console.log('Switching systems kept their clocks and local progress separate across devices.')
-  // Opening Terra on the laptop invalidates the phone's next clock sample.
+  // Cancel leaves the phone in control. Only the confirmed handoff can displace it.
+  const playTerra = laptop.getByRole('link', { name: 'Play Terra' })
+  const prompt = laptop.getByRole('dialog', { name: 'Transfer control to this device?' })
+  await playTerra.click()
+  await prompt.getByRole('button', { name: 'Cancel' }).click()
+  await selected(laptop, 'Terra')
+  assert.ok((await phone.waitForResponse((r) => r.url().includes('/system/save?'))).ok())
+  await playTerra.click()
+  await prompt.waitFor()
+  await laptop.keyboard.press('Escape')
+  await selected(laptop, 'Terra')
+  await playTerra.click()
   const refused = phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409)
-  await laptop.getByRole('link', { name: 'Play Terra' }).click()
+  await prompt.getByRole('button', { name: 'Transfer control' }).click()
   await showSettings(laptop, 'Terra')
   await refused
   await selected(phone, 'Terra')

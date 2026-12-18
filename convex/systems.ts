@@ -62,17 +62,26 @@ export const select = mutationGeneric({
   },
 })
 
-// Selecting a row on another device is harmless. Only starting play hands off the clock.
+// Allow six missed five-second check-ins before treating a disconnected device as idle.
+const activeWindow = 30_000
+
 export const open = mutationGeneric({
-  args: { id: v.string(), run: v.string() },
-  handler: async (ctx: Writer, { id, run }) => {
+  args: { id: v.string(), run: v.string(), transfer: v.optional(v.string()) },
+  handler: async (ctx: Writer, { id, run, transfer }) => {
     const player = await admitted(ctx)
     const session = (await ctx.auth.getUserIdentity())?.sid
     const key = ctx.db.normalizeId('systems', id)
     if (!player || !key || typeof session !== 'string' || player.selectedSystem !== key) return null
     const system = await ctx.db.get(key)
     if (!system || system.owner !== player._id) return null
-    await ctx.db.patch(player._id, { playing: { system: key, run, session, sequence: 0 } })
+    const play = player.playing
+    const now = Date.now()
+    // Check and replace in the same transaction. A stale prompt cannot evict a newer run.
+    if (play && play.session !== session && (play.activeUntil ?? 0) > now && play.run !== transfer)
+      return { transfer: play.run, theme: player.theme ?? 'cobalt' }
+    await ctx.db.patch(player._id, {
+      playing: { system: key, run, session, sequence: 0, activeUntil: now + activeWindow },
+    })
     return {
       id: key,
       name: system.name,
@@ -86,8 +95,8 @@ export const open = mutationGeneric({
 })
 
 export const checkpoint = mutationGeneric({
-  args: { run: v.string(), sequence: v.number(), systemTime: v.number() },
-  handler: async (ctx: Writer, { run, sequence, systemTime }) => {
+  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), leaving: v.optional(v.boolean()) },
+  handler: async (ctx: Writer, { run, sequence, systemTime, leaving }) => {
     const player = await admitted(ctx)
     const play = player?.playing
     if (
@@ -108,7 +117,9 @@ export const checkpoint = mutationGeneric({
     )
       return false
     await ctx.db.patch(play.system, { systemTime })
-    await ctx.db.patch(player._id, { playing: { ...play, sequence } })
+    await ctx.db.patch(player._id, {
+      playing: leaving ? undefined : { ...play, sequence, activeUntil: Date.now() + activeWindow },
+    })
     return true
   },
 })
