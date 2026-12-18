@@ -1,6 +1,7 @@
 import type { FlightRoom, Member } from '../../../src/cooperative/room.ts'
+import { entryVehicle, entrySequence } from './entry.ts'
 import { installStation } from './station.ts'
-import { wheel, daylight, collide } from './breakup.ts'
+import { impactSequence, daylight } from './breakup.ts'
 import { measure } from '../../../src/flight/sim.ts'
 import { required } from '../../../src/required.ts'
 import { place } from '../../../src/vehicle/assembly.ts'
@@ -18,7 +19,13 @@ const formation = [
   [10, -78, -8],
 ]
 
-export function stationRun(room: FlightRoom, pilot: Member, manual = false) {
+export function stationRun(
+  room: FlightRoom,
+  pilot: Member,
+  mode: 'entry' | 'station' | 'impacts' = 'impacts',
+) {
+  const entry = mode === 'entry'
+  const manual = mode === 'station'
   const crew = [pilot, ...formation.slice(1).map(() => room.join())]
   const surge = required(parts.utility.find((part) => part.shape === 'rcs' && part.force === 1500))
   const ships = crew.map((m, i) => {
@@ -32,44 +39,40 @@ export function stationRun(room: FlightRoom, pilot: Member, manual = false) {
     })
     command(room, m, 'launch', {
       site: 2,
-      config: [0.25, 0.75].reduce(
-        (ship, at) => required(place(ship, surge, { host: 1, angle: 0, at }, 4)),
-        config,
-      ),
+      config:
+        entry && i === 7
+          ? entryVehicle()
+          : [0.25, 0.75].reduce(
+              (ship, at) => required(place(ship, surge, { host: 1, angle: 0, at }, 4)),
+              config,
+            ),
     })
     const f = required(m.session.state.f)
-    const [x, y, z] = manual && i === 7 ? [300, 0, 0] : formation[i]
+    const [x, y, z] = i === 7 && entry ? [210, 30, -85] : manual && i === 7 ? [300, 0, 0] : formation[i]
     Object.assign(f, {
       x,
-      y: f.b.R + 200000 + y,
+      y: f.b.R + (entry ? 46000 : 200000) + y,
       z,
-      vy: 0,
+      vy: entry ? -380 : 0,
       vz: 0,
-      pitch: Math.PI / 2,
+      pitch: entry ? Math.atan2(2100 - f.b.spin * (f.b.R + 46000), -380) : Math.PI / 2,
       rcs: true,
       throttle: 0,
       thrust: 0,
-      orbit: true,
-      phase: 'In orbit',
+      orbit: !entry,
+      phase: entry ? 'Descent' : 'In orbit',
     })
-    f.vx = measure(f).circular
+    f.vx = entry ? 2100 : measure(f).circular
     daylight(f, f)
     return f
   })
-  const lead = ships[0]
   // Setup commands predate the socket. The browser sends sequence 1 first.
   pilot.ack = 0
-  const release = manual ? installStation(room, crew[7], ships[7]) : undefined
-  const wheels = manual ? [] : [0, 1, 2].map((i) => wheel(lead, i))
-  for (const [i, ring] of wheels.entries())
-    room.debris.retain(
-      { ...lead, config: ships[i + 1].config, released: [ring.incoming, ...ring.modules] },
-      Number.MAX_SAFE_INTEGER - i,
-    )
+  if (entry) return entrySequence(room, crew[7])
+  const step = manual ? installStation(room, crew[7], ships[7]).step : impactSequence(room, ships, pilot.id)
   // Wing pilots separate gently with the same RCS commands as a human.
   return () => {
-    release?.step()
-    for (const ring of wheels) collide(lead, ring, room)
+    step()
     for (let i = 1; i < crew.length; i++) {
       if (ships[i].end || (manual && i === 7)) continue
       const age = room.tick - 60 * i

@@ -1,3 +1,4 @@
+import type { StationStatus } from '../cooperative/protocol.ts'
 import { visibleDebris } from '../cooperative/debris-view.ts'
 import { canvasReleased } from './released.ts'
 import { canvasWreck } from './wreck.ts'
@@ -48,7 +49,14 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
-  shared?: { vessel?: number; pad: number; camera?: string; tags?: boolean; wreckAge?: number }
+  shared?: {
+    station?: StationStatus
+    vessel?: number
+    pad: number
+    camera?: string
+    tags?: boolean
+    wreckAge?: number
+  }
   companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string
@@ -253,7 +261,14 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     group && !view
       ? group.units * Math.max(17.3, ship.height)
       : Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
-  const shipH = baseH * Math.min(1, ship.height / 17.3)
+  // Hold the tracking shot through the entire release instead of zooming
+  // into each smaller stage and losing the rest of the vehicle.
+  const station = s.shared?.station
+  const framingHeight =
+    station && s.shared?.camera === 'crew-' + station.owner ? station.framingHeight : undefined
+  const shipH = framingHeight
+    ? (baseH * 1.5 * ship.height) / framingHeight
+    : baseH * Math.min(1, ship.height / 17.3)
   // Fit the fixed-length lines and canopy above the vehicle, including short probes.
   const underCanopy = f?.chute && !f.landed
   const suspendedHeight = Math.min((h * 0.46) / (13 + ship.height / 2), w / 15) * ship.height * scale
@@ -269,13 +284,14 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
     const easeFactor = (cam.ease =
       !f || reduced.matches || !lastView ? 1 : 1 - Math.exp(-Math.max(0, time - lastView) * 7))
     lastView = time
-    const framing = f?.fieldTrip
-      ? null
-      : f?.landed
-        ? 0.42
-        : (f?.stages.length ?? Infinity) <= 1 && ship.height < 8
-          ? 0.245
-          : null
+    const framing =
+      framingHeight || f?.fieldTrip
+        ? null
+        : f?.landed
+          ? 0.42
+          : (f?.stages.length ?? Infinity) <= 1 && ship.height < 8
+            ? 0.245
+            : null
     const tracked = shipH * (1 - 0.285 * flying)
     const height = underCanopy
       ? suspendedHeight

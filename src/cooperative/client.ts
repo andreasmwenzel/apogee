@@ -138,18 +138,20 @@ export function connectMission(
       }
       if (replaced || !!before !== !!s.f) {
         // A formation launch benefits from a wide shot. Joining in orbit starts on the pilot.
-        status.camera = s.f && !s.f.orbit && msg.tracks.length > 1 ? 'group' : undefined
+        const entry = msg.station?.kind === 'entry'
+        const airborne = s.f?.orbit || entry
+        status.camera = s.f && !airborne && msg.tracks.length > 1 ? 'group' : undefined
         status.alternateZoom = status.camera === 'group' ? 1 : 0.32
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
         if (s.f && modal.open) modal.close()
-        s.zoom = s.f?.orbit ? 0.82 : s.f ? 0.32 : 0.42
+        s.zoom = airborne ? 0.82 : s.f ? 0.32 : 0.42
         Object.assign(s.camera, {
           zoom: s.zoom,
-          azimuth: s.f?.orbit ? -1.09 : 0,
-          tilt: s.f?.orbit ? -0.49 : 0,
+          azimuth: entry ? -0.32 : airborne ? -1.09 : 0,
+          tilt: entry ? 0.34 : airborne ? -0.49 : 0,
         })
         if (s.f) s.config = s.f.config
       }

@@ -10,7 +10,7 @@ import { installStation } from './harness/station/station.ts'
 void test('P8 owns the core, only the host can fire the sequence and every module keeps its ID', () => {
   const room = new FlightRoom(),
     host = room.join(),
-    step = stationRun(room, host, true)
+    step = stationRun(room, host, 'station')
   const core = required(room.members.get(8))
   assert.equal(room.station?.owner, 8)
   const initial = room.debris.field(room.active())

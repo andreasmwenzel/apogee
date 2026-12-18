@@ -41,7 +41,7 @@ for (const banks of [3, 6, 16]) {
 
 const room = new FlightRoom(),
   host = room.join(),
-  run = stationRun(room, host, true)
+  run = stationRun(room, host, 'station')
 const replication = new Replication(room)
 for (const phase of ['setup', 'attached', 'separation', 'free']) {
   const steps: number[] = [],

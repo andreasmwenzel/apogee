@@ -10,6 +10,8 @@ import type { Command } from '../flight/commands.ts'
 export const roomKey = /^[a-f0-9]{32}$/
 export const rates = [1, 2, 3, 4, 10]
 export interface StationStatus {
+  framingHeight?: number
+  kind?: 'entry' | 'impacts'
   owner: number
   remaining: number
   armed: boolean

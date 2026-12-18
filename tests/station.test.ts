@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FlightRoom } from '../src/cooperative/room.ts'
 import { stationRun } from './harness/station/scenario.ts'
+import { command } from './harness/launch/mission.ts'
+import { entryVehicle } from './harness/station/entry.ts'
+import { compile } from '../src/vehicle/assembly.ts'
+import { structure } from '../src/flight/structure.ts'
+import { massProperties } from '../src/flight/mass.ts'
+import { measure } from '../src/flight/sim.ts'
 import { required } from '../src/required.ts'
 
 void test('three independent strikes transfer momentum and disperse real hardware', () => {
@@ -12,9 +18,15 @@ void test('three independent strikes transfer momentum and disperse real hardwar
   const f = required(pilot.session.state.f)
   assert.equal(f.stages[0].rcs?.length, 8)
   assert.equal(f.stages[0].force, 510000)
+  command(room, required(room.members.get(2)), 'releaseStation')
+  for (let i = 0; i < 1200; i++) room.step(run)
+  assert.equal(room.debris.field(room.active()).size, 192)
+  command(room, pilot, 'releaseStation')
+  room.step(run)
   assert.equal(room.debris.field(room.active()).size, 195)
-  const wheels = room.debris.detached.map((d) => required(d.f.released))
-  const incoming = wheels.map((w) => w[0])
+  const groups = room.debris.detached.map((d) => required(d.f.released))
+  const incoming = groups.slice(3).map((w) => w[0])
+  const wheels = groups.slice(0, 3).map((w, i) => [incoming[i], ...w])
   function momentum() {
     return wheels.map((w) =>
       (['vx', 'vy', 'vz'] as const).map((k) => w.reduce((sum, p) => sum + p.mass * p[k], 0)),
@@ -28,7 +40,7 @@ void test('three independent strikes transfer momentum and disperse real hardwar
     })
   assert.deepEqual(
     incoming.map((p) => Math.round(required(p.hit) * 60)),
-    [217, 333, 457],
+    [217, 334, 457],
   )
   for (const w of wheels) assert.ok(w.slice(1).every((p) => p.rate !== 0))
 })
@@ -37,7 +49,10 @@ void test('a missed tank does not trigger a timed explosion', () => {
   const room = new FlightRoom(),
     pilot = room.join(),
     run = stationRun(room, pilot)
-  const [tank, rim] = required(room.debris.detached[0].f.released)
+  command(room, pilot, 'releaseStation')
+  room.step(run)
+  const [tank] = required(room.debris.detached[3].f.released)
+  const [rim] = required(room.debris.detached[0].f.released)
   tank.z += 100
   for (let i = 0; i < 300; i++) room.step(run)
   assert.equal(tank.hit, undefined)
@@ -49,10 +64,6 @@ void test('first browser command changes the crossing', () => {
     const room = new FlightRoom(),
       pilot = room.join(),
       run = stationRun(room, pilot)
-    let hit = false
-    room.onContact = (a, b) => {
-      if (a === pilot.id || b === pilot.id) hit = true
-    }
     for (let i = 0; i < 1250; i++) {
       if (i === 200 || i === 800)
         room.input(pilot, {
@@ -62,8 +73,34 @@ void test('first browser command changes the crossing', () => {
       room.step(run)
     }
     assert.equal(pilot.ack, 2)
-    return hit
+    return required(pilot.session.state.f)
   }
-  assert.equal(crossing(0), false)
-  assert.equal(crossing(1), true)
+  const a = crossing(0),
+    b = crossing(1)
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 5)
+})
+
+void test('suborbital P8 uses the workshop compiler and normal staging in air', () => {
+  const room = new FlightRoom(),
+    pilot = room.join(),
+    run = stationRun(room, pilot, 'entry')
+  const owner = required(room.members.get(8)),
+    f = required(owner.session.state.f)
+  assert.deepEqual(f.stages, compile(entryVehicle()))
+  assert.equal(structure(f).fins.length, 4)
+  const mass = massProperties(f).mass
+  command(room, owner, 'releaseStation')
+  for (let i = 0; i < 1800; i++) room.step(run)
+  assert.ok(measure(f).alt < f.b.H && f.q > 9000)
+  assert.equal(f.released?.length ?? 0, 0)
+  assert.equal(f.stages.length, 13)
+  command(room, pilot, 'releaseStation')
+  room.step(run)
+  assert.equal(f.stages.length, 12)
+  assert.ok(massProperties(f).mass < mass)
+  for (let i = 0; i < 150; i++) room.step(run)
+  assert.equal(f.capsule, true)
+  assert.equal(room.debris.field(room.active()).size, 16)
+  assert.ok(required(f.released).every((p) => (p.temperature ?? 0) > 285))
+  assert.equal(room.station?.remaining, 0)
 })

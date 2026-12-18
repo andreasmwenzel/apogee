@@ -7,6 +7,11 @@ import { percentile } from '../launch/network.ts'
 
 const port = Number(process.argv[2] ?? 4799)
 const renderer = process.argv.includes('--gl') ? 'webgl' : 'canvas'
+const route = process.argv.includes('--entry')
+  ? '/entry'
+  : process.argv.includes('--impacts')
+    ? '/fly'
+    : '/stress'
 const browser = await launchChrome(renderer)
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -21,7 +26,7 @@ try {
       for (const part of data.debris?.put ?? []) attached.set(part.id, !!part.mount)
     }),
   )
-  await page.goto('http://127.0.0.1:' + port + '/stress')
+  await page.goto('http://127.0.0.1:' + port + route)
   const button = (id: string) => page.locator('[data-do="' + id + '"]:visible').first()
   await page.locator('[data-do=camera-own][aria-pressed=true]').waitFor()
   const frames = async () => {
@@ -40,7 +45,8 @@ try {
     return { median: percentile(values, 0.5), p95: percentile(values, 0.95) }
   }
   await page.waitForTimeout(3000)
-  assert.equal([...attached.values()].filter(Boolean).length, 384)
+  assert.equal(attached.size, route === '/entry' ? 0 : route === '/fly' ? 192 : 384)
+  assert.equal([...attached.values()].filter(Boolean).length, route === '/stress' ? 384 : 0)
   await button('camera-crew-8').click()
   await page.locator('[data-do=camera-crew-8][aria-pressed=true]').waitFor()
   await button('camera-own').click()
@@ -48,7 +54,7 @@ try {
   await button('releaseStation').click()
   const during = await frames()
   assert.equal(ack, 1)
-  assert.equal(attached.size, 384)
+  assert.equal(attached.size, route === '/entry' ? 16 : route === '/fly' ? 195 : 384)
   assert.ok([...attached.values()].every((v) => !v))
   assert.ok(await button('releaseStation').isDisabled())
   await page.keyboard.press('m')
@@ -57,7 +63,7 @@ try {
   await page.keyboard.press('m')
   await page.locator('[data-do=camera-own][aria-pressed=true]').waitFor()
   assert.deepEqual(errors, [])
-  console.log({ renderer, before, during })
+  console.log({ route, renderer, before, during })
 } finally {
   await browser.close()
 }

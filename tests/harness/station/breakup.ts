@@ -29,7 +29,7 @@ export function wheel(f: Flight, index: number) {
       x: x + dx,
       y: r + y,
       z,
-      vx: Math.sqrt(f.b.mu / r) - 12,
+      vx: Math.sqrt(f.b.mu / r),
       vy: 0,
       vz: 0,
       nodes,
@@ -160,4 +160,33 @@ export function collide(f: Flight, ring: ReturnType<typeof wheel>, room: FlightR
     room.debris.changed(m)
   }
   return true
+}
+
+// The wheels coast beside the formation until the pilot elects to send
+// the tanks. Translate each approach into its moving target's current frame.
+export function impactSequence(room: FlightRoom, ships: Flight[], owner: number) {
+  const lead = ships[0]
+  const rings = [0, 1, 2].map((i) => {
+    const ring = wheel(lead, i)
+    room.debris.retain(
+      { ...lead, config: ships[i + 1].config, released: ring.modules },
+      Number.MAX_SAFE_INTEGER - i,
+    )
+    return { ...ring, initial: { ...ring.target } }
+  })
+  room.station = { kind: 'impacts', owner, remaining: rings.length, armed: true }
+  let launched = false
+  return () => {
+    const status = room.station
+    if (!status || status.armed || !status.remaining) return
+    if (!launched) {
+      launched = true
+      for (const [i, { target, incoming, initial }] of rings.entries()) {
+        for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const)
+          incoming[key] += target[key] - initial[key]
+        room.debris.retain({ ...lead, released: [incoming] }, Number.MAX_SAFE_INTEGER - rings.length - i)
+      }
+    }
+    for (const ring of rings) if (collide(lead, ring, room)) status.remaining--
+  }
 }

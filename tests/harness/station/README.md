@@ -2,9 +2,15 @@
 
 Build with `npm run build`, then run `node tests/harness/station/server.ts`. Open the loopback server on port 4799 in an isolated browser profile. An optional port argument overrides the default. Keep the host private. No account or database is required.
 
-Click **Fly through the wreckage**. The camera follows P1 with RCS on. Scroll to zoom. **Group view** frames the formation and **My rocket** restores your previous zoom. I/K and J/L translate. H/N accelerate along the hull. Reload for a new room. Up to four visitors can each run a separate flight.
+## Atmospheric breakup
 
-Three rings of 64 modules coast at 200 km above Terra. Their initial velocities match. The scenario uses no rigid joints before impact. Three derelict tanks approach different rim segments at 45 m/s. Each tick checks those three pairs with the flight capsule sweep. A sufficiently energetic strike disperses the ring as a unit. Its share of lost kinetic energy goes into translation and spin. Only the incoming tank bursts. Solar wings and other attachments count towards mass but the collision shape follows the core. The scenario skips other fragment pairs and uses ordinary flight contacts against pilots.
+Choose **Fly the suborbital breakup**. You pilot P1. Click P8 for a tracking shot, then **Break apart ship** before heat destroys the stack. Try 10, 30 and 60 seconds after joining. The instruments still belong to P1. P8 goes through ordinary launch validation and compilation. The harness seeds all eight positions and velocities in descent at about 46 km, then the host can command one normal staging action every 12 ticks. This tests radial release, twelve axial releases and the remaining capsule. No external impactors run in this mode.
+
+## Orbital impacts
+
+Click **Trigger three impacts in orbit**. The camera follows P1 with RCS on. Scroll to zoom. **Group view** frames the formation and **My rocket** restores your previous zoom. I/K and J/L translate. H/N accelerate along the hull. Reload for a new room. Up to four visitors can each run a separate flight.
+
+Three rings of 64 modules coast at 200 km above Terra. Their initial velocities match. The scenario uses no rigid joints before impact. Click **Trigger three impacts** in flight to send the tanks. Three derelict tanks approach different rim segments at 45 m/s. Each tick checks those three pairs with the flight capsule sweep. A sufficiently energetic strike disperses the ring as a unit. Its share of lost kinetic energy goes into translation and spin. Only the incoming tank bursts. Solar wings and other attachments count towards mass but the collision shape follows the core. The scenario skips other fragment pairs and uses ordinary flight contacts against pilots.
 
 Seven server pilots make short staggered RCS burns. They use flight commands and can take damage. They do not open seven network connections. Run `node --test tests/station.test.ts` for thrust, steering, momentum and a deliberate miss.
 
@@ -16,5 +22,6 @@ Attached modules use fixed offsets from P8 in inertial space. They have no indep
 
 Run these from the repository root.
 
+- `node tests/harness/station/entry-budget.ts` compares three trigger times and an intact descent, then measures staging ticks, the following ticks and ordinary flight ticks in eight-ship rooms.
 - `node tests/harness/station/budget.ts` measures full rebuilds against precompiled geometry, dry mass and structure. It also times physics and JSON publication in an eight-pilot room with one network recipient.
-- `node tests/harness/station/chrome.ts 4799` and the same command with `--gl` verify both camera modes, all 384 transitions, the server acknowledgement and the map toggle. The runner prints frame intervals in milliseconds. Use the same Chrome graphics backend for comparisons.
+- `node tests/harness/station/chrome.ts 4799` and the same command with `--gl` verify both camera modes, all 384 transitions, the server acknowledgement and the map toggle. The runner prints frame intervals in milliseconds. Add `--entry` or `--impacts` to verify the other two flights. Use the same Chrome graphics backend for comparisons.

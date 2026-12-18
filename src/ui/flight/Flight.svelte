@@ -66,11 +66,23 @@
       {/each}
       {#if s.shared.station && s.shared.host}
         <ActionButton a="releaseStation" class="primary" disabled={!s.shared.station.armed}>
-          P{s.shared.station.owner} · {s.shared.station.armed
-            ? 'Break apart station'
-            : s.shared.station.remaining
-              ? 'Separating'
-              : 'Core released'} · {s.shared.station.remaining}
+          {#if s.shared.station.kind === 'impacts'}
+            {s.shared.station.armed
+              ? 'Trigger three impacts'
+              : 'Incoming tanks · ' + s.shared.station.remaining}
+          {:else if s.shared.station.kind === 'entry'}
+            P{s.shared.station.owner} · {s.shared.station.armed
+              ? 'Break apart ship'
+              : s.shared.station.remaining
+                ? 'Staging · ' + s.shared.station.remaining
+                : 'Sequence ended'}
+          {:else}
+            P{s.shared.station.owner} · {s.shared.station.armed
+              ? 'Break apart station'
+              : s.shared.station.remaining
+                ? 'Separating'
+                : 'Core released'} · {s.shared.station.remaining}
+          {/if}
         </ActionButton>
       {/if}
       <ActionButton a="crewTags" aria-pressed={s.shared.tags} label="Toggle pilot labels">Tags</ActionButton>
