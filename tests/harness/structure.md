@@ -32,3 +32,7 @@ For manual inspection, run `npm run dev` and open `/tests/structure.html?case=lo
 3. Temporarily break the behavior you care about, confirm the harness fails and undo the fault. Keep a small regression in the normal suite for a confirmed bug. Keep long experiments, screenshots and machine-dependent timing out of CI.
 
 For timing comparisons, run on the same machine while idle and record the revision and Node version. The benchmark combines [reference flights](../../scripts/flight-baseline.ts) with [synthetic stacks](../../scripts/benchmark-structure.ts) of 10 to 1,000 instances on a single rigid body. The first script reports milliseconds per 600 ticks. The second reports median, p95 and maximum milliseconds per operation or labeled batch. Heap deltas after collection can be noisy. Neither script measures rendering.
+
+## Timestep sensitivity in actual flight
+
+Run `node tests/harness/aero-sweep.ts` to coast an inclined vehicle for four seconds at 251 initial speeds. Compare lost root IDs, first failure times and final pitch at 60, 120 and 240 Hz. The production solver can refine intervals when a damaged root is loaded. The sweep reports discrepancies near the boundary rather than assuming every possible starting speed must yield the same loss count at the cutoff.

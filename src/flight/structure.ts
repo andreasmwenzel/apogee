@@ -85,18 +85,9 @@ export function compileStructure(config: Design, retained: number) {
       }
     }
   }
-  // A complete ring cancels exactly. Broken rings keep the original azimuths.
-  const moments = new Map<number, { x: number; z: number }>()
-  for (const fin of fins) {
-    const m = moments.get(fin.rank) ?? { x: 0, z: 0 }
-    m.x += fin.x * fin.lift
-    m.z += fin.z * fin.lift
-    moments.set(fin.rank, m)
-  }
-  for (const [rank, m] of moments) if (Math.hypot(m.x, m.z) < 1e-10) moments.delete(rank)
   // Treat the core as a 2.08 m cylinder and fin lift area as exposed area.
   const hullArea = Math.PI * 2.08 * (layout.height + 1.04)
-  return { config, retained, ids, fins, moments, hullArea }
+  return { config, retained, ids, fins, hullArea }
 }
 
 const models = new WeakMap<Flight, ReturnType<typeof compileStructure>>()
@@ -212,15 +203,6 @@ export function advanceFin(
   const exchange = heatFin(s, flux * Math.max(0.1, 1 + 2 * incidence), skin, dt, environment)
   jointFailure(s, pressure, dt)
   return exchange
-}
-
-// First moment of axial fin drag. The existing vehicle drag already includes
-// the area of all retained fins. Apply only its offset moment here.
-export function finMoment(f: Flight, rank: number) {
-  const moments = structure(f).moments
-  const main = moments.get(rank)
-  const side = parallel(f.stages[0]) && rank === f.stages.length - 1 && moments.get(rank + 1)
-  return side ? { x: side.x + (main?.x ?? 0), z: side.z + (main?.z ?? 0) } : main
 }
 
 function survivingCopies(m: Side, failed: Set<string>): Side[] {

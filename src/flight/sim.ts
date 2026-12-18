@@ -1,4 +1,5 @@
-import { advanceStructure, bindStructure, finMoment, type FinState, type FinLoss } from './structure.ts'
+import { aerodynamicLoads } from './aerodynamics.ts'
+import { advanceStructure, bindStructure, structure, type FinState, type FinLoss } from './structure.ts'
 import type { Touchdown } from './impact.ts'
 import type { Body } from '../world/system.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -6,7 +7,7 @@ import type { Walk } from './eva.ts'
 import { impact } from './impact.ts'
 import { canopyArea } from './parachute.ts'
 import { stageHardware } from '../vehicle/staging.ts'
-import { parallel, capsuleMass } from '../vehicle/assembly.ts'
+import { capsuleMass } from '../vehicle/assembly.ts'
 import { drift } from './kepler.ts'
 import { groundTurn } from '../world/ground.ts'
 import { launchSite } from '../world/ephemeris.ts'
@@ -14,7 +15,7 @@ import { wind, relative, surfaceMotion } from './rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { attitudeTorque, recharge } from './wheels.ts'
 import { loads } from './loads.ts'
-import { parts, build } from '../vehicle/parts.ts'
+import { build } from '../vehicle/parts.ts'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.ts'
 import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.ts'
 import { advancePipes, pipeFlow, plumbed } from './pipe-flow.ts'
@@ -211,12 +212,27 @@ function changeBody(f: Flight, b: Body, dir: number) {
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
 }
-function dragCoefficient(mach: number, dot: number) {
-  return (
-    0.23 + 0.27 * Math.exp(-(((mach - 1.05) / 0.31) ** 2)) + 0.11 * clamp(mach - 1) + 1.15 * (1 - dot * dot)
-  )
-}
 export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, controls?: Translation) {
+  // Even at minimum strength, local pressure cannot overload a joint
+  // below 65 kPa / 2.6. Refine only when the previous sample indicates
+  // damaged, loaded roots. A cold launch or a vacuum needs no extra steps.
+  const roots = f.finState
+  if (
+    !f.landed &&
+    dt > 1 / 240 &&
+    f.q >= 25000 &&
+    roots &&
+    structure(f).fins.some((fin) => roots[fin.id].damage > 0)
+  ) {
+    const steps = Math.ceil(dt * 240)
+    for (let i = 0; i < steps && !f.end && !f.landed; i++)
+      integrate(f, dt / steps, steer, yaw, roll, controls)
+    return
+  }
+  integrate(f, dt, steer, yaw, roll, controls)
+}
+
+function integrate(f: Flight, dt: number, steer: number, yaw: number, roll: number, controls?: Translation) {
   if (f.end) return
   const b = f.b,
     m = measure(f)
@@ -230,43 +246,34 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   const force = availableThrust(f.stages, rho, firing)
   let jets
   delete f.jets
-  const flow = relative(f)
-  const q = 0.5 * rho * flow.v * flow.v
-  const canopy = canopyArea(f, q, dt)
+  // Sample the retained craft and air motion once before applying impulses.
   const hv = surfaceMotion(f, m)
+  const q = 0.5 * rho * hv.v * hv.v
+  const canopy = canopyArea(f, q, dt)
   const along = hv.vt * Math.cos(f.yaw) + hv.vn * Math.sin(f.yaw)
   const alpha = wrap(f.pitch - Math.atan2(along, m.vr))
   // Project the air-relative velocity onto both transverse axes. Pure sideslip
   // can load a fin even when the pitch error is zero.
-  const speed = flow.v || 1
+  const speed = hv.v || 1
   const lateralFlow = (hv.vt * Math.sin(f.yaw) - hv.vn * Math.cos(f.yaw)) / speed
   const pitchFlow = (along * Math.cos(f.pitch) - m.vr * Math.sin(f.pitch)) / speed
-  const lateral = parallel(f.stages[0])
-  const core = f.stages[lateral ? 1 : 0] ?? {}
-  const side = lateral ? f.stages[0] : undefined
-  const fins = (core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)) + (side?.lift ?? 0)
-  const mach = flow.v / 336
   const center = massProperties(f)
   const arm = Math.max(0, center.length + center.y)
   const gimbal = force * f.throttle * arm * 0.045
-  const restoring = Math.sin(alpha) * q * fins * arm * 0.65
+  const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
+  const aero = aerodynamicLoads(f, center, q, speed, pitchFlow, lateralFlow, axial, canopy)
+  const surfaces = aero && inertialForce(f, m, aero)
+  // Apply moments in body coordinates, including each fin's drag offset.
   // A blunt pod settles base first, with the canopy pulling at the nose.
   const pull = Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
   const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
   if (f.jets) jets = inertialForce(f, m, rcs)
   if (steer || yaw || f.throttle) f.align = false
   const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
-  const offset = q && fins && finMoment(f, f.stages.length - Number(lateral))
-  if (offset) {
-    const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
-    const pressure = q * 0.65 * dragCoefficient(mach, axial) * axial
-    f.rate += ((offset.x - center.x * fins) * pressure * dt) / center.pitch
-    f.yawRate = (f.yawRate ?? 0) - ((offset.z - center.z * fins) * pressure * dt) / center.yaw
-  }
   const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
-  f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch
-  f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw) * dt) / center.yaw
-  f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll) * dt) / center.roll
+  f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull + (aero?.pitch ?? 0)) * dt) / center.pitch
+  f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw + (aero?.yaw ?? 0)) * dt) / center.yaw
+  f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll + (aero?.roll ?? 0)) * dt) / center.roll
   rotateBody(f, dt)
   f.phase = f.chute
     ? 'Parachute'
@@ -277,6 +284,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
         : f.throttle && force
           ? 'Powered flight'
           : 'Coasting'
+  // Burn fuel, then integrate the net impulse on the original mass.
   let thrust = 0
   if (routed) {
     let remaining = dt
@@ -295,39 +303,10 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       thrust += (burn * G0 * s.isp * efficiency(s, rho)) / dt
     }
   }
-  // Transonic wave drag, cross-flow drag and lifting surfaces.
-  const area =
-    10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0) + (side?.extraArea ?? 0)
   const { x: tx, y: ty, z: tz } = noseDirection(f, m)
-  const dx = flow.x / (flow.v || 1),
-    dy = flow.y / (flow.v || 1),
-    dz = flow.z / (flow.v || 1)
-  const dot = clamp(tx * dx + ty * dy + tz * dz, -1, 1)
-  const cd = dragCoefficient(mach, dot)
-  const bodyDrag = f.capsule ? 6.2 + 2 * (1 - dot * dot) : (area + fins * 0.65) * cd
-  const drag = q * (bodyDrag + canopy)
-  // Project the vehicle axis onto the plane perpendicular to the airflow.
-  const lift = f.capsule ? 0 : q * (1.8 + fins * 5) * 2 * dot,
-    bank = Math.cos(f.bank),
-    cross = Math.sin(f.bank)
-  const ax =
-    ((jets?.x ?? 0) +
-      thrust * tx -
-      drag * dx +
-      lift * ((tx - dot * dx) * bank + (dy * tz - dz * ty) * cross)) /
-    mass
-  const ay =
-    ((jets?.y ?? 0) +
-      thrust * ty -
-      drag * dy +
-      lift * ((ty - dot * dy) * bank + (dz * tx - dx * tz) * cross)) /
-    mass
-  const az =
-    ((jets?.z ?? 0) +
-      thrust * tz -
-      drag * dz +
-      lift * ((tz - dot * dz) * bank + (dx * ty - dy * tx) * cross)) /
-    mass
+  const ax = ((jets?.x ?? 0) + (surfaces?.x ?? 0) + thrust * tx) / mass
+  const ay = ((jets?.y ?? 0) + (surfaces?.y ?? 0) + thrust * ty) / mass
+  const az = ((jets?.z ?? 0) + (surfaces?.z ?? 0) + thrust * tz) / mass
   // Track the impulse actually delivered, including off-axis thrust and RCS.
   // Gravity, drag and lift change the orbit but do not spend the planned burn.
   if (f.manualBurn) {
@@ -359,13 +338,14 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     f.vy += ((ay - k * f.y) * dt) / 2
     f.vz += ((az - k * f.z) * dt) / 2
   }
+  // Commit loads and any losses before evaluating ground contact.
   f.t += dt
   f.q = q
-  f.drag = drag
+  f.drag = aero?.drag ?? 0
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
-  const radiation = loads(f, rho, flow.v, dt, dot)
-  advanceStructure(f, pitchFlow, dt, lateralFlow, undefined, radiation)
+  const radiation = loads(f, rho, hv.v, dt, axial)
+  advanceStructure(f, pitchFlow, dt, lateralFlow, aero?.sides, radiation)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)
