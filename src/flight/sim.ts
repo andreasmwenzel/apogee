@@ -220,7 +220,22 @@ function changeBody(f: Flight, b: Body, dir: number) {
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
 }
-export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, controls?: Translation) {
+// Optional per-run experiments. Never stored on a spacecraft or in a save.
+export interface FlightExperiment {
+  noAirForces?: boolean
+  noFinResponse?: boolean
+  noEntryHeat?: boolean
+  noExternalHeat?: boolean
+}
+export function step(
+  f: Flight,
+  dt: number,
+  steer = 0,
+  yaw = 0,
+  roll = 0,
+  controls?: Translation,
+  experiment?: FlightExperiment,
+) {
   // Even at minimum strength, local pressure cannot overload a joint
   // below 65 kPa / 2.6. Refine only when the previous sample indicates
   // damaged, loaded roots. A cold launch or a vacuum needs no extra steps.
@@ -228,19 +243,28 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   if (
     !f.landed &&
     dt > 1 / 240 &&
+    !experiment?.noFinResponse &&
     f.q >= 25000 &&
     roots &&
     finRoots(structure(f), roots).some((root) => root.damage > 0 && jointStrength(root) <= f.q * 2.6)
   ) {
     const steps = Math.ceil(dt * 240)
     for (let i = 0; i < steps && !f.end && !f.landed; i++)
-      integrate(f, dt / steps, steer, yaw, roll, controls)
+      integrate(f, dt / steps, steer, yaw, roll, controls, experiment)
     return
   }
-  integrate(f, dt, steer, yaw, roll, controls)
+  integrate(f, dt, steer, yaw, roll, controls, experiment)
 }
 
-function integrate(f: Flight, dt: number, steer: number, yaw: number, roll: number, controls?: Translation) {
+function integrate(
+  f: Flight,
+  dt: number,
+  steer: number,
+  yaw: number,
+  roll: number,
+  controls?: Translation,
+  experiment?: FlightExperiment,
+) {
   if (f.end) return
   const b = f.b,
     m = measure(f)
@@ -269,11 +293,15 @@ function integrate(f: Flight, dt: number, steer: number, yaw: number, roll: numb
   const arm = Math.max(0, center.length + center.y)
   const gimbal = force * f.throttle * arm * 0.045
   const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
-  const aero = aerodynamicLoads(f, center, q, speed, pitchFlow, lateralFlow, axial, canopy)
+  const aero = experiment?.noAirForces
+    ? undefined
+    : aerodynamicLoads(f, center, q, speed, pitchFlow, lateralFlow, axial, canopy)
   const surfaces = aero && inertialForce(f, m, aero)
   // Apply moments in body coordinates, including each fin's drag offset.
   // A blunt pod settles base first, with the canopy pulling at the nose.
-  const pull = Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
+  const pull = experiment?.noAirForces
+    ? 0
+    : Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
   const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
   if (f.jets) jets = inertialForce(f, m, rcs)
   if (steer || yaw || f.throttle) f.align = false
@@ -352,8 +380,17 @@ function integrate(f: Flight, dt: number, steer: number, yaw: number, roll: numb
   f.drag = aero?.drag ?? 0
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
-  const radiation = loads(f, rho, hv.v, dt, axial, !!f.finState)
-  advanceStructure(f, pitchFlow, dt, lateralFlow, aero?.flow, radiation)
+  const contact = !!f.finState && !experiment?.noFinResponse
+  const radiation = loads(
+    f,
+    rho,
+    experiment?.noEntryHeat ? 0 : hv.v,
+    dt,
+    axial,
+    contact,
+    experiment?.noExternalHeat,
+  )
+  if (contact) advanceStructure(f, pitchFlow, dt, lateralFlow, aero?.flow, radiation)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)
   f.topSpeed = Math.max(f.topSpeed, n.v)
