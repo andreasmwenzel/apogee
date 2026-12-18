@@ -1,3 +1,4 @@
+import type { RailTarget } from './debris-rails.ts'
 import type { ImpactSettings } from './impact-settings.ts'
 import { advanceReleased, type Released } from './separation.ts'
 import { lifetime, type Wreck } from './wreck.ts'
@@ -229,7 +230,7 @@ function changeBody(f: Flight, b: Body, dir: number) {
 }
 // Optional per-run experiments. Never stored on a spacecraft or in a save.
 export interface FlightExperiment {
-  observers?: readonly import('./debris-rails.ts').RailTarget[]
+  observers?: readonly RailTarget[]
   noAirForces?: boolean
   noFinResponse?: boolean
   noEntryHeat?: boolean
