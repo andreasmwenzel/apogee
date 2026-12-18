@@ -4,8 +4,8 @@ import type { Runtime, Send } from '../app/controllers.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Command } from '../flight/commands.ts'
 import { createSession } from '../flight/session.ts'
-import { start, type Flight } from '../flight/sim.ts'
-import { distance, estimate } from './model.ts'
+import type { Flight } from '../flight/sim.ts'
+import { distance, estimate, visualFlight } from './model.ts'
 import { Samples } from './wire.ts'
 import { allowed, isUpdate, rates, type Update, type SharedStatus } from './protocol.ts'
 
@@ -186,10 +186,7 @@ export function connectMission(
         if (!pad && !t) continue
         const signature = JSON.stringify([shape, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
-        const f = start(s.bodies, t?.body ?? 2, shape.design)
-        f.capsule = shape.capsule
-        if (t) f.stages = f.stages.slice(-t.stages)
-        else f.thrust = f.throttle = 0
+        const f = visualFlight(s.bodies, shape, t)
         shapes.set(shape.id, { id: 'crew-' + shape.id, mode: 'shared', pad, signature, b: f.b, at: () => f })
       }
     }
@@ -238,7 +235,7 @@ export function connectMission(
         landed: t.landed,
         chutes: packs ?? [],
         chute: packs?.reduce((max, p) => Math.max(max, p.open), 0) ?? 0,
-        thrust: obj.stale ? 0 : (power ?? 0),
+        thrust: obj.stale || f.capsule ? 0 : (power ?? 0),
         throttle: power ?? 0,
         yaw: t.yaw ?? 0,
         bank: t.bank ?? 0,

@@ -1,6 +1,7 @@
+import { compose, spine } from '../src/vehicle/assembly.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pilot, track } from '../src/cooperative/model.ts'
+import { pilot, track, visualFlight } from '../src/cooperative/model.ts'
 import { rotate } from '../src/flight/rotation.ts'
 import { Wake, capacity } from '../src/render/trails.ts'
 import { required } from '../src/required.ts'
@@ -53,4 +54,12 @@ await test('tracks include actual power and deployed hardware independently of p
   assert.equal(track(p).gear, true)
   p.f.thrust = 0
   assert.equal(track(p).power, undefined)
+})
+
+await test('a peer reduced to a bare pod has no propulsion stack to compile', () => {
+  const p = pilot(1)
+  const hull = compose(p.f.config, spine(p.f.config).slice(0, 1))
+  const f = visualFlight(p.f.bodies, { design: hull, capsule: true }, track(p))
+  assert.ok(f.capsule)
+  assert.equal(f.stages.length, 0)
 })

@@ -45,8 +45,16 @@ export function groupFrame(s: RenderState, w: number, h: number) {
     front = 0,
     back = 0
   for (const peer of s.companions ?? []) {
-    if (peer.pad || !visiblePeer(s.f, peer.at()) || distance(s.f, peer.at()) > 50000) continue
+    if (peer.pad || !visiblePeer(s.f, peer.at())) continue
+    const range = distance(s.f, peer.at())
+    if (range >= 2000) continue
+    // Ease distant craft out of the frame before they become light markers.
+    const k = Math.min(1, (2000 - range) / 1000)
+    const weight = k * k * (3 - 2 * k)
     const p = crewOffset(peer, s.f, s.shared.pad)
+    p.x *= weight
+    p.y *= weight
+    p.z *= weight
     left = Math.min(left, p.x)
     right = Math.max(right, p.x)
     low = Math.min(low, p.y)
@@ -61,7 +69,8 @@ export function groupFrame(s: RenderState, w: number, h: number) {
     x: ((right + left) * localScale) / 2,
     y: ((high + low) * localScale) / 2,
     z: ((front + back) * localScale) / 2,
-    units: Math.min((w * 0.65) / (span + 18), (h * 0.52) / (vertical + 19 + span * 0.25)),
+    units:
+      (s.camera.zoom / 0.32) * Math.min((w * 0.65) / (span + 18), (h * 0.52) / (vertical + 19 + span * 0.25)),
   }
 }
 

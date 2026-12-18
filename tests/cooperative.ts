@@ -15,7 +15,7 @@ try {
     p.setDefaultTimeout(30000)
     p.on('pageerror', (e) => {
       errors.push(e.message)
-      console.error(e.message)
+      console.error(e.stack)
     })
   }
   const click = (p: Page, a: string) =>

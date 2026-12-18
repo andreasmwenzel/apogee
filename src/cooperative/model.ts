@@ -1,3 +1,4 @@
+import type { Design } from '../vehicle/parts.ts'
 import { terrainAt } from '../world/surface.ts'
 import { measure, stage, start, step, system, type Flight, type FlightExperiment } from '../flight/sim.ts'
 import { horizon, railsLimit, railsMinimum } from '../flight/warp.ts'
@@ -85,6 +86,19 @@ export function track({ f, id }: Pilot) {
   }
 }
 export type Track = ReturnType<typeof track>
+// An impact can leave just a pod. Such a hull has no propulsion stack
+// to compile. Only its visual pose and equipment are needed.
+export function visualFlight(
+  bodies: Flight['bodies'],
+  shape: { design: Design; capsule: boolean },
+  t?: Track,
+) {
+  const f = start(bodies, t?.body ?? 2, shape.design, shape.capsule)
+  f.capsule = shape.capsule
+  if (t) f.stages = f.stages.slice(-t.stages)
+  else f.thrust = f.throttle = 0
+  return f
+}
 export function estimate(s: Track, time: number, previous?: Track) {
   // Discard velocity history after discontinuities. No second flight model.
   const before =
