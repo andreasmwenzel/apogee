@@ -15,6 +15,7 @@ export function loads(
   dt: number,
   alignment = -1,
   contactPending = false,
+  noExternalHeat = false,
 ) {
   // Only the exposed base carries ablator. A nose-first entry bypasses it.
   const protectedFace = f.capsule && alignment < -0.5
@@ -23,7 +24,8 @@ export function loads(
   f.heatFlux = flux
   const cooling =
     1 + 0.2 * ((f.stages[0]?.radiators ?? 0) + (parallel(f.stages[0]) ? (f.stages[1]?.radiators ?? 0) : 0))
-  const environment = absorbedRadiation(f)
+  const incident = absorbedRadiation(f)
+  const environment = noExternalHeat ? 0 : incident
   const trapped = Math.min(1, rho / 0.45)
   const capacity = hullCapacity(f)
   const pieces = Math.max(1, Math.ceil(dt / 5))

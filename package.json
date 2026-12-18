@@ -57,7 +57,10 @@
     "harness:saves": "node tests/harness/saves.ts",
     "harness:staging": "node tests/harness/staging.ts",
     "test:reports": "node tests/reports.ts",
-    "stack": "node scripts/stack.ts"
+    "stack": "node scripts/stack.ts",
+    "lab": "node tests/harness/launch/server.ts",
+    "simulate": "node tests/harness/launch/run.ts",
+    "test:lab": "node tests/harness/launch/chrome.ts"
   },
   "dependencies": {
     "@sentry/core": "11.27.0",
