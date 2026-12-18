@@ -1,3 +1,4 @@
+import { planetshine } from './orbital-light.ts'
 import { wreckLayer } from './wreck.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { plumeLayer } from './plumes.ts'
@@ -630,11 +631,13 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     mist.color.set(0x15233c).lerp(new T.Color(0x88acc7), day)
     sun.intensity = light.visibility * exposure * (3.7 - 0.8 * dusk)
     sun.color.set(0xfff6e8).lerp(new T.Color(0xffa461), dusk * 0.84)
-    skyLight.intensity = 0.22 + (1 - stars) * (0.22 + 0.87 * day) + stars * 0.17 * day
+    const bounce = f && m && primary.id ? planetshine(ray.y, Math.min(1, primary.R / m.r)) : 0
+    const ambient = 0.09 + light.visibility * 0.09 + bounce * 0.15
+    skyLight.intensity = (1 - stars) * (0.44 + 0.87 * day) + stars * ambient
     // Reflected daylight from the planet fills the underside of the craft.
     if (build || local || rocky) fill.position.set(-4, 1, 3)
     else fill.position.set(0, -1, 0)
-    fill.intensity = (stars * day * 1.05) / (planetDistance * planetDistance)
+    fill.intensity = stars * bounce * exposure * 1.05
     rim.intensity = 0
     if (build) {
       sun.position.set(50, 30, 36)

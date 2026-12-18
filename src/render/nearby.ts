@@ -1,3 +1,4 @@
+import { distantLight } from './orbital-light.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { crewOffset } from './crew-offset.ts'
@@ -42,7 +43,7 @@ export function nearbyVessels(
     for (const { id, point, distance, stale } of marks) {
       const light = beacons.get(id)
       if (light?.visible)
-        light.scale.setScalar(Math.max(6, (light.position.distanceTo(camera.position) * 9) / h))
+        light.scale.setScalar(Math.max(6, (light.position.distanceTo(camera.position) * 6) / h))
       if (!s.shared?.tags) continue
       point.project(camera)
       if (Math.abs(point.z) <= 1)
@@ -109,7 +110,8 @@ export function nearbyVessels(
               scene.add(beacon)
             }
             beacon.position.copy(offset).multiplyScalar(scale)
-            beacon.visible = true
+            beacon.material.opacity = f ? distantLight(f, flight) : 1
+            beacon.visible = beacon.material.opacity > 0
             beacon.material.color.set(flight.thrust ? 0xffdf94 : 0xc6e6ff)
             marks.push({ id: object.id, point: beacon.position.clone(), distance, stale: object.stale })
             continue
