@@ -8,7 +8,11 @@ Open `/crash` to approach P8 at 18 m/s. The first ring is about 316 m ahead of y
 
 The server sweeps the flight hulls against 512 mounted module capsules, excluding P8 from its own mounts. Each struck module takes the impulse with its own inertia and mass. A touch releases that 64-module bank. A rupture also trips the other banks at 18-tick intervals. The host can still fire the separators manually. Free pieces can hit the pilots again.
 
-This is a breakaway mounting experiment. The eight banks follow fixed offsets until contact. The solver does not transmit stress through a continuous station hull or test fragment pairs. The test in `tests/station.test.ts` compares coasting and a three-second RCS burn with no release commands.
+This is a breakaway mounting experiment. The eight banks follow fixed offsets until contact. Once released, fragments can hit one another, including pieces from different banks and pilot ships. The server checks swept capsule bounds in a moving frame, tests up to 4,096 candidate pairs per tick and resolves the earliest contact per fragment. Both pieces receive velocity, spin and damage updates. Resting speeds below 1 cm/s are ignored. Multiple near-simultaneous strikes on one body can be missed. The solver does not transmit stress through a continuous station hull or collide free fragments with the still-mounted banks.
+
+Run `node tests/harness/station/contacts.ts` to measure repeated and distinct pairs, simulation time and one pilot’s serialized updates in three windows. The first 1,000 ticks cover approach, the next 120 cover the initial collision, and the final 480 include the last release and dispersal. Each window counts distinct pairs independently. This excludes transport and rendering.
+
+The test in `tests/station.test.ts` compares coasting and a three-second RCS burn with no release commands.
 
 ## Station descent
 

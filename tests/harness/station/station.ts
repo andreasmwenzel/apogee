@@ -9,6 +9,8 @@ import { emptyDesign, parts, type StackNode } from '../../../src/vehicle/parts.t
 import { localScale } from '../../../src/world/ground.ts'
 import { resolvedGeometry } from '../../../src/vehicle/resolved.ts'
 import { required } from '../../../src/required.ts'
+import { fragmentContacts } from '../../../src/flight/fragment-contact.ts'
+import { dt } from '../../../src/cooperative/model.ts'
 import { wheel } from './breakup.ts'
 
 // Passive modules have no tanks to drain or engines to schedule. Compile
@@ -151,6 +153,15 @@ export function installStation(
   }
   let due = 0
   function step() {
+    if (crash) {
+      const pieces: Released[] = []
+      for (const { f } of [...room.debris.detached, ...room.active()]) {
+        if (f.b.id === core.b.id && f.released) pieces.push(...f.released)
+      }
+      fragmentContacts(core.b, pieces, dt, room.impacts?.restitution ?? impactDefaults.restitution, (p) =>
+        room.debris.changed(p),
+      )
+    }
     if (!next) detonate = !status.armed
     if (touched.size) {
       // A light touch trips only the bank it struck. A ruptured tank
