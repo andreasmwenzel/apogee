@@ -1,7 +1,8 @@
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
 import { pads } from './pads.ts'
 import type { Design } from '../vehicle/parts.ts'
-import { createSession, type Session, type FlightEvent } from '../flight/session.ts'
+import { roomSession } from './session.ts'
+import type { Session, FlightEvent } from '../flight/session.ts'
 import { rotateLanded } from '../flight/rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { measure, type FlightExperiment } from '../flight/sim.ts'
@@ -36,7 +37,7 @@ export class FlightRoom {
     const member: Member = {
       id,
       vessel: 0,
-      session: createSession(),
+      session: roomSession(),
       ack: 0,
       stop: false,
     }
@@ -73,7 +74,7 @@ export class FlightRoom {
       return
     }
     if (c.type === 'retire') {
-      m.session = createSession()
+      m.session = roomSession()
       delete m.pauseAt
       delete m.ready
       m.vessel = 0
@@ -88,7 +89,7 @@ export class FlightRoom {
       } else {
         // A pilot must withdraw before submitting a different draft.
         if (m.ready) return
-        const check = createSession()
+        const check = roomSession()
         if (!check.dispatch({ type: 'launch', value: { site: 2, config: c.value } })) {
           this.onEvent?.(m.id, {
             type: 'notice',
@@ -125,7 +126,7 @@ export class FlightRoom {
   }
   private nextVessel = 1
   private launch(m: Member, config: unknown) {
-    const session = createSession({ epoch: this.tick / 60 })
+    const session = roomSession({ epoch: this.tick / 60 })
     session.subscribe((e) => this.onEvent?.(m.id, e))
     if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
       this.onEvent?.(m.id, { type: 'notice', message: 'Launch rejected · Check the vehicle and thrust' })

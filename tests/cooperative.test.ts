@@ -1,3 +1,4 @@
+import { Prediction } from '../src/cooperative/prediction.ts'
 import { restitution } from '../src/flight/impulse.ts'
 import { available, allowed, isUpdate } from '../src/cooperative/protocol.ts'
 import { Samples } from '../src/cooperative/wire.ts'
@@ -263,10 +264,11 @@ await test('mode permissions match the flight commands offered to host and guest
     'circularize',
     'flyNode',
     'finishBurn',
+    'execute',
+    'disarm',
     'relaunch',
   ]
   const solo = [
-    'execute',
     'dock',
     'refuel',
     'undock',
@@ -274,7 +276,6 @@ await test('mode permissions match the flight commands offered to host and guest
     'fieldTrip',
     'pause',
     'sample',
-    'disarm',
     'jump',
     'lift',
     'untarget',
@@ -297,7 +298,6 @@ await test('a shared pilot can track a manual burn without arming automatic exec
   f.vx = measure(f).circular
   p.command('node')
   p.command('node', { axis: 'prograde', amount: 10 })
-  p.command('execute')
   assert.ok(!f.node?.armed)
   required(f.node).at = 0.051
   p.command('flyNode')
@@ -357,4 +357,52 @@ await test('publication cadence and blocked recipients cannot change an eight-sh
   const expected = run(0)
   for (const hz of [5, 10, 30]) assert.deepEqual(run(hz), expected)
   assert.deepEqual(run(10, true), expected)
+})
+
+await test('a guest can cancel and fly a chained automatic plan on the host clock', () => {
+  const room = new TestRoom()
+  const host = member(room)
+  const guest = member(room)
+  host.launch()
+  guest.launch()
+  const { session } = guest.peer
+  const f = required(session.state.f)
+  Object.assign(f, { x: 0, y: f.b.R + 200000, z: 0, vy: 0, vz: 0, throttle: 0, orbit: true })
+  f.vx = measure(f).circular
+  const burns: number[] = []
+  session.subscribe((e) => {
+    if (e.type === 'burn') burns.push(e.time)
+  })
+  guest.command('node', { axis: 'prograde', amount: 10 })
+  guest.command('execute')
+  assert.ok(f.node?.armed)
+  assert.equal(session.state.warp, 1)
+  guest.command('disarm')
+  assert.equal(f.node.armed, false)
+  guest.command('node', { axis: 'eta', amount: 6.013 })
+  guest.command('appendNode')
+  guest.command('node', { axis: 'prograde', amount: 5 })
+  guest.command('node', { axis: 'eta', amount: 7.011 })
+  host.command('rate', 4)
+  room.step()
+  const packet: unknown = JSON.parse(required(guest.out.shift()))
+  assert.ok(isUpdate(packet) && packet.state)
+  const prediction = new Prediction()
+  prediction.receive(packet)
+  assert.ok(prediction.apply(guest.peer.ack + 1, { type: 'execute' }))
+  guest.command('execute')
+  const fuel = f.stages[0].fuel
+  for (let i = 0; i < 200; i++) {
+    room.step()
+    prediction.advance(room.tick)
+    assert.equal(room.rate, 4)
+    assert.equal(session.state.warp, 1)
+    assert.ok(Math.abs(f.t - room.tick / 60) < 1e-9)
+    assert.equal(prediction.session.state.f?.t, f.t)
+  }
+  assert.deepEqual(burns, [6.013, 6.013 + 7.011])
+  assert.ok(f.stages[0].fuel < fuel)
+  assert.equal(f.node, undefined)
+  assert.equal(prediction.session.state.f?.stages[0].fuel, f.stages[0].fuel)
+  assert.ok(Math.abs(required(host.peer.session.state.f).t - f.t) < 1e-9)
 })

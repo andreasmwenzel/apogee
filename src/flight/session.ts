@@ -31,6 +31,8 @@ type Listener = (event: FlightEvent) => void
 // The host supplies 60 ticks per real second. Only simulation time is warped.
 export function createSession(options: SessionOptions = {}) {
   const state = createSessionState(options)
+  // An external clock supplies one fixed tick at a time, including across a burn.
+  const maneuverRate = options.externalClock ? () => 1 : burnWarp
   const canAutoExecute = options.canAutoExecute ?? (() => true)
   if (state.f?.node?.armed && !canAutoExecute()) {
     state.f.node.armed = false
@@ -129,7 +131,7 @@ export function createSession(options: SessionOptions = {}) {
             clearNode()
             if (ok && next && f.orbit) {
               f.node = { ...next, at: f.t + next.at, armed: true }
-              state.warp = burnWarp(next.at)
+              state.warp = maneuverRate(next.at)
             }
             emit(ok ? 'burn' : 'nodeRemoved', {
               dv,
@@ -183,12 +185,12 @@ export function createSession(options: SessionOptions = {}) {
         state.warp = 1
         break
       }
-      if (stop) break
+      if (stop && !options.externalClock) break
     }
   }
   return {
     state,
-    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute }),
+    dispatch: createDispatch({ state, emit, clearNode, resetAxes, canAutoExecute, maneuverRate }),
     tick,
     snapshot: () => snapshot(state),
     subscribe(fn: Listener) {

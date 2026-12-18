@@ -63,6 +63,8 @@ export function allowed(value: unknown): value is Command {
     'circularize',
     'flyNode',
     'finishBurn',
+    'execute',
+    'disarm',
     'relaunch',
   ].includes(value.type)
 }

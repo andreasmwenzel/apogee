@@ -1,13 +1,13 @@
 import type { FlightExperiment } from '../flight/sim.ts'
 import type { Command } from '../flight/commands.ts'
-import { createSession } from '../flight/session.ts'
+import { roomSession } from './session.ts'
 import type { Update } from './protocol.ts'
 
 // All times are room ticks. A checkpoint acknowledges a prefix of the local
 // command stream. Rebuild the remaining suffix at its original input ticks.
 export class Prediction {
   experiment?: FlightExperiment
-  session = createSession()
+  session = roomSession()
   tick = 0
   vessel?: number
   private rate = 1
@@ -54,7 +54,7 @@ export class Prediction {
       this.tick = msg.tick
       return 0
     }
-    const next = createSession({ checkpoint: msg.state })
+    const next = roomSession({ checkpoint: msg.state })
     const f = next.state.f
     if (!replaced && before && f) {
       // Maps and renderers key geometry by immutable object identity.
