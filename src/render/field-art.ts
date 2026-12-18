@@ -1,3 +1,4 @@
+import { pads } from '../cooperative/pads.ts'
 import type { Paint } from './palette.ts'
 import { required } from '../required.ts'
 import type { Flight } from '../flight/sim.ts'
@@ -11,6 +12,7 @@ import { terraSites, valleyFloor, seaLevel } from '../world/terra.ts'
 import { apronRadius, gantry, hangar, liftX, tanks, portOffset, padVehicle } from '../world/spaceport.ts'
 
 interface FieldPad {
+  crewPad?: number
   ride?: Ride | null
   height?: number
   launch?: boolean
@@ -19,7 +21,14 @@ interface FieldPad {
   vehicle?: (x: number, y: number, unit: number) => void
 }
 // Shared orthographic projection for launch and EVA on Canvas.
-function drawApron(paint: Paint, g: CanvasRenderingContext2D, x: number, y: number, unit: number) {
+function drawApron(
+  paint: Paint,
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  unit: number,
+  auxiliary = false,
+) {
   g.save()
   g.translate(x, y)
   g.scale(unit, unit)
@@ -38,19 +47,21 @@ function drawApron(paint: Paint, g: CanvasRenderingContext2D, x: number, y: numb
     silver = '#c6cfd9',
     stripe = paint.primary,
     rail = paint.dark
-  box(-23, 0, 32, 1.2, steel)
-  for (const { x, z } of tanks) {
-    const base = z * 0.21
-    g.fillStyle = silver
-    g.beginPath()
-    g.roundRect(x - 2, base - 5.4, 4, 5.4, [1.7, 1.7, 0.4, 0.4])
-    g.fill()
-    box(x, base - 3.9, 4, 0.44, stripe)
-    box(x, base - 0.28, 4.2, 0.56, steel)
+  if (!auxiliary) {
+    box(-23, 0, 32, 1.2, steel)
+    for (const { x, z } of tanks) {
+      const base = z * 0.21
+      g.fillStyle = silver
+      g.beginPath()
+      g.roundRect(x - 2, base - 5.4, 4, 5.4, [1.7, 1.7, 0.4, 0.4])
+      g.fill()
+      box(x, base - 3.9, 4, 0.44, stripe)
+      box(x, base - 0.28, 4.2, 0.56, steel)
+    }
+    box(hangar.x, hangar.z * 0.21 - 2.8, 14, 5.6, silver)
+    box(hangar.x, hangar.z * 0.21 - 5, 14, 0.4, stripe)
+    for (const dx of [-3.5, 3.5]) box(hangar.x + dx, hangar.z * 0.21 - 2.1, 5.9, 4.2, steel)
   }
-  box(hangar.x, hangar.z * 0.21 - 2.8, 14, 5.6, silver)
-  box(hangar.x, hangar.z * 0.21 - 5, 14, 0.4, stripe)
-  for (const dx of [-3.5, 3.5]) box(hangar.x + dx, hangar.z * 0.21 - 2.1, 5.9, 4.2, steel)
   for (const [r, color] of [
     [apronRadius, steel],
     [10.8, '#949da7'],
@@ -349,7 +360,7 @@ export function drawField(
         }
       }
     }
-    const sites = terraSites(f)
+    const sites = pad.crewPad ? [] : terraSites(f)
     if (port)
       for (const p of sites)
         line(
@@ -368,6 +379,7 @@ export function drawField(
         const seed = Math.sin(i * 117 + j * 359)
         const x = (i * 7 + 3 * seed - origin.x) * origin.stretch,
           z = j * 9 + seed * 4 - origin.z
+        if (pad.crewPad && Math.abs(z) < 15) continue
         if (seed < 0 || cy + z * depth * unit < horizon || valleyFloor(worldX(x), worldZ(z)) < seaLevel + 0.7)
           continue
         if (
@@ -413,7 +425,15 @@ export function drawField(
           }
           ellipse(0, -3.6, 0.22, 0.22, f?.findings?.includes(p.id) ? '#75efc4' : '#f79239')
         })
-    if (port) drawApron(paint, g, cx + port.x * unit, cy + port.z * unit * depth, unit)
+    if (pad.crewPad) {
+      const own = pads[pad.crewPad - 1]
+      const east = f ? origin.x : own.x
+      for (const deck of pads) {
+        const left = cx + (deck.x - east) * origin.stretch * unit
+        if (left < -11 * unit || left > w + 40 * unit) continue
+        drawApron(paint, g, left, cy + (own.y - deck.y - origin.z * depth) * unit, unit, deck.id !== 1)
+      }
+    } else if (port) drawApron(paint, g, cx + port.x * unit, cy + port.z * unit * depth, unit)
   } else if (f && !terra) {
     const point = groundPoint(f)
     for (const { x, z, r } of surfaceRocks(f.b, point.lon, point.lat)) {

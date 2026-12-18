@@ -10,18 +10,25 @@ export interface Update {
   id: number
   host: number
   roster: number[]
+  ready?: number[]
   tick: number
   rate: number
   ack: number
   reason: string
   message?: string
   cues?: string[]
+  contacts?: number[]
   tracks: Track[]
   shapes?: { id: number; design: Design; capsule: boolean }[]
   state?: Checkpoint
   stop: boolean
 }
 export interface SharedStatus {
+  camera?: string
+  tags?: boolean
+  pad: number
+  ready: boolean
+  readyCount: number
   connected: boolean
   host: boolean
   name: string

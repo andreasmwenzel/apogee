@@ -49,11 +49,17 @@
 
 <p id="roomStatus">{label}</p>
 {#if shared}
-  <p>Shared flight · Terra · {shared.rate}× · {shared.reason || 'Host controls time'}</p>
-  <p>
-    Launch from the pad when ready. This Sandbox uses a temporary copy of your design. Leaving removes your
-    ship.
-  </p>
+  <p>Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason || 'Host controls time'}</p>
+  <p>Leaving removes your ship.</p>
+  {#if !flying && shared.connected}
+    <p>Join to let the host launch your rocket with the group. You can still launch alone from the pad.</p>
+    <ActionButton a="crewReady" class="soft wide">
+      {shared.ready ? 'Leave group launch' : 'Ready for group launch'}
+    </ActionButton>
+  {/if}
+  {#if shared.host && shared.readyCount >= 2}
+    <ActionButton a="crewLaunch" class="primary wide">Launch {shared.readyCount} ready rockets</ActionButton>
+  {/if}
   {#each shared.pilots as pilot}<p class="crewPilot">{pilot}</p>{/each}
   {#if node}<ActionButton a="crewStop" class="soft wide">
       {shared.stop ? 'Cancel warp stop' : 'Stop warp at maneuver'}
@@ -78,7 +84,7 @@
   <h3>Invite a pilot</h3>
   <p>
     {shared
-      ? 'Anyone with access to this server and link can join. Your launched design is visible to the crew.'
+      ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
       : 'Anyone with this link can join your room.'}
   </p>
   <input bind:this={link} readonly aria-label="Invite link" value={invite} />

@@ -1,3 +1,4 @@
+import { pads } from '../cooperative/pads.ts'
 import type { Paint } from './palette.ts'
 import { isDrawable } from './resources.ts'
 import type { Flight } from '../flight/sim.ts'
@@ -415,12 +416,23 @@ function forest(root: T.Object3D, height: Ground, clear: Ground, discard: (root:
 
 // The lattice, trails and forest cells stay in Meridian coordinates. Only
 // the visible window follows the vehicle, then the crew.
-export function terraLandscape(paint: Paint, discard: (root: T.Object3D) => void) {
+export function terraLandscape(paint: Paint, discard: (root: T.Object3D) => void, shared = false) {
   const root = new T.Group(),
     rng = random(1918)
-  const sites = terraSites(null),
-    clear = clearing,
-    height = valleyFloor
+  // Keep foreground trees and survey fixtures out of the shared launch view.
+  const sites = shared ? [] : terraSites(null)
+  const clear: Ground = shared
+    ? (x, z) => Math.min(clearing(x, z), Math.max(-x, x - pads[pads.length - 1].x, -z, z - 62) - 12)
+    : clearing
+  const height: Ground = shared
+    ? (x, z) => {
+        const ground = valleyFloor(x, z)
+        const deck = pads[Math.round(x / pads[1].x)]
+        if (!deck || deck.id === 1) return ground
+        const blend = clamp((Math.hypot(x - deck.x, z) - 10) / 4)
+        return (deck.y - 0.08) * (1 - blend) + ground * blend
+      }
+    : valleyFloor
   const { routes, updateGround } = meadow(root, sites, rng, height)
   scatter(root, sites, routes, rng, height, clear)
   const updateForest = forest(root, height, clear, discard)

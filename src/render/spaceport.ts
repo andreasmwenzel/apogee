@@ -97,6 +97,7 @@ export function spaceport(paint: Paint) {
     )
     box(steel, 2.84 * Math.sin(a), 0.07, 2.84 * Math.cos(a), 0.124, 0.02, 2.64, 0, a)
   }
+  const deck = batch()
   for (const side of [-1, 1]) {
     box(white, 7.65, 0.025, side * 1.2, 4.2, 0.02, 0.1)
     box(steel, -15, -0.14, side * 2.6, 10, 0.31, 0.25)
@@ -173,5 +174,5 @@ export function spaceport(paint: Paint) {
   drum(steel, 0, 0.5, 0, 0.25, 1)
   const piston = batch()
   lift.visible = piston.visible = bridge.visible = false
-  return { site, tower, yard, lift, piston, bridge }
+  return { site, deck, tower, yard, lift, piston, bridge }
 }

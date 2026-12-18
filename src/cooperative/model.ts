@@ -1,3 +1,4 @@
+import type { Design } from '../vehicle/parts.ts'
 import { terrainAt } from '../world/surface.ts'
 import { measure, stage, start, step, system, type Flight, type FlightExperiment } from '../flight/sim.ts'
 import { horizon, railsLimit, railsMinimum } from '../flight/warp.ts'
@@ -74,6 +75,10 @@ export function track({ f, id }: Pilot) {
     rate,
     t,
     body: f.b.id,
+    power: f.thrust ? f.throttle : undefined,
+    gear: f.gear || undefined,
+    landed: f.landed || undefined,
+    packs: f.chute ? f.chutes.map((p) => ({ ...p })) : undefined,
     stages: f.stages.length,
     fins: f.finLosses?.length ?? 0,
     status: f.end || (f.landed ? 'Landed' : f.phase),
@@ -81,6 +86,19 @@ export function track({ f, id }: Pilot) {
   }
 }
 export type Track = ReturnType<typeof track>
+// An impact can leave just a pod. Such a hull has no propulsion stack
+// to compile. Only its visual pose and equipment are needed.
+export function visualFlight(
+  bodies: Flight['bodies'],
+  shape: { design: Design; capsule: boolean },
+  t?: Track,
+) {
+  const f = start(bodies, t?.body ?? 2, shape.design, shape.capsule)
+  f.capsule = shape.capsule
+  if (t) f.stages = f.stages.slice(-t.stages)
+  else f.thrust = f.throttle = 0
+  return f
+}
 export function estimate(s: Track, time: number, previous?: Track) {
   // Discard velocity history after discontinuities. No second flight model.
   const before =
@@ -148,7 +166,7 @@ export class Mission {
         return 'P' + p.id + ' · maneuver'
     return ''
   }
-  frame(integrate: typeof advance = advance) {
+  frame(integrate: typeof advance = advance, afterTick?: () => void) {
     if (!this.running) return
     for (let i = 0; i < this.rate; i++) {
       if (this.rate > 4) {
@@ -167,6 +185,7 @@ export class Mission {
         }
       }
       this.tick++
+      afterTick?.()
     }
   }
 }

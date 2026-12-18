@@ -22,7 +22,7 @@ interface Debris {
 // Assembly, flight and picking use the same mesh. The scene requests the model
 // before framing the camera so a stage change affects framing in the same tick.
 export function vehicleLayer(
-  scene: T.Scene,
+  scene: T.Object3D,
   camera: T.PerspectiveCamera,
   discard: (root: T.Object3D) => void,
 ) {
@@ -75,7 +75,7 @@ export function vehicleLayer(
     } else ship.models.create(legs, ship.body)
   }
   const ray = new T.Raycaster()
-  function model(s: RenderState) {
+  function model(s: Pick<RenderState, 'config' | 'f'>, samePilot = false) {
     const count = s.f?.fieldTrip ? Infinity : s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
     const config = s.f?.hull ?? s.config
     const id = JSON.stringify([
@@ -89,7 +89,7 @@ export function vehicleLayer(
         if (
           s.f &&
           !s.f.landed &&
-          s.f === lastFlight &&
+          (samePilot || s.f === lastFlight) &&
           s.f.t - lastTime < 5 &&
           count === ship.count - 1 &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches

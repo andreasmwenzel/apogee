@@ -283,6 +283,25 @@ function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
   if (runtime.shared) {
+    if (s.shared && a === 'crewTags') {
+      s.shared.tags = !s.shared.tags
+      return render()
+    }
+    if (s.shared && a.startsWith('camera-')) {
+      const target = a.slice(7)
+      s.shared.camera = target === 'own' ? undefined : target
+      if (modal.open) modal.close()
+      return render()
+    }
+    if (a === 'crewReady') {
+      runtime.shared.ready(!s.shared?.ready)
+      return
+    }
+    if (a === 'crewLaunch') {
+      runtime.shared.launchTogether()
+      return
+    }
+    if (!s.f && (a === 'build' || (a === 'closeMap' && s.mapFrom === 'build'))) runtime.shared.ready(false)
     if (a === 'crewStop') {
       runtime.shared.stop()
       return

@@ -92,6 +92,7 @@ export function createNavigation({
   function navigate(a: string) {
     if (a === 'pad' || a === 'closeMap') {
       if (s.view === 'build' || (s.view === 'map' && s.mapFrom === 'build' && a === 'pad')) resetCamera()
+      if (s.shared && !s.f && s.view === 'build') s.camera.zoom = s.zoom = 0.42
       s.view = a === 'closeMap' && s.mapFrom === 'build' && !s.f ? 'build' : 'pad'
     }
     if (a === 'build' && !s.f) {

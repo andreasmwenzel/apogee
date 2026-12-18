@@ -58,9 +58,9 @@ For browser changes, install Google Chrome and run the relevant suite after buil
 
 ### Shared flight
 
-Run `npm run dev` and open Sandbox in an isolated browser profile. Build a rocket, return to the pad and choose **Multiplayer → Start shared flight**. Open **Multiplayer** again to copy the invite. Open it in a second profile on the same server. Each pilot can build and launch independently. The host controls time. Closing a tab removes its ship. Keep invite links private and keep the development server off the public internet.
+Run `npm run dev` and open Sandbox in an isolated browser profile. Build a rocket, return to the pad and choose **Multiplayer → Start shared flight**. Open **Multiplayer** again to copy the invite. Open it in a second profile on the same server. Each pilot can build and launch independently. For simultaneous ignition, open Multiplayer on each pad and select **Ready for group launch**. The host selects **Launch ready rockets** once at least two pilots are ready. The host controls time. Closing a tab removes its ship. Keep invite links private and keep the development server off the public internet.
 
-After building, run `npm run test:cooperative` for the two-pilot Canvas and WebGL flow. Run `node tests/harness/launch/room.ts` to measure serialized server output for eight launches. For repeatable network impairment and physics switches, see the [launch lab](tests/harness/launch/README.md).
+After building, run `npm run test:cooperative` for the two-pilot Canvas and WebGL flow. Run `node tests/harness/launch/room.ts` to measure serialized server output for eight launches. Append `--packet` to print one uncompressed eight-pilot update sent to the host at tick 12. For repeatable network impairment and physics switches, see the [launch lab](tests/harness/launch/README.md).
 
 ### Other harnesses
 

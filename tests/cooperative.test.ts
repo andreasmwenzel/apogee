@@ -1,3 +1,6 @@
+import { pads } from '../src/cooperative/pads.ts'
+import { groundPoint } from '../src/world/ground.ts'
+import { terrainAt } from '../src/world/surface.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FlightRoom } from '../server/cooperative.ts'
@@ -7,8 +10,11 @@ import { measure } from '../src/flight/sim.ts'
 
 function member(room: FlightRoom) {
   const out: string[] = []
+  let queued = 0
   const peer = room.join({
-    bufferedAmount: 0,
+    get bufferedAmount() {
+      return queued
+    },
     send(data: unknown) {
       if (typeof data === 'string') out.push(data)
     },
@@ -17,7 +23,15 @@ function member(room: FlightRoom) {
   })
   const command = (type: string, value?: unknown) =>
     room.input(peer, { seq: peer.ack + 1, command: { type, value } })
-  return { peer, out, command, launch: () => command('launch', { site: 2, config: design() }) }
+  return {
+    peer,
+    out,
+    command,
+    backlog: (bytes: number) => {
+      queued = bytes
+    },
+    launch: () => command('launch', { site: 2, config: design() }),
+  }
 }
 await test('flight rooms isolate clocks, designs and control authority across eight staggered launches', () => {
   const room = new FlightRoom(),
@@ -96,4 +110,118 @@ await test('a pilot can request a shared warp stop on a real maneuver without ex
   room.step()
   assert.equal(guest.peer.stop, false)
   assert.ok(!node.armed)
+})
+
+await test('only the host can ignite the ready group, on separate pads at a single epoch', () => {
+  const room = new FlightRoom()
+  const crew = pads.map(() => member(room))
+  const [host, guest, other] = crew
+  host.command('ready', design())
+  guest.command('ready', design())
+  other.command('ready', design())
+  other.command('ready', null)
+  for (let i = 0; i < 60; i++) room.step()
+  assert.equal(room.clock.pilots.size, 0)
+  const preview = required(host.out.find((data) => data.includes('"shapes"')))
+  assert.match(preview, /"ready":\[1,2\]/)
+  assert.match(preview, /"shapes":\[\{"id":2,/)
+  guest.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 0)
+  host.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 2)
+  assert.equal(other.peer.session.state.f, null)
+  for (const p of crew.slice(2)) p.command('ready', design())
+  host.command('launchTogether')
+  assert.equal(room.clock.pilots.size, 8)
+  for (const p of crew) {
+    const { epoch, f } = p.peer.session.state
+    assert.equal(epoch, 1)
+    assert.equal(p.peer.ready, undefined)
+    assert.ok(f)
+    const pad = pads[p.peer.id - 1]
+    assert.ok(Math.abs(groundPoint(f).x - pad.x) < 1e-7)
+    assert.ok(Math.abs(measure(f).alt - terrainAt(f.b, measure(f), 0) - 1) < 1e-7)
+  }
+  room.step()
+  for (const p of crew) assert.equal(p.peer.session.state.f?.t, 1 / 60)
+})
+
+await test('invalid drafts cannot join and independent launch consumes readiness', () => {
+  const room = new FlightRoom()
+  const host = member(room)
+  host.command('ready', {})
+  assert.equal(host.peer.ready, undefined)
+  host.command('ready', design())
+  const submitted = host.peer.ready
+  host.command('ready', design({ paint: 4 }))
+  assert.equal(host.peer.ready, submitted)
+  host.launch()
+  assert.equal(host.peer.ready, undefined)
+  assert.equal(room.clock.pilots.size, 1)
+  host.command('ready', design())
+  assert.equal(host.peer.ready, undefined)
+})
+
+await test('proximity interrupts warp and the server rebounds approaching pilots', () => {
+  const room = new FlightRoom()
+  const crew = [member(room), member(room)]
+  const [a, b] = [1, -1].map((sign, i) => {
+    const pilot = crew[i]
+    pilot.launch()
+    const f = required(pilot.peer.session.state.f)
+    Object.assign(f, { x: -sign * 60, y: f.b.R + 200000, z: 0, vy: 0, vz: 0, orbit: true, throttle: 0 })
+    f.vx = measure(f).circular + sign * 5
+    return f
+  })
+  room.clock.rate = 10
+  while (room.clock.tick < 600) room.step()
+  assert.equal(room.clock.rate, 1)
+  assert.match(room.clock.reason, /proximity/)
+  room.clock.rate = 4
+  while (room.clock.tick < 720) room.step()
+  assert.equal(room.clock.rate, 1)
+  assert.match(room.clock.reason, /contact/)
+  for (const p of crew) {
+    const packet = required(p.out.find((data) => data.includes('"contacts"')))
+    assert.match(packet, /"contacts":\[1,2\]/)
+    assert.match(packet, /"state":/)
+    assert.match(packet, /"rate":1/)
+  }
+  assert.ok(a.x < b.x)
+  assert.ok(b.vx > a.vx)
+  for (let i = 0; i < 360; i++) room.step()
+  assert.ok(b.x - a.x > 15 && !a.end && !b.end && !a.docked && !b.docked)
+  assert.ok(Math.abs(b.vx - a.vx - 2) < 0.02)
+})
+
+await test('sustained contact uses the regular cadence and survives a blocked socket', () => {
+  const room = new FlightRoom()
+  const crew = [member(room), member(room)]
+  for (const p of crew) p.launch()
+  const [a, b] = crew.map((p) => required(p.peer.session.state.f))
+  crew[1].backlog(300000)
+  for (let i = 0; i < 60; i++) {
+    for (const f of [a, b])
+      Object.assign(f, {
+        x: f === a ? -2 : 2,
+        y: f.b.R + 200000,
+        z: 0,
+        vx: 2100 + (f === a ? 1 : -1) * (1 + i / 100),
+        vy: 0,
+        vz: 0,
+        orbit: true,
+        throttle: 0,
+      })
+    room.step()
+    assert.ok(b.vx > a.vx)
+  }
+  assert.equal(crew[0].out.length, 11)
+  assert.equal(new Set(crew[0].out.map((s) => required(s.match(/"reason":"[^"]*"/)?.[0]))).size, 1)
+  assert.equal(crew[1].out.length, 0)
+  crew[1].backlog(0)
+  b.x += 500
+  for (let i = 0; i < 6; i++) room.step()
+  const recovery = required(crew[1].out[0])
+  assert.match(recovery, /"contacts":\[1,2\]/)
+  assert.match(recovery, /"state":/)
 })
