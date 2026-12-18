@@ -4,6 +4,7 @@ import { createSession, type FlightEvent } from './session.ts'
 // Local debugging only. A replay starts from player-supplied data and
 // makes no trust claim. Never replace a live flight with its result.
 export function replay(segment: Segment) {
+  if (segment.boundary === 'traffic') throw Error('Replay requires another vessel')
   const version = segment.model
   if (
     version.format !== model.format ||

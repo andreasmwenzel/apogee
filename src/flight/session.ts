@@ -3,6 +3,7 @@ import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
+import { lookAhead } from './encounter.ts'
 import { FlightHistory } from './history.ts'
 import { createDispatch, type Command } from './commands.ts'
 import { measure, step, type FlightExperiment } from './sim.ts'
@@ -135,13 +136,38 @@ export function createSession(options: SessionOptions = {}) {
       const until = Math.min(remaining, Math.max(0, at - f.t))
       const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, experiment)
       let dt = Math.min(until, 1 / 60)
+      const rails = coast && onRails(state.warp)
+      const traffic = dt > 0 ? options.traffic?.(state, rails ? Math.min(until, lookAhead) : dt) : undefined
+      // Bound the cost of a close formation even at maximum solo warp.
+      if (rails && traffic) {
+        history?.interaction()
+        if (state.warp > 50) {
+          state.warp = 50
+          remaining = Math.min(remaining, 50 / 60)
+          if (f.node) f.node.armed = false
+          if (!traffic.warning) emit('notice', { message: 'Nearby vessel · 50×' })
+        }
+      }
+      if (traffic?.warning) {
+        state.warp = 1
+        remaining = dt
+        if (f.node) f.node.armed = false
+        emit('notice', { message: traffic.warning })
+      }
       // A node already due is handled below without a zero-length step.
       if (dt <= 0) dt = 0
-      else if (coast && onRails(state.warp)) dt = railsStep(f, until, fly)
+      else if (rails && !traffic) dt = railsStep(f, options.traffic ? Math.min(until, lookAhead) : until, fly)
       else fly(dt)
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt
-      let stop = false
+      const contact = traffic?.resolve(dt)
+      let stop = !!contact
+      if (contact) {
+        history?.interaction()
+        state.warp = 1
+        clearNode()
+        emit('contact', { message: contact })
+      }
       if (f.landing && !rolling && (f.node || f.manualBurn)) clearNode('Maneuver ended')
       if (f.node) {
         if (b !== f.b || !canPlan(f)) {

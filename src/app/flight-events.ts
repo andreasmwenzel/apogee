@@ -77,6 +77,7 @@ export function createFlightEvents({
     const previous = runtime.session?.state
     const impacts = previous?.impacts
     runtime.session = createSession({
+      traffic: runtime.shared ? undefined : vessels.traffic,
       mode: s.career ? 'standard' : 'sandbox',
       record(segment) {
         const id = vessels.active?.id
@@ -131,6 +132,7 @@ export function createFlightEvents({
           'staged',
           'finLost',
           'stagingChanged',
+          'contact',
         ].includes(e.type)
       )
         checkpointFlight()

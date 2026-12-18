@@ -116,13 +116,23 @@ function candidate(a: Sweep, b: Sweep, left: Core, right: Core) {
   return { ...hit, a, b, closing: Math.max(0, closing) }
 }
 
+// A read-only probe lets a fleet leave all its parked saves untouched on
+// a miss. On a hit restore the whole nearby group for chained impulses.
+export function touching(a: Sweep, b: Sweep) {
+  return !!candidate(a, b, contactHull(a.f), contactHull(b.f))
+}
+
 // Both gravity steps already ran. Correct the remaining fraction of each
 // trajectory after the earliest contact, then re-test for chained impacts.
 export function resolveContacts(
   ships: Sweep[],
   dt: number,
   report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
-  damage?: { refresh: (id: number, f: Flight) => void; owners?: { id: number; f: ReleasedGroup }[] },
+  damage?: {
+    focus?: number
+    refresh: (id: number, f: Flight) => void
+    owners?: { id: number; f: ReleasedGroup }[]
+  },
 ) {
   if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
@@ -134,6 +144,8 @@ export function resolveContacts(
     let first: ReturnType<typeof candidate>
     for (let i = 0; i < ships.length; i++)
       for (let j = i + 1; j < ships.length; j++) {
+        if (damage?.focus !== undefined && ships[i].id !== damage.focus && ships[j].id !== damage.focus)
+          continue
         const hit = candidate(ships[i], ships[j], cores[i], cores[j])
         if (hit && (!first || hit.time < first.time)) first = hit
       }

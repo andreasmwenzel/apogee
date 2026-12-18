@@ -295,3 +295,70 @@ await test('a replay keeps its origin without inheriting standard flight eligibi
   assert.equal(copy?.checkpoint.mode, 'sandbox')
   assert.equal(source.checkpoint.mode, 'standard')
 })
+
+function formation(gap: number, speed: number, offset = 0) {
+  const db = storage(),
+    world = registry(db)
+  const parked = orbit()
+  assert.ok(parked.state.f)
+  world.begin('Relay', parked)
+  world.park(parked)
+  const target = world.entries[0]
+  const pilot = createSession({ checkpoint: parked.snapshot(), traffic: world.traffic })
+  const f = pilot.state.f
+  assert.ok(f)
+  f.x -= gap
+  f.vx += speed
+  f.z += offset
+  pilot.state.mode = 'debug'
+  world.begin('Scout', pilot)
+  const events: string[] = []
+  pilot.subscribe((e) => events.push(e.message ?? e.type))
+  return { world, target, pilot, f, db, events }
+}
+await test('a solo pilot brakes on an intercept, transfers momentum and persists both vessels', () => {
+  const { world, target, pilot, f, db, events } = formation(18, 4)
+  pilot.state.warp = 50
+  pilot.tick()
+  assert.equal(pilot.state.warp, 1)
+  assert.match(events.join(' '), /Relay · collision course/)
+  const before = target.checkpoint
+  for (let i = 0; i < 300 && target.checkpoint === before; i++) pilot.tick()
+  assert.notEqual(target.checkpoint, before)
+  assert.match(events.join(' '), /Relay · contact/)
+  const after = target.checkpoint.flight
+  assert.ok(after.vx > before.flight.vx + 0.5)
+  assert.ok(f.vx < before.flight.vx + 3.5)
+  assert.ok(Math.abs(f.vx + after.vx - 2 * before.flight.vx - 4) < 1)
+  assert.equal(target.checkpoint.mode, 'debug')
+  assert.ok(world.tick(f))
+  world.park(pilot)
+  const restored = registry(db)
+  assert.equal(restored.entries.length, 2)
+  assert.equal(restored.find(target.id)?.checkpoint.flight.vx, after.vx)
+  assert.equal(restored.find(target.id)?.history[0].checkpoint?.mode, 'debug')
+})
+await test('a passing solo ship stays at high warp and leaves the parked orbit untouched', () => {
+  const { target, pilot, f, events } = formation(18, 4, 120)
+  const before = structuredClone(target.checkpoint)
+  const time = f.t
+  pilot.state.warp = 50
+  for (let i = 0; i < 12; i++) pilot.tick()
+  assert.equal(pilot.state.warp, 50)
+  assert.ok(f.t > time + 9)
+  assert.deepEqual(target.checkpoint, before)
+  assert.equal(
+    events.some((e) => e.includes('contact')),
+    false,
+  )
+})
+
+await test('very fast crossing from rails cannot skip a fleet vessel', () => {
+  const { target, pilot, events } = formation(30, 4200)
+  const initial = target.checkpoint.flight.vx
+  pilot.state.warp = 50
+  pilot.tick()
+  assert.equal(pilot.state.warp, 1)
+  assert.ok(events.some((e) => e.includes('contact at')))
+  assert.ok(target.checkpoint.flight.vx > initial + 1000)
+})

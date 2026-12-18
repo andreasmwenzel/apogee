@@ -10,6 +10,10 @@ Or follow one program through its shared flight log. Find the first vehicle that
 
 As we build hosted flight records, we need to be able to reconstruct which spacecraft existed at a given simulated time, where they were and what they were doing. That includes ships whose flights have since ended. Record the system, epoch and elapsed simulation time so flights played months apart can appear together at the same universe time. Leave gaps where a system has no recorded history.
 
+A station can make history without ever ending its flight. A crew might share the first docking, an expedition between two ports or a rescue that involved several vehicles. Each can have a start and end while the station keeps orbiting. Revisiting an earlier moment starts a separate branch.
+
+Debug flights stay off the record. Pilots can inspect telemetry without changing the status of a flight. Distinguish a pilot’s own report from an independently confirmed event, and keep local recordings private unless the pilot chooses to share them.
+
 ## What players share
 
 We can decide later when to announce the Atlas and how to present it. Tell players up front what history we retain. Keep public trajectories anonymous by default. Let pilots choose separately whether to take public credit and whether to share a full, read-only replay.
