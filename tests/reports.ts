@@ -63,8 +63,13 @@ async function play(mode: SinkMode | 'disabled') {
     // Sign in without opening the account page, which needs a live Convex connection.
     await page.request.get(origin + '/login')
     await page.goto(origin + '/play?system=' + system.id)
-    const settings = page.locator('[data-do="settings"]:visible').first()
-    await settings.waitFor({ timeout: 20000 })
+    // Hosted pilots reach Settings through the pilot menu.
+    const menu = page.getByRole('button', { name: /Pilot menu/ })
+    const openSettings = async () => {
+      await menu.click()
+      await page.locator('[data-do="settings"]:visible').click()
+    }
+    await menu.waitFor({ timeout: 20000 })
     await page.locator('#startup').waitFor({ state: 'detached' })
     const sync = () => page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
     const leave = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
@@ -152,11 +157,11 @@ async function play(mode: SinkMode | 'disabled') {
     await leave()
     await sync()
     await until(() => saves.length > before, 'Saving stopped after the failures')
-    await settings.click()
+    await openSettings()
     await page.locator('dialog [data-do="sound"]').click()
     await page.reload()
-    await settings.waitFor({ timeout: 20000 })
-    await settings.click()
+    await menu.waitFor({ timeout: 20000 })
+    await openSettings()
     assert.equal(await page.locator('dialog [data-do="sound"]').innerText(), 'Sound off')
     console.log('Hosted play kept saving with reporting in this state: ' + (live ? 'live' : mode))
   } finally {
