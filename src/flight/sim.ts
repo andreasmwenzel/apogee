@@ -243,7 +243,7 @@ export function step(
   controls?: Translation,
   experiment?: FlightExperiment,
 ) {
-  if (f.released && !f.end) advanceReleased(f, dt, f.t)
+  if (f.released && !f.end) advanceReleased(f, dt, f.t, experiment)
   // Even at minimum strength, local pressure cannot overload a joint
   // below 65 kPa / 2.6. Refine only when the previous sample indicates
   // damaged, loaded roots. A cold launch or a vacuum needs no extra steps.

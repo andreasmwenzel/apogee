@@ -1,6 +1,7 @@
-import { drawCanvasVehicle } from './canvas-vehicle.ts'
+import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import * as T from 'three'
 import { measure, type Flight } from '../flight/sim.ts'
+import { bareHullLimit } from '../flight/thermal.ts'
 import type { Released } from '../flight/separation.ts'
 import { localScale } from '../world/ground.ts'
 import { rocket, RocketPiece } from './rocket.ts'
@@ -32,6 +33,31 @@ function burst(f: Flight, p: Released, pos: { x: number; y: number; z: number })
   }
 }
 
+// Entry highlights stop outside the air even on a skip back into orbit.
+function entryGlow(f: Flight, p: Released) {
+  const onset = 600
+  if (!p.temperature || p.temperature <= onset || Math.hypot(p.x, p.y, p.z) >= f.b.R + f.b.H) return 0
+  return (p.temperature - onset) / (bareHullLimit - onset)
+}
+
+// Reuse the model's own materials. Remember the original lights when the skin cools.
+function hotSkin(root: T.Group) {
+  const finishes = new Map<T.MeshPhongMaterial | T.MeshStandardMaterial, T.Color>()
+  root.traverseVisible((piece) => {
+    if (!(piece instanceof RocketPiece)) return
+    const m = piece.material
+    if (m instanceof T.MeshPhongMaterial || m instanceof T.MeshStandardMaterial)
+      finishes.set(m, m.emissive.clone().multiplyScalar(m.emissiveIntensity))
+  })
+  const orange = new T.Color('#ff5810')
+  return (heat: number) => {
+    for (const [m, base] of finishes) {
+      m.emissiveIntensity = 1
+      m.emissive.copy(orange).multiplyScalar(heat).add(base)
+    }
+  }
+}
+
 // Reconstruct once per cut, including when joining after separation.
 function model(f: Flight, p: Released) {
   if (p.nodes) return { root: rocket({ nodes: p.nodes, paint: f.config.paint }).root, flames: [] }
@@ -54,7 +80,7 @@ function model(f: Flight, p: Released) {
 }
 
 export function releasedLayer(scene: T.Scene) {
-  const models = new Map<string, ReturnType<typeof model>>()
+  const models = new Map<string, ReturnType<typeof model> & { tint?: ReturnType<typeof hotSkin> }>()
   const seen = new Set<string>()
   const up = new T.Vector3(0, 1, 0)
   function draw(ship: ReturnType<typeof rocket>, f: Flight, turn: number, bursts: Burst[]) {
@@ -76,6 +102,12 @@ export function releasedLayer(scene: T.Scene) {
       item.root.position.copy(pos)
       item.root.rotation.set(0, p.yaw + turn, -p.pitch, 'YZX')
       item.root.rotateY(p.bank)
+      const heat = entryGlow(f, p)
+      if (heat) item.tint ??= hotSkin(item.root)
+      if (item.tint) {
+        item.tint(heat)
+        if (!heat) delete item.tint
+      }
       for (const flame of item.flames) {
         flame.visible = p.force > 0
         flame.uniforms.clock.value = p.age * 8
@@ -114,22 +146,27 @@ export function canvasReleased(
         h = p.length * localScale * unit
       if (p.nodes) {
         drawCanvasVehicle(g, { config: { nodes: p.nodes, paint: f.config.paint } }, 0, 0, h)
-        g.restore()
-        continue
-      }
-      g.fillStyle = '#e2e6e9'
-      g.beginPath()
-      g.roundRect(-r, -h / 2, 2 * r, h, [r, r, 0, 0])
-      g.fill()
-      g.fillStyle = '#334354'
-      g.fillRect(-r, h * 0.32, 2 * r, h * 0.12)
-      if (p.force) {
-        g.fillStyle = '#ffd694'
+      } else {
+        g.fillStyle = '#e2e6e9'
         g.beginPath()
-        g.moveTo(-r * 0.65, h / 2)
-        g.lineTo(0, h / 2 + 6 * r)
-        g.lineTo(r * 0.65, h / 2)
+        g.roundRect(-r, -h / 2, 2 * r, h, [r, r, 0, 0])
         g.fill()
+        g.fillStyle = '#334354'
+        g.fillRect(-r, h * 0.32, 2 * r, h * 0.12)
+        if (p.force) {
+          g.fillStyle = '#ffd694'
+          g.beginPath()
+          g.moveTo(-r * 0.65, h / 2)
+          g.lineTo(0, h / 2 + 6 * r)
+          g.lineTo(r * 0.65, h / 2)
+          g.fill()
+        }
+      }
+      const heat = entryGlow(f, p)
+      if (heat) {
+        g.globalAlpha *= heat
+        g.scale(2 * r, h)
+        glow(g, 0, 0, 1, '#ff5810')
       }
     }
     g.restore()

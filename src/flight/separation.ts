@@ -1,3 +1,4 @@
+import { bareHullCapacity, bareHullLimit, emission, stagnationFlux } from './thermal.ts'
 import { coast } from './kepler.ts'
 import type { StackNode } from '../vehicle/parts.ts'
 import { friction } from './landing.ts'
@@ -8,7 +9,7 @@ import { localScale, terrainAt, terrainCeiling } from '../world/surface.ts'
 import { inertialForce, rotateBody } from './rcs.ts'
 import { efficiency, stageMass } from './propulsion.ts'
 import { relative, rotateLanded, rotate } from './rotation.ts'
-import { measure, noseDirection, G0, type Flight } from './sim.ts'
+import { measure, noseDirection, G0, type Flight, type FlightExperiment } from './sim.ts'
 
 // Center position and velocity in the primary frame, in metres. The model
 // anchor stays in assembly units so both renderers use the same cut.
@@ -38,6 +39,7 @@ export interface Released {
   seaIsp?: number
   impact: number
   age: number
+  temperature?: number
   hit?: number
   groundHit?: boolean
 }
@@ -155,7 +157,7 @@ export function advanceWreckOrigin(f: Flight, dt: number) {
   else coast(f, measure(f), dt)
 }
 
-export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
+export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experiment?: FlightExperiment) {
   if (!f.released) return
   const b = f.b,
     settings = f.impacts ?? impactDefaults
@@ -224,6 +226,17 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
       p.vy += dy
       p.vz += dz
       rotateBody(p, h)
+      if (rho && !experiment?.noEntryHeat) {
+        // Exposed skin exchanges heat with the air. No shield or powered cooling.
+        const skin = p.temperature ?? 285
+        const net = stagnationFlux(rho, flow.v) - emission * (skin ** 4 - 285 ** 4)
+        p.temperature = skin + (net * h) / bareHullCapacity
+        if (p.temperature >= bareHullLimit) {
+          p.hit = p.age
+          p.force = 0
+          continue
+        }
+      }
       const next = measure({ ...p, b })
       const foot = (Math.abs(Math.cos(p.pitch)) * p.length) / 2 + Math.abs(Math.sin(p.pitch)) * p.radius
       const depth = terrainAt(b, next, start + (i + 1) * h) + foot - next.alt

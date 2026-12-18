@@ -8,8 +8,15 @@ const reflectance = 0.31
 const absorptance = 1 - reflectance
 const emissivity = 0.82
 export const emission = emissivity * 5.67e-8 // W/(m² K⁴)
-export const hullCapacity = (f: Flight) => (f.capsule ? 15800 : 22000) // J/(m² K)
-export const thermalLimit = (f: Flight) => (f.capsule ? 1800 : 960)
+export const bareHullCapacity = 22000 // J/(m² K)
+export const bareHullLimit = 960 // K
+export const hullCapacity = (f: Flight) => (f.capsule ? 15800 : bareHullCapacity)
+export const thermalLimit = (f: Flight) => (f.capsule ? 1800 : bareHullLimit)
+
+export function stagnationFlux(rho: number, speed: number, protectedFace = false) {
+  const nose = protectedFace ? 1.3 : 0.45
+  return 1.74e-4 * Math.sqrt(rho / nose) * speed ** 3
+}
 
 // A common diffuse albedo for the fictional worlds. A planet redistributes
 // absorbed sunlight over its sphere and emits infrared even on the night side.
