@@ -22,7 +22,7 @@ const node = [orbit(1), orbit(6)]
 compare('Node batch 1 vs 6', node[0], node[1])
 for (const p of node[0])
   if ([60, 119, 300, 3600, 7200].includes(p.second))
-    console.log({ second: p.second, analyticErrorMetres: p.error, verletErrorMetres: p.verlet })
+    console.log({ second: p.second, analyticErrorMetres: p.error })
 let chrome: Samples[] | undefined
 const server = await createServer({
   configFile: false,

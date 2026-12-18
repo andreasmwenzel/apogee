@@ -8,6 +8,7 @@ import { measure } from '../src/flight/sim.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { createSession } from '../src/flight/session.ts'
 import { FlightRoom } from '../src/cooperative/room.ts'
+import { onRail } from '../src/flight/debris-rails.ts'
 import { advanceReleased } from '../src/flight/separation.ts'
 import { descent } from './harness/chamber/flight.ts'
 import { fixedPosition } from '../src/flight/rotation.ts'
@@ -150,12 +151,17 @@ await test('a fragment can cross both sides of the rejection box in one tick', (
   const { b, room, step } = crossing()
   for (let i = 0; i < 180; i++) step()
   const engine = required(b.released)[0]
+  engine.age = 121
+  engine.z = 500
+  step()
+  assert.ok(onRail(engine))
+  assert.equal(b.released?.[0], engine)
   const c = launch(room, room.join(), true)
   const m = measure({ ...engine, b: b.b })
   Object.assign(c, {
     x: engine.x - 12 * m.ux,
     y: engine.y - 12 * m.uy,
-    z: 100,
+    z: engine.z + 100,
     vx: engine.vx,
     vy: engine.vy,
     vz: -12000,
@@ -163,5 +169,6 @@ await test('a fragment can cross both sides of the rejection box in one tick', (
   const hits: number[][] = []
   room.onContact = (a, b) => hits.push([a, b])
   step()
+  assert.ok(!onRail(engine))
   assert.ok(hits.some(([a, b]) => a === 2 && b === 3))
 })

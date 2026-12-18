@@ -229,6 +229,7 @@ function changeBody(f: Flight, b: Body, dir: number) {
 }
 // Optional per-run experiments. Never stored on a spacecraft or in a save.
 export interface FlightExperiment {
+  observers?: readonly import('./debris-rails.ts').RailTarget[]
   noAirForces?: boolean
   noFinResponse?: boolean
   noEntryHeat?: boolean

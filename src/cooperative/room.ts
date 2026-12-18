@@ -1,5 +1,6 @@
 import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
+import { railTarget } from '../flight/debris-rails.ts'
 import { pads } from './pads.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { roomSession } from './session.ts'
@@ -189,7 +190,7 @@ export class FlightRoom {
     )
     this.moving.length = 0
   }
-  private advance = (p: Pilot) => {
+  private advance = (p: Pilot, experiment?: FlightExperiment) => {
     const m = required(this.members.get(p.id)),
       f = p.f
     const body = f.b,
@@ -199,7 +200,7 @@ export class FlightRoom {
       free = f.released?.filter((p) => p.hit == null).length,
       end = f.end
     const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
-    m.session.tick(Infinity, this.experiment)
+    m.session.tick(Infinity, experiment)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
@@ -241,8 +242,11 @@ export class FlightRoom {
           if (i) return
         }
       }
+      const experiment = pilots.some((p) => p.f.released)
+        ? { ...this.experiment, observers: pilots.map((p) => railTarget(p.f)) }
+        : this.experiment
       for (const p of pilots) {
-        this.advance(p)
+        this.advance(p, experiment)
         if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {
           this.rate = 1
           delete required(this.members.get(p.id)).pauseAt

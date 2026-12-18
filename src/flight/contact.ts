@@ -1,3 +1,4 @@
+import { onRail } from './debris-rails.ts'
 import { strike } from './strike.ts'
 import { partRadius } from './joints.ts'
 import { inertialForce } from './rcs.ts'
@@ -235,7 +236,7 @@ function releasedContacts(
   }
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
-      if (p.hit != null || !p.age) continue
+      if (p.hit != null || !p.age || onRail(p)) continue
       const radius = Math.max(p.length / 2, p.radius)
       const x = p.x - p.vx * dt,
         y = p.y - p.vy * dt,

@@ -8,7 +8,7 @@ export const impactControls = {
   strength: { label: 'Joint strength ×', min: 0.1, max: 3, step: 0.1 },
   kick: { label: 'Ejection m/s', min: 0, max: 15, step: 0.5 },
   drag: { label: 'Debris drag', min: 0, max: 2, step: 0.05 },
-  lifetime: { label: 'Debris life s', min: 5, max: 300, step: 5 },
+  lifetime: { label: 'Ground cleanup age s', min: 5, max: 300, step: 5 },
 }
 export type ImpactSettings = { [K in keyof typeof impactControls]: number }
 export const impactKeys = Object.keys(impactControls).filter((k): k is keyof ImpactSettings =>

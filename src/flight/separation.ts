@@ -5,7 +5,8 @@ import { friction } from './landing.ts'
 import { impactDefaults } from './impact-settings.ts'
 import { partOf, radial, radialBody, parallel } from '../vehicle/assembly.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
-import { localScale, terrainAt, terrainCeiling } from '../world/surface.ts'
+import { advanceRail, railTarget, vacuumStep } from './debris-rails.ts'
+import { localScale, terrainAt } from '../world/surface.ts'
 import { inertialForce, rotateBody } from './rcs.ts'
 import { efficiency, stageMass } from './propulsion.ts'
 import { relative, rotateLanded, rotate } from './rotation.ts'
@@ -161,9 +162,9 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experim
   if (!f.released) return
   const b = f.b,
     settings = f.impacts ?? impactDefaults
+  const observers = experiment?.observers ?? [railTarget(f)]
   f.released = f.released.filter((p) => {
-    // Local debris has a bounded lifetime. Skip expired objects on rails.
-    if (p.age + dt > settings.lifetime) return false
+    if (advanceRail(p, b, dt, observers)) return true
     const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))
     const h = dt / steps
     for (let i = 0; i < steps; i++) {
@@ -177,30 +178,9 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experim
         }
         continue
       }
-      // A spent body above the atmosphere needs only central gravity and
-      // spin. Recheck the endpoint so a single fast step cannot skip terrain.
-      if (!p.force) {
-        const r = Math.hypot(p.x, p.y, p.z)
-        if (r - b.R >= b.H) {
-          const g = b.mu / r ** 2
-          const dx = -h * g * (p.x / r),
-            dy = -h * g * (p.y / r),
-            dz = -h * g * (p.z / r)
-          const x = p.x + h * (p.vx + dx / 2),
-            y = p.y + h * (p.vy + dy / 2),
-            z = p.z + h * (p.vz + dz / 2)
-          const clear = b.R + terrainCeiling + p.length / 2 + p.radius
-          if (x * x + y * y + z * z > clear * clear) {
-            p.x = x
-            p.y = y
-            p.z = z
-            p.vx += dx
-            p.vy += dy
-            p.vz += dz
-            rotateBody(p, h)
-            continue
-          }
-        }
+      if (!p.force && vacuumStep(p, b, h)) {
+        rotateBody(p, h)
+        continue
       }
       const state = { ...p, b },
         m = measure(state),
@@ -252,6 +232,7 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experim
         p.vx = p.vy = p.vz = 0
         continue
       }
+      if (!p.force && p.age > settings.lifetime && relative({ ...p, b }).v <= 0.5) return false
       // Resolve against a local tangent plane moving with the surface.
       // Limit sliding friction to the normal impulse and suppress micro-bounces.
       const rebound = normal * (normal > 0.5 ? settings.restitution : 0)
