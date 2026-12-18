@@ -1,3 +1,4 @@
+import { measure, start } from '../src/flight/sim.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
@@ -58,4 +59,37 @@ void test('debug history is local across physics reset, boarding and branches', 
   }
   assert.equal(recordMode(createSession().state), 'sandbox')
   assert.equal(participation('sandbox', 'standard'), 'player-reported')
+})
+
+void test('a fleet plan establishes a new baseline before execute', () => {
+  const base = createSession()
+  const f = start(base.state.bodies, 2, design(), false)
+  base.state.f = f
+  f.y += 95000
+  f.throttle = 0
+  f.vx = measure(f).circular
+  f.vy = 0
+  base.tick()
+  const segments: Segment[] = []
+  const s = createSession({ checkpoint: base.snapshot(), record: (r) => segments.push(r) })
+  s.tick()
+  assert.ok(s.planMeeting('relay', { at: f.t + 5, prograde: 5, radial: 0, normal: 0, armed: false }))
+  assert.ok(s.dispatch({ type: 'execute' }))
+  assert.equal(segments[0].boundary, 'rendezvous')
+  assert.equal(segments[1].start.flight?.meeting, 'relay')
+  for (const segment of segments) assert.deepEqual(replay(segment).checkpoint, segment.end)
+})
+
+void test('EVA replay follows changes to camera-relative walking direction', () => {
+  const segments: Segment[] = []
+  const s = createSession({ record: (r) => segments.push(r) })
+  assert.ok(s.dispatch({ type: 'fieldTrip', value: { config: design() } }))
+  s.dispatch({ type: 'steer', value: 1 })
+  for (const value of [0, Math.PI / 2]) {
+    assert.ok(s.dispatch({ type: 'walkBearing', value }))
+    for (let i = 0; i < 30; i++) s.tick()
+  }
+  s.flushHistory('export')
+  assert.equal(segments.length, 1)
+  assert.deepEqual(replay(segments[0]).checkpoint, segments[0].end)
 })

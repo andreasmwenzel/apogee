@@ -52,7 +52,10 @@ export function createFrame({
     runtime.shared?.frame(performance.now())
     const running = !s.pause && !modal.open && s.f && !s.f.end
     if (running && !runtime.shared) {
-      if (s.f?.eva && s.f.walk) s.f.walk.bearing = view ? s.camera.azimuth : 0
+      if (s.f?.eva && s.f.walk) {
+        const value = view ? s.camera.azimuth : 0
+        if (value !== s.f.walk.bearing) runtime.session.dispatch({ type: 'walkBearing', value })
+      }
       if (s.f?.eva) eva.tick(s.f)
       runtime.credit += dt * 60
       while (runtime.credit >= 1) {
