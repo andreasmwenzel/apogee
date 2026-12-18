@@ -406,3 +406,29 @@ await test('a guest can cancel and fly a chained automatic plan on the host cloc
   assert.equal(prediction.session.state.f?.stages[0].fuel, f.stages[0].fuel)
   assert.ok(Math.abs(required(host.peer.session.state.f).t - f.t) < 1e-9)
 })
+await test('a fatal shared strike sends the destroyed pilot an impact cue and the lost part', () => {
+  const room = new TestRoom()
+  const crew = [member(room), member(room)]
+  for (const [i, p] of crew.entries()) {
+    p.launch()
+    const f = required(p.peer.session.state.f)
+    const sign = i ? 1 : -1
+    Object.assign(f, {
+      x: sign * 4.4,
+      y: f.b.R + 200000,
+      z: 0,
+      vy: 0,
+      vz: 0,
+      vx: -sign * 180,
+      throttle: 0,
+      capsule: true,
+    })
+  }
+  room.step()
+  for (const p of crew) {
+    assert.equal(p.peer.session.state.f?.end, 'Impact')
+    const packet = required(p.out.find((data) => data.includes('"contacts"')))
+    assert.match(packet, /"impact"/)
+    assert.match(packet, /destroyed/)
+  }
+})

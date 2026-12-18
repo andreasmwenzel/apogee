@@ -1,3 +1,5 @@
+import { mountLoad } from '../../../src/flight/joints.ts'
+export { pulse } from '../../../src/flight/joints.ts'
 import { required } from '../../../src/required.ts'
 import type { Pose } from '../../../src/flight/landing.ts'
 import type { Assembly, Section } from './sections.ts'
@@ -7,16 +9,6 @@ export interface Push {
   x: number
   y: number
   moment: number // angular impulse about the assembly mass center
-}
-
-// Assumed duration of a single hard strike, independent of solver rate.
-// Equivalent mean loads, not measured peaks. Trial mounts yield over 20 mm.
-export const pulse = 0.012
-const travel = 0.02
-
-function rating(a: Section, b: Section) {
-  const force = Math.min(a.part.dry * a.part.impact, b.part.dry * b.part.impact) / pulse
-  return { force, work: (force * travel) / 2 }
 }
 
 // Balance the momentum of each prefix of the stack. Subtract the external
@@ -47,11 +39,7 @@ export function jointLoads(body: Assembly, before: Pose, pushes: Push[]) {
     const axial = y * c - x * s,
       shear = x * c + y * s,
       bend = moment + h * shear
-    const { force, work } = rating(lower, upper)
-    const radius = Math.min(lower.part.diameter, upper.part.diameter) / 2
-    const components = [Math.abs(axial), 1.4 * Math.abs(shear), Math.abs(bend) / radius]
-    const mode = ['Axial', 'Shear', 'Bending'][components.indexOf(Math.max(...components))]
-    const ratio = Math.hypot(...components) / (force * pulse)
+    const { force, work, ratio, mode } = mountLoad(lower.part, upper.part, axial, shear, bend)
     loads.push({
       lower,
       upper,

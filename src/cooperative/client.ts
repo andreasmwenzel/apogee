@@ -158,6 +158,7 @@ export function connectMission(
         const signature = JSON.stringify([shape, t?.vessel, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
+        if (shape.wreck) f.wreck = { ...shape.wreck, time: shape.wreck.time - runtime.session.state.epoch }
         shapes.set(shape.id, {
           id: 'crew-' + shape.id,
           mode: 'shared',
@@ -188,6 +189,8 @@ export function connectMission(
     const elapsed = Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
+    status.wreckAge =
+      s.f?.end && s.f.wreck ? tick / 60 - runtime.session.state.epoch - s.f.wreck.time : undefined
     status.pilots = []
     s.companions = []
     s.fleet.peers = []
@@ -228,7 +231,8 @@ export function connectMission(
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
-      if (!t.frozen || t.landed) s.companions.push(obj)
+      if (t.frozen && !t.landed) f.end = t.status
+      if (!t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,
         name,

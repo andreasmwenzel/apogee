@@ -1,3 +1,4 @@
+import { lifetime, type Wreck } from './wreck.ts'
 import { aerodynamicLoads } from './aerodynamics.ts'
 import {
   advanceStructure,
@@ -103,6 +104,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   rcs?: boolean
   jets?: Record<string, [number, number, number]>
   chute?: number
+  wreck?: Wreck
   landing?: Landing
   gear?: boolean
   landed?: boolean
@@ -266,7 +268,19 @@ function integrate(
   experiment?: FlightExperiment,
 ) {
   if (f.end) return
-  if (f.landing) return rollOut(f, f.landing, dt)
+  if (f.wreck && f.t - f.wreck.time > lifetime) delete f.wreck
+  if (f.landing) {
+    if (
+      !f.landing.legs.first ||
+      f.landing.body.vy < -0.01 ||
+      !f.throttle ||
+      availableThrust(f.stages, f.b.rho) * f.throttle * Math.cos(f.pitch) <= f.b.gravity * f.landing.body.mass
+    ) {
+      f.throttle = 0
+      return rollOut(f, f.landing, dt)
+    }
+    delete f.landing
+  }
   const b = f.b,
     m = measure(f)
   const routed = plumbed(f.stages)

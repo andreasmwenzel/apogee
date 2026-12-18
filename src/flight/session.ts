@@ -1,3 +1,4 @@
+import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
@@ -75,6 +76,7 @@ export function createSession(options: SessionOptions = {}) {
     if (f.landed) {
       const dt = Math.min(limit, state.warp / 60)
       f.t += dt
+      if (f.wreck && f.t - f.wreck.time > lifetime) delete f.wreck
       rotateLanded(f, dt)
       if (f.eva) stepEva(f, state)
       return

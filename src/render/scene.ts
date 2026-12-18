@@ -1,3 +1,4 @@
+import { canvasWreck } from './wreck.ts'
 import { trailHistory } from './trails.ts'
 import { cameraSubject, groupFrame, pilotLabel, visiblePeer } from './crew-camera.ts'
 import { crewOffset } from './crew-offset.ts'
@@ -45,7 +46,7 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
-  shared?: { vessel?: number; pad: number; camera?: string; tags?: boolean }
+  shared?: { vessel?: number; pad: number; camera?: string; tags?: boolean; wreckAge?: number }
   companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string
@@ -431,6 +432,17 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         continue
       }
       const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
+      if (other.wreck) {
+        canvasWreck(
+          g,
+          other,
+          focusX + offset,
+          center + ((ship.height - otherHeight) / 2 - y * localScale) * unit,
+          otherHeight,
+          unit,
+        )
+        continue
+      }
       drawCanvasVehicle(
         g,
         { config: other.config, f: other },
@@ -455,6 +467,8 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         tag.style.top = center + 'px'
       }
     }
-  } else drawCanvasVehicle(g, s, focusX, center, height)
+  } else if (f?.wreck)
+    canvasWreck(g, f, focusX, center, ship.height, wakeScale, s.breakup ?? s.shared?.wreckAge)
+  else drawCanvasVehicle(g, s, focusX, center, height)
   if (f && alt < 90 && f.thrust) smoke(padY + follow, t, Math.min(f.t * 5, 1), scale)
 }

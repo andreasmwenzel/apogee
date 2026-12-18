@@ -151,18 +151,28 @@ export class FlightRoom {
   private moving: Sweep[] = []
   private lastTouch = new Map<string, number>()
   private resolveContacts = () => {
-    resolveContacts(this.moving, dt, (a, b, speed) => {
-      this.rate = 1
-      // A sustained push still resolves every tick. Only the first touch
-      // interrupts the normal publication cadence and announces speed.
-      const pair = a + '-' + b
-      const last = this.lastTouch.get(pair)
-      this.lastTouch.set(pair, this.tick)
-      const first = last === undefined || this.tick - last >= 30
-      this.onContact?.(a, b, first)
-      if (!first) return
-      this.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
-    })
+    resolveContacts(
+      this.moving,
+      dt,
+      (a, b, speed) => {
+        this.rate = 1
+        // A sustained push still resolves every tick. Only the first touch
+        // interrupts the normal publication cadence and announces speed.
+        const pair = a + '-' + b
+        const last = this.lastTouch.get(pair)
+        this.lastTouch.set(pair, this.tick)
+        const first = last === undefined || this.tick - last >= 30
+        this.onContact?.(a, b, first)
+        if (!first) return
+        this.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+      },
+      {
+        refresh: (id, f) => {
+          this.onEvent?.(id, { type: f.end ? 'ended' : 'notice', message: f.event })
+          this.refresh()
+        },
+      },
+    )
     this.moving.length = 0
   }
   private advance = (p: Pilot) => {
@@ -171,13 +181,15 @@ export class FlightRoom {
     const body = f.b,
       before = f.stages.length,
       hull = f.hull,
+      wreck = f.wreck,
       end = f.end
     const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
     m.session.tick(Infinity, this.experiment)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
-    if (body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end) this.refresh()
+    if (wreck !== f.wreck || body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end)
+      this.refresh()
   }
 
   // Derive live poses from the sessions. A member never owns a second flight.
