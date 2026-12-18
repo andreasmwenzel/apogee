@@ -10,6 +10,7 @@ import { createSession } from '../src/flight/session.ts'
 import { FlightRoom } from '../src/cooperative/room.ts'
 import { advanceReleased } from '../src/flight/separation.ts'
 import { descent } from './harness/chamber/flight.ts'
+import { fixedPosition } from '../src/flight/rotation.ts'
 import { impact } from '../src/flight/impact.ts'
 
 await test('a detached engine transfers momentum to a third pilot after the original wreck expires', () => {
@@ -81,4 +82,37 @@ await test('debris rebound runs in the moving ground frame and respects saved tu
     if (checkpoint.flight?.impacts) checkpoint.flight.impacts.restitution = 2
     assert.ok(!isCheckpoint(checkpoint))
   }
+})
+
+await test('a terminal ground strike keeps the camera and secondary burst over the rotating site', () => {
+  const s = descent(2, 0),
+    f = required(s.state.f)
+  f.pitch = Math.PI
+  f.gear = false
+  impact(f, 25, -25)
+  const site = fixedPosition(f),
+    p = required(f.released)[0]
+  for (let i = 0; i < 100; i++) s.tick()
+  assert.ok(p.groundHit)
+  const point = () => fixedPosition({ ...p, b: f.b, t: f.t })
+  const first = point()
+  for (let i = 0; i < 30; i++) s.tick()
+  assert.ok(Math.abs(fixedPosition(f).x - site.x) < 1e-6)
+  assert.ok(Math.abs(point().x - first.x) < 1e-6)
+})
+
+await test('recoil changes the separation after a strike without moving first contact', () => {
+  const distances = [0, 0.05, 0.2].map((recoil) => {
+    const { room, b, step } = crossing()
+    command(room, required(room.members.get(1)), 'impacts', { ...impactDefaults, recoil })
+    let hit: number | undefined
+    room.onContact = () => {
+      hit ??= room.tick
+    }
+    for (let i = 0; i < 468; i++) step()
+    assert.equal(hit, 168)
+    const p = required(b.released)[0]
+    return Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z)
+  })
+  assert.ok(distances[0] < distances[1] && distances[1] < distances[2])
 })

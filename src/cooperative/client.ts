@@ -1,4 +1,4 @@
-import { advanceReleased } from '../flight/separation.ts'
+import { advanceReleased, advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
@@ -241,7 +241,10 @@ export function connectMission(
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
-      if (t.frozen && !t.landed) f.end = t.status
+      if (t.frozen && !t.landed) {
+        f.end = t.status
+        if (f.released && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
+      }
       if (f.released || !t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,

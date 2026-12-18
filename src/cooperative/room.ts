@@ -177,7 +177,7 @@ export class FlightRoom {
         if (!first) return
         if (release) this.refresh()
         this.reason =
-          'P' + a + (release ? ' stage and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+          'P' + a + (release ? ' debris and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
       },
       {
         owners: pilots,

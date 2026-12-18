@@ -223,6 +223,7 @@ const released = v.object({
   seaIsp: maybeNumber,
   age: nonnegative,
   hit: maybeNumber,
+  groundHit: maybeFlag,
 })
 const flight = v.object({
   impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),

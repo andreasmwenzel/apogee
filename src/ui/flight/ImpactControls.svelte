@@ -20,7 +20,7 @@
 </script>
 
 <details>
-  <summary>Impact physics · {count} free</summary>
+  <summary>Impact physics · {count} detached</summary>
   <p>{locked ? 'The host controls these settings.' : 'Changes apply to future physics steps.'}</p>
   {#each impactKeys as key}
     {@const control = impactControls[key]}

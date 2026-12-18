@@ -98,5 +98,5 @@ await test('released boosters can still strike after the carrier is lost', () =>
   assert.ok(b.wreck && required(a.released)[0].hit)
   assert.ok(required(a.released)[1].fuel < fuel)
   assert.deepEqual(notices, [])
-  assert.match(room.reason, /stage and P2/)
+  assert.match(room.reason, /debris and P2/)
 })

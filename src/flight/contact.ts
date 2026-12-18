@@ -244,7 +244,7 @@ function releasedContacts(
         const delta = sub(target.start, start)
         const travel = sub(sub(target.f, p), delta)
         const reach =
-          p.length / 2 +
+          Math.max(p.length / 2, p.radius) +
           resolvedGeometry(target.f.hull ?? target.f.config, target.f.capsule ? 0 : target.f.stages.length)
             .height /
             localScale +

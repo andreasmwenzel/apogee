@@ -1,3 +1,4 @@
+import { coast } from './kepler.ts'
 import type { StackNode } from '../vehicle/parts.ts'
 import { friction } from './landing.ts'
 import { impactDefaults } from './impact-settings.ts'
@@ -6,7 +7,7 @@ import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { localScale, terrainAt } from '../world/surface.ts'
 import { inertialForce, rotateBody } from './rcs.ts'
 import { efficiency, stageMass } from './propulsion.ts'
-import { relative } from './rotation.ts'
+import { relative, rotateLanded, rotate } from './rotation.ts'
 import { measure, noseDirection, G0, type Flight } from './sim.ts'
 
 // Center position and velocity in the primary frame, in metres. The model
@@ -38,6 +39,7 @@ export interface Released {
   impact: number
   age: number
   hit?: number
+  groundHit?: boolean
 }
 export function release(f: Flight) {
   const stage = f.stages[0],
@@ -134,6 +136,12 @@ export function release(f: Flight) {
   }
 }
 
+// The terminal camera still needs a moving reference while debris is in flight.
+export function advanceWreckOrigin(f: Flight, dt: number) {
+  if (f.wreck?.ground) rotateLanded(f, dt)
+  else coast(f, measure(f), dt)
+}
+
 export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
   if (!f.released) return
   const b = f.b,
@@ -146,9 +154,12 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
     for (let i = 0; i < steps; i++) {
       p.age += h
       if (p.hit != null) {
-        p.x += p.vx * h
-        p.y += p.vy * h
-        p.z += p.vz * h
+        if (p.groundHit) Object.assign(p, rotate(b, p, h))
+        else {
+          p.x += p.vx * h
+          p.y += p.vy * h
+          p.z += p.vz * h
+        }
         continue
       }
       const state = { ...p, b },
@@ -185,6 +196,7 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
       const normal = Math.max(0, -next.vr)
       if (normal > p.impact) {
         p.hit = p.age
+        p.groundHit = true
         p.force = 0
         p.vx = p.vy = p.vz = 0
         continue
