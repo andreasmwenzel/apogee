@@ -1,3 +1,5 @@
+import type { Released } from './separation.ts'
+import type { Design } from '../vehicle/parts.ts'
 import { validImpactSettings, type ImpactSettings } from './impact-settings.ts'
 import * as v from 'valibot'
 import { compileStructure } from './structure.ts'
@@ -365,6 +367,54 @@ const checkpoint = v.object({
   flight: v.nullable(flight),
 }) satisfies v.GenericSchema<unknown, Checkpoint>
 
+function invalidPieces(pieces: v.InferOutput<typeof released>[]) {
+  return pieces.some(
+    (p) =>
+      p.nodes?.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])) ||
+      p.mass <= p.fuel ||
+      p.radius <= 0 ||
+      p.length <= 0 ||
+      (p.force > 0 && p.isp <= 0),
+  )
+}
+
+const debrisSave = v.object({
+  next: v.pipe(integer, v.minValue(1)),
+  groups: v.array(
+    v.object({
+      body,
+      t: number,
+      design,
+      debug: flag,
+      impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),
+      released: v.array(v.object({ ...released.entries, serial: v.pipe(integer, v.minValue(1)) })),
+    }),
+  ),
+}) satisfies v.GenericSchema<unknown, DebrisSave>
+export interface DebrisSave {
+  next: number
+  groups: {
+    body: number
+    t: number
+    design: Design
+    debug: boolean
+    impacts?: ImpactSettings
+    released: Released[]
+  }[]
+}
+export function isDebrisSave(value: unknown): value is DebrisSave {
+  if (!v.is(debrisSave, value)) return false
+  const seen = new Set<number>()
+  for (const group of value.groups) {
+    if (invalidPieces(group.released)) return false
+    for (const p of group.released) {
+      if (p.serial >= value.next || seen.has(p.serial)) return false
+      seen.add(p.serial)
+    }
+  }
+  return true
+}
+
 export function isCheckpoint(input: unknown): input is Checkpoint {
   if (!v.is(checkpoint, input)) return false
   const f = input.flight
@@ -388,14 +438,7 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
   )
     return false
   if (
-    f.released?.some(
-      (p) =>
-        p.nodes?.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])) ||
-        p.mass <= p.fuel ||
-        p.radius <= 0 ||
-        p.length <= 0 ||
-        (p.force > 0 && p.isp <= 0),
-    ) ||
+    (f.released && invalidPieces(f.released)) ||
     f.wreck?.pieces.some((p) =>
       p.nodes.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])),
     )

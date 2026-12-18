@@ -1,4 +1,4 @@
-import { debrisSource } from '../cooperative/debris-view.ts'
+import { debrisSource } from '../flight/debris-view.ts'
 import type { Released } from '../flight/separation.ts'
 import type { Vector3Like } from 'three'
 import type { Body } from '../world/system.ts'

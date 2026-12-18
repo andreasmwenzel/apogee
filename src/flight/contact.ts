@@ -136,7 +136,7 @@ export function resolveContacts(
 ) {
   if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
-  if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh)
+  if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh, damage.focus)
   if (ships.length < 2) return
   const cores = ships.map((s) => contactHull(s.f))
   // Bound work for pathological piles of overlapping vehicles.
@@ -250,6 +250,7 @@ function releasedContacts(
   dt: number,
   report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
   refresh: (id: number, f: Flight) => void,
+  focus?: number,
 ) {
   if (!owners.some((owner) => owner.f.released?.length)) return
   const targets = ships.map((ship) => ({ ship, reach: reachOf(ship.f) }))
@@ -264,6 +265,7 @@ function releasedContacts(
       let first
       for (const candidate of targets) {
         const target = candidate.ship
+        if (focus != null && owner.id !== focus && target.id !== focus) continue
         if (target.id === owner.id || target.f.end || target.f.b.id !== owner.f.b.id) continue
         // Reject only if both ends of the relative sweep lie beyond the
         // same face. A fast crossing can start and finish outside the box.

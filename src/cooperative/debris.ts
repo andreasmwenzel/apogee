@@ -1,9 +1,8 @@
-import { advanceGroup, type Released, type ReleasedGroup } from '../flight/separation.ts'
+import { advanceDetached, obstacles, type Detached } from '../flight/debris-field.ts'
+import { type Released } from '../flight/separation.ts'
 import type { Flight, FlightExperiment } from '../flight/sim.ts'
 import type { Fragment } from './debris-feed.ts'
 import { dt, type Pilot } from './model.ts'
-
-type Detached = { id: number; f: ReleasedGroup }
 
 // A flight advances its own pieces until it leaves their frame. Hand off
 // only the physical group, never the pilot's slot, controls or session.
@@ -24,8 +23,7 @@ export class RoomDebris {
   *obstacles() {
     if (this.collider && this.mounted.size)
       yield { id: this.collider.id, body: this.collider.core.b, pieces: this.mounted.keys(), station: true }
-    for (const { id, f } of this.detached)
-      if (f.released) yield { id, body: f.b, pieces: f.released, station: false }
+    yield* obstacles(this.detached)
   }
   contactOwners(pilots: Pilot[]) {
     if (!this.collider || !this.mounted.size)
@@ -66,11 +64,7 @@ export class RoomDebris {
 
   advance(experiment?: FlightExperiment) {
     if (!this.detached.length) return
-    this.detached = this.detached.filter(({ f }) => {
-      advanceGroup(f, dt, f.t, experiment)
-      f.t += dt
-      return !!f.released
-    })
+    this.detached = this.detached.filter((group) => advanceDetached(group, dt, experiment))
   }
 
   private register(f: Flight, body: number, pieces: Released[]) {

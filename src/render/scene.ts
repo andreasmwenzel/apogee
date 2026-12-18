@@ -1,5 +1,5 @@
 import type { ScenarioAction } from '../cooperative/protocol.ts'
-import { visibleDebris } from '../cooperative/debris-view.ts'
+import { visibleDebris } from '../flight/debris-view.ts'
 import { canvasReleased } from './released.ts'
 import { canvasWreck } from './wreck.ts'
 import { trailHistory } from './trails.ts'

@@ -1,4 +1,4 @@
-import { visibleDebris } from '../cooperative/debris-view.ts'
+import { visibleDebris } from '../flight/debris-view.ts'
 import { releasedLayer } from './released.ts'
 import * as T from 'three'
 import type { Flight } from '../flight/sim.ts'

@@ -1,5 +1,5 @@
 import { moduleInstances } from './module-instances.ts'
-import { visibleDebris, debrisSource } from '../cooperative/debris-view.ts'
+import { visibleDebris, debrisSource } from '../flight/debris-view.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import * as T from 'three'
 import { measure, type Flight } from '../flight/sim.ts'

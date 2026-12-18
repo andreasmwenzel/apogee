@@ -32,6 +32,12 @@ export function approach(a: Flight, b: Flight | Released, reach: number, duratio
   return { start: { x, y, z }, travel: { x: dx, y: dy, z: dz } }
 }
 
+// Enclose a firing motor even as fuel and mass fall during the coast.
+// The caller adds the two bodies' gravity and the target hull reach.
+export function pieceReach(p: Released, seconds: number) {
+  return Math.max(p.length / 2, p.radius) + (seconds ** 2 * p.force) / Math.max(0.001, p.mass - p.fuel)
+}
+
 type Shape = ReturnType<typeof contactHull>
 function closing(a: Shape, b: Shape, path: NonNullable<ReturnType<typeof approach>>) {
   const hit = sweep(a, b, path.start, path.travel)

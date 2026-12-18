@@ -1,0 +1,93 @@
+import { crossing } from './harness/launch/crossing.ts'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { departure, memory } from './harness/debris-fleet.ts'
+import { required } from '../src/required.ts'
+import { registry } from '../src/fleet/registry.ts'
+import { soloDebris } from '../src/fleet/debris.ts'
+import { visibleDebris, debrisSource } from '../src/flight/debris-view.ts'
+import { createSession } from '../src/flight/session.ts'
+
+await test('retired carrier motors hit on the same tick after a solo reload as a server departure', () => {
+  const { db, b, room, step, board } = departure()
+  const { pilot, world } = board()
+  const f = required(pilot.state.f)
+  assert.equal(soloDebris(world.debris, f, true)?.length, 2)
+  const id = debrisSource(required(visibleDebris(f))[0])?.id
+  assert.ok(id)
+  let hit = false,
+    contact = false
+  room.onContact = () => {
+    hit = true
+  }
+  pilot.subscribe((e) => {
+    if (e.type === 'contact') contact = true
+  })
+  for (let i = 0; i < 120 && !hit; i++) {
+    step()
+    pilot.tick()
+    assert.equal(contact, hit)
+  }
+  assert.ok(hit)
+  for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const)
+    assert.ok(Math.abs(b[key] - f[key]) < 1e-6, key)
+  world.store(pilot)
+  const restored = registry(db)
+  const motor = restored.debris.groups.find((g) => g.source.number === 1)
+  assert.ok(motor)
+  assert.equal(motor.save.released.length, 2)
+  assert.equal(debrisSource(motor.save.released[0])?.id, id)
+  assert.ok(motor.save.released.some((p) => p.hit != null))
+})
+await test('unpiloted time advances detached hardware and never duplicates it when boarding', () => {
+  const { db, fleet } = departure()
+  const initial = fleet.debris.groups[0].save.released[0]
+  const fuel = initial.fuel
+  fleet.advanceClock(0.25)
+  fleet.saveClock()
+  assert.ok(initial.fuel < fuel)
+  const world = registry(db)
+  const other = world.debris.groups[0].save.released[0]
+  assert.ok(Math.abs(initial.age - other.age) < 1e-9)
+  assert.equal(world.debris.groups.length, 1)
+  const flight = createSession({ checkpoint: world.entries[0].checkpoint })
+  world.begin('New', flight)
+  world.park(flight)
+  const checkpoint = required(world.take(world.fleet[0].id))
+  assert.equal(checkpoint.flight.released, undefined)
+  assert.equal(world.debris.groups.length, 1)
+})
+await test('warp brakes before a previously owned motor reaches the active ship', () => {
+  const { board } = departure()
+  const { pilot } = board()
+  pilot.state.warp = 50
+  for (let i = 0; i < 100 && pilot.state.warp > 1; i++) pilot.tick()
+  assert.equal(pilot.state.warp, 1)
+})
+
+await test('the active carrier can hit a coasting target with a released stage', () => {
+  const { room, step } = crossing()
+  for (let i = 0; i < 90; i++) step()
+  const db = memory()
+  const world = registry(db)
+  world.advanceClock(room.tick / 60)
+  const other = required(room.members.get(2)).session
+  world.begin('Target', other)
+  world.park(other)
+  const entry = world.fleet[0]
+  const pilot = createSession({
+    checkpoint: required(room.members.get(1)).session.snapshot(),
+    traffic: world.traffic,
+  })
+  world.begin('Carrier', pilot)
+  let hit = false
+  pilot.subscribe((e) => {
+    if (e.type === 'contact') hit = true
+  })
+  for (let i = 0; i < 120 && !hit; i++) pilot.tick()
+  assert.ok(hit)
+  assert.ok(Math.abs(entry.savedAt - 2.8) < 1e-6)
+  assert.ok(pilot.state.f?.released?.some((p) => p.hit != null))
+  assert.ok(world.store(pilot))
+  assert.equal(registry(db).find(entry.id)?.savedAt, entry.savedAt)
+})

@@ -122,6 +122,7 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 ### One simulation for local and shared flight
 
 - [x] Use the same hull forecast, contact response and damage model for shared pilots and solo encounters with saved coasting vessels. Exercise automated rendezvous alongside destructive intercepts.
-- [ ] Give detached hardware a system lifetime in solo play, including after switching vehicles. Extend the active set to ballistic ships and background pairs. Measure dense conjunctions separately from quiet coasts.
+- [x] Keep detached hardware across solo switching, retirement and reload. Compare motor strikes against the same shared flight from both pilot seats.
+- [ ] Extend the active set to ballistic ships and background pairs. Measure dense conjunctions separately from quiet coasts.
 - [ ] Schedule the next safe interval across active craft, maneuvers, atmospheric entry and changes of primary. Keep the multiplayer host in charge of the system clock.
 - [ ] Retain the other participants needed to replay a contact. Exercise identical command sequences in Node and a browser worker before moving live flight off the rendering thread.
