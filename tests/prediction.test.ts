@@ -1,3 +1,6 @@
+import { FlightRoom } from '../src/cooperative/room.ts'
+import { Replication } from '../src/cooperative/replication.ts'
+import { launch, command } from './harness/launch/mission.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Prediction } from '../src/cooperative/prediction.ts'
@@ -60,4 +63,29 @@ await test('rate changes reset prediction lead and new vessels discard old comma
   client.receive(packet(1, 2, 4))
   assert.equal(client.outstanding, 0)
   assert.deepEqual(client.session.snapshot(), packet(1, 2).state)
+})
+
+await test('shared wreck keeps coasting between checkpoints without a local debris list', () => {
+  const server = new FlightRoom(),
+    owner = server.join()
+  const f = launch(server, owner, true)
+  command(server, owner, 'stage')
+  assert.ok(f.released?.length)
+  f.end = 'Impact'
+  const client = new Prediction()
+  new Replication(server).publish(
+    () => true,
+    (_, packet) => {
+      client.receive(packet)
+    },
+    60,
+  )
+  assert.ok(client.session.state.f)
+  assert.equal(client.session.state.f.released, undefined)
+  const x = f.x
+  for (let i = 0; i < 30; i++) server.step()
+  client.advance(30)
+  assert.notEqual(f.x, x)
+  assert.equal(client.session.state.f.x, f.x)
+  assert.equal(client.session.state.f.t, f.t)
 })

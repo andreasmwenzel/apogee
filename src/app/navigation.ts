@@ -28,7 +28,7 @@ export function createNavigation({
     s.objectId = object?.id
     s.selected = id
     s.editingNode = false
-    if (object && value !== 'active') s.showTraffic = true
+    if (object && object.kind !== 'debris' && value !== 'active') s.showTraffic = true
     const zoom =
       mode === 'select'
         ? 'center'
@@ -63,12 +63,19 @@ export function createNavigation({
     paint()
     invalidate()
   }
+  function focusDebris() {
+    const f = required(s.f)
+    s.objectId = 'active'
+    s.selected = f.b.id
+    chart.focus(s, s.selected, 'debris', true, 'active')
+  }
   function openMap() {
     const first = s.view !== 'map'
     if (first) s.mapFrom = s.view
     s.editingNode = !!s.f?.node
     s.view = 'map'
     s.selected = s.f?.b.id ?? s.site
+    if (s.showDebris && s.f) return focusDebris()
     focus(s.f ? 'track' : s.bodies[s.site].parent ? 'near' : 'system', first)
   }
   function zoom(ratio: number, x?: number, y?: number, direct = false) {
@@ -113,9 +120,16 @@ export function createNavigation({
       if (chart.following !== null) chart.release()
       else selectTarget(s.objectId ?? s.selected, 'select')
     }
+    if (a === 'debris' && s.f) {
+      s.showDebris = !s.showDebris
+      if (s.showDebris) focusDebris()
+      else selectTarget('active', 'magnify', true)
+      invalidate()
+    }
     if (a === 'traffic') {
       s.showTraffic = !s.showTraffic
-      if (!s.showTraffic && s.objectId && s.objectId !== 'active') selectTarget(s.selected, 'inspect')
+      if (!s.showTraffic && s.objectId && !s.objectId.startsWith('debris-') && s.objectId !== 'active')
+        selectTarget(s.selected, 'inspect')
     }
     if (a === 'north') chart.north()
     if (a === 'orientSol') chart.orientSol(s)
@@ -156,6 +170,7 @@ export function createNavigation({
       }
       if (s.view === 'map') {
         chart.north()
+        if (s.showDebris && s.f) return focusDebris()
         focus(s.f ? 'track' : 'system')
       } else resetCamera()
     }

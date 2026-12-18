@@ -45,7 +45,7 @@ await test('a detached B-18 strikes another pilot, leaving its twin in powered f
       (member, msg) => {
         if (member.id === 2 && msg.contacts) {
           assert.ok(msg.state?.flight?.wreck)
-          assert.ok(msg.shapes?.find((s) => s.id === 1)?.released?.some((p) => p.hit != null))
+          assert.ok(msg.debris?.put.some(({ piece }) => piece.hit != null))
           published = true
         }
       },

@@ -72,7 +72,7 @@ export function createSession(options: SessionOptions = {}) {
         const dt = Math.min(limit, 1 / 60)
         f.t += dt
         advanceWreckOrigin(f, dt)
-        advanceReleased(f, dt)
+        advanceReleased(f, dt, undefined, experiment)
       }
       return
     }
@@ -84,13 +84,13 @@ export function createSession(options: SessionOptions = {}) {
     if (f.docked) {
       const dt = Math.min(limit, state.warp / 60)
       dockedTick(f, dt)
-      advanceReleased(f, dt)
+      advanceReleased(f, dt, undefined, experiment)
       return
     }
     if (f.landed) {
       const dt = Math.min(limit, state.warp / 60)
       f.t += dt
-      advanceReleased(f, dt)
+      advanceReleased(f, dt, undefined, experiment)
       if (f.wreck && f.t - f.wreck.time > lifetime) delete f.wreck
       rotateLanded(f, dt)
       if (f.eva) stepEva(f, state)

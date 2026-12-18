@@ -61,11 +61,32 @@ Run the room and its actual replication code with eight steering pilots and a sy
 ```sh
 node tests/harness/launch/debris-budget.ts 0 32 128 512 1024 2048 4096
 node tests/harness/launch/debris-budget.ts --paced --trace 128 1024
-node tests/harness/launch/debris-budget.ts --events 1024 4096
 ```
 
-- Each trial warms up for 60 ticks and measures 300. Arrays give mean, p95, p99 and maximum milliseconds. `flight` covers all eight sessions. `room` covers remaining room work including contact checks. `snapshot` covers publication excluding `json` serialization and byte counting. `full` covers ticks where at least one recipient received a checkpoint, counted in `checkpointTicks`. `ordinary` covers all remaining ticks. Empty groups return null.
+- Each trial warms up for at least 300 ticks (one publication per 24 pieces for large fields) and measures 300. Arrays give mean, p95, p99 and maximum milliseconds. `flight` covers all eight sessions. `room` covers remaining room work including contact checks. `snapshot` covers publication excluding `json` serialization and byte counting. `full` covers ticks where at least one recipient received a checkpoint, counted in `checkpointTicks`. `ordinary` covers all remaining ticks. Empty groups return null.
 - `initialPilotBytes` is the first recipient's initial bytes during warmup. `initialRoomTickMs` measures the whole eight-pilot tick. `kBpsPerPilot` averages subsequent uncompressed outbound JSON per pilot over five simulated seconds. `--trace` prints the first pilot's update sizes and tick indices, including warmup. `hasCheckpoint` flags a checkpoint for any pilot on that tick.
 - `realtimeCorePct` is process CPU demand per five seconds of simulation as a percentage of a single core. `wallMs` is measured wall time in ms. `--paced` approximates the server timer. `elapsed` includes scheduling delay, `late` counts finishes over one tick past due, and `skips` counts clock resets after falling over 100 ms behind.
-- `--events` estimates a lower bound by excluding debris from owner checkpoints following initial publication. There are no later releases or contacts in this scenario. A real protocol needs client retention, corrections and recovery. The flag has no effect on the game.
-- Totals above 1,024 exceed the current 128 releases per pilot checkpoint limit. These are server stress tests. See the [measurements and limitations](../../../research/2026-12-18-debris-budget.md).
+- The multiplayer feed is independent of the solo checkpoint limit of 128 pieces per flight. These are server stress tests. See the [measurements and limitations](../../../research/2026-12-18-debris-budget.md).
+
+## Debris stress experiments
+
+Use Node 24. Run the timing trials separately from builds and other CPU benchmarks. On Linux, prefix the first two commands with `taskset -c` and an available logical CPU number to constrain the whole process.
+
+```sh
+node tests/harness/launch/debris-stress.ts
+node tests/harness/launch/debris-stress.ts --paced
+node tests/harness/launch/debris-link.ts
+node tests/harness/launch/debris-chain.ts
+node tests/harness/launch/debris-drift.ts
+```
+
+- Stress runs use the room, solver and JSON publication path with synthetic fragments. The first command runs five simulated seconds per case after five seconds of warmup so the first field has arrived. The paced run includes simultaneous staging, steering and one pilot replacement over 60 seconds. Each timing covers every room on that tick. `peak` is the largest aggregate send by bytes. `totalKBps` covers all recipients. `revisions` counts shape packets to pilot one across rooms. `late` and `resets` only apply when paced.
+- Link estimates delivery from serialized sizes on a virtual ordered connection. The real decoder and prediction path consume each packet. The virtual link only schedules the arrival times reported in the output. The last three cases use the existing network replay with a half-second outage.
+- Chain asserts that a released booster hitting a second ship and the resulting engine hitting a third produce matching outcomes with different publication rates, blocked sends, pilot order and clock rates.
+- Drift requires local Chrome and Playwright Firefox (`npx playwright install firefox`). It opens disposable browser contexts and compares orbital positions with Node and an analytic circular orbit. It runs for two simulated hours with production settings.
+
+See the [persistent room results](../../../research/2026-12-18-room-debris.md) and the [earlier stress report](../../../research/2026-12-18-debris-stress.md) for the workload, units, limitations and results.
+
+## Incremental entry forecasts
+
+Run `node tests/harness/launch/forecast.ts` in Node 24. Pin the process to one logical CPU for timing. The first trial advances 1,024 dispersed fragments for 300 ticks after 90 warmup ticks, with eight observer positions. It times propagation and clearance checks only. Zero grants forces local physics. The drop trials compare peak separation and temperature error until the first failure or 120 seconds. The exposure sweep assumes steady sunlight, a starting temperature of 285 K and an unshielded hull without radiators.

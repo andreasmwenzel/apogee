@@ -1,3 +1,5 @@
+import { encounter } from './encounter.ts'
+import type { RoomDebris } from './debris.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { measure, start, type Flight } from '../flight/sim.ts'
 import { horizon, railsLimit, railsMinimum } from '../flight/warp.ts'
@@ -44,7 +46,10 @@ export function visualFlight(
   else f.thrust = f.throttle = 0
   return f
 }
-export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0) {
+export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0, rate = 1) {
+  // At 50× a normal 30 Hz packet interval spans 1.67 simulated seconds.
+  // Allow three such intervals before freezing a remote pose.
+  const horizon = Math.max(0.5, rate / 10)
   // Discard velocity history after discontinuities. No second flight model.
   const before =
     previous &&
@@ -55,11 +60,11 @@ export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0
     previous.fins === s.fins &&
     previous.status === s.status &&
     previous.t < s.t &&
-    s.t - previous.t <= 0.5
+    s.t - previous.t <= horizon
       ? previous
       : s
   const age = s.frozen ? 0 : Math.max(0, time - s.t)
-  const h = Math.min(age, 0.5)
+  const h = Math.min(age, horizon)
   const scale = before === s ? 0 : (h * h) / (2 * (s.t - before.t))
   return {
     ...s,
@@ -67,14 +72,14 @@ export function estimate(s: Track, time: number, previous?: Track, silenceMs = 0
     y: s.y + s.vy * h + (s.vy - before.vy) * scale,
     z: s.z + s.vz * h + (s.vz - before.vz) * scale,
     pitch: s.pitch + s.rate * h,
-    // Prediction stops at 500 ms, but a stalled connection keeps aging.
-    stale: age > 0.5 || silenceMs > 500,
+    // Socket silence is measured in wall time, regardless of warp.
+    stale: age > horizon || silenceMs > 500,
   }
 }
 export function distance(a: Pick<Track, 'x' | 'y' | 'z'>, b: Pick<Track, 'x' | 'y' | 'z'>) {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 }
-export function blocker(pilots: Pilot[], tick: number) {
+export function blocker(pilots: Pilot[], tick: number, debris?: RoomDebris, rate = 10) {
   const active = pilots.filter((p) => !p.f.end && !p.f.landed)
   for (const { f, id } of active) {
     const state = measure(f)
@@ -82,15 +87,10 @@ export function blocker(pilots: Pilot[], tick: number) {
   }
   for (const { f, id } of active) {
     if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
-    if (railsLimit(f) < 10) return 'P' + id + ' · atmosphere or low orbit'
-    for (const other of active)
-      if (
-        other.id < id &&
-        f.b.id === other.f.b.id &&
-        distance(f, other.f) < 100 + dt * Math.hypot(f.vx - other.f.vx, f.vy - other.f.vy, f.vz - other.f.vz)
-      )
-        return 'P' + id + ' · proximity'
+    if (railsLimit(f) < rate) return 'P' + id + ' · atmosphere or low orbit'
   }
+  const risk = encounter(pilots, debris)
+  if (risk) return risk
   for (const p of pilots)
     if (p.pauseAt !== undefined && p.pauseAt <= (tick + 1) * dt + 1e-8) return 'P' + p.id + ' · maneuver'
   return ''

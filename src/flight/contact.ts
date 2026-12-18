@@ -1,3 +1,5 @@
+import type { Released, ReleasedGroup } from './separation.ts'
+import { onRail, reachOf } from './debris-rails.ts'
 import { strike } from './strike.ts'
 import { partRadius } from './joints.ts'
 import { inertialForce } from './rcs.ts'
@@ -15,7 +17,7 @@ const velocity = (f: Flight) => ({ x: f.vx, y: f.vy, z: f.vz })
 
 // The nearby renderer places the midpoint half a hull height above the
 // reference position, then rotates about that midpoint. Ignore appendages.
-function core(f: Flight) {
+export function contactHull(f: Flight) {
   const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
   const radius = Math.max(...layout.rows.map((r) => partRadius(r.p))) / localScale
   const height = layout.height / localScale
@@ -36,7 +38,7 @@ function core(f: Flight) {
     center: height + massProperties(f).y / localScale - (height - length) / 2,
   }
 }
-type Core = ReturnType<typeof core>
+type Core = ReturnType<typeof contactHull>
 
 // Shortest vector from segment A to B. Clamp the line solution to A,
 // then recompute A's parameter if B's closest point lies on an end cap.
@@ -119,14 +121,14 @@ function candidate(a: Sweep, b: Sweep, left: Core, right: Core) {
 export function resolveContacts(
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
-  damage?: { refresh: (id: number, f: Flight) => void; owners?: Pick<Sweep, 'id' | 'f'>[] },
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
+  damage?: { refresh: (id: number, f: Flight) => void; owners?: { id: number; f: ReleasedGroup }[] },
 ) {
   if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
   if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh)
   if (ships.length < 2) return
-  const cores = ships.map((s) => core(s.f))
+  const cores = ships.map((s) => contactHull(s.f))
   // Bound work for pathological piles of overlapping vehicles.
   for (let pass = 0; pass < ships.length * 2; pass++) {
     let first: ReturnType<typeof candidate>
@@ -184,7 +186,7 @@ export function resolveContacts(
         ) {
           // A shorter stack moves the reference point at both ends of the sweep.
           s.start = shift(s.start, sub(f, previous), 1)
-          cores[ships.indexOf(s)] = core(f)
+          cores[ships.indexOf(s)] = contactHull(f)
           damage.refresh(s.id, f)
         }
       }
@@ -217,25 +219,31 @@ function lever(f: Flight, n: Vector, along: number) {
 
 // A free stage has no pilot or controls. Sweep its centerline against the
 // other live hulls, using the same normal convention as a ship pair.
+export function releasedShape(p: Released, b: Flight['b']): Core {
+  const axis = noseDirection({ ...p, b })
+  const length = Math.max(0, p.length - 2 * p.radius)
+  return {
+    axis,
+    length,
+    height: p.length,
+    radius: p.radius,
+    center: length / 2,
+    base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
+  }
+}
+
 function releasedContacts(
-  owners: Pick<Sweep, 'id' | 'f'>[],
+  owners: { id: number; f: ReleasedGroup }[],
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
   refresh: (id: number, f: Flight) => void,
 ) {
   if (!owners.some((owner) => owner.f.released?.length)) return
   const targets = ships.map((ship) => ({ ship, reach: reachOf(ship.f) }))
-  function reachOf(f: Flight) {
-    const layout = resolvedGeometry(f.hull ?? f.config, f.capsule ? 0 : f.stages.length)
-    // Short, wide hulls reduce to a sphere centred halfway up the hull.
-    let reach = layout.height
-    for (const row of layout.rows) reach = Math.max(reach, layout.height / 2 + partRadius(row.p))
-    return reach / localScale
-  }
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
-      if (p.hit != null || !p.age) continue
+      if (p.hit != null || !p.age || onRail(p)) continue
       const radius = Math.max(p.length / 2, p.radius)
       const x = p.x - p.vx * dt,
         y = p.y - p.vy * dt,
@@ -254,21 +262,10 @@ function releasedContacts(
           outside(target.start.z - z, target.f.z - p.z, reach)
         )
           continue
-        if (!shape) {
-          const axis = noseDirection({ ...p, b: owner.f.b })
-          const length = Math.max(0, p.length - 2 * p.radius)
-          shape = {
-            axis,
-            length,
-            height: p.length,
-            radius: p.radius,
-            center: length / 2,
-            base: { x: (-axis.x * length) / 2, y: (-axis.y * length) / 2, z: (-axis.z * length) / 2 },
-          }
-        }
+        shape ??= releasedShape(p, owner.f.b)
         const delta = sub(target.start, { x, y, z })
         const travel = sub(sub(target.f, p), delta)
-        const hit = sweep(shape, core(target.f), delta, travel)
+        const hit = sweep(shape, contactHull(target.f), delta, travel)
         if (hit && (!first || hit.time < first.time)) first = { ...hit, target, candidate }
       }
       if (!first || !shape) continue
@@ -330,7 +327,7 @@ function releasedContacts(
         first.candidate.reach = reachOf(f)
         refresh(target.id, f)
       }
-      report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce')
+      report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce', p)
     }
 }
 

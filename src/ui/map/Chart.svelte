@@ -68,6 +68,7 @@
             </option>
           {/each}
         </optgroup>{/if}
+      {#if object?.kind === 'debris'}<option value={object.id}>{object.name}</option>{/if}
       <optgroup label="Worlds">
         {#each s.bodies as p}
           <option value={p.id}>
@@ -141,6 +142,9 @@
       <ActionButton a="traffic" i={Satellite} aria-pressed={s.showTraffic} label="Show orbital traffic">
         Traffic
       </ActionButton>
+      {#if f}<ActionButton a="debris" aria-pressed={!!s.showDebris} label="Track debris near your vehicle">
+          Debris
+        </ActionButton>{/if}
     </div>
     {#if pair && f && object}<ActionButton a={'visit-' + object.id} class="primary wide" i={Navigation}>
         {canExchange(

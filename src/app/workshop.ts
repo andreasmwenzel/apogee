@@ -142,7 +142,17 @@ export function createWorkshop({
     showStaging('Staging', { s: displayState(s), moveStage })
   }
   function showPlan() {
-    showPlanView('Flight plan', { s: displayState(s) })
+    showPlanView('Flight plan', {
+      s: displayState(s),
+      importDesign(name: string, config: Design) {
+        if (!unlocked(config, tier(s)) || paintTier(config.paint, s.system?.primaryColor) > tier(s))
+          return 'Research the parts and paint in this design first.'
+        s.blueprints.unshift({ name, config })
+        save()
+        showPlan()
+        return ''
+      },
+    })
   }
   function planAction(a: string) {
     if (!complete(s.config) && !['flightPlan', 'toWorkshop'].includes(a) && !a.startsWith('recall-')) return

@@ -1,10 +1,10 @@
 import type { Flight } from './sim.ts'
 import { parallel } from '../vehicle/assembly.ts'
-import { absorbedRadiation, emission, hullCapacity, thermalLimit } from './thermal.ts'
+import { absorbedRadiation, emission, hullCapacity, stagnationFlux, thermalLimit } from './thermal.ts'
 
 // Retain the game's internal waste heat per square metre of hull. Alone it
 // holds a bare craft near 198 K in deep space. No battery draw is modeled.
-const internalHeat = 72
+export const internalHeat = 72
 
 // Simplified stagnation heating and lumped shield energy balance. Calibrated
 // for this game's compact worlds, not an engineering or safety model.
@@ -19,8 +19,7 @@ export function loads(
 ) {
   // Only the exposed base carries ablator. A nose-first entry bypasses it.
   const protectedFace = f.capsule && alignment < -0.5
-  const nose = protectedFace ? 1.3 : 0.45
-  const flux = 1.74e-4 * Math.sqrt(rho / nose) * speed ** 3
+  const flux = stagnationFlux(rho, speed, protectedFace)
   f.heatFlux = flux
   const cooling =
     1 + 0.2 * ((f.stages[0]?.radiators ?? 0) + (parallel(f.stages[0]) ? (f.stages[1]?.radiators ?? 0) : 0))

@@ -7,10 +7,10 @@ import { command } from './mission.ts'
 
 // An early jettison on a parallel burn. The other ship coasts across
 // the right-hand motor's path in the same orbital plane.
-export function crossing(x = 21, y = 53) {
+export function crossing(x = 21, y = 53, swap = false) {
   const room = new FlightRoom()
-  const carrier = room.join(),
-    target = room.join()
+  const pair = [room.join(), room.join()]
+  const [carrier, target] = swap ? pair.reverse() : pair
   const [a, b] = [carrier, target].map((p, i) => {
     const config = design({ upper: null, boost: i ? 0 : 1, fins: 0, paint: i ? 5 : 0 })
     command(room, p, 'launch', { site: 2, config })

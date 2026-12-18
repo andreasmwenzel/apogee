@@ -1,14 +1,17 @@
+import { solarStep } from './solar-debris.ts'
+import { bareHullCapacity, bareHullLimit, emission, stagnationFlux } from './thermal.ts'
 import { coast } from './kepler.ts'
 import type { StackNode } from '../vehicle/parts.ts'
 import { friction } from './landing.ts'
 import { impactDefaults } from './impact-settings.ts'
 import { partOf, radial, radialBody, parallel } from '../vehicle/assembly.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
-import { localScale, terrainAt, terrainCeiling } from '../world/surface.ts'
+import { advanceRail, railTarget, vacuumStep } from './debris-rails.ts'
+import { localScale, terrainAt } from '../world/surface.ts'
 import { inertialForce, rotateBody } from './rcs.ts'
 import { efficiency, stageMass } from './propulsion.ts'
 import { relative, rotateLanded, rotate } from './rotation.ts'
-import { measure, noseDirection, G0, type Flight } from './sim.ts'
+import { measure, noseDirection, G0, type Flight, type FlightExperiment } from './sim.ts'
 
 // Center position and velocity in the primary frame, in metres. The model
 // anchor stays in assembly units so both renderers use the same cut.
@@ -38,6 +41,7 @@ export interface Released {
   seaIsp?: number
   impact: number
   age: number
+  temperature?: number
   hit?: number
   groundHit?: boolean
 }
@@ -155,13 +159,31 @@ export function advanceWreckOrigin(f: Flight, dt: number) {
   else coast(f, measure(f), dt)
 }
 
-export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
+export function advanceReleased(f: Flight, dt: number, start = f.t - dt, experiment?: FlightExperiment) {
+  if (!f.released) return
+  advanceGroup(
+    f,
+    dt,
+    start,
+    experiment?.observers ? experiment : { ...experiment, observers: [railTarget(f)] },
+  )
+}
+
+export type ReleasedGroup = Pick<Flight, 'b' | 'released' | 't' | 'impacts'>
+
+export function advanceGroup(f: ReleasedGroup, dt: number, start: number, experiment?: FlightExperiment) {
   if (!f.released) return
   const b = f.b,
     settings = f.impacts ?? impactDefaults
+  const observers = experiment?.observers ?? []
   f.released = f.released.filter((p) => {
-    // Local debris has a bounded lifetime. Skip expired objects on rails.
-    if (p.age + dt > settings.lifetime) return false
+    const solar = !b.id && !experiment?.noExternalHeat
+    if (advanceRail(p, b, dt, observers)) {
+      if (solar) solarStep(p, dt)
+      return true
+    }
+    if (experiment?.forecasts?.advance(p, b, dt, observers, settings.drag, !!experiment.noEntryHeat))
+      return true
     const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))
     const h = dt / steps
     for (let i = 0; i < steps; i++) {
@@ -175,55 +197,14 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
         }
         continue
       }
-      // A spent body above the atmosphere needs only central gravity and
-      // spin. Recheck the endpoint so a single fast step cannot skip terrain.
-      if (!p.force) {
-        const r = Math.hypot(p.x, p.y, p.z)
-        if (r - b.R >= b.H) {
-          const g = b.mu / r ** 2
-          const dx = -h * g * (p.x / r),
-            dy = -h * g * (p.y / r),
-            dz = -h * g * (p.z / r)
-          const x = p.x + h * (p.vx + dx / 2),
-            y = p.y + h * (p.vy + dy / 2),
-            z = p.z + h * (p.vz + dz / 2)
-          const clear = b.R + terrainCeiling + p.length / 2 + p.radius
-          if (x * x + y * y + z * z > clear * clear) {
-            p.x = x
-            p.y = y
-            p.z = z
-            p.vx += dx
-            p.vy += dy
-            p.vz += dz
-            rotateBody(p, h)
-            continue
-          }
-        }
+      if (!p.force && vacuumStep(p, b, h)) {
+        rotateBody(p, h)
+        if (solar) solarStep(p, h)
+        continue
       }
-      const state = { ...p, b },
-        m = measure(state),
-        axis = noseDirection(state, m)
-      const rho = b.H && m.alt < b.H ? b.rho * Math.exp((-8 * Math.max(0, m.alt)) / b.H) : 0
-      const flow = relative(state)
-      const along = flow.x * axis.x + flow.y * axis.y + flow.z * axis.z
-      const side = Math.sqrt(Math.max(0, flow.v ** 2 - along ** 2))
-      const areaSpeed = Math.PI * p.radius ** 2 * Math.abs(along) + 2 * p.radius * p.length * side
-      const drag = Math.min(1, (0.5 * rho * areaSpeed * settings.drag * h) / p.mass)
-      const burn = p.force && p.isp ? Math.min(p.fuel, (p.force * h) / (G0 * p.isp)) : 0
-      const dv = burn ? G0 * p.isp * efficiency(p, rho) * Math.log(p.mass / (p.mass - burn)) : 0
-      p.mass -= burn
-      p.fuel -= burn
-      if (!p.fuel) p.force = 0
-      const dx = dv * axis.x - drag * flow.x - h * m.g * m.ux
-      const dy = dv * axis.y - drag * flow.y - h * m.g * m.uy
-      const dz = dv * axis.z - drag * flow.z - h * m.g * m.uz
-      p.x += h * (p.vx + dx / 2)
-      p.y += h * (p.vy + dy / 2)
-      p.z += h * (p.vz + dz / 2)
-      p.vx += dx
-      p.vy += dy
-      p.vz += dz
-      rotateBody(p, h)
+      freeStep(p, b, h, settings.drag, !!experiment?.noEntryHeat)
+      if (solar) solarStep(p, h)
+      if (p.hit != null) continue
       const next = measure({ ...p, b })
       const foot = (Math.abs(Math.cos(p.pitch)) * p.length) / 2 + Math.abs(Math.sin(p.pitch)) * p.radius
       const depth = terrainAt(b, next, start + (i + 1) * h) + foot - next.alt
@@ -239,6 +220,7 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
         p.vx = p.vy = p.vz = 0
         continue
       }
+      if (!p.force && p.age > settings.lifetime && relative({ ...p, b }).v <= 0.5) return false
       // Resolve against a local tangent plane moving with the surface.
       // Limit sliding friction to the normal impulse and suppress micro-bounces.
       const rebound = normal * (normal > 0.5 ? settings.restitution : 0)
@@ -258,4 +240,47 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
     return p.hit == null || p.age - p.hit < 2
   })
   if (!f.released.length) delete f.released
+}
+
+// One unconstrained step, shared by the local solver and atmospheric predictor.
+export function freeStep(p: Released, b: Flight['b'], h: number, dragScale: number, noEntryHeat: boolean) {
+  const state = { ...p, b },
+    m = measure(state),
+    axis = noseDirection(state, m)
+  const rho = b.H && m.alt < b.H ? b.rho * Math.exp((-8 * Math.max(0, m.alt)) / b.H) : 0
+  const flow = relative(state)
+  const along = flow.x * axis.x + flow.y * axis.y + flow.z * axis.z
+  const side = Math.sqrt(Math.max(0, flow.v ** 2 - along ** 2))
+  // Collision envelopes are enlarged to world scale at release. Restore
+  // catalogue metres on both axes before computing aerodynamic area.
+  const radius = p.radius * localScale
+  const length = p.length * localScale
+  const areaSpeed = Math.PI * radius ** 2 * Math.abs(along) + 2 * radius * length * side
+  const drag = Math.min(1, (0.5 * rho * areaSpeed * dragScale * h) / p.mass)
+  const burn = p.force && p.isp ? Math.min(p.fuel, (p.force * h) / (G0 * p.isp)) : 0
+  const dv = burn ? G0 * p.isp * efficiency(p, rho) * Math.log(p.mass / (p.mass - burn)) : 0
+  p.mass -= burn
+  p.fuel -= burn
+  if (!p.fuel) p.force = 0
+  const dx = dv * axis.x - drag * flow.x - h * m.g * m.ux
+  const dy = dv * axis.y - drag * flow.y - h * m.g * m.uy
+  const dz = dv * axis.z - drag * flow.z - h * m.g * m.uz
+  p.x += h * (p.vx + dx / 2)
+  p.y += h * (p.vy + dy / 2)
+  p.z += h * (p.vz + dz / 2)
+  p.vx += dx
+  p.vy += dy
+  p.vz += dz
+  rotateBody(p, h)
+  if (rho && !noEntryHeat) {
+    // Exposed skin exchanges heat with the air. No shield or powered cooling.
+    const skin = p.temperature ?? 285
+    const net = stagnationFlux(rho, flow.v) - emission * (skin ** 4 - 285 ** 4)
+    p.temperature = skin + (net * h) / bareHullCapacity
+    if (p.temperature >= bareHullLimit) {
+      p.hit = p.age
+      p.force = 0
+      return
+    }
+  }
 }

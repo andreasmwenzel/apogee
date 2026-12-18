@@ -1,5 +1,5 @@
 import type { ImpactSettings } from '../flight/impact-settings.ts'
-import type { Released } from '../flight/separation.ts'
+import type { DebrisDelta } from './debris-feed.ts'
 import type { Wreck } from '../flight/wreck.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
 import type { Design } from '../vehicle/parts.ts'
@@ -8,8 +8,19 @@ import { record } from '../validation.ts'
 import type { Command } from '../flight/commands.ts'
 
 export const roomKey = /^[a-f0-9]{32}$/
-export const rates = [1, 2, 3, 4, 10]
+export const rates = [1, 2, 3, 4, 10, 20, 50]
+export interface ScenarioAction {
+  framingHeight?: number
+  label: string
+  progress: string
+  complete: string
+  camera?: { zoom: number; azimuth: number; tilt: number; tags?: boolean }
+  owner: number
+  remaining: number
+  armed: boolean
+}
 export interface Update {
+  scenario?: ScenarioAction
   id: number
   host: number
   roster: number[]
@@ -23,15 +34,19 @@ export interface Update {
   cues?: string[]
   contacts?: number[]
   tracks: Track[]
-  shapes?: { id: number; design: Design; capsule: boolean; wreck?: Wreck; released?: Released[] }[]
+  debris?: DebrisDelta
+  shapes?: { id: number; design: Design; capsule: boolean; wreck?: Wreck }[]
+  coastWreck?: boolean
   state?: Checkpoint
   stop: boolean
 }
 export interface SharedStatus {
+  scenario?: ScenarioAction
   wreckAge?: number
   impacts?: ImpactSettings
   vessel?: number
   camera?: string
+  alternateZoom?: number
   tags?: boolean
   pad: number
   ready: boolean

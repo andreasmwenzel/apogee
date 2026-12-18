@@ -293,12 +293,22 @@ function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
   if (runtime.shared) {
+    if (a === 'triggerScenario') {
+      runtime.shared.triggerScenario()
+      return
+    }
     if (s.shared && a === 'crewTags') {
       s.shared.tags = !s.shared.tags
       return render()
     }
     if (s.shared && a.startsWith('camera-')) {
       const target = a.slice(7)
+      // Keep separate framing for the formation and individual ships.
+      if ((target === 'group') !== (s.shared.camera === 'group')) {
+        const previous = s.zoom
+        s.camera.zoom = s.zoom = s.shared.alternateZoom ?? 0.32
+        s.shared.alternateZoom = previous
+      }
       s.shared.camera = target === 'own' ? undefined : target
       if (modal.open) modal.close()
       return render()

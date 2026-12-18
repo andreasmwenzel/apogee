@@ -1,3 +1,5 @@
+import type { EntryForecasts } from './entry-forecast.ts'
+import type { RailTarget } from './debris-rails.ts'
 import type { ImpactSettings } from './impact-settings.ts'
 import { advanceReleased, type Released } from './separation.ts'
 import { lifetime, type Wreck } from './wreck.ts'
@@ -229,6 +231,8 @@ function changeBody(f: Flight, b: Body, dir: number) {
 }
 // Optional per-run experiments. Never stored on a spacecraft or in a save.
 export interface FlightExperiment {
+  forecasts?: EntryForecasts
+  observers?: readonly RailTarget[]
   noAirForces?: boolean
   noFinResponse?: boolean
   noEntryHeat?: boolean
@@ -243,7 +247,7 @@ export function step(
   controls?: Translation,
   experiment?: FlightExperiment,
 ) {
-  if (f.released && !f.end) advanceReleased(f, dt, f.t)
+  if (f.released && !f.end) advanceReleased(f, dt, f.t, experiment)
   // Even at minimum strength, local pressure cannot overload a joint
   // below 65 kPa / 2.6. Refine only when the previous sample indicates
   // damaged, loaded roots. A cold launch or a vacuum needs no extra steps.

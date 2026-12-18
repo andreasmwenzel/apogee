@@ -32,6 +32,7 @@ export function mapCamera() {
     bodies: Body[],
     // A launch site view turns with its world as the clock runs.
     site: { id: number; at: Vector3 } | null = null,
+    closeView = false,
     changed = true
   function size(w: number, h: number) {
     const mobile = w < 760,
@@ -75,7 +76,7 @@ export function mapCamera() {
     } else if (object) {
       fit = Math.max(b.R, Math.hypot(object.state.x, object.state.y, object.state.z)) * 0.95
     }
-    const span =
+    let span =
       mode === 'center'
         ? Math.max(frame.span, fit * 0.55)
         : mode === 'object'
@@ -94,6 +95,10 @@ export function mapCamera() {
               : mode === 'surface'
                 ? b.R * 2.2
                 : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))
+    // Resolve individual pieces at metre scales. Keep the local view while switching targets.
+    closeView = mode === 'debris' || object?.kind === 'debris'
+    if (mode === 'debris') span = 380
+    if (mode === 'center' && object?.kind === 'debris') span = frame.span
     wheel = null
     transition = instant ? null : { from: { ...frame }, id, span, elapsed: 0 }
     if (instant) {
@@ -335,7 +340,7 @@ export function mapCamera() {
     if (following !== null) {
       const p = target(following)
       if (!p) return
-      const minimum = typeof following === 'number' ? bodies[following].R * 0.74 : 30000
+      const minimum = typeof following === 'number' ? bodies[following].R * 0.74 : closeView ? 40 : 30000
       const span = clamp(
         (wheel?.span ?? transition?.span ?? frame.span) * ratio,
         minimum,
@@ -350,9 +355,9 @@ export function mapCamera() {
     }
     // Wheel over a marker, label or visible surface to follow that object.
     // Use its actual depth even if the orbital plane is edge-on.
-    const hit = pickBody(x, y)
+    const hit = closeView ? undefined : pickBody(x, y)
     const id = hit?.id ?? (wheel?.id != null && Math.hypot(x - wheel.x, y - wheel.y) < 14 ? wheel.id : null)
-    let minimum = 30000
+    let minimum = closeView ? 40 : 30000
     if (id !== null) {
       // Put the pivot at the picked depth without moving the eye. This also
       // makes the scale bar correct when zooming toward a distant planet.
@@ -363,7 +368,7 @@ export function mapCamera() {
       move(back.clone().multiplyScalar(offset))
       frame.span = next
       minimum = Math.max(minimum, bodies[id].R * 0.74)
-    } else {
+    } else if (!closeView) {
       const target = anchor(x, y)
       for (const body of bodies) {
         const p = points[body.id]
@@ -449,7 +454,9 @@ export function mapCamera() {
     },
     hit(x: number, y: number) {
       const symbol =
-        symbols.find((p) => Math.hypot(p.x - x, p.y - y) < 10) ||
+        symbols
+          .filter((p) => Math.hypot(p.x - x, p.y - y) < 10)
+          .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ||
         symbols.find(({ tag: t }) => t && x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + 20)
       return symbol?.id ?? pickBody(x, y)?.id
     },

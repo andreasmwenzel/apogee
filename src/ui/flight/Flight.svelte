@@ -51,12 +51,8 @@
   {/if}
   {#if s.shared && s.companions?.length}
     <div class="crewCamera group">
-      <ActionButton a={s.shared.camera === 'group' ? 'camera-own' : 'camera-group'}>
-        {s.shared.camera === 'group' ? 'My rocket' : 'Group view'}
-      </ActionButton>
-      {#if s.shared.camera && s.shared.camera !== 'group'}<ActionButton a="camera-own">
-          My rocket
-        </ActionButton>{/if}
+      <ActionButton a="camera-own" aria-pressed={!s.shared.camera}>My rocket</ActionButton>
+      <ActionButton a="camera-group" aria-pressed={s.shared.camera === 'group'}>Group view</ActionButton>
       {#each s.companions as peer}
         {#if !peer.pad && peer.b === f.b}
           <ActionButton
@@ -68,6 +64,16 @@
           </ActionButton>
         {/if}
       {/each}
+      {#if s.shared.scenario && s.shared.host}
+        {@const action = s.shared.scenario}
+        <ActionButton a="triggerScenario" class="primary" disabled={!action.armed}>
+          {action.armed
+            ? action.label
+            : action.remaining
+              ? action.progress + ' · ' + action.remaining
+              : action.complete}
+        </ActionButton>
+      {/if}
       <ActionButton a="crewTags" aria-pressed={s.shared.tags} label="Toggle pilot labels">Tags</ActionButton>
     </div>
     {#if s.shared.tags}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/mark.svg" />
+    <title>Station crossing · Apogee</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        align-items: center;
+        color: #f4f8ff;
+        background:
+          linear-gradient(90deg, #050c1b 4%, #061024df 39%, #08152855 90%),
+          url('/orbit.png') center/cover #091327;
+        font:
+          17px/1.52 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(570px, 90%);
+        margin: 5vh 8vw;
+        max-width: 84vw;
+      }
+      header {
+        font: 600 13px monospace;
+        letter-spacing: 2px;
+        color: #79e2df;
+      }
+      h1 {
+        font-size: clamp(36px, 5vw, 65px);
+        letter-spacing: -0.055em;
+        line-height: 1.06;
+        margin: 0.38em 0;
+      }
+      p {
+        color: #d3deee;
+      }
+      section {
+        border-block: 1px solid #ffffff33;
+        margin: 26px 0;
+        padding: 12px 0;
+      }
+      div {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 0;
+        font-size: 15px;
+      }
+      kbd {
+        border: 1px solid #8994aa80;
+        background: #0e1f35;
+        padding: 3px 6px;
+        min-width: 30px;
+        text-align: center;
+        border-radius: 5px;
+      }
+      span {
+        margin-left: 5px;
+      }
+      a {
+        display: inline-block;
+        margin: 0 4px 8px 0;
+        background: #88eee0;
+        color: #041a29;
+        padding: 13px 24px;
+        font-weight: 700;
+        border-radius: 8px;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #ccfff8;
+      }
+      small {
+        font-size: 14px;
+        display: block;
+        margin-top: 17px;
+        color: #b4c4dc;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>APOGEE &nbsp; / &nbsp; ORBITAL PLAYTEST</header>
+      <h1>Flight experiments</h1>
+      <p>
+        You fly P1. Select another pilot to follow their craft. Reload to start a fresh room. For the station
+        flyby, coast through the rings or use RCS to steer into a spoke.
+      </p>
+      <section>
+        <div><kbd>I</kbd><kbd>K</kbd><span>Translate up or down with RCS</span></div>
+        <div><kbd>J</kbd><kbd>L</kbd><span>Move sideways</span></div>
+        <div><kbd>H</kbd><kbd>N</kbd><span>Push forward or slow down</span></div>
+        <div><kbd>Drag</kbd><kbd>Scroll</kbd><span>Orbit the camera and zoom</span></div>
+      </section>
+      <!-- scenarios -->
+      <small
+        >RCS starts on. Use short bursts and counterthrust to stop drifting. Press M and choose Debris to
+        track fragments. Reload to retry. Your fleet and saves stay separate.</small
+      >
+    </main>
+  </body>
+</html>

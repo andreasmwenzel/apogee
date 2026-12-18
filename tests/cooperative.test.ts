@@ -185,7 +185,7 @@ await test('proximity interrupts warp and the server rebounds approaching pilots
   room.rate = 10
   while (room.tick < 600) room.step()
   assert.equal(room.rate, 1)
-  assert.match(room.reason, /proximity/)
+  assert.match(room.reason, /collision course/)
   room.rate = 4
   let closing = a.vx - b.vx
   while (room.tick < 720 && room.rate === 4) {

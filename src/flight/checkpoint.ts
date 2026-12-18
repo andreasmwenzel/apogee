@@ -222,6 +222,7 @@ const released = v.object({
   isp: nonnegative,
   seaIsp: maybeNumber,
   age: nonnegative,
+  temperature: v.optional(nonnegative),
   hit: maybeNumber,
   groundHit: maybeFlag,
 })

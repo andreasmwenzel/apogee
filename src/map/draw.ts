@@ -127,7 +127,7 @@ export function drawMap(
   }
   const traffic: TrafficMarker[] = []
   for (const o of objects) {
-    if (o.id === 'active' || (s.showTraffic === false && o.id !== s.objectId)) continue
+    if (o.id === 'active' || (o.kind !== 'debris' && s.showTraffic === false && o.id !== s.objectId)) continue
     const p = points[o.b.id]
     const v = project(p.x + o.state.x, p.y + o.state.y, o.state.z)
     const selected = o.id === s.objectId

@@ -3,6 +3,7 @@ import type { Projection, Label, BodyMarker, TrafficMarker, ShipMarker, MapConte
 // The map draws constant-size navigation symbols over physical orbits.
 // Keep the selected object visible even during an occultation.
 const colors = {
+  debris: '#ff9560',
   ship: '#8ddcff',
   owned: '#ffbf73',
   pilot: '#69ffb2',
@@ -13,7 +14,8 @@ const colors = {
 }
 function glyph(g: MapContext, kind: TrafficMarker['kind']) {
   g.beginPath()
-  if (kind === 'station') {
+  if (kind === 'debris') g.rect(-3, -3, 6, 6)
+  else if (kind === 'station') {
     g.rect(-3, -4, 6, 8)
     for (const x of [-8, 5]) g.rect(x, -3, 3, 6)
   } else if (kind === 'owned' || kind === 'ship' || kind === 'pilot') {
@@ -56,9 +58,18 @@ export function drawTraffic(
   s: MapState,
 ) {
   const visible: ShipMarker[] = []
-  const rank = (p: TrafficMarker) => (p.selected ? 2 : p.kind === 'pilot' || p.kind === 'owned' ? 1 : 0)
+  const rank = (p: TrafficMarker) =>
+    p.selected ? 2 : p.kind === 'debris' ? -1 : p.kind === 'pilot' || p.kind === 'owned' ? 1 : 0
   for (const p of traffic.sort((a, b) => rank(b) - rank(a) || a.depth - b.depth)) {
     const hidden = behind(p)
+    if (p.kind === 'debris' && !p.selected) {
+      if (!hidden) {
+        g.fillStyle = colors.debris
+        g.fillRect(p.x - 2, p.y - 2, 4, 4)
+        visible.push(p)
+      }
+      continue
+    }
     if (
       !p.selected &&
       (hidden ||

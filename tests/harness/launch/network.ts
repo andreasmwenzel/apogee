@@ -1,3 +1,4 @@
+import { pilotSnapshot } from '../../../src/cooperative/session.ts'
 import { localScale } from '../../../src/world/ground.ts'
 import { geometry } from '../../../src/vehicle/assembly.ts'
 import { measure, noseDirection, type Flight } from '../../../src/flight/sim.ts'
@@ -202,7 +203,8 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
         room.active().map((p) => track(p)),
       ),
     )
-    if (frame >= 209 && frame < 240) checkpoints.set(room.tick, JSON.stringify(guest.session.snapshot()))
+    if (frame >= 209 && frame < 240)
+      checkpoints.set(room.tick, JSON.stringify(pilotSnapshot(guest.session.state)))
     rep.publish(
       (m) => m === guest,
       (_, msg) => {
@@ -218,7 +220,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
     if (frame === 233) {
       assert.equal(prediction.outstanding, 0)
       assert.deepEqual(
-        JSON.parse(JSON.stringify(prediction.session.snapshot())),
+        JSON.parse(JSON.stringify(pilotSnapshot(prediction.session.state))),
         JSON.parse(required(checkpoints.get(prediction.tick))),
       )
     }
@@ -270,8 +272,8 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
   assert.equal(prediction.outstanding, 0)
   assert.equal(prediction.tick, finalTick)
   assert.deepEqual(
-    JSON.parse(JSON.stringify(prediction.session.snapshot())),
-    JSON.parse(JSON.stringify(guest.session.snapshot())),
+    JSON.parse(JSON.stringify(pilotSnapshot(prediction.session.state))),
+    JSON.parse(JSON.stringify(pilotSnapshot(guest.session.state))),
   )
   if (stage) {
     assert.equal(a.stages.length, 2)
@@ -286,7 +288,7 @@ export function scenario(kind: Scenario, profile: Profile, seed = 42, trace?: Ev
   if (kind === 'boundary') assert.match(room.reason, /boundary/)
   assert.ok(local.length && remote.length)
   return {
-    authoritative: trace ? guest.session.snapshot() : undefined,
+    authoritative: trace ? pilotSnapshot(guest.session.state) : undefined,
     kind,
     profile: profile.name,
     localSamples: local.length,

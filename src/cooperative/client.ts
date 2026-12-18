@@ -1,4 +1,5 @@
-import { advanceReleased, advanceWreckOrigin } from '../flight/separation.ts'
+import { DebrisView } from './debris-view.ts'
+import { advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
@@ -52,6 +53,7 @@ export function connectMission(
     received = 0,
     latest: Update | undefined
   const prediction = new Prediction()
+  const debris = new DebrisView()
   function sendCommand(command: Command) {
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
@@ -105,6 +107,7 @@ export function connectMission(
   function receive(msg: Update) {
     const before = s.f
     prediction.receive(msg)
+    debris.receive(msg)
     const replaced = prediction.vessel !== status.vessel
     status.vessel = prediction.vessel
     latest = msg
@@ -112,6 +115,7 @@ export function connectMission(
     received = performance.now()
     if (!status.connected && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
     Object.assign(status, {
+      scenario: msg.scenario,
       pad: msg.id,
       ready: msg.ready?.includes(msg.id) ?? false,
       readyCount: msg.ready?.length ?? 0,
@@ -133,14 +137,23 @@ export function connectMission(
         s.traffic = createTraffic(s.bodies)
       }
       if (replaced || !!before !== !!s.f) {
-        status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
+        // A formation launch benefits from a wide shot. Joining in orbit starts on the pilot.
+        const shot = msg.scenario?.camera
+        const airborne = s.f?.orbit || shot
+        status.camera = s.f && !airborne && msg.tracks.length > 1 ? 'group' : undefined
+        status.alternateZoom = status.camera === 'group' ? 1 : 0.32
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
         if (s.f && modal.open) modal.close()
-        s.zoom = s.f ? 0.32 : 0.42
-        Object.assign(s.camera, { zoom: s.zoom, azimuth: 0, tilt: 0 })
+        if (shot?.tags != null) status.tags = shot.tags
+        s.zoom = shot?.zoom ?? (airborne ? 0.82 : s.f ? 0.32 : 0.42)
+        Object.assign(s.camera, {
+          zoom: s.zoom,
+          azimuth: shot?.azimuth ?? (airborne ? -1.09 : 0),
+          tilt: shot?.tilt ?? (airborne ? -0.49 : 0),
+        })
         if (s.f) s.config = s.f.config
       }
       if (s.f?.end && !before?.end) notify(s.f.end + ' · Open Crew to return to the pad')
@@ -162,7 +175,6 @@ export function connectMission(
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
         f.impacts = msg.impacts
-        f.released = shape.released
         f.t = msg.tick / 60 - runtime.session.state.epoch
         if (shape.wreck) f.wreck = { ...shape.wreck, time: shape.wreck.time - runtime.session.state.epoch }
         shapes.set(shape.id, {
@@ -181,7 +193,7 @@ export function connectMission(
     if (
       msg.reason &&
       msg.reason !== lastReason &&
-      msg.rate === 1 &&
+      (msg.rate === 1 || msg.rate === 10) &&
       (status.host || msg.contacts?.includes(msg.id))
     )
       notify(msg.reason)
@@ -195,6 +207,7 @@ export function connectMission(
     const elapsed = Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
+
     status.wreckAge =
       s.f?.end && s.f.wreck ? tick / 60 - runtime.session.state.epoch - s.f.wreck.time : undefined
     status.pilots = []
@@ -217,9 +230,8 @@ export function connectMission(
       }
       // Compare both poses on the same simulation tick. A fractional tick
       // of skew at orbital speed can exceed the entire separation.
-      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
+      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed, status.rate)
       const f = obj.at()
-      const previousTime = f.t
       const { stages: _count, packs, power, ...motion } = point
       obj.stale = point.stale
       Object.assign(f, motion, {
@@ -235,17 +247,14 @@ export function connectMission(
         yaw: t.yaw ?? 0,
         bank: t.bank ?? 0,
       })
-      // A release packet contains the initial conditions. Reuse the same
-      // free-flight step between authoritative impacts, even when tracks thin.
-      if (f.released && f.t > previousTime) advanceReleased(f, f.t - previousTime)
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
       if (t.frozen && !t.landed) {
         f.end = t.status
-        if (f.released && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
+        if (f.wreck && tick / 60 > t.t) advanceWreckOrigin(f, tick / 60 - t.t)
       }
-      if (f.released || !t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
+      if (!t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,
         name,
@@ -257,6 +266,12 @@ export function connectMission(
         at: obj.at,
       })
     }
+    const core = status.scenario && shapes.get(status.scenario.owner)?.at()
+    const subject =
+      s.view === 'pad' && status.camera
+        ? (s.companions.find((o) => o.id === status.camera && o.b === s.f?.b)?.at() ?? s.f)
+        : s.f
+    s.mapDebris = debris.frame(subject, tick, s.view === 'map' && s.showDebris, core)
     if (
       status.camera &&
       status.camera !== 'group' &&
@@ -291,6 +306,7 @@ export function connectMission(
     send,
     time: () => prediction.tick / 60,
     ready,
+    triggerScenario: () => status.host && status.scenario?.armed && sendCommand({ type: 'triggerScenario' }),
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),

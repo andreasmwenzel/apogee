@@ -1,3 +1,4 @@
+import { pilotSnapshot } from '../src/cooperative/session.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { profiles, scenarios, scenario, replay, type Event } from './harness/launch/network.ts'
@@ -37,7 +38,7 @@ await test('seeded packet replay reproduces the authoritative checkpoint after a
   assert.equal(player.outstanding, 0)
   assert.equal(player.session.state.f?.stages.length, 2)
   assert.deepEqual(
-    JSON.parse(JSON.stringify(player.session.snapshot())),
+    JSON.parse(JSON.stringify(pilotSnapshot(player.session.state))),
     JSON.parse(JSON.stringify(one.authoritative)),
   )
 })

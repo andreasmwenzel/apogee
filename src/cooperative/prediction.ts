@@ -1,3 +1,5 @@
+import { advanceWreckOrigin } from '../flight/separation.ts'
+import { dt } from './model.ts'
 import type { FlightExperiment } from '../flight/sim.ts'
 import type { Command } from '../flight/commands.ts'
 import { roomSession } from './session.ts'
@@ -11,6 +13,7 @@ export class Prediction {
   tick = 0
   vessel?: number
   private rate = 1
+  private coastWreck = false
   private lastSequence = 0
   private pending: { seq: number; tick: number; command: Command }[] = []
   get outstanding() {
@@ -36,7 +39,12 @@ export class Prediction {
       return
     }
     while (this.tick < target) {
-      this.session.tick(Infinity, this.experiment)
+      const f = this.session.state.f
+      // Only the server retains the bodies that keep this reference moving.
+      if (this.coastWreck && f?.end && !f.released && !this.session.state.pause) {
+        f.t += dt
+        advanceWreckOrigin(f, dt)
+      } else this.session.tick(Infinity, this.experiment)
       this.tick++
     }
   }
@@ -46,6 +54,7 @@ export class Prediction {
     const target = replaced || this.rate !== msg.rate ? msg.tick : Math.max(this.tick, msg.tick)
     this.rate = msg.rate
     if (!msg.state) return 0
+    this.coastWreck = !!msg.coastWreck
     this.lastSequence = Math.max(this.lastSequence, msg.ack)
     if (replaced) this.pending = []
     else while (this.pending.length && this.pending[0].seq <= msg.ack) this.pending.shift()

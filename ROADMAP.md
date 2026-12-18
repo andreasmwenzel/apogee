@@ -8,6 +8,12 @@ Work directly with the developer on one playable change at a time. Try it on a r
 
 Possible sessions include adding a part, trying assembly without camera panning and testing manual flight at lower Career science tiers. Decide camera behavior with the developer in their own playtests.
 
+### Scripted assembly and connected stations
+
+Keep every VAB build reproducible through code. Start with the [scripted rocket](docs/scripted-assembly.md) and compare its compiled stages and flight against the editor. Extend the same part and joint identities through editing, symmetry, docking and separation. A cut should leave one vehicle per connected component.
+
+For the first station trial, give pilot 8 a connected station. Trigger staged releases, simultaneous releases and arbitrary joint failures. Check mass, linear momentum and angular momentum. Compare incremental and full compilation for each split, counting reused and rebuilt geometry, inertia, structure, aerodynamics, power and heat data. Measure the slowest tick separately from steady flight. A field of pre-positioned modules only measures debris handling.
+
 ## Cooperative milestone · Fly a tanker mission together
 
 Two pilots design their own rockets, launch from neighboring pads, reach orbit, rendezvous, dock, transfer fuel and return safely. Coordinate externally. Keep the equivalent single-player fleet mission playable throughout.
@@ -48,7 +54,7 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 
 **In flight.** The [shared server](src/flight/contact.ts) exchanges linear and angular momentum between moving core hulls. Solid-ground landings with deployed gear can rebound, slide, tip, shear a brace or exhaust suspension travel. The [crash chamber](tests/harness/chamber/README.md) shares the planar gear solver and tests joint separation with compiled stack geometry. The [landing trials](research/2026-12-18-landing-loads.md) show how stance, fuel and traction change the result.
 
-**Secondary impacts.** A severed tank or engine can hit a third pilot. Use F3 → Impact physics to compare identical approaches under different joint, recoil and drag settings. Repeat the [three-pilot crossing](tests/debris.test.ts) with delayed clients. Check first contact, correction distance and event bandwidth. Before enabling collisions within a debris cloud, measure a tightly packed 3D breakup and agree on how long abandoned sections should remain in orbit.
+**Secondary impacts.** A severed tank or engine can hit a third pilot. Use F3 → Impact physics to compare identical approaches under different joint, recoil and drag settings. Repeat the [three-pilot crossing](tests/debris.test.ts) with delayed clients. Check first contact, correction distance and event bandwidth. Shared rooms retain orbiting pieces across pilot departure. Before enabling collisions within a debris cloud, measure a tightly packed 3D breakup, recheck long-lived rooms under sustained launches and test corrections near returning hazards.
 
 **Make failures readable.** [Flight breakup](research/2026-12-18-flight-breakup.md) gives a core part three outcomes. It stays attached, separates with its neighbours or is destroyed. Compare matched strikes in the [joint trials](research/2026-12-18-joint-fracture.md) and in orbit. Check whether pilots can point to the first failed joint, explain why the capsule survived and improve their next design. Prioritize contact accuracy around diameter changes and exposed side hardware before adding further damage states.
 

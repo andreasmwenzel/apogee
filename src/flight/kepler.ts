@@ -1,4 +1,4 @@
-import type { Flight, Measurement } from './sim.ts'
+import type { Flight, Measurement, OrbitalState } from './sim.ts'
 // Lagrange f and g coefficients for elliptic drift. Solve for the change
 // in eccentric anomaly directly so circular orbits need no periapsis axis.
 export function drift(f: Flight, m: Measurement, dt: number) {
@@ -50,7 +50,7 @@ function stumpff(z: number) {
 // grows with the universal anomaly, so Newton steps stay inside a bracket and
 // fall back to bisection. Returns false and leaves the flight alone if the
 // solve fails to converge.
-export function coast(f: Flight, m: Pick<Measurement, 'r' | 'v'>, dt: number) {
+export function coast(f: OrbitalState, m: Pick<Measurement, 'r' | 'v'>, dt: number) {
   const mu = f.b.mu,
     root = Math.sqrt(mu),
     r0 = m.r,

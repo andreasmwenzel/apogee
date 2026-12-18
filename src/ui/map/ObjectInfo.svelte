@@ -28,6 +28,7 @@
       ship: Rocket,
       station: RadioTower,
       asteroid: Orbit,
+      debris: Orbit,
       relay: Satellite,
       probe: Satellite,
     }[object.kind],
