@@ -22,7 +22,7 @@ Review the same flight with the HUD hidden and visible on a phone and desktop, a
 
 [![Expanded stage list during ascent with the stage parachute, core engines and the next booster separation above the Stage button](design/staging.png)](design/staging.png)
 
-Keep the sequence vertical. Mark the next stage in orange. Show firing engines separately, each with a local fuel gauge and a distinct firing indicator. An empty local tank can still have a running engine while a pump delivers fuel.
+Keep the sequence vertical. Mark the next stage in the pilot color. Show firing engines separately, each with a local fuel gauge and a distinct firing indicator. An empty local tank can still have a running engine while a pump delivers fuel.
 
 Open a stage to see its actions. Expand a group such as three parachutes to move individual copies. Highlight the corresponding hardware on the craft. Keep active hardware locked and inspectable. A pending decoupler can still move while its booster is firing.
 
@@ -72,9 +72,9 @@ Apply `.ap-surface` at the panel boundary. Set `--ap-scale` once as a multiplier
 
 Size type, gaps, icons and padding in `em`. Use `var(--ap-gap)` and `var(--ap-radius)`. Let controls wrap. Use container queries in `em` so larger text triggers the same layout as a narrower panel. Keep touch targets at least `var(--ap-target)` on both axes. Keep canvas dimensions, camera zoom and pointer coordinates independent of UI scale.
 
-Use Inter Tight for controls and Space Mono for changing numbers. Keep units beside their values. Use the pilot theme’s `--ap-accent` for primary actions, focus and selection, with `--ap-selected` for tinted backgrounds. Orange identifies staging and mint marks nominal status. Pair color with text or an icon. Keep the scene visible behind the controls and leave gaps available for camera input.
+Use Inter Tight for controls and Space Mono for changing numbers. Keep units beside their values. The **pilot color** is the primary color of the pilot’s interface theme, exposed as `--ap-accent`. Use it for primary actions, staging, focus and selection, with `--ap-selected` for tinted backgrounds. Mint marks nominal status. Never name a fixed hue such as orange when you mean the pilot color, because each pilot picks their own theme. Pair color with text or an icon. Keep the scene visible behind the controls and leave gaps available for camera input.
 
-Use the solar system’s primary color for painted scenery and the default rocket trim. Once a pilot picks a different trim, the vehicle and its part previews follow that choice. Changing the interface theme leaves the scene alone.
+The **system color** is the solar system’s primary color. It belongs to the world, not the interface. Use it for painted scenery and the default rocket trim. Once a pilot picks a different trim, the vehicle and its part previews follow that choice. Changing the pilot color leaves the scene alone, and the system color never tints controls.
 
 ## Verify changes
 
