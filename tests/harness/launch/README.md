@@ -53,3 +53,19 @@ The contact pair closes at 4 m/s and rebounds intact. Breakup repeats the 10 m/s
 ## Detached stages and breakup cost
 
 Run `node --test tests/separation.test.ts` for a powered orbital crossing, loss of the carrier, save and restore, and impact response. Run `node tests/harness/launch/breakup-cost.ts` for eight pilots with dispersed stages followed by a separate packed chamber test. See the [measurements and limits](../../../research/2026-12-18-physical-separation.md).
+
+## Debris server budget
+
+Run the room and its actual replication code with eight steering pilots and a synthetic field of spent engines. Supply room totals or omit them for the full sweep. No socket or network access is needed.
+
+```sh
+node tests/harness/launch/debris-budget.ts 0 32 128 512 1024 2048 4096
+node tests/harness/launch/debris-budget.ts --paced --trace 128 1024
+node tests/harness/launch/debris-budget.ts --events 1024 4096
+```
+
+- Each trial warms up for 60 ticks and measures 300. Arrays give mean, p95, p99 and maximum milliseconds. `flight` covers all eight sessions. `room` covers remaining room work including contact checks. `snapshot` covers publication excluding `json` serialization and byte counting. `ordinary` and `full` separate ticks by the checkpoint schedule of this fixture.
+- `burst` is the first recipient's initial bytes during warmup. `burstMs` measures the whole eight-pilot tick. `kBps` averages subsequent uncompressed outbound JSON per pilot over five simulated seconds. `--trace` prints the first pilot's update sizes and tick indices, including warmup.
+- `cpuPct` is process CPU demand per five seconds of simulation as a percentage of a single core. `wall` is measured wall time in ms. `--paced` approximates the server timer. `elapsed` includes scheduling delay, `late` counts finishes over one tick past due, and `skips` counts clock resets after falling over 100 ms behind.
+- `--events` estimates a lower bound by excluding debris from owner checkpoints following initial publication. There are no later releases or contacts in this scenario. A real protocol needs client retention, corrections and recovery. The flag has no effect on the game.
+- Totals above 1,024 exceed the current 128 releases per pilot checkpoint limit. These are server stress tests. See the [measurements and limitations](../../../research/2026-12-18-debris-budget.md).
