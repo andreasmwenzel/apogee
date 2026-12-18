@@ -1,102 +1,10 @@
-import type { FlightExperiment } from '../flight/sim.ts'
-import type { Checkpoint } from '../flight/session-state.ts'
-import {
-  distance,
-  switches,
-  track,
-  type Track,
-  type Mission,
-  type Pilot,
-  type Input,
-  type Switch,
-} from './model.ts'
-export type Command =
-  | { kind: 'reset'; orbit: boolean; disabled: Switch[] }
-  | { kind: 'input'; input: Input }
-  | { kind: 'rate'; value: number }
-  | { kind: 'pause'; enabled: boolean }
-export interface Packet {
-  id: number
-  host: number
-  run: number
-  tick: number
-  rate: number
-  reason: string
-  ack: number
-  steer: number
-  pauseAt?: number
-  options: FlightExperiment
-  roster: number[]
-  tracks: Track[]
-  state?: Checkpoint['flight']
-}
-export function packet(room: Mission, p: Pilot, host: number, run: number, full: boolean): Packet {
-  const { b, bodies: _system, ...fields } = p.f
-  return {
-    id: p.id,
-    host,
-    run,
-    tick: room.tick,
-    rate: room.rate,
-    reason: room.reason,
-    ack: p.ack,
-    steer: p.steer,
-    pauseAt: p.pauseAt,
-    options: room.options,
-    roster: [...room.pilots.keys()],
-    tracks: [...room.pilots.values()].map(track),
-    state: full ? { ...fields, body: b.id } : undefined,
-  }
-}
-
-export function isCommand(value: unknown): value is Command & { run: number } {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !('kind' in value) ||
-    !('run' in value) ||
-    typeof value.run !== 'number'
-  )
-    return false
-  switch (value.kind) {
-    case 'reset':
-      return (
-        'orbit' in value &&
-        typeof value.orbit === 'boolean' &&
-        'disabled' in value &&
-        Array.isArray(value.disabled) &&
-        value.disabled.every((k: unknown) => typeof k === 'string' && switches.some((s) => s === k))
-      )
-    case 'rate':
-      return 'value' in value && typeof value.value === 'number' && [1, 2, 3, 4, 10].includes(value.value)
-    case 'pause':
-      return 'enabled' in value && typeof value.enabled === 'boolean'
-    case 'input': {
-      if (!('input' in value)) return false
-      const i = value.input
-      return (
-        !!i &&
-        typeof i === 'object' &&
-        'seq' in i &&
-        typeof i.seq === 'number' &&
-        'steer' in i &&
-        typeof i.steer === 'number' &&
-        'throttle' in i &&
-        typeof i.throttle === 'number' &&
-        'stage' in i &&
-        typeof i.stage === 'boolean'
-      )
-    }
-    default:
-      return false
-  }
-}
-
+import { distance, type Track } from './model.ts'
+import type { Update } from './protocol.ts'
 // Thin distant updates only at real time. Always publish changes of frame,
 // configuration or phase. A full update also repairs dropped deltas.
 export class Feed {
   prior = new Map<number, Track>()
-  thin(msg: Pick<Packet, 'id' | 'rate' | 'tracks'> & { state?: unknown }) {
+  thin(msg: Pick<Update, 'id' | 'rate' | 'tracks' | 'state'>) {
     const owner = msg.tracks.find((t) => t.id === msg.id)
     if (!owner) return
     msg.tracks = msg.tracks.filter((t) => {
@@ -127,7 +35,7 @@ export class Feed {
 export class Samples {
   current = new Map<number, Track>()
   previous = new Map<number, Track>()
-  receive(msg: Pick<Packet, 'roster' | 'tracks'> & { contacts?: number[] }) {
+  receive(msg: Pick<Update, 'roster' | 'tracks' | 'contacts'>) {
     for (const id of this.current.keys())
       if (!msg.roster.includes(id)) {
         this.current.delete(id)

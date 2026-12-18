@@ -1,15 +1,17 @@
+import { available, allowed, isUpdate } from '../src/cooperative/protocol.ts'
+import { Samples } from '../src/cooperative/wire.ts'
 import { pads } from '../src/cooperative/pads.ts'
 import { groundPoint } from '../src/world/ground.ts'
 import { terrainAt } from '../src/world/surface.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FlightRoom as Authority, type Member } from '../src/cooperative/room.ts'
+import { FlightRoom, type Member } from '../src/cooperative/room.ts'
 import { Replication } from '../src/cooperative/replication.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { required } from '../src/required.ts'
 import { measure } from '../src/flight/sim.ts'
 
-class FlightRoom extends Authority {
+class TestRoom extends FlightRoom {
   replication = new Replication(this)
   inbox = new Map<Member, string[]>()
   blocked = new Set<Member>()
@@ -21,7 +23,7 @@ class FlightRoom extends Authority {
     )
   }
 }
-function member(room: FlightRoom) {
+function member(room: TestRoom) {
   const out: string[] = []
   const peer = room.join()
   room.inbox.set(peer, out)
@@ -39,8 +41,8 @@ function member(room: FlightRoom) {
   }
 }
 await test('flight rooms isolate clocks, designs and control authority across eight staggered launches', () => {
-  const room = new FlightRoom(),
-    other = new FlightRoom()
+  const room = new TestRoom(),
+    other = new TestRoom()
   const crew = Array.from({ length: 8 }, () => member(room))
   const [host, guest] = crew
   for (const p of crew) {
@@ -75,7 +77,7 @@ await test('flight rooms isolate clocks, designs and control authority across ei
   assert.equal(room.host, guest.peer.id)
 })
 await test('staging refreshes peer geometry while ordinary steering only checkpoints the owner', () => {
-  const room = new FlightRoom()
+  const room = new TestRoom()
   const a = member(room),
     b = member(room)
   a.launch()
@@ -97,7 +99,7 @@ await test('staging refreshes peer geometry while ordinary steering only checkpo
   assert.equal(b.peer.session.state.f?.stages.length, 3)
 })
 await test('a pilot can request a shared warp stop on a real maneuver without executing it', () => {
-  const room = new FlightRoom(),
+  const room = new TestRoom(),
     host = member(room),
     guest = member(room)
   guest.launch()
@@ -118,7 +120,7 @@ await test('a pilot can request a shared warp stop on a real maneuver without ex
 })
 
 await test('only the host can ignite the ready group, on separate pads at a single epoch', () => {
-  const room = new FlightRoom()
+  const room = new TestRoom()
   const crew = pads.map(() => member(room))
   const [host, guest, other] = crew
   host.command('ready', design())
@@ -152,7 +154,7 @@ await test('only the host can ignite the ready group, on separate pads at a sing
 })
 
 await test('invalid drafts cannot join and independent launch consumes readiness', () => {
-  const room = new FlightRoom()
+  const room = new TestRoom()
   const host = member(room)
   host.command('ready', {})
   assert.equal(host.peer.ready, undefined)
@@ -168,7 +170,7 @@ await test('invalid drafts cannot join and independent launch consumes readiness
 })
 
 await test('proximity interrupts warp and the server rebounds approaching pilots', () => {
-  const room = new FlightRoom()
+  const room = new TestRoom()
   const crew = [member(room), member(room)]
   const [a, b] = [1, -1].map((sign, i) => {
     const pilot = crew[i]
@@ -200,7 +202,7 @@ await test('proximity interrupts warp and the server rebounds approaching pilots
 })
 
 await test('sustained contact uses the regular cadence and survives a blocked socket', () => {
-  const room = new FlightRoom()
+  const room = new TestRoom()
   const crew = [member(room), member(room)]
   for (const p of crew) p.launch()
   const [a, b] = crew.map((p) => required(p.peer.session.state.f))
@@ -231,8 +233,6 @@ await test('sustained contact uses the regular cadence and survives a blocked so
   assert.match(recovery, /"state":/)
 })
 
-import { available, allowed, isUpdate } from '../src/cooperative/protocol.ts'
-import { Samples } from '../src/cooperative/wire.ts'
 await test('mode permissions match the flight commands offered to host and guest', () => {
   const common = [
     'launch',
@@ -283,7 +283,7 @@ await test('mode permissions match the flight commands offered to host and guest
   assert.ok(!available({ host: false }, 'warp'))
 })
 await test('a shared pilot can track a manual burn without arming automatic execution', () => {
-  const room = new FlightRoom(),
+  const room = new TestRoom(),
     p = member(room)
   p.launch()
   const f = required(p.peer.session.state.f)
@@ -301,7 +301,7 @@ await test('a shared pilot can track a manual burn without arming automatic exec
   assert.ok(Math.abs(f.t - 1) < 1e-9)
 })
 await test('replacing an identical rocket between packets discards the previous trajectory', () => {
-  const room = new FlightRoom(),
+  const room = new TestRoom(),
     observer = member(room),
     pilot = member(room),
     samples = new Samples()
@@ -326,7 +326,7 @@ await test('replacing an identical rocket between packets discards the previous 
 
 await test('publication cadence and blocked recipients cannot change an eight-ship mission', () => {
   function run(hz: number, blocked = false) {
-    const room = new Authority()
+    const room = new FlightRoom()
     const replication = hz ? new Replication(room) : undefined
     const pilots = pads.map(() => room.join())
     for (const m of pilots) room.input(m, { seq: 1, command: { type: 'ready', value: design() } })

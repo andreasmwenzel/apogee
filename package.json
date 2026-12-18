@@ -64,7 +64,10 @@
     "lab": "node tests/harness/launch/server.ts",
     "simulate": "node tests/harness/launch/run.ts",
     "test:lab": "node tests/harness/launch/chrome.ts",
-    "test:cooperative": "node tests/cooperative.ts && node tests/cooperative.ts --gl"
+    "test:cooperative": "node --test tests/cooperative.test.ts tests/prediction.test.ts tests/launch-lab.test.ts tests/network.test.ts tests/contact.test.ts",
+    "test:cooperative:browser": "node tests/cooperative.ts && node tests/cooperative.ts --gl",
+    "benchmark:cooperative": "node tests/harness/launch/benchmark.ts",
+    "replay:cooperative": "node tests/harness/launch/replay.ts"
   },
   "dependencies": {
     "@sentry/core": "11.27.0",

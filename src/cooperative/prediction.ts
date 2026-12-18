@@ -1,3 +1,4 @@
+import type { FlightExperiment } from '../flight/sim.ts'
 import type { Command } from '../flight/commands.ts'
 import { createSession } from '../flight/session.ts'
 import type { Update } from './protocol.ts'
@@ -5,6 +6,7 @@ import type { Update } from './protocol.ts'
 // All times are room ticks. A checkpoint acknowledges a prefix of the local
 // command stream. Rebuild the remaining suffix at its original input ticks.
 export class Prediction {
+  experiment?: FlightExperiment
   session = createSession()
   tick = 0
   vessel?: number
@@ -22,13 +24,19 @@ export class Prediction {
     this.pending.push({ seq, tick: this.tick, command })
     return true
   }
+  // Stop extrapolating after a stall. Wait for a checkpoint instead of
+  // trying to catch up hundreds of physics steps in a single frame.
+  target(at: number, elapsedMs: number, rate: number) {
+    const target = at + Math.floor(Math.max(0, Math.min(500, elapsedMs)) * 0.06 * rate + 1e-9)
+    return target - this.tick < 600 ? target : this.tick
+  }
   advance(target: number) {
     if (!this.session.state.f) {
       this.tick = target
       return
     }
     while (this.tick < target) {
-      this.session.tick()
+      this.session.tick(Infinity, this.experiment)
       this.tick++
     }
   }

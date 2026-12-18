@@ -1,27 +1,17 @@
 <script lang="ts">
   import '../../../src/ui/kit/tokens.css'
   import { onMount } from 'svelte'
-  import { restoreFlight } from '../../../src/flight/session-state.ts'
-  import { system } from '../../../src/flight/sim.ts'
-  import {
-    estimate,
-    advance,
-    apply,
-    track,
-    switches,
-    distance,
-    type Switch,
-    type Input,
-    type Pilot,
-  } from '../../../src/cooperative/model.ts'
-  import { Samples, type Packet, type Command } from '../../../src/cooperative/wire.ts'
-  let packet = $state.raw<Packet>()
+  import { Prediction } from '../../../src/cooperative/prediction.ts'
+  import { estimate, track, distance } from '../../../src/cooperative/model.ts'
+  import { Samples } from '../../../src/cooperative/wire.ts'
+  import { switches, type Switch, type LabUpdate } from './mission.ts'
+  let packet = $state.raw<LabUpdate>()
   let samples = new Samples()
-  let own = $state.raw<Pilot>()
-  let predictedTick = 0,
-    received = 0,
+  let prediction = new Prediction()
+  let own = $state.raw<typeof prediction.session.state.f>()
+  let received = 0,
     sequence = 0
-  let pending: { at: number; tick: number; input: Input }[] = []
+  const sent = new Map<number, number>()
   let correction = $state(0),
     ackMs = $state(0),
     delay = $state(0),
@@ -43,65 +33,48 @@
   let telemetry = $state.raw({ temperature: 285, drag: 0, q: 0 })
   let lastSend = 0,
     lastReceive = 0
-  function send(cmd: Command) {
+  function send(cmd: object) {
     const text = JSON.stringify({ ...cmd, run: packet?.run })
     lastSend = Math.max(lastSend, performance.now() + delay / 2)
     setTimeout(() => {
       if (socket.readyState === 1) socket.send(text)
     }, lastSend - performance.now())
   }
-  function control(stage = false) {
-    const input = { seq: ++sequence, throttle, steer, stage }
-    pending.push({ at: performance.now(), tick: predictedTick, input })
-    if (own) apply(own, input)
-    send({ kind: 'input', input })
+  function control(type: 'steer' | 'throttle' | 'stage' | 'rate', value?: number) {
+    const command = { type, value }
+    if (!own || (type !== 'rate' && !prediction.apply(sequence + 1, command))) return
+    sent.set(++sequence, performance.now())
+    send({ seq: sequence, command })
   }
-  function receive(msg: Packet) {
+  function receive(msg: LabUpdate) {
     const now = performance.now()
     const reset = packet?.run !== msg.run
-    const changedRate = packet?.rate !== msg.rate
     if (reset) {
-      pending = []
-      sequence = 0
-      steer = 0
-      correction = 0
-      ackMs = 0
+      sent.clear()
+      sequence = msg.ack
+      steer = correction = ackMs = 0
       disabled = switches.filter((k) => msg.options[k])
+      samples = new Samples()
+      prediction = new Prediction()
+      prediction.experiment = msg.options
     }
-    // Predict to the likely arrival tick of a new input. Draw all ships
-    // at that same instant to keep range measurements meaningful.
     received = now - delay / 2 - (lead && msg.rate === 1 ? delay / 2 : 0)
-    if (reset) samples = new Samples()
     samples.receive(msg)
     packet = msg
-    const ack = pending.find((p) => p.input.seq === msg.ack)
-    if (ack) ackMs = Math.round(now - ack.at)
-    pending = pending.filter((p) => p.input.seq > msg.ack)
-    if (msg.state) {
-      const previous = own
-      const target = reset || changedRate ? msg.tick : Math.max(predictedTick, msg.tick)
-      own = { id: msg.id, f: restoreFlight(msg.state, system()), steer: msg.steer, ack: msg.ack }
-      predictedTick = msg.tick
-      for (const item of pending) {
-        while (predictedTick < Math.min(item.tick, target)) {
-          advance(own, msg.options)
-          predictedTick++
-        }
-        apply(own, item.input)
+    const at = sent.get(msg.ack)
+    if (at !== undefined) ackMs = Math.round(now - at)
+    for (const seq of sent.keys()) if (seq <= msg.ack) sent.delete(seq)
+    if (msg.state && msg.tick - prediction.tick <= 30) prediction.advance(msg.tick)
+    const previous = prediction.session.state.f
+    prediction.receive(msg)
+    own = prediction.session.state.f
+    if (own && msg.state) {
+      if (!prediction.outstanding) {
+        throttle = own.throttle
+        steer = prediction.session.state.steer
       }
-      if (!pending.length) {
-        throttle = own.f.throttle
-        steer = own.steer
-      }
-      while (predictedTick < target) {
-        advance(own, msg.options)
-        predictedTick++
-      }
-      if (previous && !reset && msg.tick > 0 && previous.f.t < own.f.t && own.f.t - previous.f.t < 0.5) {
-        for (let i = 0; i < 30 && previous.f.t + 0.001 < own.f.t; i++) advance(previous, msg.options)
-      }
-      if (previous && !reset && previous.f.b.id === own.f.b.id && Math.abs(previous.f.t - own.f.t) < 0.001)
-        correction = distance(previous.f, own.f)
+      if (previous && previous.b.id === own.b.id && Math.abs(previous.t - own.t) < 0.001)
+        correction = distance(previous, own)
     }
   }
   onMount(() => {
@@ -111,7 +84,7 @@
       packet = undefined
     }
     socket.onmessage = (event: MessageEvent<string>) => {
-      const msg: Packet = JSON.parse(event.data)
+      const msg: LabUpdate = JSON.parse(event.data)
       lastReceive = Math.max(lastReceive, performance.now() + delay / 2)
       setTimeout(() => {
         if (socket.readyState === 1) receive(msg)
@@ -119,23 +92,14 @@
     }
     const timer = setInterval(() => {
       if (!packet) return
-      const elapsed = packet.run ? Math.min(500, performance.now() - received) : 0
-      const target = packet.tick + Math.floor(elapsed * 0.06 * packet.rate)
-      clock = target / 60
-      if (own && target - predictedTick <= 600)
-        while (predictedTick < target) {
-          advance(own, packet.options)
-          predictedTick++
-        }
-      if (own) telemetry = { temperature: own.f.temperature, drag: own.f.drag, q: own.f.q }
+      const elapsed = packet.run ? performance.now() - received : 0
+      prediction.advance(prediction.target(packet.tick, elapsed, packet.rate))
+      clock = prediction.tick / 60
+      if (own) telemetry = { temperature: own.temperature, drag: own.drag, q: own.q }
       tracks = [...samples.current.values()].map((t) =>
         own && t.id === packet?.id
-          ? estimate(track(own), own.f.t)
-          : estimate(
-              t,
-              packet?.run ? packet.tick / 60 + ((performance.now() - received) * packet.rate) / 1000 : t.t,
-              samples.previous.get(t.id),
-            ),
+          ? estimate(track({ ...t, f: own }), own.t)
+          : estimate(t, prediction.tick / 60, samples.previous.get(t.id)),
       )
     }, 1000 / 60)
     return () => {
@@ -171,7 +135,7 @@
     {/if}
     <section>
       {#each tracks as t (t.id)}
-        {@const alt = Math.hypot(t.x, t.y, t.z) - (own?.f.bodies[t.body].R ?? 0)}
+        {@const alt = Math.hypot(t.x, t.y, t.z) - (own?.bodies[t.body].R ?? 0)}
         <article class:mine={t.id === packet.id}>
           <b>P{t.id}{t.id === packet.id ? ' · YOU' : ''}</b> <span>{Math.round(alt)} m</span>
           <div class="lane">
@@ -184,7 +148,7 @@
                   (alt /
                     Math.max(
                       100,
-                      ...tracks.map((s) => Math.hypot(s.x, s.y, s.z) - (own?.f.bodies[s.body].R ?? 0)),
+                      ...tracks.map((s) => Math.hypot(s.x, s.y, s.z) - (own?.bodies[s.body].R ?? 0)),
                     )) *
                     88,
                 ),
@@ -206,29 +170,36 @@
               </svg>
             </div>
           </div>
-          {#if t.id !== packet.id && own && t.body === own.f.b.id}<span>
-              {distance(t, own.f).toFixed(1)} m away
+          {#if t.id !== packet.id && own && t.body === own.b.id}<span>
+              {distance(t, own).toFixed(1)} m away
             </span>{/if}
           <small>{t.stale && t.t > 0 ? 'Stale' : t.status} · {t.stages} stages</small>
         </article>
       {/each}
     </section>
-    {#if packet.run}
+    {#if packet.run && own}
       <nav>
         <label>
           Throttle {Math.round(throttle * 100)}%
-          <input type="range" min="0" max="1" step="0.05" bind:value={throttle} onchange={() => control()} />
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            bind:value={throttle}
+            onchange={() => control('throttle', throttle)}
+          />
         </label>
         {#each [-1, 0, 1] as dir}<button
             aria-pressed={steer === dir}
             onclick={() => {
               steer = dir
-              control()
+              control('steer', steer)
             }}
           >
             {['Left', 'Neutral', 'Right'][dir + 1]}
           </button>{/each}
-        <button onclick={() => control(true)}>Stage</button>
+        <button onclick={() => control('stage')}>Stage</button>
         <button onclick={() => send({ kind: 'pause', enabled: !packet?.pauseAt })}>
           {packet.pauseAt ? 'Cancel warp stop' : 'Stop warp in 30 s'}
         </button>
@@ -242,7 +213,7 @@
         <button onclick={() => send({ kind: 'reset', orbit: true, disabled })}>Start formation</button>
         {#each [1, 2, 3, 4, 10] as rate}<button
             aria-pressed={packet.rate === rate}
-            onclick={() => send({ kind: 'rate', value: rate })}
+            onclick={() => control('rate', rate)}
           >
             {rate}×
           </button>{/each}

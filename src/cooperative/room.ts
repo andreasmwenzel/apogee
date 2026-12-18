@@ -1,19 +1,17 @@
 import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
 import { pads } from './pads.ts'
 import type { Design } from '../vehicle/parts.ts'
-import { createSession, type Session } from '../flight/session.ts'
+import { createSession, type Session, type FlightEvent } from '../flight/session.ts'
 import { rotateLanded } from '../flight/rotation.ts'
 import { terrainAt } from '../world/surface.ts'
-import { measure } from '../flight/sim.ts'
+import { measure, type FlightExperiment } from '../flight/sim.ts'
 import { blocker, dt, type Pilot } from './model.ts'
 import { allowed, rates } from './protocol.ts'
 import { integer, record } from '../validation.ts'
 import { required } from '../required.ts'
-
-import type { FlightEvent } from '../flight/session.ts'
 export type Member = {
   vessel: number
-
+  pauseAt?: number
   id: number
   session: Session
   ack: number
@@ -21,6 +19,7 @@ export type Member = {
   stop: boolean
 }
 export class FlightRoom {
+  experiment?: FlightExperiment
   tick = 0
   rate = 1
   reason = ''
@@ -75,6 +74,9 @@ export class FlightRoom {
     }
     if (c.type === 'retire') {
       m.session = createSession()
+      delete m.pauseAt
+      delete m.ready
+      m.vessel = 0
       m.stop = false
       this.refresh()
       return
@@ -170,7 +172,7 @@ export class FlightRoom {
       hull = f.hull,
       end = f.end
     const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
-    m.session.tick()
+    m.session.tick(Infinity, this.experiment)
     if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
     if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
       m.stop = false
@@ -181,24 +183,24 @@ export class FlightRoom {
   active() {
     const pilots: Pilot[] = []
     for (const m of this.members.values()) {
-      const { f, epoch, steer } = m.session.state
+      const { f, epoch } = m.session.state
       if (f)
         pilots.push({
           id: m.id,
           vessel: m.vessel,
           f,
-          steer,
-          ack: m.ack,
-          pauseAt: m.stop && f.node ? epoch + f.node.at : undefined,
+          pauseAt: m.stop && f.node ? epoch + f.node.at : m.pauseAt,
         })
     }
     return pilots
   }
-  step() {
+  step(afterTick?: () => void) {
     const pilots = this.active()
+    let blocked = false
     for (let i = 0; i < this.rate; i++) {
       if (this.rate > 4) {
         this.reason = blocker(pilots, this.tick)
+        blocked = !!this.reason
         if (this.reason) {
           this.rate = 1
           if (i) return
@@ -208,11 +210,13 @@ export class FlightRoom {
         this.advance(p)
         if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {
           this.rate = 1
-          this.reason = 'P' + p.id + ' · maneuver'
+          delete required(this.members.get(p.id)).pauseAt
+          if (!blocked) this.reason = 'P' + p.id + ' · maneuver'
         }
       }
       this.tick++
       this.resolveContacts()
+      afterTick?.()
     }
   }
 }

@@ -186,8 +186,7 @@ export function connectMission(
     if (!latest || !status.connected) return
     if (readyDraft && readyDraft !== s.config) ready(false)
     const elapsed = Math.max(0, now - received)
-    const target = at + Math.floor(Math.min(500, elapsed) * 0.06 * status.rate)
-    if (target - prediction.tick < 600) prediction.advance(target)
+    prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
     status.pilots = []
     s.companions = []

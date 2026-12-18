@@ -31,7 +31,9 @@ export class Replication {
   constructor(room: FlightRoom) {
     this.room = room
     room.onEvent = (id, e) => {
-      const r = this.recipient(required(room.members.get(id)))
+      const member = room.members.get(id)
+      if (!member) return
+      const r = this.recipient(member)
       if (e.message) r.notice = e.message
       if (['launch', 'liftoff', 'staged', 'orbit', 'landed', 'ended'].includes(e.type)) {
         r.cues ??= []
@@ -47,6 +49,7 @@ export class Replication {
       }
     }
   }
+  // Call once after every room step. A blocked recipient keeps pending events.
   publish(accept: (m: Member) => boolean, send: (m: Member, msg: Update) => void, hz = 10, adaptive = true) {
     const clock = this.room
     const change = this.rate !== clock.rate

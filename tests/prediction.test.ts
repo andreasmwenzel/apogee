@@ -21,7 +21,7 @@ function fixture() {
       rate,
       tick: state.tick,
       ack,
-      tracks: [track({ id: 1, vessel, ack, steer: 0, f: required(session.state.f) })],
+      tracks: [track({ id: 1, vessel, f: required(session.state.f) })],
     }
   }
   const client = new Prediction()

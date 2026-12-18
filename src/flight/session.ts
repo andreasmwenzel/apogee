@@ -2,7 +2,7 @@ import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
 import { createDispatch } from './commands.ts'
-import { measure, step } from './sim.ts'
+import { measure, step, type FlightExperiment } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
 import { maxPhysics, onRails, railsLimit, railsRates, railsStep } from './warp.ts'
 import { stepEva } from './eva.ts'
@@ -59,7 +59,7 @@ export function createSession(options: SessionOptions = {}) {
     state.slide = state.heave = state.surge = state.lift = 0
     if (state.f) delete state.f.jets
   }
-  function tick(limit = Infinity) {
+  function tick(limit = Infinity, experiment?: FlightExperiment) {
     if (state.pause || state.f?.end) return
     state.tick++
     const f = state.f
@@ -108,7 +108,7 @@ export function createSession(options: SessionOptions = {}) {
       // Stop the integrator at the exact burn time, even at maximum warp.
       const at = f.node?.armed || f.node?.tracking ? f.node.at : Infinity
       const until = Math.min(remaining, Math.max(0, at - f.t))
-      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state)
+      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, experiment)
       let dt = Math.min(until, 1 / 60)
       // A node already due is handled below without a zero-length step.
       if (dt <= 0) dt = 0
