@@ -238,7 +238,9 @@ try {
   const descent = lunarDescent(config)
   Object.assign(required(descent.state.f), { origin: 2, testFlight: { earned: [], separations: [] } })
   await loadFlight(page, descent)
-  await run(2, 'eva', 'sample', 1, 'eva', 'relaunch')
+  // Let the landing gear settle before starting the surface mission.
+  for (let i = 0; i < 40 && !(await page.locator('[data-do=eva]').count()); i++) await run(1)
+  await run('eva', 'sample', 1, 'eva', 'relaunch')
   assert.ok((await lab()).earned.includes('sample'))
   const home = parkingOrbit(config)
   const f = required(home.state.f)
