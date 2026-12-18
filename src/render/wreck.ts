@@ -1,7 +1,7 @@
 import { releasedLayer } from './released.ts'
 import * as T from 'three'
 import type { Flight } from '../flight/sim.ts'
-import { crushDistance, coastOffset, fragmentPose, lifetime } from '../flight/wreck.ts'
+import { crushDistance, coastOffset, lifetime } from '../flight/wreck.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { rocket } from './rocket.ts'
 import { discard } from './resources.ts'
@@ -28,32 +28,25 @@ function sample(f: Flight, height: number, elapsed?: number) {
     const sin = Math.sin(w.pitch),
       cos = Math.cos(w.pitch)
     const along = p.center * sin
-    let x = along,
-      y = p.center * cos,
+    const x = along,
       pitch = w.pitch
-    if (p.destroy != null) {
-      if (w.ground) {
-        y += (Math.abs(cos) * w.height) / 2 - floor
-        if (cos > 0.5) y -= Math.min(drop, Math.max(0, p.center + w.height / 2 - p.height / 2)) * cos
-      }
-      if (age >= p.destroy) {
-        if (age - p.destroy < 2)
-          bursts.push({
-            x: x * Math.cos(yaw),
-            y,
-            z: -x * Math.sin(yaw),
-            age: age - p.destroy,
-            seed: i + 1,
-            radius: p.radius,
-            air: w.air,
-          })
-        continue
-      }
-    } else {
-      const pose = fragmentPose(w, p, age, f.b.surface)
-      x = pose.x
-      y = pose.y - (w.ground ? floor : 0)
-      pitch = pose.pitch
+    let y = p.center * cos
+    if (w.ground) {
+      y += (Math.abs(cos) * w.height) / 2 - floor
+      if (cos > 0.5) y -= Math.min(drop, Math.max(0, p.center + w.height / 2 - p.height / 2)) * cos
+    }
+    if (age >= p.destroy) {
+      if (age - p.destroy < 2)
+        bursts.push({
+          x: x * Math.cos(yaw),
+          y,
+          z: -x * Math.sin(yaw),
+          age: age - p.destroy,
+          seed: i + 1,
+          radius: p.radius,
+          air: w.air,
+        })
+      continue
     }
     pieces.push({
       i,

@@ -6,7 +6,7 @@ import { impact } from '../src/flight/impact.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { createSession } from '../src/flight/session.ts'
 import { resolveContacts } from '../src/flight/contact.ts'
-import { coastOffset, fragmentPose } from '../src/flight/wreck.ts'
+import { coastOffset } from '../src/flight/wreck.ts'
 import { pilot } from './harness/launch/mission.ts'
 import { dt } from '../src/cooperative/model.ts'
 import { geometry } from '../src/vehicle/assembly.ts'
@@ -33,25 +33,36 @@ await test('crushing follows the live stack from engine to nose and survives a s
   assert.equal(restored.state.f?.wreck, undefined)
 })
 
-await test('nose strike frees a connected lower assembly with deterministic spin, fall and rebound', () => {
-  const f = required(descent(2, 0).state.f)
+await test('nose strike frees a connected lower assembly with deterministic spin and a destructive second impact', () => {
+  const session = descent(2, 0),
+    f = required(session.state.f)
   f.gear = false
   f.pitch = Math.PI
   f.rate = 1
   assert.equal(impact(f, 25, -25), false)
   const w = required(f.wreck)
-  const part = required(w.pieces.find((p) => p.destroy == null))
+  const part = required(f.released)[0]
   assert.deepEqual(
-    part.nodes.map((n) => n.slot),
+    required(part.nodes).map((n) => n.slot),
     ['tank', 'engine'],
   )
   assert.equal(w.pieces[0].destroy, 0)
-  const start = fragmentPose(w, part, 0, 'Pad')
-  const later = fragmentPose(w, part, 0.5, 'Pad')
-  assert.notEqual(start.pitch, later.pitch)
-  assert.ok(later.y > 0)
-  assert.deepEqual(fragmentPose(w, part, 0, 'Pad'), start)
-  assert.deepEqual(fragmentPose(w, part, 0.5, 'Pad'), later)
+  const saved: unknown = JSON.parse(JSON.stringify(session.snapshot()))
+  assert.ok(isCheckpoint(saved))
+  const replay = createSession({ checkpoint: saved })
+  const pitch = part.pitch
+  let struck = false
+  for (let i = 0; i < 120; i++) {
+    session.tick()
+    replay.tick()
+    if (part.hit != null) struck = true
+  }
+  assert.notEqual(part.pitch, pitch)
+  assert.ok(struck)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(f.released)),
+    JSON.parse(JSON.stringify(replay.state.f?.released)),
+  )
 })
 
 await test('shared impact refreshes damaged hulls and a gentle touch preserves both ships', () => {
@@ -77,7 +88,9 @@ await test('shared impact refreshes damaged hulls and a gentle touch preserves b
       assert.ok(f.wreck && f.hull)
       assert.equal(f.wreck.pieces.filter((p) => p.destroy != null).length, 1)
       assert.equal(
-        geometry(f.hull).rows.length + f.wreck.pieces.flatMap((p) => p.nodes).length,
+        geometry(f.hull).rows.length +
+          f.wreck.pieces.flatMap((p) => p.nodes).length +
+          (f.released ?? []).flatMap((p) => p.nodes ?? []).length,
         geometry(f.config).rows.length,
       )
       assert.equal(f.throttle, 0)

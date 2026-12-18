@@ -1,3 +1,4 @@
+import { validImpactSettings, type ImpactSettings } from './impact-settings.ts'
 import * as v from 'valibot'
 import { compileStructure } from './structure.ts'
 import type { Checkpoint } from './session-state.ts'
@@ -178,10 +179,6 @@ const wreck = v.object({
   pitch: number,
   yaw: number,
   bank: number,
-  spin: number,
-  sideways: number,
-  vertical: number,
-  gravity: nonnegative,
   air: nonnegative,
   height: nonnegative,
   duration: nonnegative,
@@ -195,14 +192,14 @@ const wreck = v.object({
         center: number,
         height: v.pipe(number, v.minValue(0.01)),
         radius: v.pipe(number, v.minValue(0.01)),
-        destroy: maybeNumber,
-        axial: maybeNumber,
+        destroy: nonnegative,
       }),
     ),
     v.maxLength(128),
   ),
 })
 const released = v.object({
+  nodes: v.optional(v.pipe(v.array(node), v.minLength(1), v.maxLength(128))),
   impact: nonnegative,
   rank: v.pipe(integer, v.minValue(1)),
   side: maybeNumber,
@@ -228,6 +225,7 @@ const released = v.object({
   hit: maybeNumber,
 })
 const flight = v.object({
+  impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),
   released: v.optional(v.pipe(v.array(released), v.maxLength(128))),
   wreck: v.optional(wreck),
   ...vector,
@@ -346,6 +344,7 @@ const flight = v.object({
 })
 
 const checkpoint = v.object({
+  impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),
   version: v.literal(1),
   epoch: number,
   offset: number,
@@ -387,7 +386,12 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
     return false
   if (
     f.released?.some(
-      (p) => p.mass <= p.fuel || p.radius <= 0 || p.length <= 0 || (p.force > 0 && p.isp <= 0),
+      (p) =>
+        p.nodes?.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])) ||
+        p.mass <= p.fuel ||
+        p.radius <= 0 ||
+        p.length <= 0 ||
+        (p.force > 0 && p.isp <= 0),
     ) ||
     f.wreck?.pieces.some((p) =>
       p.nodes.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])),

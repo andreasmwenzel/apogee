@@ -67,6 +67,18 @@ try {
     .locator('.crewTrack')
     .filter({ hasText: /P1.*Powered/ })
     .waitFor()
+  for (const page of [host, guest]) {
+    await page.keyboard.press('F3')
+    await page.locator('.debugPanel summary').click()
+  }
+  const kick = (page: Page) => page.getByRole('slider', { name: /Ejection/ })
+  assert.ok(await kick(guest).isDisabled())
+  await kick(host).fill('8')
+  await guest.locator('.debugPanel').getByText('8.00', { exact: true }).waitFor()
+  if (process.env.COOP_SHOT) await host.screenshot({ path: process.env.COOP_SHOT + '.physics.png' })
+  await host.getByText('Reset impact defaults').click()
+  await guest.locator('.debugPanel').getByText('5.00', { exact: true }).waitFor()
+  for (const page of [host, guest]) await page.keyboard.press('F3')
   await host.locator('#tag-crew-2:visible').waitFor()
   await click(host, 'camera-crew-2')
   await host.locator('[data-do=camera-crew-2][aria-pressed=true]').waitFor()

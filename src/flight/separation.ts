@@ -1,3 +1,6 @@
+import type { StackNode } from '../vehicle/parts.ts'
+import { friction } from './landing.ts'
+import { impactDefaults } from './impact-settings.ts'
 import { partOf, radial, radialBody, parallel } from '../vehicle/assembly.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { localScale, terrainAt } from '../world/surface.ts'
@@ -9,6 +12,7 @@ import { measure, noseDirection, G0, type Flight } from './sim.ts'
 // Center position and velocity in the primary frame, in metres. The model
 // anchor stays in assembly units so both renderers use the same cut.
 export interface Released {
+  nodes?: StackNode[]
   rank: number
   side?: number
   anchor: { x: number; y: number; z: number }
@@ -55,7 +59,8 @@ export function release(f: Flight) {
     const pos = inertialForce(f, m, { x, y: along, z })
     const base = side == null ? 0 : layout.height / 2
     // The separator pushes opposing copies apart at equal speeds.
-    const kick = side == null ? 0 : 5 * localScale
+    const speed = f.impacts?.kick ?? impactDefaults.kick
+    const kick = side == null ? 0 : speed * localScale
     const v = inertialForce(f, m, {
       x: f.rate * along + (f.rollRate ?? 0) * z + kick * Math.sin(side ?? 0),
       y: -f.rate * x + (f.yawRate ?? 0) * z,
@@ -91,7 +96,11 @@ export function release(f: Flight) {
     f.released.push(body)
     if (kick && copies === 1) {
       const ratio = body.mass / f.stages.slice(1).reduce((sum, s) => sum + stageMass(s), 0)
-      const recoil = inertialForce(f, m, { x: 5 * Math.sin(side ?? 0), y: 0, z: 5 * Math.cos(side ?? 0) })
+      const recoil = inertialForce(f, m, {
+        x: speed * Math.sin(side ?? 0),
+        y: 0,
+        z: speed * Math.cos(side ?? 0),
+      })
       f.vx -= recoil.x * ratio
       f.vy -= recoil.y * ratio
       f.vz -= recoil.z * ratio
@@ -127,10 +136,11 @@ export function release(f: Flight) {
 
 export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
   if (!f.released) return
-  const b = f.b
+  const b = f.b,
+    settings = f.impacts ?? impactDefaults
   f.released = f.released.filter((p) => {
     // Local debris has a bounded lifetime. Skip expired objects on rails.
-    if (p.age + dt > 120) return false
+    if (p.age + dt > settings.lifetime) return false
     const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))
     const h = dt / steps
     for (let i = 0; i < steps; i++) {
@@ -149,7 +159,7 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
       const along = flow.x * axis.x + flow.y * axis.y + flow.z * axis.z
       const side = Math.sqrt(Math.max(0, flow.v ** 2 - along ** 2))
       const areaSpeed = Math.PI * p.radius ** 2 * Math.abs(along) + 2 * p.radius * p.length * side
-      const drag = Math.min(1, (0.5 * rho * areaSpeed * 0.6 * h) / p.mass)
+      const drag = Math.min(1, (0.5 * rho * areaSpeed * settings.drag * h) / p.mass)
       const burn = p.force && p.isp ? Math.min(p.fuel, (p.force * h) / (G0 * p.isp)) : 0
       const dv = burn ? G0 * p.isp * efficiency(p, rho) * Math.log(p.mass / (p.mass - burn)) : 0
       p.mass -= burn
@@ -167,11 +177,33 @@ export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
       rotateBody(p, h)
       const next = measure({ ...p, b })
       const foot = (Math.abs(Math.cos(p.pitch)) * p.length) / 2 + Math.abs(Math.sin(p.pitch)) * p.radius
-      if (next.alt - foot <= terrainAt(b, next, start + (i + 1) * h)) {
+      const depth = terrainAt(b, next, start + (i + 1) * h) + foot - next.alt
+      if (depth < 0) continue
+      p.x += depth * next.ux
+      p.y += depth * next.uy
+      p.z += depth * next.uz
+      const normal = Math.max(0, -next.vr)
+      if (normal > p.impact) {
         p.hit = p.age
         p.force = 0
         p.vx = p.vy = p.vz = 0
+        continue
       }
+      // Resolve against a local tangent plane moving with the surface.
+      // Limit sliding friction to the normal impulse and suppress micro-bounces.
+      const rebound = normal * (normal > 0.5 ? settings.restitution : 0)
+      const normalChange = normal + rebound
+      const slip = relative({ ...p, b })
+      const x = slip.x + normal * next.ux,
+        y = slip.y + normal * next.uy,
+        z = slip.z + normal * next.uz
+      const brake = Math.min(1, (friction[b.surface] * normalChange) / Math.max(1e-9, Math.hypot(x, y, z)))
+      p.vx += normalChange * next.ux - brake * x
+      p.vy += normalChange * next.uy - brake * y
+      p.vz += normalChange * next.uz - brake * z
+      p.rate *= 1 - brake
+      p.yawRate *= 1 - brake
+      p.rollRate *= 1 - brake
     }
     return p.hit == null || p.age - p.hit < 2
   })

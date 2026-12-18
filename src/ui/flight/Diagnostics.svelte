@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ImpactControls from './ImpactControls.svelte'
+  import type { ImpactSettings } from '../../flight/impact-settings.ts'
   import type { AppState } from '../../app/profile.ts'
   import { X, ArrowUpRight, Orbit, MoveUp, Wind, Gauge, Navigation2 } from 'lucide'
   import LoadPanel from '../expedition/LoadPanel.svelte'
@@ -7,7 +9,12 @@
   import ActionButton from '../components/ActionButton.svelte'
   import Row from '../components/Row.svelte'
   import { periapsis, num, dist } from '../components/model.ts'
-  let { s, span }: { s: AppState; span: number } = $props()
+  let {
+    s,
+    span,
+    impacts,
+    tune,
+  }: { s: AppState; span: number; impacts?: ImpactSettings; tune: (v: ImpactSettings) => void } = $props()
   const f = $derived(s.f)
   const b = $derived(f?.b || s.bodies[s.view === 'map' ? s.selected : s.site])
   const m = $derived(f && measure(f))
@@ -18,6 +25,12 @@
     <strong>Debug · {b.name}</strong>
     <ActionButton a="debug" label="Close debug panel" i={X} />
   </div>
+  <ImpactControls
+    value={impacts}
+    {tune}
+    locked={!!s.shared && !s.shared.host}
+    count={f?.released?.filter((p) => p.hit == null).length ?? 0}
+  />
   <Row i={Gauge} label="Gravity at surface">
     {num(b.gravity, 2)} m/s²
   </Row>

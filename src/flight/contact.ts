@@ -1,7 +1,7 @@
 import { strike } from './strike.ts'
 import { partRadius } from './joints.ts'
 import { inertialForce } from './rcs.ts'
-import { normalImpulse, restitution } from './impulse.ts'
+import { normalImpulse, restitution as defaultBounce } from './impulse.ts'
 import type { Vector } from '../world/ephemeris.ts'
 import { localScale } from '../world/ground.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
@@ -146,6 +146,7 @@ export function resolveContacts(
       right = lever(b.f, normal, first.right)
     const angular = damage ? left.inverse + right.inverse : 0
     const contactSpeed = damage ? Math.max(0, closing + left.speed - right.speed) : closing
+    const restitution = a.f.impacts?.restitution ?? defaultBounce
     const impulse = normalImpulse(contactSpeed, inverse + angular, restitution)
     const separation = overlap / inverse
     function apply(s: Sweep, weight: number) {
@@ -225,7 +226,7 @@ function releasedContacts(
 ) {
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
-      if (p.hit != null) continue
+      if (p.hit != null || !p.age) continue
       const axis = noseDirection({ ...p, b: owner.f.b })
       const length = Math.max(0, p.length - 2 * p.radius)
       const shape = {
@@ -268,6 +269,7 @@ function releasedContacts(
       const spin = leverLength * (rightward * p.rate + northward * p.yawRate)
       const closing = dot(sub({ x: p.vx, y: p.vy, z: p.vz }, velocity(f)), normal) + spin - arm.speed
       if (closing <= 0) continue
+      const restitution = f.impacts?.restitution ?? defaultBounce
       const j = normalImpulse(closing, inverse, restitution)
       const remaining = dt * (1 - time)
       const dv = j / m

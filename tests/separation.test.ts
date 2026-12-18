@@ -53,7 +53,10 @@ await test('a detached B-18 strikes another pilot, leaving its twin in powered f
   const [hit, free] = required(a.released)
   assert.ok(hit.hit && hit.fuel > 0 && !hit.force)
   assert.ok(free.force && free.fuel < hit.fuel)
-  assert.ok(b.wreck.pieces.some((p) => p.axial && p.axial < 0))
+  const engine = required(b.released)[0]
+  assert.equal(engine.nodes?.[0].slot, 'engine')
+  assert.ok(engine.age > 0 && engine.mass > 0)
+  assert.ok(b.wreck.pieces.every((p) => p.destroy != null))
 })
 await test('opposite impulses conserve momentum and leave most dissipated energy as heat', () => {
   const j = ruptureImpulse(100, 300, 4000)

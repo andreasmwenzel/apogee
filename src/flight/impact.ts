@@ -148,18 +148,7 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
   const destroyed = new Set<number>()
   const residual = new Map<number, number>()
   function record(keep: number) {
-    splitHull(
-      f,
-      original,
-      keep,
-      destroyed,
-      new Set(),
-      true,
-      speed,
-      Math.sqrt(Math.max(0, speed ** 2 - vertical ** 2)),
-      f.rate,
-      residual,
-    )
+    splitHull(f, original, keep, destroyed, new Set(), true, { residual })
   }
   const pod = nodes[0]
   const broadside = Math.abs(alignment) < 0.5
@@ -186,7 +175,7 @@ export function impact(f: Flight, speed: number, vertical: number, gear?: GearRe
   }
   // Each failed axial contact dissipates part of the kinetic energy. A
   // broadside hit loads the entire exposed length at once.
-  const line = crushLine(remaining, broadside)
+  const line = crushLine(remaining, broadside, f.impacts?.crush)
   function crush(p: { name: string; impact: number }) {
     lose(p.name)
     line.absorb(p.impact)

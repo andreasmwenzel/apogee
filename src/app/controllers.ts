@@ -1,3 +1,4 @@
+import type { ImpactSettings } from '../flight/impact-settings.ts'
 import type { connectMission } from '../cooperative/client.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import type { campaign } from '../campaign/index.ts'
@@ -57,6 +58,7 @@ type ButtonCommand =
 // when controllers originate a command.
 export type Send = (
   ...args:
+    | [command: 'impacts', value: ImpactSettings]
     | [command: ButtonCommand]
     | [command: 'dock', plan: 'fast' | 'economy' | 'target']
     | [command: 'pause', enabled: boolean]

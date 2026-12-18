@@ -1,3 +1,4 @@
+import { drawCanvasVehicle } from './canvas-vehicle.ts'
 import * as T from 'three'
 import { measure, type Flight } from '../flight/sim.ts'
 import type { Released } from '../flight/separation.ts'
@@ -33,6 +34,7 @@ function burst(f: Flight, p: Released, pos: { x: number; y: number; z: number })
 
 // Reconstruct once per cut, including when joining after separation.
 function model(f: Flight, p: Released) {
+  if (p.nodes) return { root: rocket({ nodes: p.nodes, paint: f.config.paint }).root, flames: [] }
   const ship = rocket(f.hull ?? f.config, p.rank)
   for (const piece of ship.body.children)
     piece.visible =
@@ -57,7 +59,7 @@ export function releasedLayer(scene: T.Scene) {
   const up = new T.Vector3(0, 1, 0)
   function draw(ship: ReturnType<typeof rocket>, f: Flight, turn: number, bursts: Burst[]) {
     for (const p of f.released ?? []) {
-      const key = [ship.root.id, p.rank, p.side].join('/')
+      const key = [ship.root.id, p.nodes ? 'section' : 'stage', p.rank, p.side].join('/')
       const pos = new T.Vector3().copy(offset(f, p, ship.height)).applyAxisAngle(up, turn)
       if (ship.root.parent && ship.root.parent !== scene) pos.add(ship.root.parent.position)
       if (p.hit != null) {
@@ -110,6 +112,11 @@ export function canvasReleased(
       g.rotate(Math.atan2(Math.sin(p.pitch) * Math.cos(p.yaw), Math.cos(p.pitch)))
       const r = p.radius * localScale * unit,
         h = p.length * localScale * unit
+      if (p.nodes) {
+        drawCanvasVehicle(g, { config: { nodes: p.nodes, paint: f.config.paint } }, 0, 0, h)
+        g.restore()
+        continue
+      }
       g.fillStyle = '#e2e6e9'
       g.beginPath()
       g.roundRect(-r, -h / 2, 2 * r, h, [r, r, 0, 0])
