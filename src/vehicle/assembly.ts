@@ -659,7 +659,10 @@ export function geometry(c: Partial<Design>, count = Infinity) {
     y += row.size
     row.top = y
   }
-  return { rows, height: y || 10, sideRank: stage }
+  // A trailing tank still compiles into a stage when its engine is missing.
+  // Rank the parallel group after that stage so it leaves with its fittings.
+  const sideRank = nodes.at(-1)?.slot === 'tank' ? stage + 1 : stage
+  return { rows, height: y || 10, sideRank }
 }
 
 export function anchors(config: Partial<Design>, count = Infinity) {
