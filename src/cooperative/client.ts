@@ -3,7 +3,7 @@ import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Command } from '../flight/commands.ts'
-import { createSession } from '../flight/session.ts'
+import { Prediction } from './prediction.ts'
 import type { Flight } from '../flight/sim.ts'
 import { distance, estimate, visualFlight } from './model.ts'
 import { Samples } from './wire.ts'
@@ -47,11 +47,10 @@ export function connectMission(
   const samples = new Samples()
   const shapes = new Map<number, Companion>()
   let seq = 0,
-    tick = 0,
     at = 0,
     received = 0,
     latest: Update | undefined
-  const pending: { seq: number; tick: number; command: Command }[] = []
+  const prediction = new Prediction()
   function sendCommand(command: Command) {
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
@@ -62,6 +61,7 @@ export function connectMission(
       notify('Vehicle too large for shared flight')
       return false
     }
+    if (allowed(command) && command.type !== 'launch' && !prediction.apply(seq + 1, command)) return false
     ws.send(data)
     seq++
     return true
@@ -98,28 +98,13 @@ export function connectMission(
       notify('Unavailable in shared flight')
       return false
     }
-    if (type === 'launch') return sendCommand(command)
-    if (!status.connected || !runtime.session.dispatch(command)) return false
-    if (!sendCommand(command)) return false
-    pending.push({ seq, tick, command })
-    return true
-  }
-  function advance(target: number) {
-    if (!s.f) {
-      tick = target
-      return
-    }
-    while (tick < target) {
-      runtime.session.tick()
-      tick++
-    }
+    return status.connected && sendCommand(command)
   }
   function receive(msg: Update) {
     const before = s.f
-    const vessel = msg.tracks.find((t) => t.id === msg.id)?.vessel
-    const replaced = vessel !== status.vessel
-    status.vessel = vessel
-    const changed = latest?.rate !== msg.rate
+    prediction.receive(msg)
+    const replaced = prediction.vessel !== status.vessel
+    status.vessel = prediction.vessel
     latest = msg
     at = msg.tick
     received = performance.now()
@@ -141,27 +126,9 @@ export function connectMission(
     // Only the authority plays flight events. Prediction can replay a command several times.
     if (s.sound) for (const cue of msg.cues ?? []) runtime.sound?.cue(cue)
     if (msg.state) {
-      const target = changed ? msg.tick : Math.max(tick, msg.tick)
-      while (pending.length && pending[0].seq <= msg.ack) pending.shift()
-      if (msg.state.flight || before) {
-        const next = createSession({ checkpoint: msg.state })
-        if (!replaced && before && next.state.f && runtime.session.state.epoch === next.state.epoch) {
-          // Keep body and design identity stable for map targets, geometry and rendering.
-          const f = next.state.f
-          f.bodies = s.bodies
-          f.b = s.bodies[f.b.id]
-          f.config = before.config
-          Object.assign(runtime.session.state, next.state, { bodies: s.bodies })
-        } else {
-          runtime.session = next
-          s.traffic = createTraffic(s.bodies)
-        }
-        tick = msg.tick
-        for (const item of pending) {
-          advance(Math.min(target, item.tick))
-          runtime.session.dispatch(item.command)
-        }
-        advance(target)
+      if (runtime.session !== prediction.session) {
+        runtime.session = prediction.session
+        s.traffic = createTraffic(s.bodies)
       }
       if (replaced || !!before !== !!s.f) {
         status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
@@ -220,7 +187,8 @@ export function connectMission(
     if (readyDraft && readyDraft !== s.config) ready(false)
     const elapsed = Math.max(0, now - received)
     const target = at + Math.floor(Math.min(500, elapsed) * 0.06 * status.rate)
-    if (target - tick < 600) advance(target)
+    if (target - prediction.tick < 600) prediction.advance(target)
+    const tick = prediction.tick
     status.pilots = []
     s.companions = []
     s.fleet.peers = []
@@ -305,7 +273,7 @@ export function connectMission(
   return {
     frame,
     send,
-    time: () => tick / 60,
+    time: () => prediction.tick / 60,
     ready,
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
