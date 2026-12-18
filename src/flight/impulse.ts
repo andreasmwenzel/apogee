@@ -55,12 +55,15 @@ export function contactPoint(
   // unload the first. Softness regularizes the spring at small time steps.
   function solve(target: number, friction: number, softness = 0) {
     const next = normalImpulse(target - normal.speed() + load * normal.inverse, normal.inverse + softness, 0)
+    const change = Math.abs(next - load) * normal.inverse
     normal.push(next - load)
     load = next
     const limit = load * friction
     const stick = Math.min(limit, Math.max(-limit, drag - tangent.speed() / tangent.inverse))
     tangent.push(stick - drag)
+    const slip = Math.abs(stick - drag) * tangent.inverse
     drag = stick
+    return Math.max(change, slip)
   }
   return { closing, effectiveMass: 1 / normal.inverse, solve }
 }

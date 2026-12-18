@@ -168,7 +168,7 @@ export const settled = (b: Body) => b.rest >= 120
 export function step(w: World) {
   const { t, nx, ny, bodies } = w
   w.tick++
-  const constraints: (() => void)[] = [],
+  const constraints: (() => number)[] = [],
     cuts = new Set<Piece>(),
     supported = new Set<Body>()
   for (const b of bodies) {
@@ -250,7 +250,13 @@ export function step(w: World) {
         }
       }
     }
-  for (let i = 0; i < 12; i++) for (const solve of constraints) solve()
+  // Symmetric hard stops need more iterations than a single impact.
+  // Stop when the largest velocity correction is negligible.
+  for (let i = 0; i < 96; i++) {
+    let change = 0
+    for (const solve of constraints) change = Math.max(change, solve())
+    if (change < 1e-10) break
+  }
   for (const b of bodies) {
     if (settled(b)) continue
     if (supported.has(b) && t.gravity > 0 && Math.hypot(b.vx, b.vy, b.spin * 4) < 0.002) {
