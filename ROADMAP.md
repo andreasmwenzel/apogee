@@ -112,3 +112,9 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 - [x] Check [orbital accuracy](tests/expedition.test.ts), [daylight](tests/daylight.ts) and [structural failures](tests/harness/structure.md) in repeatable tests.
 
 [Flight guide](README.md) · [Future ideas](docs/ideas/README.md) · [Test harnesses](CONTRIBUTING.md#test-harnesses) · [Architecture](ARCHITECTURE.md#where-a-new-feature-belongs)
+
+### Flight records and Atlas
+
+- [x] Keep bounded local diagnostic segments for solo flights. Give replay branches their own identity and keep experimental flights off the record.
+- [ ] Let a pilot share an achievement or a time interval without retiring an orbiting station. Keep private logs local by default. Distinguish reported activity from independently confirmed results.
+- [ ] Before adding a verifier, define trusted starting states, external interactions, model versions and tolerances. Measure replay cost before choosing idle server capacity or separate jobs. Defer a native engine comparison until the same scenarios can exercise both implementations.

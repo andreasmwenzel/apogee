@@ -1,3 +1,4 @@
+import type { FlightMode, Segment } from './history.ts'
 import type { ImpactSettings } from './impact-settings.ts'
 import { bindStructure, restoreMounts } from './structure.ts'
 import { stageHardware } from '../vehicle/staging.ts'
@@ -6,6 +7,7 @@ import { packFuel, type Walk } from './eva.ts'
 import type { Flight } from './sim.ts'
 
 interface SessionData {
+  mode?: FlightMode
   impacts?: ImpactSettings
   epoch: number
   offset: number
@@ -40,6 +42,8 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
     | null
 }
 export interface SessionOptions {
+  mode?: FlightMode
+  record?: (segment: Segment) => void
   externalClock?: boolean
   canAutoExecute?: () => boolean
   offset?: number
@@ -80,7 +84,12 @@ export function restoreFlight(flight: NonNullable<Checkpoint['flight']>, bodies:
   return restored
 }
 
-export function createSessionState({ offset = 0, epoch = 0, checkpoint }: SessionOptions): SessionState {
+export function createSessionState({
+  offset = 0,
+  epoch = 0,
+  checkpoint,
+  mode,
+}: SessionOptions): SessionState {
   if (checkpoint && checkpoint.version !== 1) throw Error('Unsupported flight snapshot')
   const saved = checkpoint && structuredClone(checkpoint)
   offset = saved?.offset ?? offset
@@ -96,6 +105,12 @@ export function createSessionState({ offset = 0, epoch = 0, checkpoint }: Sessio
     offset,
     // Only restore persisted fields. Live bodies and flight references belong to this session.
     tick: saved?.tick ?? 0,
+    mode:
+      saved?.impacts || saved?.flight?.impacts
+        ? 'debug'
+        : saved
+          ? (saved.mode ?? 'sandbox')
+          : (mode ?? 'sandbox'),
     ...(saved?.impacts && { impacts: saved.impacts }),
     f: saved?.flight ? restoreFlight(saved.flight, bodies) : null,
     pause: saved?.pause ?? false,

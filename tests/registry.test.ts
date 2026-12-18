@@ -278,3 +278,20 @@ await test('a tab with an older clock never rewinds the saved offline clock', ()
   behind.saveClock()
   assert.equal(registry(db).clock, 5000)
 })
+
+await test('a replay keeps its origin without inheriting standard flight eligibility', () => {
+  const db = storage(),
+    world = registry(db),
+    first = orbit()
+  first.state.mode = 'standard'
+  world.begin('First', first)
+  world.park(first)
+  const [source] = world.entries
+  const fork = createSession({ checkpoint: replaySnapshot(source.checkpoint, world.clock) })
+  world.begin('Branch', fork, source.id)
+  world.park(fork)
+  const copy = registry(db).entries.find((e) => e.parent)
+  assert.deepEqual(copy?.parent, { id: source.id, at: source.checkpoint.flight.t })
+  assert.equal(copy?.checkpoint.mode, 'sandbox')
+  assert.equal(source.checkpoint.mode, 'standard')
+})

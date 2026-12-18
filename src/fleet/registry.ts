@@ -30,6 +30,7 @@ interface LogEntry {
   checkpoint?: VesselCheckpoint
 }
 export interface Vessel {
+  parent?: { id: string; at: number }
   id: string
   number: number
   name: string
@@ -40,7 +41,7 @@ export interface Vessel {
   checkpoint: VesselCheckpoint
 }
 // A new launch has an ID and log before the first flight checkpoint is written.
-type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history'> & { mode?: VesselMode }
+type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history' | 'parent'> & { mode?: VesselMode }
 type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'result'>
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
 const moving = new Set(['surface', 'coast', 'docked'])
@@ -86,6 +87,13 @@ function isVessel(value: unknown): value is Vessel {
     typeof value.name === 'string' &&
     'number' in value &&
     Number.isFinite(value.number) &&
+    (!('parent' in value) ||
+      (typeof value.parent === 'object' &&
+        value.parent !== null &&
+        'id' in value.parent &&
+        typeof value.parent.id === 'string' &&
+        'at' in value.parent &&
+        Number.isFinite(value.parent.at))) &&
     'savedAt' in value &&
     Number.isFinite(value.savedAt) &&
     'updated' in value &&
@@ -176,6 +184,7 @@ export function vesselSnapshot(entry: Vessel, now: number) {
 export function replaySnapshot(checkpoint: Checkpoint, clock: number) {
   const snapshot = structuredClone(checkpoint)
   const f = required(snapshot.flight, 'No flight to replay')
+  if (snapshot.mode === 'standard') snapshot.mode = 'sandbox'
   const epoch = clock - f.t
   const bodies = createSession({ checkpoint }).state.bodies
   if (!f.orbit) moveWithGround(f, bodies[f.body], epoch - snapshot.epoch)
@@ -294,13 +303,14 @@ export function registry(
       onFailure()
     }
   }
-  function begin(name: string, session?: Session) {
+  function begin(name: string, session?: Session, parent?: string) {
     const source = session?.state.f
     if (active) throw Error('Park the current flight before launching another')
     const number = ++serial
     const id = 'v' + crypto.getRandomValues(new Uint32Array(2)).join('')
     base = clock - (source?.t ?? 0)
     active = { id, number, name, history: [] }
+    if (source && parent) active.parent = { id: parent, at: source.t }
     if (source && session)
       active.history.push({
         t: source.t,
@@ -383,6 +393,9 @@ export function registry(
   function store(session: Session, terminal?: ArchiveMode) {
     if (!active || !session.state.f) return true
     const f = session.state.f
+    if (session.state.mode === 'debug') {
+      for (const mark of active.history) if (mark.checkpoint) mark.checkpoint.mode = 'debug'
+    }
     clock = base + f.t
     keepClock(true)
     const saved: Vessel = Object.assign(active, {
@@ -418,12 +431,18 @@ export function registry(
         ? vesselSnapshot(other, now)
         : undefined
     const parked = advanced?.flight ?? other.checkpoint.flight
+    session.flushHistory('transfer')
     const kg = send ? pump(f, parked, amount) : pump(parked, f, amount)
     if (!kg) return 0
     if (advanced) {
       other.checkpoint = advanced
       other.savedAt = now
     }
+    if (session.state.mode === 'debug' || other.checkpoint.mode === 'debug') {
+      session.state.mode = other.checkpoint.mode = 'debug'
+      for (const mark of other.history) if (mark.checkpoint) mark.checkpoint.mode = 'debug'
+    }
+    session.restartHistory()
     const label = Math.round(kg) + ' kg fuel'
     active.history.push({ body: f.b.id, t: f.t, text: label + (send ? ' to ' : ' from ') + other.name })
     other.history.push({
@@ -443,6 +462,7 @@ export function registry(
     if (!active) return true
     const f = session.state.f
     if (!f) return false
+    session.flushHistory('park')
     if (!terminal && f.node?.armed) {
       delete f.node
       session.state.warp = 1

@@ -61,6 +61,7 @@ export function createDispatch({
     const f = state.f
     if (type === 'impacts') {
       if (!validImpactSettings(value)) return false
+      state.mode = 'debug'
       state.impacts = { ...value }
       if (f) f.impacts = state.impacts
       return true

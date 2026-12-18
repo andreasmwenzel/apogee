@@ -346,6 +346,7 @@ const flight = v.object({
 })
 
 const checkpoint = v.object({
+  mode: v.optional(v.picklist(['standard', 'sandbox', 'debug'])),
   impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),
   version: v.literal(1),
   epoch: number,

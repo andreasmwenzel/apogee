@@ -1,3 +1,5 @@
+import { flightArchive } from './flight-archive.ts'
+import { impactKeys, impactDefaults } from '../flight/impact-settings.ts'
 import type { Host, Navigation } from './controllers.ts'
 import { required } from '../required.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
@@ -22,6 +24,11 @@ export function createFlightEvents({
   reduce,
 }: Host<'s' | 'runtime' | 'save' | 'notify' | 'render' | 'vessels' | 'finish' | 'reduce'> &
   Pick<Navigation, 'focus'>) {
+  const archive = flightArchive(s.system, () => notify('Local replay storage unavailable'))
+  function downloadHistory() {
+    runtime.session.flushHistory('export')
+    void archive.download()
+  }
   function failure() {
     const f = required(s.f)
     if (f.end === 'Soft landing' || reduce.matches) return finish()
@@ -67,14 +74,21 @@ export function createFlightEvents({
   function newSession(checkpoint?: Checkpoint) {
     // Keep warping at the pad when the system clock moves under the session.
     const warp = !checkpoint && !s.f && s.view !== 'build' ? s.warp : 1
-    const impacts = runtime.session?.state.impacts
+    const previous = runtime.session?.state
+    const impacts = previous?.impacts
     runtime.session = createSession({
+      mode: s.career ? 'standard' : 'sandbox',
+      record(segment) {
+        const id = vessels.active?.id
+        if (id && !runtime.shared) void archive.append(id, segment)
+      },
       canAutoExecute: () => tier(s) >= autoExecuteTier,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,
     })
-    if (!checkpoint && impacts) runtime.session.dispatch({ type: 'impacts', value: impacts })
+    if (!checkpoint && impacts && (!previous.f || impactKeys.some((k) => impacts[k] !== impactDefaults[k])))
+      runtime.session.dispatch({ type: 'impacts', value: impacts })
     if (!s.f) runtime.session.state.warp = warp
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)
@@ -156,5 +170,5 @@ export function createFlightEvents({
     })
   }
 
-  return { science, reward, checkpointFlight, newSession }
+  return { science, reward, checkpointFlight, newSession, downloadHistory }
 }
