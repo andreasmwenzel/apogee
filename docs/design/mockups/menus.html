@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pilot menu across views</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        background: #030810;
+        color: #f6f9ff;
+        font-family: 'Inter Tight', sans-serif;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+      .intro {
+        color: #adc2da;
+        max-width: 900px;
+        margin: 0 0 32px;
+        line-height: 1.5;
+      }
+      section {
+        margin: 0 0 48px;
+        max-width: 1600px;
+      }
+      h2 {
+        font-size: 16px;
+        color: #8ddfff;
+        margin: 0 0 10px;
+      }
+      .shot {
+        position: relative;
+        aspect-ratio: 16/9;
+        border: 1px solid #395069;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #060d1a;
+      }
+      .shot img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      /* boxes use 1600×900 image coordinates converted to percent */
+      .box {
+        position: absolute;
+        border: 2px dashed #ffc390;
+        border-radius: 8px;
+        box-shadow: 0 0 0 2000px #0000;
+      }
+      .pin {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: -13px 0 0 -13px;
+        border-radius: 50%;
+        background: #ffc390;
+        color: #2a1405;
+        font-weight: 700;
+        font-size: 14px;
+        box-shadow: 0 2px 8px #000a;
+      }
+      .add {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        border: 2px dashed #80efca;
+        border-radius: 7px;
+        background: #123c36d9;
+        color: #80efca;
+      }
+      ol {
+        margin: 12px 0 0;
+        padding-left: 22px;
+        color: #d5e2f0;
+        line-height: 1.55;
+        font-size: 15px;
+        max-width: 1100px;
+      }
+      ol li::marker {
+        color: #ffc390;
+        font-weight: 700;
+      }
+      .g {
+        color: #80efca;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Where the pilot menu lives today</h1>
+    <p class="intro">
+      Screenshots from the local demo with a new signed-in pilot (<code>npm run demo</code>, disposable
+      database), at 1600 × 900 with each pilot menu open. Orange marks what's there now.
+      <span class="g">Green dashed</span> marks where the proposed Friends button would go.
+    </p>
+
+    <section>
+      <h2>Solar system picker (SvelteKit, web/src/lib/Navigation.svelte)</h2>
+      <div class="shot">
+        <img src="screens/picker-menu.png" alt="Solar system picker with the pilot menu open" />
+        <div class="box" style="left: 84%; top: 8.2%; width: 15%; height: 12.4%"></div>
+        <span class="pin" style="left: 84%; top: 8.2%">1</span>
+        <div
+          class="add"
+          style="left: 88.4%; top: 2.6%; width: 2.6%; height: 4.6%"
+          title="Proposed Friends button"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        </div>
+        <span class="pin" style="left: 88.4%; top: 2.6%; background: #80efca">2</span>
+      </div>
+      <ol>
+        <li>
+          A separate pilot menu with only <b>Account &amp; preferences</b> and <b>Sign out</b>. There's no
+          Friends and no Multiplayer here today.
+        </li>
+        <li class="g">
+          Proposed: a Friends button left of the pilot chip, with the same panel and popover as in game. This
+          is the calmest place to accept a request or join a friend's system without loading your own first.
+          Add the Friend code row to this menu too.
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Launchpad (in-game header, src/ui/Header.svelte)</h2>
+      <div class="shot">
+        <img src="screens/pad-menu.png" alt="Launchpad with the pilot menu open" />
+        <div class="box" style="left: 85.8%; top: 1.8%; width: 13.2%; height: 4.4%"></div>
+        <span class="pin" style="left: 85.8%; top: 1.8%">1</span>
+        <div class="box" style="left: 90.6%; top: 2.4%; width: 2%; height: 3.6%; border-color: #ff9a91"></div>
+        <span class="pin" style="left: 91.6%; top: 7.6%; background: #ff9a91">2</span>
+        <div class="box" style="left: 81.6%; top: 6.8%; width: 17.3%; height: 23.8%"></div>
+        <span class="pin" style="left: 81.6%; top: 13.6%">3</span>
+      </div>
+      <ol>
+        <li>The in-game cluster: System Map, Fleet, <b>Multiplayer</b>, Mission control, Settings, Pilot.</li>
+        <li>
+          The <b>Multiplayer</b> button for public and invite-link rooms appears only on the pad and only when
+          not flying.
+          <span class="g">Proposed: the Friends button takes this slot and stays in every view.</span>
+        </li>
+        <li>
+          The pilot menu. <span class="g">The Friend code row goes under "Selene Station"</span>, above
+          Multiplayer.
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Assembly</h2>
+      <div class="shot">
+        <img src="screens/build-menu.png" alt="Assembly with the pilot menu open" />
+        <div class="box" style="left: 85.6%; top: 2.2%; width: 13.4%; height: 4.2%"></div>
+        <span class="pin" style="left: 85.6%; top: 2.2%">1</span>
+        <div
+          class="box"
+          style="left: 78.4%; top: 7.4%; width: 19%; height: 31.6%; border-color: #ff9a91"
+        ></div>
+        <span class="pin" style="left: 78.4%; top: 7.4%; background: #ff9a91">2</span>
+        <div class="add" style="left: 83.2%; top: 2.4%; width: 2.2%; height: 3.8%">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+          </svg>
+        </div>
+      </div>
+      <ol>
+        <li>
+          The same header, with Launchpad, System Map, Fleet, Mission control, Settings and Pilot. No
+          Multiplayer button.
+        </li>
+        <li>
+          The menu opens over the Assembly's right-hand panel (vehicle name, Explore Terra). That's fine for a
+          brief menu. A Friends panel that stays open while you build would hide it, so in Assembly the panel
+          should close when you go back to placing parts.
+        </li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>System Map</h2>
+      <div class="shot">
+        <img src="screens/map-menu.png" alt="System map with the pilot menu open" />
+        <div class="box" style="left: 89.8%; top: 2.2%; width: 9.2%; height: 4.2%"></div>
+        <span class="pin" style="left: 89.8%; top: 2.2%">1</span>
+        <div class="add" style="left: 87.6%; top: 2.4%; width: 2%; height: 3.8%">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+          </svg>
+        </div>
+      </div>
+      <ol>
+        <li>
+          The shortest cluster: Fleet, Mission control, Settings, Pilot. No Multiplayer here either.
+          <span class="g"
+            >The Friends button fits to the left without moving anything, and a friend's ship could later be
+            one click from "Locate on map".</span
+          >
+        </li>
+      </ol>
+    </section>
+  </body>
+</html>

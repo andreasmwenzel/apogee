@@ -3,7 +3,7 @@ import Header from '../ui/Header.svelte'
 import Room from '../ui/dialogs/Room.svelte'
 import { surface } from '../ui/surface.svelte.ts'
 import { $, modal, dialog } from './markup.ts'
-export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
+export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
   function roomStatus() {
@@ -23,6 +23,7 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
       label,
       system: s.system,
       shared: !!s.shared,
+      tracked: vessels.entries.length,
     })
     if (modal.open && modal.dataset.kind === 'room') flightRoom()
   }

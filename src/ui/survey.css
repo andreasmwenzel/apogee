@@ -172,7 +172,7 @@
   display: none;
 }
 @media (pointer: fine) and (min-width: 761px) {
-  .cockpit:has(.evaKit) :is(.flightBar [data-do='pause'], nav [data-do='map'], .trackingLink) {
+  .cockpit:has(.evaKit) :is(.flightBar [data-do='pause'], header :is([data-do='map'], [data-do='tracking'])) {
     display: none;
   }
 }

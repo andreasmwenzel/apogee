@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Friends and invites mockups</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"
+    />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        background: #030810;
+        color: #f6f9ff;
+        font-family: 'Inter Tight', sans-serif;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+      .intro {
+        color: #adc2da;
+        max-width: 900px;
+        margin: 0 0 32px;
+        line-height: 1.5;
+      }
+      .board {
+        margin: 0 0 48px;
+      }
+      .board > h2 {
+        font-size: 16px;
+        font-weight: 600;
+        color: #8ddfff;
+        margin: 0 0 10px;
+      }
+      .frame {
+        zoom: var(--fit, 1);
+        height: 900px;
+        display: flex;
+        border: 1px solid #395069;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #060d1a;
+      }
+      .scene {
+        position: relative;
+        flex: none;
+        height: 900px;
+        overflow: hidden;
+        background: url(../flight.png) 0 0/1600px 900px;
+      }
+      .scene + .scene {
+        border-left: 1px solid #395069;
+      }
+      button,
+      input {
+        font-family: inherit;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 0 11px;
+        border-radius: 7px;
+        font:
+          500 13px 'Inter Tight',
+          sans-serif;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .pri {
+        background: #8ddfff;
+        color: #06192b;
+        border: 1px solid #8ddfff;
+      }
+      .sec {
+        background: #192d46;
+        color: #edf5ff;
+        border: 1px solid #395069;
+      }
+      .ghost {
+        background: transparent;
+        color: #adc2da;
+        border: 1px solid transparent;
+      }
+      .lbl {
+        font:
+          600 11px 'Inter Tight',
+          sans-serif;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #adc2da;
+      }
+      .bar {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        box-sizing: border-box;
+        min-width: 106px;
+        height: 38px;
+        padding: 0 6px;
+        background: #0e1c30;
+        border: 1px solid #395069;
+        border-radius: 9px;
+      }
+      .fr {
+        position: relative;
+        width: 36px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        background: #143954;
+        border: 0;
+        border-radius: 6px;
+        color: #8ddfff;
+      }
+      .me {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        margin: 0 6px;
+        border-radius: 50%;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .panel,
+      .pop {
+        position: absolute;
+        box-sizing: border-box;
+        padding: 6px;
+        background: linear-gradient(135deg, #14253a, #081321);
+        border: 1px solid #395069;
+        border-radius: 9px;
+        box-shadow: 0 10px 30px #0006;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .panel {
+        top: 60px;
+        right: 16px;
+        width: 360px;
+      }
+      .pop {
+        top: calc(100% + 6px);
+        right: -2px;
+        z-index: 5;
+        width: 260px;
+        padding: 10px;
+        gap: 10px;
+        box-shadow: 0 14px 36px #000a;
+      }
+      .row.sel {
+        position: relative;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 2px 2px 2px 10px;
+      }
+      .head h3 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .row {
+        margin: 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border-radius: 8px;
+      }
+      .sel {
+        background: #143954;
+        outline: 1px solid #8ddfff;
+      }
+      .av {
+        position: relative;
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .dot {
+        position: absolute;
+        right: -1px;
+        bottom: -1px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        border: 2px solid #0e1c30;
+      }
+      .nm {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .st {
+        font-size: 12px;
+        color: #adc2da;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .more {
+        width: 32px;
+        padding: 0;
+        color: #adc2da;
+      }
+      .code {
+        padding: 12px;
+        margin: 0 4px;
+        background: #0e1c30;
+        border: 1px solid #395069;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .field {
+        flex: 1;
+        min-width: 0;
+        height: 34px;
+        box-sizing: border-box;
+        padding: 0 10px;
+        background: #060d1a;
+        border: 1px solid #395069;
+        border-radius: 7px;
+        color: #f6f9ff;
+        font:
+          14px 'Space Mono',
+          monospace;
+      }
+      .mono {
+        font:
+          700 14px 'Space Mono',
+          monospace;
+        letter-spacing: 0.03em;
+        color: #f6f9ff;
+      }
+      .act {
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 38px;
+        color: #edf5ff;
+      }
+      .sep {
+        height: 1px;
+        background: #2a4058;
+        margin: 2px 0;
+      }
+      .fact {
+        font-size: 13px;
+        line-height: 1.4;
+        color: #d5e2f0;
+      }
+      .chk {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 30px;
+        font-size: 13px;
+      }
+      .chk input {
+        accent-color: #8ddfff;
+        width: 16px;
+        height: 16px;
+      }
+      .cap {
+        position: absolute;
+        left: 16px;
+        bottom: 16px;
+        max-width: 460px;
+        margin: 0;
+        padding: 12px 14px;
+        background: #060d1ae6;
+        border: 1px solid #395069;
+        border-radius: 9px;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #adc2da;
+      }
+      .cap b {
+        color: #f6f9ff;
+        font-weight: 600;
+      }
+      .toast {
+        width: 330px;
+        box-sizing: border-box;
+        padding: 10px 10px 10px 12px;
+        background: linear-gradient(135deg, #14253af2, #081321f2);
+        border: 1px solid #395069;
+        border-radius: 9px;
+        box-shadow: 0 8px 24px #0005;
+        display: flex;
+        gap: 10px;
+      }
+      .k {
+        background: #80efbf;
+        color: #082a22;
+      }
+      .j {
+        background: #ff9a91;
+        color: #3a1216;
+      }
+      .m {
+        background: #8ddfff;
+        color: #06192b;
+      }
+      .o {
+        background: #395069;
+        color: #f6f9ff;
+      }
+      .r {
+        background: #cab1ff;
+        color: #1b1430;
+      }
+      .a {
+        background: #8ddfff;
+        color: #06192b;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol
+        id="i-users"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol
+        id="i-add"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M19 8v6M22 11h-6" />
+      </symbol>
+      <symbol
+        id="i-down"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol
+        id="i-up"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="m18 15-6-6-6 6" />
+      </symbol>
+      <symbol
+        id="i-send"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M22 2 11 13" />
+        <path d="M22 2 15 22l-4-9-9-4 20-7z" />
+      </symbol>
+      <symbol
+        id="i-join"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+        <path d="m10 17 5-5-5-5" />
+        <path d="M15 12H3" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol
+        id="i-link"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </symbol>
+      <symbol
+        id="i-x"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M18 6 6 18M6 6l12 12" />
+      </symbol>
+    </svg>
+
+    <h1>Friends, codes and invites</h1>
+    <p class="intro">
+      Local mockups over the flight reference. The Friends panel opens from the top-right icon. The friend
+      code stays folded behind <b>Add friend</b>. Selecting a friend opens a second popover over the panel,
+      dropped from that friend's ··· button, for Invite, Ask to join and Unfriend, and confirmations happen in
+      that popover. Your friend code can also be copied from the pilot menu. All lists are Convex live
+      queries.
+    </p>
+    <p class="intro" style="margin-top: -20px">
+      <b style="color: #f6f9ff">Expiry.</b> Invites and join requests last 10 minutes. Friend requests last 30
+      days. Queries hide anything past its <code>expiresAt</code>, and a daily cron deletes expired rows.
+      <b style="color: #f6f9ff">Open questions:</b> does your own system's clock wait while you visit, can
+      guests bring blueprints, and do invites queue for offline friends?
+    </p>
+
+    <!-- 1 -->
+    <section class="board">
+      <h2>1 · Friends panel with the friend popover</h2>
+      <div class="frame">
+        <div class="scene" style="width: 1600px">
+          <div class="bar">
+            <button class="fr" aria-label="Friends · 1 request" aria-expanded="true">
+              <svg width="18" height="18"><use href="#i-users" /></svg
+              ><span
+                style="
+                  position: absolute;
+                  top: 1px;
+                  right: 2px;
+                  width: 8px;
+                  height: 8px;
+                  border-radius: 50%;
+                  background: #ff763c;
+                "
+              ></span></button
+            ><b class="me a">A</b>
+          </div>
+
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn ghost" aria-expanded="false">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-down" />
+                </svg>
+              </button>
+            </div>
+            <div class="lbl" style="padding: 2px 10px 0">Requests · 2</div>
+            <div class="row" style="background: #143954">
+              <span class="av r">R</span>
+              <div class="grow">
+                <div class="nm">Rook</div>
+                <div class="st">Wants to be friends · 4 min</div>
+              </div>
+              <button class="btn pri">Accept</button><button class="btn ghost">Deny</button>
+            </div>
+            <div class="row">
+              <span class="av" style="border: 1px dashed #6a819b; color: #adc2da">V</span>
+              <div class="grow">
+                <div class="nm">Vega</div>
+                <div class="st">Sent · waiting for Vega</div>
+              </div>
+              <button class="btn ghost">Cancel</button>
+            </div>
+            <div class="lbl" style="padding: 6px 10px 0">Friends · 4 · 2 online</div>
+            <div class="row sel">
+              <span class="av k">K<i class="dot" style="background: #80efca"></i></span>
+              <div class="grow">
+                <div class="nm">Kit</div>
+                <div class="st" style="color: #80efca">Flying Tanker 2 · Kestrel</div>
+              </div>
+              <button class="btn sec more" aria-label="Kit: actions" aria-expanded="true">···</button>
+              <section class="pop" aria-label="Kit">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span class="av k">K</span>
+                  <div class="grow">
+                    <div class="nm">Kit</div>
+                    <div class="st">Kestrel system · Y2 · D118</div>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column">
+                  <button class="btn ghost act">
+                    <svg width="15" height="15"><use href="#i-send" /></svg>Invite to Selene
+                  </button>
+                  <button class="btn ghost act">
+                    <svg width="15" height="15"><use href="#i-join" /></svg>Ask to join Kestrel
+                  </button>
+                  <div class="sep"></div>
+                  <button class="btn ghost act">
+                    <svg width="15" height="15"><use href="#i-copy" /></svg>Copy Kit's code
+                  </button>
+                  <button class="btn ghost act" style="color: #ffc390">
+                    <svg width="15" height="15"><use href="#i-x" /></svg>Unfriend
+                  </button>
+                </div>
+              </section>
+            </div>
+            <div class="row">
+              <span class="av j">J<i class="dot" style="background: #80efca"></i></span>
+              <div class="grow">
+                <div class="nm">
+                  Juno
+                  <span
+                    style="
+                      margin-left: 4px;
+                      padding: 1px 6px;
+                      border-radius: 5px;
+                      background: #143954;
+                      color: #8ddfff;
+                      font-size: 11px;
+                    "
+                    >HERE</span
+                  >
+                </div>
+                <div class="st">In your VAB · 12 min</div>
+              </div>
+              <button class="btn ghost more" aria-label="Juno: actions">···</button>
+            </div>
+            <div class="row">
+              <span class="av m">M<i class="dot" style="background: #ffc390"></i></span>
+              <div class="grow">
+                <div class="nm">Mara</div>
+                <div class="st">Away · Mara's system</div>
+              </div>
+              <button class="btn ghost more" aria-label="Mara: actions">···</button>
+            </div>
+            <div class="row" style="margin-bottom: 4px; opacity: 0.7">
+              <span class="av o">O</span>
+              <div class="grow">
+                <div class="nm">Okafor</div>
+                <div class="st">Offline · 2 days</div>
+              </div>
+              <button class="btn ghost more" aria-label="Okafor: actions">···</button>
+            </div>
+          </section>
+          <p class="cap">
+            <b>Two levels.</b> The panel is the list. Selecting a row or its ··· drops a popover from that
+            button over the rows below, so the selected friend stays visible. Escape closes the popover first,
+            then the panel. The friend code is folded behind Add friend.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1b -->
+    <section class="board">
+      <h2>1b · Copy your friend code from the pilot menu</h2>
+      <div class="frame">
+        <div class="scene" style="width: 1600px">
+          <div class="bar">
+            <button class="fr" aria-label="Friends" style="background: none; color: #edf5ff">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a" style="outline: 2px solid #8ddfff; outline-offset: 2px">A</b>
+          </div>
+          <div class="panel" style="width: 278px; gap: 0" aria-label="Pilot menu">
+            <strong style="display: block; margin: 6px 10px">Andi</strong>
+            <small style="display: block; margin: 0 10px 10px; color: #b4c9de">Selene Station</small>
+            <button
+              class="btn ghost act"
+              style="
+                min-height: 44px;
+                font-size: 15px;
+                justify-content: space-between;
+                background: #0e1c30;
+                border: 1px solid #2a4058;
+              "
+            >
+              <span style="display: flex; flex-direction: column; align-items: flex-start; gap: 1px"
+                ><span class="lbl" style="font-size: 10px">Friend code</span
+                ><span class="mono">APX-7KQ3-M9XD</span></span
+              >
+              <span style="display: flex; align-items: center; gap: 5px; color: #80efca; font-size: 13px"
+                ><svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20 6 9 17l-5-5" /></svg
+                >Copied</span
+              >
+            </button>
+            <button class="btn ghost act" style="min-height: 44px; font-size: 15px; margin-top: 4px">
+              <svg width="16" height="16"><use href="#i-users" /></svg>Multiplayer
+            </button>
+            <button class="btn ghost act" style="min-height: 44px; font-size: 15px">
+              Account &amp; preferences
+            </button>
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 1.25fr 1fr;
+                border-top: 1px solid #395069;
+                padding-top: 5px;
+                margin-top: 5px;
+              "
+            >
+              <button class="btn ghost" style="min-height: 44px; color: #8ddfff; font-size: 15px">
+                Leave system
+              </button>
+              <button
+                class="btn ghost"
+                style="
+                  min-height: 44px;
+                  color: #ffc390;
+                  font-size: 15px;
+                  border-left: 1px solid #395069;
+                  border-radius: 0;
+                "
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+          <p class="cap">
+            <b>One tap to share.</b> The whole row copies the code; the copy icon turns into "Copied" for two
+            seconds. Long-press or right-click offers "Copy invite link". This is the existing pilot menu with
+            one new row under the system name.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="board">
+      <h2>2 · Incoming requests in flight</h2>
+      <div class="frame">
+        <div class="scene" style="width: 1600px">
+          <div class="bar">
+            <button class="fr" aria-label="Friends · 3 requests" style="background: none; color: #edf5ff">
+              <svg width="18" height="18"><use href="#i-users" /></svg
+              ><span
+                style="
+                  position: absolute;
+                  top: 0;
+                  right: 0;
+                  min-width: 14px;
+                  height: 14px;
+                  padding: 0 3px;
+                  box-sizing: border-box;
+                  border-radius: 7px;
+                  background: #ff763c;
+                  color: #1a0b03;
+                  font:
+                    700 10px/14px 'Inter Tight',
+                    sans-serif;
+                "
+                >3</span
+              ></button
+            ><b class="me a">A</b>
+          </div>
+          <div
+            style="
+              position: absolute;
+              top: 62px;
+              right: 16px;
+              display: flex;
+              flex-direction: column;
+              gap: 8px;
+              align-items: flex-end;
+            "
+            role="region"
+            aria-label="Friend notifications"
+            aria-live="polite"
+          >
+            <article class="toast">
+              <span class="av k" style="width: 30px; height: 30px">K</span>
+              <div class="grow" style="display: flex; flex-direction: column; gap: 8px">
+                <div>
+                  <div style="font-size: 14px"><b>Kit</b> asks to join <b>Selene Station</b></div>
+                  <div class="st">They'll arrive in your VAB. You keep warp control.</div>
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn pri">Allow</button><button class="btn sec">Decline</button
+                  ><span class="grow"></span><button class="btn ghost">Details</button>
+                </div>
+              </div>
+            </article>
+            <article class="toast">
+              <span class="av m" style="width: 30px; height: 30px">M</span>
+              <div class="grow" style="display: flex; flex-direction: column; gap: 8px">
+                <div>
+                  <div style="font-size: 14px"><b>Mara</b> invited you to <b>Mara's system</b></div>
+                  <div class="st">Finish this flight first, or save and go.</div>
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn pri">Join…</button><button class="btn sec">Later</button>
+                </div>
+              </div>
+            </article>
+            <article class="toast" style="width: 280px; padding: 8px 8px 8px 12px; align-items: center">
+              <span class="av r" style="width: 26px; height: 26px; font-size: 12px">R</span>
+              <div class="grow" style="font-size: 13px"><b>Rook</b> sent a friend request</div>
+              <button class="btn sec" style="min-height: 28px; padding: 0 9px">View</button>
+            </article>
+          </div>
+          <p class="cap">
+            <b>Behaviour.</b> Requests stack in the reserved corner, newest on top, at most three. They never
+            take focus or pause flight. Details and Join… open the Friends panel with that pilot's popover.
+            Unanswered cards fade after 20 s into the badge.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="board">
+      <h2>3 · Add a friend inline</h2>
+      <div class="frame">
+        <div class="scene" style="width: 533px">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a">A</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn sec" aria-expanded="true">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-up" />
+                </svg>
+              </button>
+            </div>
+            <div class="code">
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span class="lbl grow"
+                  >Your code <span class="mono" style="margin-left: 4px">APX-7KQ3-M9XD</span></span
+                ><button class="btn ghost more" aria-label="Copy code">
+                  <svg width="15" height="15"><use href="#i-copy" /></svg></button
+                ><button class="btn ghost more" aria-label="Copy invite link">
+                  <svg width="15" height="15"><use href="#i-link" /></svg>
+                </button>
+              </div>
+              <input
+                class="field"
+                value="KTR-22FA-Q01P"
+                aria-label="Friend's code"
+                style="flex: none; border-color: #8ddfff"
+              />
+              <div class="row" style="margin: 0; background: #143954">
+                <span class="av k">K</span>
+                <div class="grow">
+                  <div class="nm">Kit</div>
+                  <div class="st">Host of Kestrel system</div>
+                </div>
+                <button class="btn pri">Send request</button>
+              </div>
+            </div>
+            <div class="lbl" style="padding: 6px 10px 0">Friends · 3</div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+            </div>
+          </section>
+          <p class="cap" style="right: 16px">
+            <b>Paste and see.</b> Add friend unfolds your code and a paste field. The lookup runs when the
+            code is complete, and the pilot appears under the field with one button.
+          </p>
+        </div>
+        <div class="scene" style="width: 533px; background-position: -533px 0">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a">A</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn sec" aria-expanded="true">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-up" />
+                </svg>
+              </button>
+            </div>
+            <div class="code">
+              <div style="display: flex; align-items: center; gap: 6px">
+                <span class="lbl grow"
+                  >Your code <span class="mono" style="margin-left: 4px">APX-7KQ3-M9XD</span></span
+                ><button class="btn ghost more" aria-label="Copy code">
+                  <svg width="15" height="15"><use href="#i-copy" /></svg></button
+                ><button class="btn ghost more" aria-label="Copy invite link">
+                  <svg width="15" height="15"><use href="#i-link" /></svg>
+                </button>
+              </div>
+              <input
+                class="field"
+                value="KTR-22FA-Q0IP"
+                aria-label="Friend's code"
+                style="flex: none; border-color: #ff9a91"
+              />
+              <span style="font-size: 12px; color: #ffb3ab">No pilot with that code</span>
+            </div>
+            <div class="lbl" style="padding: 6px 10px 0">Friends · 3</div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+            </div>
+          </section>
+          <p class="cap" style="right: 16px">
+            <b>Wrong code.</b> The message sits under the same field. Nothing else changes.
+          </p>
+        </div>
+        <div class="scene" style="width: 533px; background-position: -1066px 0">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a">A</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn ghost" aria-expanded="false">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-down" />
+                </svg>
+              </button>
+            </div>
+            <div class="lbl" style="padding: 2px 10px 0">Requests · 1</div>
+            <div class="row" style="border: 1px solid #2a4058">
+              <span class="av k">K</span>
+              <div class="grow">
+                <div class="nm">Kit</div>
+                <div class="st">Sent · expires in 30 days</div>
+              </div>
+              <button class="btn ghost">Cancel</button>
+            </div>
+            <div class="lbl" style="padding: 6px 10px 0">Friends · 3</div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+            </div>
+          </section>
+          <p class="cap" style="right: 16px">
+            <b>Sent.</b> The code section folds again and Kit waits under Requests. When Kit accepts, the live
+            query moves Kit into Friends on both screens. Unfriend in the popover undoes it.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="board">
+      <h2>4 · Invite and join in the friend popover</h2>
+      <div class="frame">
+        <div class="scene" style="width: 800px">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a">A</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn ghost">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-down" />
+                </svg>
+              </button>
+            </div>
+            <div class="lbl" style="padding: 2px 10px 0">Friends · 3</div>
+            <div class="row sel">
+              <span class="av k">K</span>
+              <div class="grow">
+                <div class="nm">Kit</div>
+                <div class="st" style="color: #80efca">Flying Tanker 2 · Kestrel</div>
+              </div>
+              <button class="btn sec more" aria-label="Kit: actions">···</button>
+              <section class="pop" aria-label="Ask to join Kestrel">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span class="av k">K</span>
+                  <div class="grow">
+                    <div class="nm">Ask to join Kestrel?</div>
+                    <div class="st">Kit's system · Y2 · D118 · 2 pilots</div>
+                  </div>
+                </div>
+                <div class="fact">Kit controls time warp.</div>
+                <div class="fact">Your blueprints come with you.</div>
+                <div class="fact">Kestrel Lifter is saved at T+ 00:01:02. Selene waits for you.</div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn pri">Send request</button><button class="btn ghost">Back</button>
+                </div>
+              </section>
+            </div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+              <button class="btn ghost more" aria-label="Juno: actions">···</button>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+              <button class="btn ghost more" aria-label="Mara: actions">···</button>
+            </div>
+          </section>
+          <p class="cap">
+            <b>Guest confirms in the popover.</b> Ask to join turns the popover into this confirmation, and
+            Back returns to the actions. Join… on an invite opens the same view with Join now, and no host
+            step follows. Invite to Selene sends at once, and the popover shows "Invited · Cancel".
+          </p>
+        </div>
+        <div class="scene" style="width: 800px; background-position: -400px 0">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me a">A</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn ghost">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-down" />
+                </svg>
+              </button>
+            </div>
+            <div class="lbl" style="padding: 2px 10px 0">Friends · 3</div>
+            <div class="row sel">
+              <span class="av k">K</span>
+              <div class="grow">
+                <div class="nm">Kit</div>
+                <div class="st" style="color: #8ddfff">Waiting for Kit…</div>
+              </div>
+              <button class="btn sec more" aria-label="Kit: actions">···</button>
+              <section class="pop" aria-label="Kit">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span class="av k">K</span>
+                  <div class="grow">
+                    <div class="nm">Kit let you in</div>
+                    <div class="st" style="color: #80efca">Kestrel is ready when you are</div>
+                  </div>
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn pri">Go to Kestrel</button><button class="btn ghost">Not yet</button>
+                </div>
+                <div class="sep"></div>
+                <div class="lbl" style="color: #6a819b">Before Kit answered</div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #8ddfff">
+                  <span
+                    style="
+                      width: 10px;
+                      height: 10px;
+                      border-radius: 50%;
+                      border: 2px solid #395069;
+                      border-top-color: #8ddfff;
+                    "
+                  ></span
+                  ><span class="grow">Waiting for Kit… 9:12</span
+                  ><button class="btn ghost" style="min-height: 28px">Cancel</button>
+                </div>
+              </section>
+            </div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+              <button class="btn ghost more" aria-label="Juno: actions">···</button>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+              <button class="btn ghost more" aria-label="Mara: actions">···</button>
+            </div>
+          </section>
+          <p class="cap">
+            <b>Status lives in the row and the popover.</b> Close both and keep flying. The badge and a corner
+            card bring you back. You choose when to travel, so a burn is never cut off. A decline reads "Kit
+            can't take guests right now". After 10 minutes without an answer, the row reads "No answer from
+            Kit".
+          </p>
+        </div>
+        <div class="scene" style="width: 800px; background-position: -800px 0">
+          <div class="bar">
+            <button class="fr" aria-label="Friends">
+              <svg width="18" height="18"><use href="#i-users" /></svg></button
+            ><b class="me k">K</b>
+          </div>
+          <section class="panel" aria-label="Friends">
+            <div class="head">
+              <h3>Friends</h3>
+              <button class="btn ghost">
+                <svg width="16" height="16"><use href="#i-add" /></svg>Add friend<svg width="14" height="14">
+                  <use href="#i-down" />
+                </svg>
+              </button>
+            </div>
+            <div class="lbl" style="padding: 2px 10px 0">Requests · 1</div>
+            <div class="row sel">
+              <span class="av a">A</span>
+              <div class="grow">
+                <div class="nm">Andi asks to join</div>
+                <div class="st">Into Kestrel · 20 s ago</div>
+              </div>
+              <button class="btn sec more" aria-label="Andi: request">···</button>
+              <section class="pop" aria-label="Andi asks to join">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span class="av a">A</span>
+                  <div class="grow">
+                    <div class="nm">Let Andi into Kestrel?</div>
+                    <div class="st">Andi can…</div>
+                  </div>
+                </div>
+                <div>
+                  <label class="chk"><input type="checkbox" checked />Build and launch own craft</label>
+                  <label class="chk"><input type="checkbox" />Fly my craft</label>
+                  <label class="chk"><input type="checkbox" checked />Undock from my ships</label>
+                  <label class="chk" style="color: #adc2da"
+                    ><input type="checkbox" />Always let Andi join</label
+                  >
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn pri">Allow</button><button class="btn sec">Decline</button>
+                </div>
+              </section>
+            </div>
+            <div class="lbl" style="padding: 6px 10px 0">Friends · 3</div>
+            <div class="row">
+              <span class="av j">J</span>
+              <div class="grow nm">Juno</div>
+            </div>
+            <div class="row" style="margin-bottom: 4px">
+              <span class="av m">M</span>
+              <div class="grow nm">Mara</div>
+            </div>
+          </section>
+          <p class="cap">
+            <b>Host decides in the same popover.</b> Allow on the corner card uses these defaults, and Details
+            opens this view. Grants map to flight permissions and port locks.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      const fit = () =>
+        document.querySelectorAll('.frame').forEach((f) => {
+          f.style.zoom = 1
+          f.style.zoom = Math.min(1, (innerWidth - 64) / f.scrollWidth)
+        })
+      fit()
+      addEventListener('resize', fit)
+    </script>
+  </body>
+</html>

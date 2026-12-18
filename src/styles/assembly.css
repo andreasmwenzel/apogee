@@ -22,10 +22,6 @@
   padding: 7px 12px;
   border-radius: 8px;
 }
-[data-view='build'] header {
-  right: var(--gutter);
-  top: var(--gutter);
-}
 .buildTools.group {
   position: absolute;
   top: var(--gutter);

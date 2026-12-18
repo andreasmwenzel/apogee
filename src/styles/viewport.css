@@ -1,48 +1,7 @@
 /* Keep the viewport open around the model and the trajectory. */
 
 body {
-  --head: 0px;
   --gutter: clamp(8px, 1.5vw, 18px);
-}
-body[data-view='map'] header {
-  position: absolute;
-  inset: var(--gutter) var(--gutter) auto;
-  height: auto;
-  padding: 0;
-  pointer-events: none;
-  background: none;
-  border: 0;
-}
-body[data-view='map'] header :is(nav, aside) {
-  position: static;
-  transform: none;
-  width: auto;
-  height: auto;
-  gap: 1px;
-  padding: 2px;
-  pointer-events: auto;
-  border: var(--rule);
-  border-radius: 6px;
-  background: #0a1524df;
-}
-body[data-view='map'] header button {
-  color: #d3e4f2;
-  min-height: 31px;
-  height: 31px;
-  width: 34px;
-  padding: 0;
-  flex: none;
-  border-radius: 4px;
-}
-body[data-view='map'] header svg {
-  width: 17px;
-}
-body:not(.cockpit) nav :is(.selected, button:disabled) {
-  display: none;
-}
-body header button:hover {
-  color: var(--ap-accent);
-  background: #ffffff23;
 }
 [data-view='map'] .mapTools {
   top: var(--gutter);
@@ -130,9 +89,6 @@ body header button:hover {
   display: none;
 }
 @media (max-width: 759px) {
-  body[data-view='map'] header button {
-    width: 29px;
-  }
   [data-view='map'] .mapTools button {
     padding: 0;
     width: clamp(24px, 8vw, 34px);
@@ -177,10 +133,6 @@ body header button:hover {
   }
   [data-view='map'] .mapInfo:not(.planner) .moons button {
     min-height: 27px;
-  }
-  :is(.cockpit, [data-view='build']) header nav {
-    background: transparent;
-    width: auto;
   }
 }
 .flightBar:has([aria-label='Resume']) {

@@ -4,10 +4,6 @@
   --dim: #adc1d7;
   --rule: 1px solid #c8e3ff24;
 }
-header {
-  background: #08111f;
-  border-bottom: 1px solid #badfff2b;
-}
 .panel,
 .group,
 dialog,

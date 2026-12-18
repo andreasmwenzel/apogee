@@ -8,9 +8,6 @@
   }
 }
 @media (min-width: 1600px) {
-  :root {
-    --head: 84px;
-  }
   .vehicle {
     padding: 26px;
   }
@@ -24,21 +21,7 @@
 }
 @media (max-width: 1100px) {
   :root {
-    --head: 66px;
     --edge: 20px;
-  }
-  nav {
-    gap: 8px;
-  }
-  nav button {
-    padding: 0 8px;
-    font-size: 14px;
-  }
-  aside {
-    gap: 1px;
-  }
-  aside i {
-    margin: 0 3px;
   }
   .vehicle {
     width: 218px;
@@ -89,9 +72,6 @@
   .buildBottom button {
     font-size: 14px;
   }
-  nav {
-    left: 44%;
-  }
   .camera {
     gap: 6px;
   }
@@ -128,36 +108,7 @@
 }
 @media (max-width: 759px) {
   :root {
-    --head: 99px;
     --edge: 14px;
-  }
-  header {
-    height: var(--head);
-    padding-bottom: 46px;
-  }
-  aside i {
-    display: none;
-  }
-  aside svg {
-    width: 18px;
-  }
-  nav {
-    left: 0;
-    transform: none;
-    top: 53px;
-    height: 46px;
-    width: 100%;
-    gap: 0;
-    justify-content: space-evenly;
-    background: #101b2d;
-  }
-  nav button {
-    font-size: 13px;
-    gap: 6px;
-    flex: 1;
-  }
-  nav svg {
-    width: 16px;
   }
   .panel {
     padding: 13px;
@@ -431,10 +382,6 @@
   }
   .guidance svg {
     display: none;
-  }
-  nav button {
-    font-size: 12px;
-    padding: 0 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

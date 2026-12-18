@@ -1,5 +1,4 @@
-.brand,
-nav button span {
+.brand {
   display: none;
 }
 .cockpit .panel.vehicle {
@@ -187,10 +186,6 @@ button#phase {
     }
   }
 }
-.roomLink span {
-  display: none;
-}
-.roomLink[data-status='online'] svg,
 #roomStatus {
   color: #78f6c9;
 }
@@ -213,17 +208,6 @@ dialog[data-kind='room'] form {
 }
 dialog[data-kind='room'] .wide {
   margin-top: 10px;
-}
-.trackingLink span {
-  display: none;
-}
-.trackingLink svg {
-  color: var(--ap-accent);
-}
-@media (max-width: 365px) {
-  .cockpit header :is(nav, aside) button {
-    padding: 0 3px;
-  }
 }
 dialog[data-kind='formation'] input[type='range'] {
   width: 100%;

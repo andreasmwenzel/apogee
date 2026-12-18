@@ -248,7 +248,9 @@ try {
   assert.ok(initial)
   const [terra, selene] = initial
   const showSettings = async (page: Page, title: string) => {
-    await page.locator('[data-do="settings"]:visible').click({ timeout: 15000 })
+    // Hosted pilots reach Settings through the pilot menu.
+    await page.getByRole('button', { name: /Pilot menu/ }).click({ timeout: 15000 })
+    await page.locator('[data-do="settings"]:visible').click()
     await page.locator('dialog').getByText(title, { exact: true }).waitFor()
   }
   await laptop.evaluate(() => localStorage.setItem('apogee-v1', JSON.stringify({ name: 'Local rocket' })))
