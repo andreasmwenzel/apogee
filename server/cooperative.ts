@@ -11,11 +11,14 @@ class Channel {
   room = new FlightRoom()
   replication = new Replication(this.room)
   clients = new Map<Member, { socket: WebSocket; alive: boolean; received: number }>()
+  beforeStep?: () => void
   step() {
+    this.beforeStep?.()
     this.room.step()
     this.replication.publish(
       (m) => {
-        const client = required(this.clients.get(m))
+        const client = this.clients.get(m)
+        if (!client) return false
         client.received = 0
         return client.socket.bufferedAmount <= 262144
       },
@@ -27,6 +30,7 @@ export function serveCooperative(
   server: UpgradeServer,
   authorize: 'local' | ((req: IncomingMessage) => AbortSignal | undefined),
   failed?: (error: Error) => void,
+  scenario?: (room: FlightRoom, pilot: Member) => () => void,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768 })
   const rooms = new Map<string, Channel>()
@@ -40,7 +44,8 @@ export function serveCooperative(
       !origin ||
       (origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) ||
       (authorize !== 'local' && (!signal || signal.aborted)) ||
-      sockets.clients.size >= 64 ||
+      sockets.clients.size >= (scenario ? 4 : 64) ||
+      (scenario && rooms.has(key)) ||
       (rooms.get(key)?.clients.size ?? 0) >= pads.length
     ) {
       socket.destroy()
@@ -54,6 +59,7 @@ export function serveCooperative(
         timer = setInterval(tick, 5)
       }
       const m = channel.room.join()
+      if (scenario) channel.beforeStep = scenario(channel.room, m)
       const client = { socket: ws, alive: true, received: 0 }
       channel.clients.set(m, client)
       const close = () => ws.terminate()
