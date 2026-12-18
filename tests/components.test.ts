@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Raycaster, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3, Scene, PerspectiveCamera } from 'three'
+import { assemblyBay } from '../src/render/bay.ts'
 import { component } from '../src/render/components.ts'
 import { systemModels } from '../src/render/palette.ts'
 import { rocket, RocketPiece } from '../src/render/rocket.ts'
@@ -52,6 +53,21 @@ await test('Pioneer seats the recovery pack and Summit can be picked at the host
   assert.equal(hit.userData.slot, 'separator')
   assert.equal(hit.userData.node, 0)
   assert.equal(hit.userData.rank, 1)
+
+  const camera = new PerspectiveCamera()
+  camera.position.z = 10
+  camera.updateMatrixWorld()
+  const bay = assemblyBay(new Scene(), camera, () => craft)
+  bay.update(undefined, 800, 600)
+  const node = craft.layout.rows[1].n
+  const before = hit.getWorldPosition(new Vector3())
+  const drag = bay.grab({ node }, 0, { part: node, i: 1 })
+  const { delta } = drag.move({ x: 600, y: 300 })
+  assert.ok(delta.length() > 0.1)
+  assert.ok(hit.getWorldPosition(new Vector3()).distanceTo(before.clone().add(delta)) < 1e-6)
+  drag.release()
+  assert.equal(hit.parent, craft.body)
+  assert.ok(hit.getWorldPosition(new Vector3()).distanceTo(before) < 1e-6)
 })
 
 await test('Argent nozzles line up with the RCS mixer on rotated paired mounts', () => {

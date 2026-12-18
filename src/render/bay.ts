@@ -13,7 +13,11 @@ type Ship = ReturnType<typeof rocket>
 function belongsToSection(piece: RocketPiece, source: DragSource) {
   const { node, sideIndex, branchEngine } = piece.userData
   if (source.i == null || node == null) return false
-  if (source.j == null) return node >= source.i
+  if (source.j == null) {
+    // An inline clamp is inspected on the upper host but moves with the lower stack.
+    const owner = piece.userData.slot === 'separator' && sideIndex == null ? node + 1 : node
+    return owner >= source.i
+  }
   if (piece.userData.onRadial && source.children?.length) return node === source.i
   return node === source.i && sideIndex === source.j && (!source.engine || branchEngine)
 }
