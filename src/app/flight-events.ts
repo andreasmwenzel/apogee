@@ -65,12 +65,15 @@ export function createFlightEvents({
     runtime.autosave = performance.now() + 5000
   }
   function newSession(checkpoint?: Checkpoint) {
+    // Keep warping at the pad when the system clock moves under the session.
+    const warp = !checkpoint && !s.f ? s.warp : 1
     runtime.session = createSession({
       canAutoExecute: () => tier(s) >= autoExecuteTier,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,
     })
+    if (!s.f) runtime.session.state.warp = warp
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)
     s.owned = vessels.objects(s.bodies)

@@ -5,7 +5,6 @@
   import { selectedObject } from '../../map/sandbox.ts'
   import { mapTime } from '../../world/ephemeris.ts'
   import WorldClock from '../light/WorldClock.svelte'
-  import PreviewClock from '../light/PreviewClock.svelte'
   import { Grid2x2, Sun, ChevronDown, ChevronUp, PanelLeftClose, PanelLeftOpen } from 'lucide'
   import { tier } from '../../progress/program.ts'
   import { autoExecuteTier } from '../../progress/career.ts'
@@ -179,9 +178,9 @@
 <div class="mapZoom">
   <Zoom {s} map />
 </div>
+<Clock {s} />
 {#if f && m}
-  <Clock {s} />
   <div class="mapFlight group" id="orbital">
     Ap {dist(m.ap)} · Pe {periapsis(m)} · {num(m.inclination / rad, 1)}°
   </div>
-{:else}<PreviewClock {s} />{/if}
+{/if}

@@ -26,6 +26,7 @@ import {
   trackBurn,
 } from './maneuvers.ts'
 import { start, measure } from './sim.ts'
+import { nextWarp, onRails, railsLimit, type WarpChange } from './warp.ts'
 import type { FlightEvent } from './session.ts'
 import type { SessionState } from './session-state.ts'
 
@@ -46,7 +47,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
   const { bodies } = state
   function manual() {
     if (state.f?.node?.armed) clearNode('Manual control · maneuver cancelled')
-    if (state.warp > 5) state.warp = 1
+    if (onRails(state.warp)) state.warp = 1
   }
   return function dispatch({ type, value }: Command): boolean {
     const f = state.f
@@ -54,6 +55,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       if (f) return false
       if (!value || typeof value !== 'object' || !('config' in value)) return false
       state.f = start(bodies, 2, design(value.config), true)
+      state.warp = 1
       Object.assign(state.f, {
         fieldTrip: true,
         landed: true,
@@ -86,11 +88,18 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         return false
       if (performanceAt(config, bodies[value.site]).ratio <= 1) return false
       state.f = start(bodies, value.site, config)
+      state.warp = 1
       emit('launch')
       return true
     }
+    // Before launch the warp control turns the whole system at the pad.
+    if (type === 'warp' && !f) {
+      if (!warpChange(value)) return false
+      state.warp = nextWarp(state.warp, value, railsLimit(null), false)
+      return true
+    }
     if (!f || f.end) return false
-    if (f.docked && !['pause', 'undock', 'refuel'].includes(type)) return false
+    if (f.docked && !['pause', 'undock', 'refuel', 'warp'].includes(type)) return false
     if (f.landed && f.eva && (type === 'steer' || type === 'trim') && finite(value)) {
       state[type] = clamp(value, -1, 1)
       return true
@@ -107,7 +116,6 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       if (value) {
         manual()
         if (f.node) trackBurn(f)
-        state.warp = 1
         f.align = false
         f.hold = null
       }
@@ -134,7 +142,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
       jumpOff(f, state)
       return true
     }
-    if (f.landed && !['pause', 'relaunch', 'eva', 'sample'].includes(type)) return false
+    if (f.landed && !['pause', 'relaunch', 'eva', 'sample', 'warp'].includes(type)) return false
     if (
       f.eva &&
       (type === 'eva' || type === 'sample') &&
@@ -232,19 +240,13 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
         resetAxes()
         break
       // No value cycles through the rates. 'up' and 'down' step without wrapping
-      // from any current rate. 1 returns to real time.
+      // from any current rate, including the ones a burn picks. 1 returns to
+      // real time. Rails need a coasting ship above the atmosphere.
       case 'warp': {
-        const rates = [
-          1,
-          5,
-          10,
-          25,
-          ...(!f.throttle && measure(f).alt > f.b.H + 1000 ? [100, 500, 1000, 5000] : []),
-        ]
-        if (value === 1) state.warp = 1
-        else if (value === 'up') state.warp = rates.find((rate) => rate > state.warp) ?? state.warp
-        else if (value === 'down') state.warp = rates.findLast((rate) => rate < state.warp) ?? 1
-        else state.warp = rates[(rates.indexOf(state.warp) + 1) % rates.length]
+        if (!warpChange(value)) return false
+        const held = f.landed || f.docked
+        const coasting = !f.throttle
+        state.warp = nextWarp(state.warp, value, held || coasting ? railsLimit(f) : 1, !held && !f.eva)
         break
       }
       case 'appendNode':
@@ -356,3 +358,11 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
     return true
   }
 }
+
+const warpChange = (value: unknown): value is WarpChange =>
+  value === undefined ||
+  (typeof value === 'number' && Number.isFinite(value) && value >= 1) ||
+  value === 'up' ||
+  value === 'down' ||
+  value === 'physicsUp' ||
+  value === 'physicsDown'

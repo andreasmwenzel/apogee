@@ -10,7 +10,8 @@ try {
   const run = await installFlightDriver(p, { timing: 'milliseconds', first: true })
   await p.goto(pathToFileURL('dist/Apogee.html').href + '?mode=sandbox')
   await assemble(p)
-  await run('stage', 'warp', 'warp', 'warp', 250, 250, 250, 101)
+  // 4× physics warp for the same 21 s climb as the old 25× run.
+  await run('stage', 'warp', 'warp', 'warp', ...Array<number>(21).fill(250), 67)
   const readings = await p.locator('.instruments').innerText()
   assert.match(readings, /1.9 km/)
   assert.match(readings, /186 m\/s/)

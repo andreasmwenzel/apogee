@@ -66,7 +66,9 @@ export function followSystem(
     if (signingOut) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
-    const ground = !f && s.view !== 'map' && !runtime.sortie
+    // The browser reports warped time at the pad and on the map. The server
+    // still counts real time in the workshop.
+    const ground = !f && !runtime.sortie
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
@@ -111,7 +113,6 @@ export function followSystem(
     }
     form.submit()
   })
-  // Map preview is speculative. Only the actual flight contributes warped seconds.
   const pulse = () => void sync()
   window.setInterval(() => {
     if (!document.hidden) pulse()

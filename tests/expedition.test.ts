@@ -29,12 +29,11 @@ function stageForLanding(s: Session) {
   for (let i = 0; i < 5 && !required(s.state.f).capsule; i++) send(s, 'stage')
   assert.ok(required(s.state.f).capsule)
   send(s, 'warp', 1)
-  send(s, 'warp')
-  send(s, 'warp')
+  for (let i = 0; i < 3; i++) send(s, 'warp', 'physicsUp')
+  assert.equal(s.state.warp, 4)
   until(s, (f) => measure(f).alt < 2500 && measure(f).vr < 0)
   assert.ok(!required(s.state.f).chute)
   send(s, 'stage')
-  send(s, 'warp')
 }
 function restore(s: Session) {
   const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))

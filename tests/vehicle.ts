@@ -68,8 +68,10 @@ export async function waitForChuteWindow(page: Page) {
   await clock.evaluate((advance) => {
     const warp = document.querySelector('#hud [data-do=warp]')
     if (!(warp instanceof HTMLButtonElement)) throw Error('Missing warp button')
-    for (let i = 0; i < 4 && !warp.textContent.includes('25×'); i++) warp.click()
-    for (let i = 0; i < 320; i++) {
+    // Rails warp stops at the atmosphere. In air the warp button cycles
+    // physics rates up to 4×.
+    for (let i = 0; i < 2000; i++) {
+      if (!warp.textContent.includes('4×') && !warp.textContent.includes('Warp')) warp.click()
       const speed = document.querySelector('#speed')?.textContent.replaceAll(',', '')
       const alt = document.querySelector('#alt')?.textContent
       if (speed && alt && parseFloat(speed) < 140 && (!alt.includes('km') || parseFloat(alt) < 2.5)) return
@@ -95,6 +97,32 @@ export async function openFlightView(
   await assemble(page)
   const shot = (name: string) => page.screenshot({ path: '/tmp/day-' + name + '.jpg', quality: 92 })
   return { page, errors, play, shot }
+}
+
+// The system clock keeps running before launch, so the sky and globes drift
+// slowly. Moved views differ by a mean of 20 or more channel levels per pixel.
+export async function sameView(p: Page, a: Buffer, b: Buffer) {
+  const difference = await p.evaluate(
+    async ([a, b]) => {
+      const pixels = async (data: string) => {
+        const image = new Image()
+        image.src = 'data:image/png;base64,' + data
+        await image.decode()
+        const g = document.createElement('canvas').getContext('2d')
+        if (!g) throw Error('Missing 2D context')
+        g.canvas.width = image.width
+        g.canvas.height = image.height
+        g.drawImage(image, 0, 0)
+        return g.getImageData(0, 0, image.width, image.height).data
+      }
+      const [x, y] = await Promise.all([pixels(a), pixels(b)])
+      let total = 0
+      for (let i = 0; i < x.length; i++) if (i % 4 !== 3) total += Math.abs(x[i] - y[i])
+      return (total * 4) / 3 / x.length
+    },
+    [a.toString('base64'), b.toString('base64')],
+  )
+  return difference < 2
 }
 
 export async function prepareCameraView(p: Page) {

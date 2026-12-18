@@ -14,7 +14,7 @@ import { hangar } from './hangar.ts'
 import { breakup } from './breakup.ts'
 import { inertialBasis, surfaceBasis } from './planet-light.ts'
 import { skyWorlds } from './globes.ts'
-import { sunlight, positions, launchSite } from '../world/ephemeris.ts'
+import { sunlight, positions, launchSite, mapTime } from '../world/ephemeris.ts'
 import { station, range as stationRange } from '../flight/docking.ts'
 import { ports } from '../approach/flight.ts'
 import { meridian } from '../approach/station.ts'
@@ -234,7 +234,8 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const altitudeRatio = f ? radar / (f.b.H || 2800) : 0
     const basis = inertialBasis(m)
     if (!m && !build) {
-      const up = new T.Vector3().copy(launchSite(primary, 0)).normalize()
+      // Before launch the pad turns with its world as the system clock runs.
+      const up = new T.Vector3().copy(launchSite(primary, mapTime(s))).normalize()
       const east = new T.Vector3(up.y, -up.x, 0).normalize()
       basis.setFromMatrix4(new T.Matrix4().makeBasis(east, up, east.clone().cross(up)))
     }
@@ -556,7 +557,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     const distanceFromSurface = Math.max(0.01, heightAbove)
     const dip = Math.acos(1 / (1 + distanceFromSurface / (primary.R * localScale)))
     limb.value = -Math.sin(dip)
-    const t = f?.t ?? 0
+    const t = mapTime(s)
     const points = positions(s.bodies, t)
     const light = sunlight(s.bodies, primary, t, f ?? launchSite(primary, t), points)
     const primaryLight = sunlight(s.bodies, primary, t, null, points)

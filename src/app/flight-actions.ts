@@ -81,9 +81,7 @@ export function flightAction(
     return
   }
   if (a === 'stage' && f.stageLocked) return notify('Manual staging locked')
-  if (matches(a, ['pause', 'warp', 'stage', 'stageLock', 'jump', 'wheels'])) send(a)
-  if (a === 'warpUp' || a === 'warpDown') send('warp', a === 'warpUp' ? 'up' : 'down')
-  if (a === 'warpStop') send('warp', 1)
+  if (matches(a, ['pause', 'stage', 'stageLock', 'jump', 'wheels'])) send(a)
   if (a === 'cut' || a === 'max') send('throttle', a === 'cut' ? 0 : 1)
   if (a.startsWith('hold-')) {
     const mode = a.slice(5)

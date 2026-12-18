@@ -51,7 +51,7 @@ export interface MapState {
   selected: number
   f?: Flight | null
   name?: string
-  previewTime?: number
+  groundTime?: number
   grid?: boolean
   showStars?: boolean
   objectId?: string | null

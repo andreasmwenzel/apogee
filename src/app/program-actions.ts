@@ -84,6 +84,8 @@ export function createProgramActions({
       modal.close()
       if (s.view !== 'pad') resetCamera()
       s.view = 'pad'
+      // Start the survey clock at the current system time.
+      newSession()
       send('fieldTrip', { config: s.config })
       render()
     },

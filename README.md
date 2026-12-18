@@ -126,9 +126,9 @@ Try two T-12 side tanks on a T-36 core with three Vector engines. Pump inward at
 
 ## Watch a sunrise from orbit
 
-On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together. The moons keep their starting positions relative to their planets. The choice is saved with the flight.
+On Terra, open **Morning** on the launchpad to choose the Sun’s position. Morning is the default. Noon, Evening and Night shift the planets around Sol together so the pad reaches that hour now. The moons keep their positions relative to their planets. The choice is saved with the flight.
 
-Before launch, open **System Map → Locate launch site**. Select **300×** to watch Meridian move through daylight or **1800×** to see a full rotation of Terra in 24 seconds. The preview has its own clock. Reopening the map starts it at launch time.
+Before launch, the pad and the system map share the system clock. Press **.** or use the arrows beside the clock to warp up to 100,000× while you wait for daylight or a launch window. **Locate launch site** keeps the map turning with the pad. Terra spins upright, so every launch from its equatorial pad starts in the plane of the system. Warp stops in Assembly.
 
 In a stable coasting orbit, open **System Map → Show ground track**. Cyan shows the orbit. The dotted gold line follows the point directly below the ship over the next revolution, allowing for the planet’s spin. Use the grid button to hide surface annotations. You can drag the camera without changing the orbit. Flight and map now use the same mission clock.
 
@@ -178,7 +178,7 @@ Drag sideways to circle the vehicle and drag down for a view from above. The cam
 
 On the system map, click a world, vehicle, or label to lock the camera to it. Double-click or double-tap to frame it closely. You can also choose a target from the selector. Rotation, zoom and time warp keep the target in the center of the map viewport. Pan or press **Following** to release the lock. **Planet view** fits the selected planet and its moons. The compass restores a top-down view.
 
-To explore the orbital sandbox, pick **Osprey** from **Orbital traffic** and set the preview clock to **300×**. Follow the ship across Terra, then select **Cairn** to visit Selene. **Traffic** hides the other objects. The orange arrow marks your flight. Looking at another ship leaves your own controls and guidance intact. **Track vehicle** or **Backspace** returns to your craft. The sample traffic is observational. Meridian also supports docking. See [adding orbiting objects](ARCHITECTURE.md#orbital-sandbox) to extend the catalog.
+To explore the orbital sandbox, pick **Osprey** from **Orbital traffic** and warp the clock to **100×**. Follow the ship across Terra, then select **Cairn** to visit Selene. **Traffic** hides the other objects. The orange arrow marks your flight. Looking at another ship leaves your own controls and guidance intact. **Track vehicle** or **Backspace** returns to your craft. The sample traffic is observational. Meridian also supports docking. See [adding orbiting objects](ARCHITECTURE.md#orbital-sandbox) to extend the catalog.
 
 Sol, planets, moons and orbital paths share the same physical scale. Hollow locator symbols keep distant worlds selectable at subpixel sizes. The orange arrow points along your ship’s nose. When you look along its axis, a dot means the nose points toward you and a cross means it points away. Scroll in over a world to track it. Drag to rotate around it. The sun icon points toward Sol from a local system. Fold the inspector with the button beside the world selector.
 
@@ -211,6 +211,7 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | W / S                                                              | Raise / lower throttle in flight or map view                                        |
 | X / Z                                                              | Cut thrust / full thrust                                                            |
 | , / . (comma / period)                                             | Slow down / speed up time warp                                                      |
+| Alt + , / .                                                        | Slow down / speed up physics warp                                                   |
 | / (slash)                                                          | Return to 1× time                                                                   |
 | T                                                                  | Cycle time warp                                                                     |
 | P                                                                  | Pause or resume                                                                     |

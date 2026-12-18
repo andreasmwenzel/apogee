@@ -88,7 +88,7 @@ test('the inspector samples only the selection and replaces it at the same previ
     expect(document.querySelector('.craftInfo h1')?.textContent).toBe('Replacement')
     expect(sample).toHaveBeenCalledExactlyOnceWith(0)
     view.clear()
-    s.previewTime = 42
+    s.groundTime = 42
     paint()
     expect(sample).toHaveBeenLastCalledWith(42)
     expect(calls[0]).toHaveBeenCalledTimes(1)

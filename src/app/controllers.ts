@@ -58,7 +58,7 @@ export type Send = (
     | [command: ButtonCommand]
     | [command: 'dock', plan: 'fast' | 'economy' | 'target']
     | [command: 'pause', enabled: boolean]
-    | [command: 'warp', speed: number | 'up' | 'down']
+    | [command: 'warp', speed: number | 'up' | 'down' | 'physicsUp' | 'physicsDown']
     | [command: 'node', change: { axis: NodeAxis; amount: number }]
     | [command: ControlAxis | 'throttle', value: number]
     | [command: 'hold', mode: HoldMode]

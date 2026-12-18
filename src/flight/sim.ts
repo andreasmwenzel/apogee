@@ -411,6 +411,12 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     f.throttle = 0
     return
   }
+  settle(f, n)
+}
+
+// Update the orbit flag and hand the ship to a new gravity source.
+export function settle(f: Flight, n: Measurement) {
+  const b = f.b
   if (stableOrbit(b, n)) {
     if (!f.orbit) f.event = 'Orbit achieved around ' + b.name
     f.orbit = true

@@ -459,6 +459,12 @@ export function registry(
     get active() {
       return active
     },
+    // Turn the system clock before launch. Ships under way follow it.
+    advanceClock(seconds: number) {
+      if (active || !(seconds > 0)) return false
+      clock += seconds
+      return advance(clock)
+    },
     syncClock(now: number) {
       if (active || now <= clock) return false
       clock = now
@@ -475,10 +481,11 @@ export function registry(
       return [...entries.values()].sort((a, b) => b.updated - a.updated || b.number - a.number)
     },
     find: (id: string) => entries.get(id),
-    objects(bodies: Body[]) {
+    // Map samples count from the session epoch.
+    objects(bodies: Body[], start = active ? base : clock) {
       return [...entries.values()]
         .filter((e) => e !== active)
-        .map((e) => vesselObject(e, bodies, active ? base : clock))
+        .map((e) => vesselObject(e, bodies, start))
         .filter((o) => o !== undefined)
     },
   }
