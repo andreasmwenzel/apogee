@@ -8,7 +8,14 @@ const internalHeat = 72
 
 // Simplified stagnation heating and lumped shield energy balance. Calibrated
 // for this game's compact worlds, not an engineering or safety model.
-export function loads(f: Flight, rho: number, speed: number, dt: number, alignment = -1) {
+export function loads(
+  f: Flight,
+  rho: number,
+  speed: number,
+  dt: number,
+  alignment = -1,
+  contactPending = false,
+) {
   // Only the exposed base carries ablator. A nose-first entry bypasses it.
   const protectedFace = f.capsule && alignment < -0.5
   const nose = protectedFace ? 1.3 : 0.45
@@ -41,11 +48,11 @@ export function loads(f: Flight, rho: number, speed: number, dt: number, alignme
     }
     f.temperature = Math.max(3, temp + energy / capacity)
   }
-  f.peakHeat = Math.max(f.peakHeat, f.temperature)
+  if (!contactPending) f.peakHeat = Math.max(f.peakHeat, f.temperature)
   f.peakG = Math.max(f.peakG, f.gLoad)
   f.load = Math.max(f.gLoad / (f.capsule ? 32 : 16), f.q / (f.capsule ? 370000 : 180000))
   f.stress = Math.max(0, f.stress + dt * (f.load > 1 ? f.load - 1 : -0.5))
-  if (f.temperature > thermalLimit(f)) f.end = 'Thermal failure'
+  if (!contactPending && f.temperature > thermalLimit(f)) f.end = 'Thermal failure'
   else if (f.stress > 1.5) f.end = 'Structural failure'
   if (f.end) f.throttle = 0
   return environment

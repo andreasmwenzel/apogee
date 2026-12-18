@@ -1,3 +1,4 @@
+import { compose, spine } from '../../src/vehicle/assembly.ts'
 import { wind } from '../../src/flight/rotation.ts'
 // The lab supplies the pump circuit. Flight still owns aerodynamics, fuel use,
 // thrust, joint failure and motion. Nothing in the lab writes a pilot profile.
@@ -79,4 +80,14 @@ export function flightRig(
     }
   }
   return { f, tick, sample, pump }
+}
+
+// Synthetic axial stacks keep one rigid body and one powered pump circuit.
+// Each repeated tank carries a pair of independent fins.
+export function fixture(size: number) {
+  const c = design({ boost: 0 })
+  const [pod, upperTank, upperEngine, tank, engine] = spine(c)
+  const tanks = Array.from({ length: Math.floor((size - 4) / 3) }, () => structuredClone(tank))
+  for (let i = 0; i < (size - 4) % 3; i++) tanks.push({ ...tank, sides: [] })
+  return compose(c, [pod, upperTank, upperEngine, ...tanks, engine])
 }

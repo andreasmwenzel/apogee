@@ -352,7 +352,7 @@ function integrate(f: Flight, dt: number, steer: number, yaw: number, roll: numb
   f.drag = aero?.drag ?? 0
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
-  const radiation = loads(f, rho, hv.v, dt, axial)
+  const radiation = loads(f, rho, hv.v, dt, axial, !!f.finState)
   advanceStructure(f, pitchFlow, dt, lateralFlow, aero?.flow, radiation)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)

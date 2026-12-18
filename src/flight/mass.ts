@@ -106,6 +106,8 @@ export function massProperties(f: Flight) {
         add(sum, unit, tank.fuel + tank.outlets.length * fuelPump.dry)
       }
     } else if (stage.full) add(sum, model.groups[i], stage.fuel / stage.full)
+  }
+  for (const stage of f.stages) {
     for (const block of stage.rcs ?? []) add(sum, cylinder(block.x, block.y, block.z), block.fuel)
   }
   const { mass } = sum

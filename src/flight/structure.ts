@@ -296,7 +296,7 @@ export function advanceStructure(
   }
   f.temperature = Math.max(3, f.temperature - energy / (model.hullArea * hullCapacity(f)))
   f.peakHeat = Math.max(f.peakHeat, f.temperature)
-  if (energy < 0 && f.temperature > thermalLimit(f) && !f.end) {
+  if (f.temperature > thermalLimit(f) && !f.end) {
     f.end = 'Thermal failure'
     f.throttle = 0
   }
