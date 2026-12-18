@@ -29,7 +29,23 @@ const ship = vehicleModels(design).create(importedModel, shipAsset.scene)
 
 ## Reusable concept models
 
-These models are starting points for new artwork. Both run independently of the game.
+These models are starting points for new artwork. They run independently of the game.
+
+### Rocket part studies
+
+Run [the part generator](concepts/parts.py) from the repository root with Blender 4.5 LTS and Node 24. The script reads the game palette through Node.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/parts.py
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/parts.py -- --assembled
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/parts.py -- --widths
+```
+
+Open `.scratch/parts/Parts.blend` for the exploded view with 2.4 m tanks or `.scratch/parts/Assembled.blend` for the joined view with 4.4 m tanks. Each command also renders a PNG alongside the scene. The exploded run adds `Underside.png` for inspecting the backs and mating surfaces. Save edits separately before regenerating.
+
+In `Widths.blend`, each row uses a different nominal diameter (1.25, 2 and 3.25 m from top to bottom). The tanks are all 2.4 m long. These sizes are visual studies only.
+
+From left to right, the collections are Mariner, Foundry and Prism. Each crew pod has a `Main parachute mount` at its top face. Parent any `Packed main` to that empty and clear the pack’s local location and rotation to seat it. The exploded view adds 0.33 m of clearance for inspection.
 
 ### Surveyor spacecraft
 
