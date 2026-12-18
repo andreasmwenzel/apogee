@@ -426,6 +426,16 @@ export function registry(
     },
   })
   advance(clock)
+  function flushBackground(db: Store) {
+    // Include the field when the pre-launch clock is saved. Replaying
+    // a long catch-up as one step can differ from several short burns.
+    debris.flush((source) => {
+      const entry = entries.get(source.id)
+      if (entry && entry !== active) dirty.add(entry)
+    })
+    for (const entry of dirty) if (entry !== active) db.setItem(prefix + entry.id, JSON.stringify(entry))
+    dirty.clear()
+  }
   function store(session: Session, terminal?: ArchiveMode, parking = false) {
     if (!active || !session.state.f) return true
     const f = session.state.f
@@ -445,11 +455,7 @@ export function registry(
     debris.advance(clock)
     try {
       if (!storage) throw Error('Fleet storage unavailable')
-      debris.flush((entry) => {
-        if (entry !== active) storage.setItem(prefix + entry.id, JSON.stringify(entry))
-      })
-      for (const entry of dirty) storage.setItem(prefix + entry.id, JSON.stringify(entry))
-      dirty.clear()
+      flushBackground(storage)
       storage.setItem(prefix + active.id, JSON.stringify(active))
       return true
     } catch {
@@ -551,6 +557,13 @@ export function registry(
     // Write the pre-launch clock now, for example as the page closes.
     saveClock() {
       keepClock(true)
+      if (!active && storage) {
+        try {
+          flushBackground(storage)
+        } catch {
+          onFailure()
+        }
+      }
     },
     syncClock(now: number) {
       if (active || now <= clock) return false

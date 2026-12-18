@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { departure, memory } from './harness/debris-fleet.ts'
 import { required } from '../src/required.ts'
-import { registry } from '../src/fleet/registry.ts'
+import { registry, parseVessel } from '../src/fleet/registry.ts'
 import { soloDebris } from '../src/fleet/debris.ts'
 import { visibleDebris, debrisSource } from '../src/flight/debris-view.ts'
 import { createSession } from '../src/flight/session.ts'
@@ -47,6 +47,8 @@ await test('unpiloted time advances detached hardware and never duplicates it wh
   fleet.advanceClock(0.25)
   fleet.saveClock()
   assert.ok(initial.fuel < fuel)
+  const saved = required(parseVessel(required(db.getItem('apogee-vessel-v1-' + fleet.entries[0].id))))
+  assert.equal(saved.debris?.groups[0].released[0].fuel, initial.fuel)
   const world = registry(db)
   const other = world.debris.groups[0].save.released[0]
   assert.ok(Math.abs(initial.age - other.age) < 1e-9)

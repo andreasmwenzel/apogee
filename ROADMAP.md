@@ -125,4 +125,5 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 - [x] Keep detached hardware across solo switching, retirement and reload. Compare motor strikes against the same shared flight from both pilot seats.
 - [ ] Extend the active set to ballistic ships and background pairs. Measure dense conjunctions separately from quiet coasts.
 - [ ] Schedule the next safe interval across active craft, maneuvers, atmospheric entry and changes of primary. Keep the multiplayer host in charge of the system clock.
-- [ ] Retain the other participants needed to replay a contact. Exercise identical command sequences in Node and a browser worker before moving live flight off the rendering thread.
+- [x] Compare identical solo encounters and command sequences in Node and a browser worker. Record [dense and quiet flight costs](research/2026-12-18-solo-debris.md).
+- [ ] Retain the other participants needed to replay a contact in the flight log. Measure input delay and snapshot transfer costs before moving live flight off the rendering thread.
