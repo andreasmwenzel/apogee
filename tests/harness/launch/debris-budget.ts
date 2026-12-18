@@ -16,12 +16,14 @@ const paced = process.argv.includes('--paced')
 const events = process.argv.includes('--events')
 const trace = process.argv.includes('--trace')
 const ticks = 300,
-  period = 1000 / 60
+  period = 1000 / 60,
+  simulatedSeconds = ticks / 60
 const counts = process.argv
   .slice(2)
   .filter((v) => !v.startsWith('--'))
   .map(Number)
 function summary(times: number[]) {
+  if (!times.length) return null
   times.sort((a, b) => a - b)
   return [
     times.reduce((a, b) => a + b, 0) / times.length,
@@ -34,6 +36,7 @@ async function trial(count: number) {
   const room = new FlightRoom(),
     rep = new Replication(room)
   let integration = 0
+  const published = new Set<number>()
   const members = Array.from({ length: 8 }, () => room.join())
   const ships = members.map((member) => {
     const f = launch(room, member, true)
@@ -42,7 +45,9 @@ async function trial(count: number) {
     if (events) {
       const state = member.session.state
       member.session.snapshot = () =>
-        room.tick <= 6 ? checkpoint(state) : checkpoint({ ...state, f: { ...f, released: undefined } })
+        !published.has(member.id)
+          ? checkpoint(state)
+          : checkpoint({ ...state, f: { ...f, released: undefined } })
     }
     const tick = member.session.tick
     member.session.tick = (...args) => {
@@ -102,7 +107,8 @@ async function trial(count: number) {
     const post = now()
     let stringify = 0,
       size = 0,
-      sample = 0
+      sample = 0,
+      hasCheckpoint = false
     rep.publish(
       () => true,
       (m, msg) => {
@@ -110,15 +116,19 @@ async function trial(count: number) {
           n = Buffer.byteLength(JSON.stringify(msg))
         stringify += now() - a
         size += n
+        if (msg.state !== undefined) {
+          hasCheckpoint = true
+          if (events) published.add(m.id)
+        }
         if (m.id === 1) sample = n
       },
     )
     const end = now()
-    if (i === -55) {
+    if (sample && !burst) {
       burst = sample
       burstMs = end - t
     }
-    if (trace && sample) console.log(JSON.stringify({ count, i, sample }))
+    if (trace && sample) console.log(JSON.stringify({ count, i, sample, hasCheckpoint }))
     if (i >= 0) {
       bytes += size
       flight.push(integration)
@@ -127,7 +137,7 @@ async function trial(count: number) {
       json.push(stringify)
       cost.push(end - t)
       elapsed.push(end - due)
-      if (i % 60 === 59 || i % 30 === 5) full.push(end - t)
+      if (hasCheckpoint) full.push(end - t)
       else ordinary.push(end - t)
       if (end > due + period) late++
     }
@@ -139,12 +149,15 @@ async function trial(count: number) {
   console.log(
     JSON.stringify({
       count,
-      events,
-      burst,
-      burstMs: +burstMs.toFixed(2),
-      kBps: Math.round(bytes / 40000),
-      cpuPct: +((used.user + used.system) / 50000).toFixed(2),
-      wall: +wall.toFixed(0),
+      scenario: 'dispersed orbital debris without collisions',
+      replication: events ? 'modeled client retention (lower bound)' : 'production',
+      simulatedSeconds,
+      checkpointTicks: full.length,
+      initialPilotBytes: burst,
+      initialRoomTickMs: +burstMs.toFixed(2),
+      kBpsPerPilot: Math.round(bytes / (members.length * simulatedSeconds * 1000)),
+      realtimeCorePct: +((used.user + used.system) / (simulatedSeconds * 10000)).toFixed(2),
+      wallMs: +wall.toFixed(0),
       late: paced ? late : undefined,
       skips,
       flight: summary(flight),
