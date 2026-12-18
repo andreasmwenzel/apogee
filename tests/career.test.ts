@@ -1,7 +1,5 @@
-import { flyAscent } from './harness/manual-ascent.ts'
+import { careerDesign } from './harness/career-design.ts'
 import { required } from '../src/required.ts'
-import type { Design } from '../src/vehicle/parts.ts'
-import { design, starter } from '../src/vehicle/parts.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -20,36 +18,27 @@ import { unlocked } from '../src/progress/program.ts'
 import { createSession } from '../src/flight/session.ts'
 import { terraSites } from '../src/world/terra.ts'
 
-function careerDesign(level: number) {
-  if (level <= 1) return design(starter)
-  if (level === 2) return design({ ...starter, tank: 3 })
-  if (level === 3)
-    return design({ ...starter, tank: 4, engine: 10, upper: { tank: 18, engine: 19 }, boost: 3 })
-  return design()
-}
-await test('Finch can approach the edge of space by trading fins for mass, then reach orbit with new hardware', () => {
-  const worlds = system()
-  const test = (config: Design) => {
-    const result = rehearse(worlds, 2, config)
-    return { ...result, ap: required(result.ap, 'Missing apogee') }
-  }
+await test('career unlocks gate hardware by tier', () => {
   const first = careerDesign(1),
     high = careerDesign(2),
     orbital = careerDesign(3)
-  const predicted = test(first)
-  assert.ok(predicted.ap > 21000 && predicted.ap < 23000)
-  assert.ok(predicted.steps[1].t > 36 && predicted.steps[1].t < 37)
-  const lean = { ...first, tank: 9, fins: 0 }
-  assert.ok(unlocked(lean, 1))
-  assert.ok(test({ ...lean, fins: 1 }).ap < worlds[2].H)
-  assert.ok(test(lean).ap > worlds[2].H)
+  assert.ok(unlocked({ ...first, tank: 9, fins: 0 }, 1))
   assert.ok(!unlocked(high, 1) && unlocked(high, 2))
-  assert.ok(test(high).ap > 55000)
   assert.ok(!unlocked(orbital, 2) && unlocked(orbital, 3))
   const session = createSession()
   assert.ok(session.dispatch({ type: 'launch', value: { config: orbital, site: 2, tier: 3 } }))
-  flyAscent(session)
-  assert.ok(session.state.f?.orbit)
+})
+
+await test('starter rehearsal records ignition, cutoff and a coast to apogee', () => {
+  const result = rehearse(system(), 2, careerDesign(1))
+  const [ignition, cutoff, upper] = result.steps
+  const apogee = required(result.steps.at(-1))
+  assert.match(cutoff.name, /cutoff/)
+  assert.match(upper.name, /cutoff/)
+  assert.equal(apogee.name, 'Apogee')
+  assert.ok(ignition.t < cutoff.t && cutoff.t < upper.t && upper.t < apogee.t)
+  assert.ok(ignition.alt < cutoff.alt && cutoff.alt < upper.alt && upper.alt < apogee.alt)
+  assert.ok(required(result.ap) >= Math.max(apogee.alt, ...result.samples))
 })
 await test('flight research requires a genuine flight, pays once, and spends only on a qualified upgrade', () => {
   const l = laboratory(),

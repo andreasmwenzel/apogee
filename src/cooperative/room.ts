@@ -1,0 +1,223 @@
+import { resolveContacts, freeFlight, type Sweep } from '../flight/contact.ts'
+import { pads } from './pads.ts'
+import type { Design } from '../vehicle/parts.ts'
+import { roomSession } from './session.ts'
+import type { Session, FlightEvent } from '../flight/session.ts'
+import { rotateLanded } from '../flight/rotation.ts'
+import { terrainAt } from '../world/surface.ts'
+import { measure, type FlightExperiment } from '../flight/sim.ts'
+import { blocker, dt, type Pilot } from './model.ts'
+import { allowed, rates } from './protocol.ts'
+import { integer, record } from '../validation.ts'
+import { required } from '../required.ts'
+export type Member = {
+  vessel: number
+  pauseAt?: number
+  id: number
+  session: Session
+  ack: number
+  ready?: Design
+  stop: boolean
+}
+export class FlightRoom {
+  experiment?: FlightExperiment
+  tick = 0
+  rate = 1
+  reason = ''
+  revision = 0
+  onEvent?: (id: number, event: Pick<FlightEvent, 'type' | 'message'>) => void
+  onContact?: (a: number, b: number, first: boolean) => void
+
+  members = new Map<number, Member>()
+  get host() {
+    return this.members.keys().next().value
+  }
+  join() {
+    const id = required(pads.find((p) => !this.members.has(p.id))).id
+    const member: Member = {
+      id,
+      vessel: 0,
+      session: roomSession(),
+      ack: 0,
+      stop: false,
+    }
+    this.members.set(id, member)
+    this.refresh()
+    return member
+  }
+  private refresh() {
+    this.revision++
+  }
+  leave(id: number) {
+    this.members.delete(id)
+    if (this.rate !== 1) {
+      this.rate = 1
+      this.reason = 'Pilot left'
+    }
+    this.refresh()
+  }
+  input(m: Member, data: unknown) {
+    if (this.members.get(m.id) !== m || !record(data) || !integer(data.seq) || data.seq !== m.ack + 1) return
+    m.ack = data.seq
+    const c = data.command
+    if (!record(c)) return
+
+    if (c.type === 'rate') {
+      if (this.host === m.id && integer(c.value) && rates.includes(c.value)) {
+        this.rate = c.value
+        this.reason = ''
+      }
+      return
+    }
+    if (c.type === 'stop') {
+      m.stop = !!m.session.state.f?.node && !m.stop
+      return
+    }
+    if (c.type === 'retire') {
+      m.session = roomSession()
+      delete m.pauseAt
+      delete m.ready
+      m.vessel = 0
+      m.stop = false
+      this.refresh()
+      return
+    }
+    if (c.type === 'ready' && !m.session.state.f) {
+      if (c.value === null) {
+        if (!m.ready) return
+        delete m.ready
+      } else {
+        // A pilot must withdraw before submitting a different draft.
+        if (m.ready) return
+        const check = roomSession()
+        if (!check.dispatch({ type: 'launch', value: { site: 2, config: c.value } })) {
+          this.onEvent?.(m.id, {
+            type: 'notice',
+            message: 'Check the vehicle and liftoff thrust before joining',
+          })
+          return
+        }
+        m.ready = required(check.state.f).config
+      }
+      this.refresh()
+      return
+    }
+    if (c.type === 'launchTogether') {
+      const ready = [...this.members.values()].filter((p) => p.ready)
+      if (m.id === this.host && ready.length >= 2) for (const pilot of ready) this.launch(pilot, pilot.ready)
+      return
+    }
+    if (!allowed(c)) return
+    if (c.type === 'launch') {
+      if (m.session.state.f || !record(c.value) || c.value.site !== 2) return
+      this.launch(m, c.value.config)
+      return
+    }
+    if (!m.session.dispatch(c)) return
+    if (c.type === 'stage') this.refresh()
+    if (!m.session.state.f?.node) m.stop = false
+    if (
+      this.rate > 4 &&
+      ['trim', 'throttle', 'stage', 'surge', 'slide', 'heave', 'relaunch'].includes(c.type)
+    ) {
+      this.rate = 1
+      this.reason = 'P' + m.id + ' · flight control'
+    }
+  }
+  private nextVessel = 1
+  private launch(m: Member, config: unknown) {
+    const session = roomSession({ epoch: this.tick / 60 })
+    session.subscribe((e) => this.onEvent?.(m.id, e))
+    if (!session.dispatch({ type: 'launch', value: { site: 2, config } })) {
+      this.onEvent?.(m.id, { type: 'notice', message: 'Launch rejected · Check the vehicle and thrust' })
+      return
+    }
+    const f = required(session.state.f)
+    // Give each vehicle a separate launch site in the rotating Terra frame.
+    rotateLanded(f, pads[m.id - 1].metres / (f.b.R * f.b.spin))
+    const h = terrainAt(f.b, measure(f), 0) + 1
+    f.x *= 1 + h / f.b.R
+    f.y *= 1 + h / f.b.R
+    rotateLanded(f, 0)
+    delete m.ready
+    m.session = session
+    for (const key of this.lastTouch.keys())
+      if (key.split('-').includes(String(m.id))) this.lastTouch.delete(key)
+    m.vessel = this.nextVessel++
+    this.rate = 1
+    this.reason = ''
+    this.refresh()
+  }
+  private moving: Sweep[] = []
+  private lastTouch = new Map<string, number>()
+  private resolveContacts = () => {
+    resolveContacts(this.moving, dt, (a, b, speed) => {
+      this.rate = 1
+      // A sustained push still resolves every tick. Only the first touch
+      // interrupts the normal publication cadence and announces speed.
+      const pair = a + '-' + b
+      const last = this.lastTouch.get(pair)
+      this.lastTouch.set(pair, this.tick)
+      const first = last === undefined || this.tick - last >= 30
+      this.onContact?.(a, b, first)
+      if (!first) return
+      this.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+    })
+    this.moving.length = 0
+  }
+  private advance = (p: Pilot) => {
+    const m = required(this.members.get(p.id)),
+      f = p.f
+    const body = f.b,
+      before = f.stages.length,
+      hull = f.hull,
+      end = f.end
+    const start = this.members.size > 1 && freeFlight(f) ? { x: f.x, y: f.y, z: f.z } : undefined
+    m.session.tick(Infinity, this.experiment)
+    if (start && body === f.b && freeFlight(f)) this.moving.push({ id: p.id, f, start })
+    if (m.stop && (!f.node || (p.pauseAt !== undefined && (this.tick + 1) / 60 + 1e-8 >= p.pauseAt)))
+      m.stop = false
+    if (body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end) this.refresh()
+  }
+
+  // Derive live poses from the sessions. A member never owns a second flight.
+  active() {
+    const pilots: Pilot[] = []
+    for (const m of this.members.values()) {
+      const { f, epoch } = m.session.state
+      if (f)
+        pilots.push({
+          id: m.id,
+          vessel: m.vessel,
+          f,
+          pauseAt: m.stop && f.node ? epoch + f.node.at : m.pauseAt,
+        })
+    }
+    return pilots
+  }
+  step(afterTick?: () => void) {
+    const pilots = this.active()
+    let blocked = false
+    for (let i = 0; i < this.rate; i++) {
+      if (this.rate > 4) {
+        this.reason = blocker(pilots, this.tick)
+        blocked = !!this.reason
+        if (this.reason) {
+          this.rate = 1
+          if (i) return
+        }
+      }
+      for (const p of pilots) {
+        this.advance(p)
+        if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {
+          this.rate = 1
+          delete required(this.members.get(p.id)).pauseAt
+          if (!blocked) this.reason = 'P' + p.id + ' · maneuver'
+        }
+      }
+      this.tick++
+      this.resolveContacts()
+      afterTick?.()
+    }
+  }
+}

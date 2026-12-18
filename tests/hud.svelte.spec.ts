@@ -140,22 +140,21 @@ test('manual flight stays available when the final research tier adds auto-execu
   const view = surface(Chart)
   const paint = () => view.paint(document.body, { s: displayState(s), editNode: vi.fn() })
   try {
-    for (const level of [1, 4, 6, 7]) {
-      s.lab.level = level
+    for (const room of [undefined, shared, { ...shared, host: true }]) {
+      s.shared = room
+      s.career = true
+      for (const level of [1, 4, 6, 7]) {
+        s.lab.level = level
+        paint()
+        expect(document.querySelector('[data-do="flyNode"]')).toBeTruthy()
+        expect(!!document.querySelector('[data-do="execute"]')).toBe(level === 7)
+        expect(f.node.armed).toBe(false)
+      }
+      s.career = false
+      s.lab.level = 1
       paint()
       expect(document.querySelector('[data-do="flyNode"]')).toBeTruthy()
-      expect(!!document.querySelector('[data-do="execute"]')).toBe(level === 7)
-      expect(f.node.armed).toBe(false)
-    }
-    s.career = false
-    s.lab.level = 1
-    paint()
-    expect(document.querySelector('[data-do="execute"]')).toBeTruthy()
-    for (const host of [false, true]) {
-      s.shared = { ...shared, host }
-      paint()
-      expect(document.querySelector('[data-do="flyNode"]')).toBeTruthy()
-      expect(document.querySelector('[data-do="execute"]')).toBeNull()
+      expect(document.querySelector('[data-do="execute"]')).toBeTruthy()
     }
   } finally {
     view.clear()
