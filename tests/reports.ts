@@ -153,11 +153,11 @@ async function play(mode: SinkMode | 'disabled') {
     await sync()
     await until(() => saves.length > before, 'Saving stopped after the failures')
     await settings.click()
-    await page.locator('dialog [data-do="manual"]').click()
+    await page.locator('dialog [data-do="sound"]').click()
     await page.reload()
     await settings.waitFor({ timeout: 20000 })
     await settings.click()
-    await page.locator('dialog [data-do="manual"].on').waitFor()
+    assert.equal(await page.locator('dialog [data-do="sound"]').innerText(), 'Sound off')
     console.log('Hosted play kept saving with reporting in this state: ' + (live ? 'live' : mode))
   } finally {
     await browser.close()

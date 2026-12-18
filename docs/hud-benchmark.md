@@ -14,7 +14,7 @@ The command uses Bash brace expansion. Use the same host and browser for every f
 
 - Switch between the tank and pod categories without replacing the design.
 - Reset preview time, then inspect a world and Meridian. Advance the frame clock by 110 ms per refresh. The camera can skip work while the HUD still publishes.
-- Launch with assistance, reach orbit and advance 17 ms per frame with the map closed.
+- Restore a circular parking orbit and advance 17 ms per frame with the map closed.
 - Pause on the map. Change the focused prograde input before each 17 ms frame.
 
 Each row reports the file, action, median and 95th percentile in milliseconds, then the count above 16.67 ms. The timer covers synchronous input handling and game work through the draw call. It excludes compositor presentation. The benchmark checks final HUD text and selection across files. It fails if the input loses focus or Chrome reports an error. Keep elapsed time out of CI assertions.

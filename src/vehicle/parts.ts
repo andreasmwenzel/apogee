@@ -67,7 +67,6 @@ export interface Design {
   earlyCore?: boolean
   joints?: boolean
   stageOrder?: string[][]
-  target?: number
 }
 export type Assembly = Design & { nodes: StackNode[] }
 const validGroup = (row: unknown): row is string[] =>
@@ -97,7 +96,6 @@ export function design(data: unknown = {}): Design {
     c.airStart = true
     if (input.earlyCore === true) c.earlyCore = true
   }
-  if (input.target === 1.5 || input.target === 2) c.target = input.target
   for (const slot of [...legacySlots, 'boost', 'fins', 'paint'] as const) {
     const index = input[slot]
     if (integer(index) && catalogue[slot][index]) c[slot] = index

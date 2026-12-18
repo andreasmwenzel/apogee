@@ -51,7 +51,6 @@ await test('corrupt body references, stage data and maneuver chains cannot enter
   assert.ok(snapshot.flight && isCheckpoint(snapshot))
   for (const change of [
     { body: -1 },
-    { transfer: { target: 100, leg: 'Wait' } },
     { stages: [{ ...snapshot.flight.stages[0], fuel: 'full' }] },
     { node: { at: 1, radial: 1, normal: 0, prograde: 0, next: {} } },
   ]) {

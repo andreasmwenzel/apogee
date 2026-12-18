@@ -1,5 +1,6 @@
+import { manualAscent } from './harness/manual-ascent.ts'
 import { launchChrome } from './browser-helpers.ts'
-import { assistedLaunch, openFlightView } from './vehicle.ts'
+import { openFlightView } from './vehicle.ts'
 import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 try {
@@ -8,20 +9,10 @@ try {
   await shot('build')
   await play('flightPlan', 'storeDesign', 'ignite-1', 'rehearse', 100)
   assert.match(await page.locator('#flightPlan').innerText(), /below liftoff/)
-  await play('recall-0', 'height-1.5', 'rehearse', 100)
+  await play('recall-0', 'rehearse', 100)
   await shot('plan')
-  assert.match(await page.locator('#flightPlan').innerText(), /Orbit established/)
-  await play(
-    'pilot-manual',
-    'acceptPlan',
-    'controls',
-    'out',
-    'controls',
-    100,
-    'stage',
-    ...Array<number>(8).fill(250),
-    'cut',
-  )
+  assert.match(await page.locator('#flightPlan').innerText(), /Apogee/)
+  await play('acceptPlan', 'controls', 'out', 'controls', 100, 'stage', ...Array<number>(8).fill(250), 'cut')
   assert.equal(await page.locator('.flightZoom .zoom').textContent(), '0.74×', 'ignition preserves zoom')
   for (let i = 0; i < 25; i++) {
     await play(250)
@@ -37,10 +28,10 @@ try {
   assert.deepEqual(errors, [])
   await play('revise', 100)
   assert.equal(await page.locator('body').getAttribute('data-view'), 'build')
-  await play(...assistedLaunch, ...Array<number>(46).fill(250))
+  await play('pad', 'stage')
+  await manualAscent(page)
   await shot('revised')
   assert.match(await page.locator('#phase').innerText(), /In orbit/)
-  assert.match(await page.locator('#alt').innerText(), /100/)
 } finally {
   await browser.close()
 }

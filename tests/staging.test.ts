@@ -22,7 +22,7 @@ const serial = fit(insertStage(core, parts.tank[17], parts.engine[18]), ring)
 const later = (index: number) => ({ index, direction: 1 })
 function fly(config: Design) {
   const s = createSession()
-  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config, auto: false } }))
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config } }))
   return s
 }
 function restore(s: Session) {
@@ -161,7 +161,7 @@ await test('pod and pack stage independently, including under thrust and without
   const f = required(bare.state.f)
   Object.assign(f, { pitch: 0.6, rate: 0.4, vy: 140, y: f.b.R + 1000 })
   assert.ok(bare.dispatch({ type: 'stage' }))
-  assert.deepEqual([f.pitch, f.rate, f.vy, f.throttle, f.guidance], [0.6, 0.4, 140, 0, undefined])
+  assert.deepEqual([f.pitch, f.rate, f.vy, f.throttle], [0.6, 0.4, 140, 0])
   assert.equal(stats(f.stages).mass, parts.pod[0].dry)
   assert.ok(f.capsule && !bare.dispatch({ type: 'stage' }))
   assert.ok(bare.dispatch({ type: 'steer', value: 1 }))
@@ -394,7 +394,7 @@ await test('Launch stays available as an empty target when moving the only engin
   assert.equal(sequenceKey(preflight(delayed)), '-/i1')
   assert.equal(stats(build(delayed)).thrust, 0)
   const s = createSession()
-  assert.equal(s.dispatch({ type: 'launch', value: { config: delayed, site: 2, auto: false } }), false)
+  assert.equal(s.dispatch({ type: 'launch', value: { config: delayed, site: 2 } }), false)
   assert.equal(editStaging(delayed, { sequence: '-/i1', remove: 0 }), delayed)
   const ready = editStaging(delayed, drag(preflight(delayed), 1, 0, 'i1', true))
   assert.equal(sequenceKey(preflight(ready)), 'i1')

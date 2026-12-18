@@ -1,3 +1,5 @@
+import { loadFlight } from './harness/load-flight.ts'
+import { parkingOrbit } from './harness/orbits.ts'
 import { localServerURL, launchChrome } from './browser-helpers.ts'
 import { assemble } from './vehicle.ts'
 import assert from 'node:assert/strict'
@@ -36,9 +38,8 @@ try {
   await click(observer, 'map')
   await click(observer, 'previewPause')
   async function launch(page: Page) {
-    for (const key of ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage']) await click(page, key)
+    await loadFlight(page, parkingOrbit())
     await page.locator('#clock').waitFor()
-    for (let i = 0; i < 3; i++) await page.keyboard.press('t')
   }
   await launch(pilot)
   const peer = observer.locator('.fleetRoster button')

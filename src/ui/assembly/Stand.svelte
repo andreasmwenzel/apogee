@@ -7,8 +7,8 @@
   let { s }: { s: AppState } = $props()
   const { bodies, site, config, past } = $derived(s)
   const last = $derived(past.findLast((entry) => entry.config !== config)?.config)
-  const test = $derived(rehearse(bodies, site, config, true))
-  const previous = $derived(last && complete(last) && rehearse(bodies, site, last, true))
+  const test = $derived(rehearse(bodies, site, config))
+  const previous = $derived(last && complete(last) && rehearse(bodies, site, last))
 </script>
 
 {#if test.ap}

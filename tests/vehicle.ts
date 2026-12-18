@@ -43,29 +43,17 @@ export async function assemble(page: Page) {
   )
 }
 
-// Use the live flight instruments to time the last two stages. Guidance only
-// sets the entry trajectory. The pilot flies separation and deployment.
-export async function returnFlight(page: Page, suborbital = false) {
-  const clock = await flightClock(page)
-  await clock.evaluate((advance, suborbital) => {
-    const click = (a: string) => {
-      const b = document.querySelector('#hud [data-do="' + a + '"]')
-      if (!(b instanceof HTMLButtonElement) || b.disabled)
-        throw Error(a + ' unavailable ' + document.body.innerText)
-      b.click()
-    }
-    const until = (cond: () => boolean) => {
-      for (let i = 0; i < 320; i++) {
-        if (cond()) return
-        advance()
-      }
-      throw Error('Return timeout ' + document.body.innerText)
-    }
-    if (!suborbital) until(() => !document.querySelector('.controlMode'))
+// Use the live instruments to time pod separation and deployment.
+export async function returnFlight(page: Page) {
+  await page.evaluate(() => {
     if (document.querySelector('[data-do=entry], .unpowered')) throw Error('Unexpected automatic recovery')
-    for (let i = 0; i < 5 && !document.querySelector('.unpowered'); i++) click('stage')
+    for (let i = 0; i < 5 && !document.querySelector('.unpowered'); i++) {
+      const stage = document.querySelector('#hud [data-do=stage]')
+      if (!(stage instanceof HTMLButtonElement) || stage.disabled) throw Error('Stage unavailable')
+      stage.click()
+    }
     if (!document.querySelector('.unpowered')) throw Error('Pod still attached')
-  }, suborbital)
+  })
   await waitForChuteWindow(page)
   await page
     .locator('[data-do=stage]')
@@ -90,8 +78,6 @@ export async function waitForChuteWindow(page: Page) {
     throw Error('Descent timeout ' + document.body.innerText)
   })
 }
-
-export const assistedLaunch = ['flightPlan', 'pilot-assist', 'acceptPlan', 'stage', 'warp', 'warp', 'warp']
 
 export async function openFlightView(
   browser: Browser,

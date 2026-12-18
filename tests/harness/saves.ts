@@ -84,10 +84,9 @@ function openStorage(saved: Record<string, string>) {
             const expected = {
               ...Object.fromEntries(profile.map((k) => [k, value[k]])),
               ...Object.fromEntries(workshop.map((k) => [k, draft[k]])),
-              pilot: draft.pilot ?? value.pilot,
               workshopView: draft.location,
             }
-            const keys = [...profile, ...workshop, 'pilot', 'workshopView'] as const
+            const keys = [...profile, ...workshop, 'workshopView'] as const
             const actual = Object.fromEntries(keys.map((k) => [k, state[k]]))
             for (const change of lost(expected, actual))
               problems.push(`The ${mode} workshop changed, ${describe(change)}`)

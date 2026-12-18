@@ -1,14 +1,14 @@
-import { required } from '../src/required.ts'
 import type { Design } from '../src/vehicle/parts.ts'
+import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
+import { required } from '../src/required.ts'
 import type { Flight } from '../src/flight/sim.ts'
 import { parseCheckpoint } from '../src/flight/checkpoint.ts'
 import { install, parts } from '../src/vehicle/parts.ts'
-import { epochs } from '../src/world/ephemeris.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newWalk, stepEva, jumpOff, walkSpeed, jumpSpeed } from '../src/flight/eva.ts'
 import { createSession, type Session } from '../src/flight/session.ts'
-import { stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
+import { position, stats, measure, system, step, start, defaults } from '../src/flight/sim.ts'
 import { station, range, stationPlans, approach } from '../src/flight/docking.ts'
 import { relative, fixedPosition } from '../src/flight/rotation.ts'
 import { liftX } from '../src/world/spaceport.ts'
@@ -24,18 +24,7 @@ function until(s: Session, cond: (f: Flight) => unknown) {
   assert.ok(i < 18000, 'timeout ' + s.state.f?.phase)
   assert.ok(!s.state.f?.end, s.state.f?.end)
 }
-function launch(config: Design = defaults) {
-  const s = createSession({ offset: epochs.dawn })
-  send(s, 'launch', { site: 2, config })
-  until(s, (f) => !!f)
-  assert.equal(relative(required(s.state.f)).v, 0)
-  for (let i = 0; i < 3; i++) send(s, 'warp')
-  until(s, (f) => !f.auto)
-  assert.ok(required(s.state.f).orbit)
-  return s
-}
 function stageForLanding(s: Session) {
-  until(s, (f) => !f.guidance)
   assert.ok(!required(s.state.f).capsule && !required(s.state.f).chuteDeployed)
   for (let i = 0; i < 5 && !required(s.state.f).capsule; i++) send(s, 'stage')
   assert.ok(required(s.state.f).capsule)
@@ -66,7 +55,7 @@ await test('EVA walking uses a shared pace with at most a 5% slowdown at any gra
   for (const b of system().slice(1)) {
     const speed = walkSpeed(b)
     assert.ok(speed >= base * 0.95 && speed <= base)
-    const f = { ...start(system(), b.id, defaults, false, true), walk: newWalk() }
+    const f = { ...start(system(), b.id, defaults, true), walk: newWalk() }
     const controls = { steer: 1, trim: 1 }
     const { x, z } = f.walk
     for (let i = 0; i < 60; i++) stepEva(f, controls)
@@ -139,22 +128,16 @@ await test('standing jumps have no air control and use the same push-off on ever
   }
 })
 
-await test('crew returns a lunar sample through atmosphere and parachute recovery', () => {
-  let s = launch(recoveryDesign())
-  send(s, 'transfer', 6)
-  until(s, (f) => !f.transfer)
-  const initial = stats(required(s.state.f).stages).dv
-  send(s, 'land')
+await test('crew boards and takes off with a lunar sample after a manual landing', () => {
+  let s = lunarDescent(recoveryDesign())
   until(s, (f) => f.landed)
   let f = required(s.state.f)
   assert.ok(required(f.touchdown).speed < 1)
-  assert.ok(stats(f.stages).dv < initial)
   assert.ok(Math.abs(measure(f).alt - terrainAt(f.b, measure(f), f.t)) < 0.01)
   const pos = fixedPosition(f)
   assert.equal(s.dispatch({ type: 'jump' }), false)
   send(s, 'eva')
   const walk = required(f.walk)
-  // The landing site changes with the mass of the fitted recovery hardware.
   const ground = () =>
     localElevation(f.b, Math.atan2(pos.x, pos.y), Math.atan2(pos.z, Math.hypot(pos.x, pos.y)), walk.x, walk.z)
   const startHeight = ground()
@@ -187,28 +170,10 @@ await test('crew returns a lunar sample through atmosphere and parachute recover
   until(s, (f) => required(f.walk).x < 4)
   send(s, 'eva')
   send(s, 'relaunch')
-  until(s, (f) => !f.auto)
-  send(s, 'return')
-  stageForLanding(s)
-  until(s, (f) => f.chute)
-  assert.ok(f.peakHeat > 600 && f.capsule)
-  until(s, (f) => f.landed)
-  assert.equal(f.b.id, 2)
-  assert.ok(required(f.touchdown).speed < 8)
+  until(s, (f) => measure(f).alt > 20)
+  assert.ok(!f.landed && f.throttle && measure(f).vr > 0)
   assert.deepEqual(f.samples, [6])
   assert.equal(s.state.warp, 1)
-})
-await test('Terra parking orbit agrees with circular speed and survives reentry', () => {
-  const s = launch(recoveryDesign()),
-    f = required(s.state.f)
-  const m = measure(f)
-  assert.ok(m.v > 2200 && m.v < 2400 && Math.abs(m.v - m.circular) < 20)
-  send(s, 'return')
-  stageForLanding(s)
-  until(s, (f) => f.landed)
-  assert.ok(f.peakHeat > 600 && f.peakHeat < 1250)
-  assert.equal(f.shield, 48)
-  assert.ok(f.peakG < 10)
 })
 await test('thermal protection and structural margins can be exhausted', () => {
   const f = start(system(), 2, defaults)
@@ -221,7 +186,7 @@ await test('thermal protection and structural margins can be exhausted', () => {
   assert.equal(g.end, 'Structural failure')
 })
 await test('station approach, checkpoint, transfer and undock conserve propellant', () => {
-  let s = launch()
+  let s = parkingOrbit()
   send(s, 'dock')
   assert.ok(!s.state.f?.node?.armed)
   send(s, 'execute')
@@ -242,25 +207,24 @@ await test('station approach, checkpoint, transfer and undock conserve propellan
   for (let i = 0; i < 240; i++) s.tick()
   assert.ok(range(f) > 15)
 })
-await test('all four interplanetary windows to stable orbits, with live gravity changes', () => {
-  const orbit = launch()
+await test('free encounters preserve relative velocity and fuel across planetary boundaries', () => {
   for (const id of [1, 3, 4, 5]) {
-    let s = restore(orbit)
-    const before = stats(required(s.state.f).stages).dv
-    send(s, 'route', id)
-    until(s, (f) => f.b.id === 0 || !f.transfer)
-    assert.equal(required(s.state.f).b.id, 0)
-    s = restore(s)
-    until(s, (f) => !f.transfer)
+    const s = parkingOrbit()
     const f = required(s.state.f)
+    const planet = f.bodies[id]
+    const p = position(planet, f.t)
+    Object.assign(f, { b: f.bodies[0], x: p.x + planet.soi + 1, y: p.y, vx: p.vx - 300, vy: p.vy })
+    const fuel = stats(f.stages).dv
+    s.tick()
     assert.equal(f.b.id, id)
-    assert.ok(f.orbit && measure(f).e < 0.001)
-    assert.ok(stats(f.stages).dv < before)
+    assert.ok(Math.abs(f.vx + 300) < 0.1 && Math.abs(f.vy) < 0.1)
+    assert.equal(stats(f.stages).dv, fuel)
+    assert.ok(!f.orbit)
   }
 })
 
 await test('manual deorbit, pod separation and deployment use the normal staging sequence', () => {
-  const s = launch(recoveryDesign())
+  const s = parkingOrbit(recoveryDesign())
   assert.equal(s.dispatch({ type: 'entry' }), false)
   send(s, 'gear')
   send(s, 'gear')
@@ -271,12 +235,16 @@ await test('manual deorbit, pod separation and deployment use the normal staging
   stageForLanding(s)
   until(s, (f) => f.chute)
   until(s, (f) => f.landed)
-  assert.ok(required(required(s.state.f).touchdown).speed < 8)
+  const f = required(s.state.f)
+  assert.ok(required(f.touchdown).speed < 8)
+  assert.ok(f.peakHeat > 600 && f.peakHeat < 1250)
+  assert.equal(f.shield, 48)
+  assert.ok(f.peakG < 10)
 })
 await test('a gentle sideways landing loses the gear but spares the hull', () => {
   for (const angle of [0, Math.PI / 2]) {
     const s = createSession()
-    send(s, 'launch', { site: 6, auto: false, config: defaults })
+    send(s, 'launch', { site: 6, config: defaults })
     until(s, (f) => !!f)
     const f = required(s.state.f)
     f.pitch = angle
@@ -353,12 +321,12 @@ await test('career launch checks both main hardware and attached equipment', () 
 })
 
 await test('Meridian accepts inclined plans and targeting alone never brakes a fast approach', () => {
-  const s = launch()
+  const s = parkingOrbit()
   const f = required(s.state.f)
   f.vz = 95
   assert.ok(stationPlans(f).length)
   send(s, 'dock', 'target')
-  assert.ok(!f.node && !f.guidance)
+  assert.ok(!f.node)
   const p = station(f)
   Object.assign(f, { x: p.x, y: p.y, z: 14, vx: p.vx, vy: p.vy, vz: -1 })
   const fuel = stats(f.stages).dv

@@ -99,20 +99,11 @@
   motion, pink its opposite. Use Prograde to accelerate or Retrograde to brake. Switch to Free for hand
   flying.
 </p>
-{#if !s.career}
-  <h3>Flight control</h3>
-  <p>
-    Manual leaves steering, staging and burns to you. Coached adds pitch and timing cues for a Terra ascent.
-    Orbit assist handles steering, throttle and staging. It cuts thrust at the target apoapsis and counts down
-    to the next burn. It releases control once periapsis clears the atmosphere.
-  </p>
-{/if}
 <h3>Reach orbit</h3>
 <p>
   Climb straight up, then pitch gradually east toward 90°. Cut thrust when the high point (apoapsis) clears
   the atmosphere. The estimate assumes you coast without drag. Near the top, burn horizontally until the low
-  point (periapsis) also clears the atmosphere. Cut thrust again. In orbit, open Flight director for landing
-  and return maneuvers.
+  point (periapsis) also clears the atmosphere. Cut thrust again.
 </p>
 <div class="keys">
   {#each keys as [key, label]}<div><kbd>{key}</kbd>{label}</div>{/each}
@@ -135,16 +126,6 @@
   the crossed diamond points the other way. Steer, throttle and cut the engine yourself. Finish burn clears
   the target. Next node advances the plan. Auto-execute is available in Sandbox and at Career tier 7.
 </p>
-<h3>Land and return</h3>
-<p>
-  Open Mission control to save a checkpoint. In low Selene orbit choose Land on Selene. Landing guidance
-  cancels horizontal velocity and brakes with the remaining propellant. On the surface, take a spacewalk, use
-  WASD to explore, sample and board. Relaunch and reach a low equatorial orbit. Choose Return to Terra with a
-  parachute fitted. Guidance hands control back before entry. Press Space to drop the remaining stages and
-  separate the pod. Keep the heat shield facing into the airflow. On descent, check altitude and speed before
-  staging the parachute. For Scout on Terra, try deploying near 2 km below 140 m/s. Recover the flight to
-  return to the pad.
-</p>
 <h3>Manual landing</h3>
 <p>
   Deploy gear to see radar altitude and surface speed. Land upright with little sideways drift so the legs can
@@ -156,28 +137,21 @@
 </p>
 <h3>Fleet · F</h3>
 <p>
-  Launch another craft from Fleet. Switch ships with [ or ]. Unattended ships coast and guided transfers
-  continue. Switching cancels armed maneuver burns. Select two ships orbiting the same body to plan a
-  rendezvous.
+  Launch another craft from Fleet. Switch ships with [ or ]. Unpowered ships in stable orbits coast. Switching
+  cancels armed maneuver burns. Select two ships orbiting the same body to plan a rendezvous.
 </p>
 <h3>Mission control</h3>
 <p>
   The clipboard opens objectives, research and the local flight checkpoint. Career research uses flight data
   and Terra surveys. Sandbox has a separate workshop with all parts available.
 </p>
-<h3>Docking and other planets</h3>
+<h3>Docking</h3>
 <p>
   In Terra orbit, Plan docking offers two routes to Meridian or a station target without a route. The cyan
   square marks the station and the velocity markers show motion relative to it after the burns. The port
   latches within 14 m with engines off and relative speed below 0.3 m/s. Transfer propellant before undocking.
-  To travel farther, select another planet from the map menu and review its departure window and fuel
-  requirements.
 </p>
-<h3>Visit a moon</h3>
-<p>
-  Once in a low prograde orbit, choose Explore moons, select a destination and begin a guided transfer. Your
-  ship spends fuel on departure and capture.
-</p>
+<h3>Navigation</h3>
 <p>
   Time warp reaches 25× under power and 5,000× while coasting in space. Drag to orbit the vehicle. Press 0 to
   reset the view. On the map, the orange arrow shows where your ship points. A dot means the nose faces you
@@ -186,7 +160,7 @@
   objects. Drag or press the arrow keys to rotate the map in 3D. Hold Shift to pan. Middle-drag and two-finger
   drag also pan. Scroll or pinch to zoom. The compass returns to a top-down view. Worlds and their orbits
   share one scale. Hollow markers locate tiny worlds. Point at a marker and scroll in to follow it. Use the
-  sun icon to look toward Sol. Guided transfers require a low prograde orbit in the planetary plane.
+  sun icon to look toward Sol.
 </p>
 <h3>Flight records</h3>
 <p>

@@ -18,7 +18,7 @@ import { parts, build } from '../vehicle/parts.ts'
 import { G0, clamp, rad, tau, wrap, position } from './orbital-math.ts'
 import { massProperties, fireRcs, inertialForce, rotateBody } from './rcs.ts'
 import { advancePipes, pipeFlow, plumbed } from './pipe-flow.ts'
-import { pipeThrust, engines, stage, stageMass, efficiency, availableThrust } from './propulsion.ts'
+import { pipeThrust, engines, stageMass, efficiency, availableThrust } from './propulsion.ts'
 
 // Stable entry point for simulation consumers and the relay.
 export { planets, system } from '../world/system.ts'
@@ -27,7 +27,7 @@ export { G0, clamp, rad, tau, wrap, position }
 export { defaults, catalogue, build } from '../vehicle/parts.ts'
 
 // SI units throughout. Orbital angles increase clockwise from the local zenith.
-function initialFlight(bodies: Body[], id: number, config: Design, auto: boolean, onFoot: boolean) {
+function initialFlight(bodies: Body[], id: number, config: Design, onFoot: boolean) {
   const b = bodies[id]
   const pad = launchSite(b, 0)
   const velocity = wind({ b, ...pad })
@@ -60,7 +60,6 @@ function initialFlight(bodies: Body[], id: number, config: Design, auto: boolean
     pitch: 0,
     rate: 0,
     throttle: 1,
-    auto,
     q: 0,
     drag: 0,
     gLoad: 0,
@@ -70,21 +69,6 @@ function initialFlight(bodies: Body[], id: number, config: Design, auto: boolean
     event: '',
     orbit: false,
   }
-}
-export interface Transfer {
-  leg: string
-  target: Body
-  route?: boolean
-  origin?: number
-  eta?: number
-  escape?: number
-  depart?: number
-  arrival?: number
-  speed?: number
-  correction?: number
-  dv?: number
-  capture?: number
-  duration?: number
 }
 export interface Maneuver {
   at: number
@@ -99,16 +83,6 @@ export interface Maneuver {
 // These fields appear as systems engage. Omitted fields stay absent in old saves.
 export interface Flight extends ReturnType<typeof initialFlight> {
   meeting?: string
-  ascentLog?: {
-    count?: number
-    fraction?: number
-    discarded?: number
-    cutAt?: number
-    cutAp?: number
-    inserting?: boolean
-  }
-  departure?: { v: number; phase: number; angle: number; t: number }
-  ignitionIn?: number
   solarSample?: number
   solarBody?: number
   irradiance?: number
@@ -134,7 +108,6 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   chuteTorn?: boolean
   chuteArmed?: boolean
   survey?: { x: number; z: number; material: string; site: number; score: number }
-  transfer?: Transfer | null
   node?: Maneuver
   manualBurn?: { x: number; y: number; z: number; at: number; next?: Maneuver }
 
@@ -147,7 +120,6 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   }
   walk?: Walk
   eva?: boolean
-  guidance?: string | null
   docked?: boolean
   dock?: { offset?: { x: number; y: number; z: number; a: number } }
   align?: boolean
@@ -159,23 +131,10 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   capsule?: boolean
   fieldTrip?: boolean
 }
-export function start(bodies: Body[], id: number, config: Design, auto = true, onFoot = false): Flight {
-  const f = initialFlight(bodies, id, config, auto, onFoot)
+export function start(bodies: Body[], id: number, config: Design, onFoot = false): Flight {
+  const f = initialFlight(bodies, id, config, onFoot)
   if (!onFoot) bindStructure(f)
   return f
-}
-
-// Guidance trials share the live system but must not spend fuel, open canopies
-// or record stage separations on the pilot's ship.
-export function trialFlight(f: Flight): Flight {
-  return {
-    ...f,
-    testFlight: undefined,
-    finState: structuredClone(f.finState),
-    finLosses: structuredClone(f.finLosses),
-    chutes: structuredClone(f.chutes),
-    stages: structuredClone(f.stages),
-  }
 }
 
 // x/y span the ecliptic. The launch meridian is +y, local east +x and north -z.
@@ -245,71 +204,10 @@ export function noseDirection(f: Flight, m = measure(f)) {
   }
 }
 
-export const orbitTarget = (body: Pick<Body, 'H'>, config?: Pick<Design, 'target'>) =>
-  Math.max(18000, body.H * 1.4) * (config?.target ?? 1)
-function pilot(f: Flight, m: Measurement, force: number, mass: number, dt: number) {
-  f.yaw = 0
-  f.bank = 0
-  f.rollRate = f.yawRate = 0
-  f.rate = 0
-  const target = orbitTarget(f.b, f.config)
-  const { alt, vr, vt, circular, pe, ap } = m
-  const a = force / mass
-  if (pe > Math.max(f.b.H + 500, Math.min(target * 0.86, alt * 0.96)) && (!f.b.soi || ap + f.b.R < f.b.soi)) {
-    f.throttle = 0
-    f.phase = 'In orbit'
-    f.auto = false
-    f.align = true
-    return
-  }
-  const turn = (angle: number) => {
-    f.pitch += clamp(wrap(angle - f.pitch), -dt * 0.28, dt * 0.28)
-  }
-  // Cut the climb burn as soon as the ballistic arc reaches the target.
-  const inserting = f.phase === 'Coast to apoapsis' || f.phase === 'Circularizing'
-  if ((!inserting || ap < target * 0.9) && ap < target && alt < target * 0.98) {
-    const climb = clamp((target - alt) / 42, 0, Math.min(740, 140 + alt * 0.065))
-    const up = Math.max(0, m.g - (vt * vt) / m.r + (climb - vr) * 0.18)
-    // Limit early acceleration on very light vehicles to avoid cutting
-    // off in dense air, where drag can erase most of the coast altitude.
-    const limit = Math.min(a, 40)
-    const side = Math.sqrt(Math.max(0, limit * limit - up * up)) * clamp((alt - 400) / 6000)
-    turn(Math.atan2(side, up))
-    f.throttle = Math.min(limit, Math.hypot(side, up)) / a
-    f.phase = f.pitch < 0.01 ? 'Liftoff' : 'Gravity turn'
-    return
-  }
-  // During a tangential burn the vertical deceleration falls to zero
-  // as orbital speed is reached. Integrate g*(1-(v/vc)^2) over that burn.
-  const fraction = clamp(vt / circular)
-  const remaining = Math.max(0, circular - vt)
-  const fall = (m.g * (1 - fraction) * (2 + fraction)) / 3
-  const burnTime = remaining / a
-  const coast = vr > fall * burnTime * 1.1 + 3 && (f.phase !== 'Circularizing' || remaining < 0.25)
-  if (coast) {
-    f.phase = 'Coast to apoapsis'
-    const deceleration = m.g * (1 - fraction * fraction)
-    f.ignitionIn = (vr - fall * burnTime * 1.1 - 3) / Math.max(0.01, deceleration)
-    f.throttle = 0
-    turn(Math.PI / 2)
-    return
-  }
-  f.phase = 'Circularizing'
-  const up = clamp(((fall * burnTime - vr) / Math.max(1, burnTime)) * 1.5, -0.08 * a, 0.85 * a)
-  // A lighter stage may accelerate much faster after separation. Stretch
-  // the burn to match the time gravity needs to finish the climb.
-  const duration = Math.max(1.25, vr / Math.max(0.01, fall * 1.1))
-  const side = Math.min(Math.sqrt(a * a - up * up), remaining / duration)
-  // Bound the inward tilt even when the remaining burn is very small.
-  const correction = Math.max(up, -0.09 * side)
-  turn(Math.atan2(side, correction))
-  f.throttle = clamp(Math.hypot(correction, side) / a)
-}
 function changeBody(f: Flight, b: Body, dir: number) {
   const pos = position(dir === 1 ? f.b : b, f.t)
   for (const k of ['x', 'y', 'vx', 'vy'] as const) f[k] += dir * pos[k]
   f.b = b
-  f.auto = false
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
 }
@@ -322,9 +220,6 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   if (f.end) return
   const b = f.b,
     m = measure(f)
-  // Respect a delayed booster start while the core is still powering ascent.
-  if (f.auto && (f.stages[0].airStart !== false || !f.stages[1]?.fuel)) delete f.stages[0].waiting
-  while (f.auto && f.stages[0].fuel <= 0 && f.stages.length > 1) stage(f)
   const routed = plumbed(f.stages)
   const firing = routed ? [] : engines(f.stages)
   const mass = f.stages.reduce((n, s) => n + stageMass(s), 0)
@@ -351,41 +246,37 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   const side = lateral ? f.stages[0] : undefined
   const fins = (core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)) + (side?.lift ?? 0)
   const mach = flow.v / 336
-  if (f.auto && force) pilot(f, m, force, mass, dt)
-  else {
-    f.auto = false
-    const center = massProperties(f)
-    const arm = Math.max(0, center.length + center.y)
-    const gimbal = force * f.throttle * arm * 0.045
-    const restoring = Math.sin(alpha) * q * fins * arm * 0.65
-    // A blunt pod settles base first, with the canopy pulling at the nose.
-    const pull = Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
-    const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
-    if (f.jets) jets = inertialForce(f, m, rcs)
-    if (steer || yaw || f.throttle) f.align = false
-    const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
-    const offset = q && fins && finMoment(f, f.stages.length - Number(lateral))
-    if (offset) {
-      const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
-      const pressure = q * 0.65 * dragCoefficient(mach, axial) * axial
-      f.rate += ((offset.x - center.x * fins) * pressure * dt) / center.pitch
-      f.yawRate = (f.yawRate ?? 0) - ((offset.z - center.z * fins) * pressure * dt) / center.yaw
-    }
-    const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
-    f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch
-    f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw) * dt) / center.yaw
-    f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll) * dt) / center.roll
-    rotateBody(f, dt)
-    f.phase = f.chute
-      ? 'Parachute'
-      : f.orbit
-        ? 'In orbit'
-        : m.vr < 0
-          ? 'Descent'
-          : f.throttle && force
-            ? 'Powered flight'
-            : 'Coasting'
+  const center = massProperties(f)
+  const arm = Math.max(0, center.length + center.y)
+  const gimbal = force * f.throttle * arm * 0.045
+  const restoring = Math.sin(alpha) * q * fins * arm * 0.65
+  // A blunt pod settles base first, with the canopy pulling at the nose.
+  const pull = Math.sin(alpha) * q * ((f.capsule ? 2.8 : 0) + canopy) * Math.max(arm, 1) * 0.4
+  const rcs = fireRcs(f, center, dt, rho, steer, yaw, roll, controls)
+  if (f.jets) jets = inertialForce(f, m, rcs)
+  if (steer || yaw || f.throttle) f.align = false
+  const target = f.hold || f.align ? (m.alt < b.H || f.gear ? hv : m) : null
+  const offset = q && fins && finMoment(f, f.stages.length - Number(lateral))
+  if (offset) {
+    const axial = clamp((m.vr * Math.cos(f.pitch) + along * Math.sin(f.pitch)) / speed, -1, 1)
+    const pressure = q * 0.65 * dragCoefficient(mach, axial) * axial
+    f.rate += ((offset.x - center.x * fins) * pressure * dt) / center.pitch
+    f.yawRate = (f.yawRate ?? 0) - ((offset.z - center.z * fins) * pressure * dt) / center.yaw
   }
+  const torque = attitudeTorque(f, center, dt, gimbal, steer, yaw, roll, target)
+  f.rate = (f.rate ?? 0) + ((torque.pitch + rcs.pitch + pull - restoring) * dt) / center.pitch
+  f.yawRate = (f.yawRate ?? 0) + ((torque.yaw + rcs.yaw) * dt) / center.yaw
+  f.rollRate = (f.rollRate ?? 0) + ((torque.roll + rcs.roll) * dt) / center.roll
+  rotateBody(f, dt)
+  f.phase = f.chute
+    ? 'Parachute'
+    : f.orbit
+      ? 'In orbit'
+      : m.vr < 0
+        ? 'Descent'
+        : f.throttle && force
+          ? 'Powered flight'
+          : 'Coasting'
   let thrust = 0
   if (routed) {
     let remaining = dt
@@ -497,7 +388,6 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       yaw: wrap(f.yaw + groundTurn(f, n)),
       throttle: 0,
       thrust: 0,
-      auto: false,
       align: false,
       hold: null,
       pitch: 0,

@@ -129,11 +129,6 @@
   width: 43px;
   min-height: 46px;
 }
-.burnHint {
-  display: block;
-  line-height: 1.4;
-  margin-top: 12px;
-}
 @media (max-width: 759px) {
   .mapInfo.planner {
     display: grid;
@@ -150,8 +145,7 @@
     font-size: 15px;
   }
   .burnHeading span,
-  .burnTitle > svg,
-  .burnHint {
+  .burnTitle > svg {
     display: none;
   }
   .burnTiming {

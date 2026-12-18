@@ -27,10 +27,7 @@
   Open the System Map to follow other pilots in green. Your ship appears in a stable orbit with the engines
   off. Each pilot controls their own clock.
 </p>
-<p>
-  Earn 15 science together. Match orbital periods within 1% around the same world. Try the same target
-  altitude in Flight plan.
-</p>
+<p>Earn 15 science together. Match orbital periods within 1% around the same world.</p>
 {#if location.protocol === 'file:'}
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
 {:else}

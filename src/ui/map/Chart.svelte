@@ -10,14 +10,11 @@
   import { tier } from '../../progress/program.ts'
   import { autoExecuteTier } from '../../progress/career.ts'
   import Maneuver from '../maneuver/Maneuver.svelte'
-  import { routeEstimate } from '../../flight/routes.ts'
   import { canExchange, separation } from '../../fleet/rendezvous.ts'
   import { canPlan } from '../../flight/maneuvers.ts'
   import { Diamond, Orbit, Globe2, MoveUp, Wind, X, MapPin, Navigation, Compass, Focus } from 'lucide'
-  import { planTransfer } from '../../flight/moon-transfer.ts'
   import { measure, rad } from '../../flight/sim.ts'
   import Clock from '../clock/Clock.svelte'
-  import { transferStatus } from '../flight/model.ts'
   import ActionButton from '../components/ActionButton.svelte'
   import Row from '../components/Row.svelte'
   import Zoom from '../components/Zoom.svelte'
@@ -34,7 +31,6 @@
   const pair = $derived(
     object?.owned && object.mode === 'coast' && f?.b === object.b && canPlan(f) && !f.node,
   )
-  const plan = $derived(f && !object && b.id !== 0 && (planTransfer(f, b) || routeEstimate(f, b)))
   const m = $derived(f && measure(f))
 </script>
 
@@ -42,7 +38,6 @@
     {f}
     automatic={tier(s) >= autoExecuteTier}
     edit={editNode}
-    coached={s.pilot === 'coach'}
   />{:else}<div class={'panel mapInfo ' + (s.worldData ? 'showData ' : '') + (s.minimap ? 'folded' : '')}>
     <ActionButton
       a="inspector"
@@ -156,18 +151,7 @@
     {#if f && canPlan(f) && !pair}<ActionButton a="maneuver" i={Diamond} class="wide soft planButton">
         {f.node ? (f.node.armed ? 'Burn in progress' : 'Edit maneuver') : 'Add maneuver'}
       </ActionButton>{/if}
-    {#if plan}<ActionButton a="transfer" class="primary wide" i={Orbit}>
-        Transfer to {b.name}
-      </ActionButton>{/if}
-    {#if f?.transfer}
-      <p id="progress">{transferStatus(f)}</p>
-      <ActionButton a="abort" class="soft wide">Stop guidance</ActionButton>
-    {/if}
-    {#if f}<ActionButton
-        a="track"
-        class={pair || plan || f.transfer ? 'soft wide' : 'primary wide'}
-        i={Navigation}
-      >
+    {#if f}<ActionButton a="track" class={pair ? 'soft wide' : 'primary wide'} i={Navigation}>
         Track vehicle
       </ActionButton>{:else}{#if !object && b.id !== 0}<ActionButton
           a="site"

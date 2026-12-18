@@ -4,7 +4,6 @@ import type { Checkpoint } from '../flight/session-state.ts'
 import type { FlightEvent } from '../flight/session.ts'
 import { canExchange } from '../fleet/rendezvous.ts'
 import { autoExecuteTier, beginTest, surveyed, credit as creditScience } from '../progress/career.ts'
-import { trackAscent } from '../flight/coach.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import { tier, missions, milestone } from '../progress/program.ts'
 import { createSession } from '../flight/session.ts'
@@ -72,9 +71,6 @@ export function createFlightEvents({
       epoch: vessels.clock,
       checkpoint,
     })
-    // A standalone checkpoint can come from the Sandbox fleet.
-    if (s.career && s.f?.auto) runtime.session.dispatch({ type: 'pilot', value: false })
-    s.director = false
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)
     s.owned = vessels.objects(s.bodies)
@@ -119,7 +115,6 @@ export function createFlightEvents({
         ].includes(e.type)
       )
         checkpointFlight()
-      if (e.type === 'launch' || e.type === 'staged') trackAscent(required(f))
       if (e.message && e.tick !== rewardedTick) {
         notify(e.message)
         runtime.sound?.tone(740, 0.13)
@@ -144,7 +139,7 @@ export function createFlightEvents({
         s.best = Math.max(s.best, required(f).peak)
         save()
       }
-      if ((e.type === 'encounter' || e.type === 'transfer') && s.view === 'map') {
+      if (e.type === 'encounter' && s.view === 'map') {
         if (chart.following === 'active') s.selected = required(f).b.id
         else if (chart.following === null) focus('track')
       }

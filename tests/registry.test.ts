@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../src/flight/session.ts'
 import { replaySnapshot, registry, vesselMode } from '../src/fleet/registry.ts'
-import { measure, start, stats } from '../src/flight/sim.ts'
+import { position, measure, start, stats } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { coast } from '../src/flight/maneuvers.ts'
 import { pump, rendezvousPlans, separation, tankLevels } from '../src/fleet/rendezvous.ts'
@@ -156,45 +156,6 @@ await test('economy and fast intercepts match an inclined orbit and charge the p
   }
 })
 
-await test('background flight crosses into Selene orbit with the same capture and clock as foreground flight', () => {
-  const db = storage()
-  const world = registry(db)
-  const a = createSession()
-  a.dispatch({ type: 'launch', value: { site: 2, config: design() } })
-  for (let i = 0; i < 12000; i++) a.tick()
-  assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
-  assert.ok(a.state.f)
-  for (let i = 0; i < 3000 && a.state.f.transfer?.leg === 'Wait'; i++) a.tick()
-  assert.equal(a.state.f.transfer?.leg, 'Cruise')
-  world.begin('Moonship')
-  assert.ok(world.active)
-  const id = world.active.id
-  world.park(a)
-  const b = createSession({ epoch: world.clock })
-  b.dispatch({ type: 'launch', value: { site: 2, config: design() } })
-  for (let i = 0; i < 12000; i++) b.tick()
-  world.begin('Relay')
-  assert.ok(b.state.f)
-  const before = world.objects(b.state.bodies)[0]
-  assert.equal(before.mode, 'transit')
-  for (let i = 0; i < 8000 && a.state.f.transfer; i++) a.tick()
-  assert.equal(a.state.f.b.id, 6)
-  assert.equal(a.state.f.transfer, null)
-  b.state.f.t = a.state.f.t - world.clock + 300
-  const alerts: string[] = []
-  world.tick(b.state.f, (text) => alerts.push(text))
-  assert.ok(alerts.some((text) => text.includes('Arrival')))
-  assert.equal(world.objects(b.state.bodies)[0].b.id, 6)
-  world.park(b)
-  const reloaded = registry(db)
-  const moon = reloaded.take(id)
-  assert.ok(moon && reloaded.active)
-  assert.equal(moon.flight.body, 6)
-  assert.equal(moon.flight.t + moon.epoch, reloaded.clock)
-  assert.deepEqual(moon.flight.stages, a.state.f.stages)
-  assert.ok(reloaded.active.history.some((e) => e.text.includes('sphere of influence')))
-})
-
 await test('an unused maneuver remains editable after several laps and an armed burn cancels on switch', () => {
   for (const armed of [false, true]) {
     const a = orbit()
@@ -231,15 +192,23 @@ await test('an unused maneuver remains editable after several laps and an armed 
   }
 })
 
-await test('an unguided lunar intercept crosses spheres in the background, and a later replay rotates with Selene', () => {
-  const a = createSession()
-  a.dispatch({ type: 'launch', value: { site: 2, config: design() } })
-  for (let i = 0; i < 12000; i++) a.tick()
-  assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
-  assert.ok(a.state.f)
-  for (let i = 0; i < 3000 && a.state.f.transfer?.leg === 'Wait'; i++) a.tick()
+await test('a free lunar intercept crosses spheres in the background and stops before impact', () => {
+  const a = orbit()
+  const f = a.state.f
+  assert.ok(f)
+  const selene = f.bodies[6]
+  const p = position(selene, f.t)
+  Object.assign(f, {
+    x: p.x + selene.soi + 1000,
+    y: p.y,
+    z: 0,
+    vx: p.vx - 500,
+    vy: p.vy,
+    vz: 0,
+    orbit: false,
+    achieved: true,
+  })
   const departure = a.snapshot()
-  assert.ok(a.dispatch({ type: 'abort' }))
   const world = registry(storage())
   world.begin('Free return')
   assert.ok(world.active)
@@ -266,10 +235,9 @@ await test('an unguided lunar intercept crosses spheres in the background, and a
   assert.ok(world.active.history.some((e) => e.text.includes('Selene')))
   const replay = createSession({ checkpoint: replaySnapshot(departure, world.clock + 15000) })
   assert.ok(replay.state.f)
-  for (let i = 0; i < 8000 && replay.state.f.transfer; i++) replay.tick()
-  assert.equal(replay.state.f.b.id, 6)
-  assert.equal(replay.state.f.transfer, null)
-  assert.ok(replay.state.f.orbit)
+  assert.equal(replay.state.f.b.id, 2)
+  assert.equal(replay.state.f.x, f.x)
+  assert.equal(replay.state.f.vx, f.vx)
 })
 
 await test('a hosted fleet starts at the confirmed epoch and stays in its own system', () => {

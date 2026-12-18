@@ -1,4 +1,3 @@
-import { required } from '../required.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
 import { createSessionState, snapshot, type SessionOptions } from './session-state.ts'
@@ -7,9 +6,6 @@ import { measure, step } from './sim.ts'
 import { dockedTick, capture } from './docking.ts'
 import { stepEva } from './eva.ts'
 import { rotateLanded } from './rotation.ts'
-import { guidanceStep } from './expedition.ts'
-import { transferStep } from './moon-transfer.ts'
-import { routeDt, routeStep } from './routes.ts'
 import { burn, burnWarp, canPlan, cost, period, trackBurn } from './maneuvers.ts'
 
 export type Session = ReturnType<typeof createSession>
@@ -21,14 +17,12 @@ export interface FlightEvent extends Partial<Touchdown> {
   message?: string
   previous?: number
   result?: string
-  leg?: string | null
   kg?: number
   at?: number
   dv?: number
   partId?: string
   remaining?: number
   site?: string
-  target?: number
   altitude?: number
 }
 type Listener = (event: FlightEvent) => void
@@ -83,14 +77,10 @@ export function createSession(options: SessionOptions = {}) {
     let remaining = Math.min(limit, state.warp / 60)
     while (remaining > 1e-9 && !f.end) {
       const losses = f.finLosses?.length ?? 0
-      const auto = f.auto,
-        n = f.stages.length,
+      const n = f.stages.length,
         b = f.b,
-        guide = f.guidance,
-        leg = f.transfer?.leg,
         orbit = f.orbit
       const coast =
-        !f.auto &&
         !f.throttle &&
         !state.steer &&
         !state.bank &&
@@ -104,17 +94,12 @@ export function createSession(options: SessionOptions = {}) {
         state.warp = 1
       }
       // Stop the integrator at the exact burn time, even at maximum warp.
-      const dt = f.transfer?.route
-        ? routeDt(f, remaining)
-        : Math.min(
-            remaining,
-            coast && state.warp >= 100 ? 0.5 : 1 / 60,
-            f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
-          )
-      if (f.transfer?.route) routeStep(f, dt)
-      else if (f.guidance) guidanceStep(f, dt)
-      else if (f.transfer) transferStep(f, dt)
-      else step(f, dt, state.steer, state.yaw, state.bank, state)
+      const dt = Math.min(
+        remaining,
+        coast && state.warp >= 100 ? 0.5 : 1 / 60,
+        f.node?.armed ? Math.max(0, f.node.at - f.t) : Infinity,
+      )
+      step(f, dt, state.steer, state.yaw, state.bank, state)
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt
       let stop = false
@@ -145,7 +130,7 @@ export function createSession(options: SessionOptions = {}) {
           } else f.node.at += period(f)
         }
       }
-      if (b !== f.b || f.end || f.landed || f.transfer || f.guidance || f.capsule) {
+      if (b !== f.b || f.end || f.landed || f.capsule) {
         delete f.dock
         if (f.manualBurn) clearNode('Maneuver ended')
       } else if (f.dock && capture(f)) {
@@ -155,8 +140,6 @@ export function createSession(options: SessionOptions = {}) {
       if (!f.landed && !f.end && f.stages.length !== n) emit('staged', { remaining: f.stages.length })
       if (f.orbit && !orbit) emit('orbit', { altitude: measure(f).alt })
       if (b !== f.b) emit('encounter', { previous: b.id })
-      if (leg !== f.transfer?.leg)
-        emit('transfer', { leg: f.transfer?.leg ?? null, target: f.transfer?.target.id })
       for (let i = losses; i < (f.finLosses?.length ?? 0); i++) {
         const partId = f.finLosses?.[i].id
         emit('finLost', { partId, message: 'Fin lost · root overload · ' + partId })
@@ -180,32 +163,11 @@ export function createSession(options: SessionOptions = {}) {
         emit('landed', f.touchdown)
         break
       }
-      if (guide !== f.guidance) {
-        const warp: Record<string, number> = {
-          'Lunar escape': 500,
-          Homebound: 2000,
-          Descent: 25,
-          Touchdown: 5,
-        }
-        state.warp = warp[f.guidance ?? ''] ?? 1
+      if (b !== f.b) {
+        state.warp = 1
         break
       }
       if (stop) break
-      if (leg !== f.transfer?.leg || f.auto !== auto || b !== f.b) {
-        state.warp = f.transfer?.route
-          ? Math.max(
-              1,
-              Math.ceil(
-                (required(f.transfer.leg === 'Escape' ? f.transfer.escape : f.transfer.eta) - f.t) / 9,
-              ),
-            )
-          : f.transfer?.leg === 'Cruise'
-            ? Math.min(5000, Math.ceil((required(f.transfer.eta) - f.t) / 1000) * 100)
-            : f.transfer
-              ? 1000
-              : 1
-        break
-      }
     }
   }
   return {

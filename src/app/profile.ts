@@ -5,7 +5,6 @@ import { planets } from '../world/system.ts'
 import { restoreLoose } from '../vehicle/loose.ts'
 import { crewMember } from '../crew.ts'
 import { laboratory } from '../progress/career.ts'
-import { flightModes } from '../flight/coach.ts'
 import { epochs } from '../world/ephemeris.ts'
 import { unlocked } from '../progress/program.ts'
 import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
@@ -53,7 +52,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   lastRate?: number
   grid: boolean
   showTraffic: boolean
-  blueprints: { name: string; config: Design; pilot: string }[]
+  blueprints: { name: string; config: Design }[]
   camera: {
     azimuth: number
     tilt: number
@@ -72,7 +71,6 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   future: Draft[]
   selected: number
   zoom: number
-  pilot: string
   explorer: string
   sound: boolean
   best: number
@@ -89,7 +87,6 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   breakup?: number
   conditions?: boolean
   controls?: boolean
-  director?: boolean
   lightPanel?: boolean
   editingNode?: boolean
   mapFrom?: string
@@ -120,9 +117,6 @@ interface StorageAccess {
 function numbers(value: unknown): number[] {
   return list(value) ? value.filter(finite) : []
 }
-function pilot(value: unknown) {
-  return typeof value === 'string' && Object.hasOwn(flightModes, value) ? value : 'manual'
-}
 function readProfile(storage: StorageAccess | undefined, key: string): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(storage?.getItem(key) ?? 'null')
@@ -149,16 +143,9 @@ export function loadProfile(
     : {
         sandbox: { name: saved.name, config: saved.config, site: saved.site },
       }
-  // Older profiles shared one pilot setting. Keep it on each existing draft
-  // before a change in one mode can overwrite the other mode's fallback.
-  for (const mode of ['career', 'sandbox']) {
-    const draft = workshops[mode]
-    if (record(draft) && draft.pilot === undefined) draft.pilot = saved.pilot
-  }
   function loadWorkshop(career: boolean) {
     const value = workshops[career ? 'career' : 'sandbox']
-    // A profile from before separate workshops can have a pilot but no draft.
-    const draft = record(value) ? value : { pilot: saved.workshops ? undefined : saved.pilot }
+    const draft = record(value) ? value : {}
     const frame = draft.bayFrame
     let config = record(draft.config) ? design(draft.config) : null
     if (
@@ -179,7 +166,6 @@ export function loadProfile(
     return {
       config: vehicle,
       workshopView,
-      pilot: career ? 'manual' : pilot(draft.pilot),
       bayFrame:
         record(frame) && typeof frame.height === 'number' && frame.height > 0 && frame.height < 400
           ? {
@@ -199,7 +185,7 @@ export function loadProfile(
   if (list(saved.blueprints)) {
     for (const item of saved.blueprints) {
       if (record(item) && typeof item.name === 'string' && record(item.config)) {
-        blueprints.push({ name: item.name, config: design(item.config), pilot: pilot(item.pilot) })
+        blueprints.push({ name: item.name, config: design(item.config) })
       }
     }
   }
@@ -242,14 +228,13 @@ export function loadProfile(
     hangarFlights: [],
   }
   const save = (workshop?: Workshop | null) => {
-    const { pilot, sound, best, orbits, medals, science, career } = s
+    const { sound, best, orbits, medals, science, career } = s
     const { config, name, site, offset } = workshop ?? s
     workshops[career ? 'career' : 'sandbox'] = {
       config,
       loose: s.loose,
       bayFrame: s.bayFrame,
       location: s.workshopView,
-      pilot,
       name,
       site,
       manual: true,
@@ -260,7 +245,6 @@ export function loadProfile(
         JSON.stringify({
           config,
           name,
-          pilot,
           blueprints: s.blueprints,
           offset,
           explorer: s.explorer,

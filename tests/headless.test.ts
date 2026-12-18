@@ -19,7 +19,7 @@ await test('flight and rehearsal run without the browser or Svelte', async () =>
     const config = design()
     const events: string[] = []
     session.subscribe((event) => events.push(event.type))
-    assert.ok(session.dispatch({ type: 'launch', value: { site: 2, config, auto: true } }))
+    assert.ok(session.dispatch({ type: 'launch', value: { site: 2, config } }))
     assert.deepEqual(events, ['launch'])
     const flight = session.state.f
     assert.ok(flight)
@@ -29,7 +29,7 @@ await test('flight and rehearsal run without the browser or Svelte', async () =>
     assert.ok(flight.stages[0].fuel < fuel)
     events.length = 0
     const before = session.snapshot()
-    assert.ok(rehearse(session.state.bodies, 2, config).orbit)
+    assert.ok(rehearse(session.state.bodies, 2, config).ap)
     assert.deepEqual(session.snapshot(), before)
     assert.deepEqual(events, [])
   } finally {

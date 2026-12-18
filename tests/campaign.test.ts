@@ -32,12 +32,12 @@ await test('capture leads to a docked, refuellable ship on the station orbit', (
   assert.ok(Math.abs(range(f) - 14) < 1e-6)
   assert.ok(session.dispatch({ type: 'refuel' }))
   assert.ok(session.dispatch({ type: 'undock' }))
-  assert.ok(session.dispatch({ type: 'transfer', value: 6 }))
+  assert.ok(!f.docked)
 })
 
 for (const level of [0, 1, 2])
   await test(
-    'survey, board and bring home surface material from ' + ['Selene', 'Ember', 'Frost'][level],
+    'survey, board and launch with surface material from ' + ['Selene', 'Ember', 'Frost'][level],
     () => {
       const result = { score: 93, touchdown: { x: 2, vx: 0, vy: -1.6, remaining: 0.22, time: 14 } }
       const session = createSession({
@@ -66,19 +66,9 @@ for (const level of [0, 1, 2])
       walk()
       assert.ok(command('eva'))
       assert.ok(command('relaunch'))
-      for (let i = 0; i < 2000 && f.auto; i++) session.tick()
-      assert.ok(f.orbit, f.phase)
-      assert.ok(command('return'), f.phase)
-      for (let i = 0; i < 15000 && f.guidance; i++) session.tick()
-      assert.ok(!f.capsule && !f.guidance)
-      assert.ok(command('stage'))
-      assert.ok(f.capsule)
-      for (let i = 0; i < 3; i++) command('warp')
-      for (let i = 0; i < 3000 && measure(f).alt > 2500; i++) session.tick()
-      assert.ok(command('stage'))
-      for (let i = 0; i < 3000 && !f.landed && !f.end; i++) session.tick()
-      assert.ok(f.landed, JSON.stringify([f.phase, f.t, f.end, f.event]))
-      assert.equal(f.b.id, 2)
+      for (let i = 0; i < 120; i++) session.tick()
+      assert.ok(!f.landed && measure(f).vr > 0)
+      assert.equal(f.b.id, 6 + level)
       assert.ok(f.samples.includes(6 + level))
     },
   )

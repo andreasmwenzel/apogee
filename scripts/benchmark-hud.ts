@@ -1,3 +1,5 @@
+import { loadFlight } from '../tests/harness/load-flight.ts'
+import { parkingOrbit } from '../tests/harness/orbits.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { launchChrome } from '../tests/browser-helpers.ts'
@@ -68,11 +70,9 @@ try {
     await page.selectOption('#world', 'meridian')
     await sample('ship')
     if (!mapOnly) {
-      await play('pad', 'flightPlan', 'pilot-assist', 'acceptPlan')
-      // Older standalone builds require three seconds of countdown before warp.
-      if (await page.locator('[data-do=launch]').count()) await play('launch', ...Array<number>(12).fill(250))
-      else await play('stage')
-      await play('warp', 'warp', 'warp', ...Array<number>(46).fill(250))
+      await play('pad')
+      await loadFlight(page, parkingOrbit())
+      await play(100)
       await sample('flight')
       await play('map', 'pause', 'maneuver', 100)
       await sample('edit')

@@ -1,3 +1,4 @@
+import { flyAscent } from './harness/manual-ascent.ts'
 import { required } from '../src/required.ts'
 import type { Design } from '../src/vehicle/parts.ts'
 import { design, starter } from '../src/vehicle/parts.ts'
@@ -29,7 +30,7 @@ function careerDesign(level: number) {
 await test('Finch can approach the edge of space by trading fins for mass, then reach orbit with new hardware', () => {
   const worlds = system()
   const test = (config: Design) => {
-    const result = rehearse(worlds, 2, config, true)
+    const result = rehearse(worlds, 2, config)
     return { ...result, ap: required(result.ap, 'Missing apogee') }
   }
   const first = careerDesign(1),
@@ -45,7 +46,10 @@ await test('Finch can approach the edge of space by trading fins for mass, then 
   assert.ok(!unlocked(high, 1) && unlocked(high, 2))
   assert.ok(test(high).ap > 55000)
   assert.ok(!unlocked(orbital, 2) && unlocked(orbital, 3))
-  assert.equal(rehearse(worlds, 2, orbital).orbit, true)
+  const session = createSession()
+  assert.ok(session.dispatch({ type: 'launch', value: { config: orbital, site: 2, tier: 3 } }))
+  flyAscent(session)
+  assert.ok(session.state.f?.orbit)
 })
 await test('flight research requires a genuine flight, pays once, and spends only on a qualified upgrade', () => {
   const l = laboratory(),

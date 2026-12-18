@@ -1,3 +1,4 @@
+import { flyAscent } from './harness/manual-ascent.ts'
 import { surfaceMotion } from '../src/flight/rotation.ts'
 import { positions } from '../src/world/ephemeris.ts'
 import type { Design } from '../src/vehicle/parts.ts'
@@ -9,9 +10,9 @@ import { createSession } from '../src/flight/session.ts'
 import { measure, stats, start, step, system, rad } from '../src/flight/sim.ts'
 import { projection } from '../src/ui/navball.ts'
 
-function fly(auto = true) {
+function fly() {
   const session = createSession()
-  session.dispatch({ type: 'launch', value: { site: 2, auto, config: design() } })
+  session.dispatch({ type: 'launch', value: { site: 2, config: design() } })
   return session
 }
 
@@ -94,7 +95,7 @@ await test('inclined orbit preserves inclination and energy', () => {
   assert.ok(Math.abs(after.alt - initial.alt) < 2)
 })
 await test('commands replay from a JSON checkpoint without browser state', () => {
-  const a = fly(false)
+  const a = fly()
   const cmd = (type: string, value?: number | string) => ({ type, value })
   a.dispatch(cmd('yaw', 0.5))
   for (let i = 0; i < 200; i++) a.tick()
@@ -118,29 +119,27 @@ await test('commands replay from a JSON checkpoint without browser state', () =>
   assert.ok(a.state.f)
   assert.ok(a.state.f.z !== 0)
 })
-await test('flight events work with a headless mission observer and transfer snapshot', () => {
+await test('flight events work with a headless mission observer and maneuver snapshot', () => {
   const a = fly(),
     events: string[] = []
   assert.ok(a.state.f)
   const stop = a.subscribe((e) => events.push(e.type))
-  for (let i = 0; i < 3; i++) a.dispatch({ type: 'warp' })
-  for (let i = 0; i < 1500 && a.state.f.auto; i++) a.tick()
+  flyAscent(a)
+  assert.ok(a.dispatch({ type: 'stage' }))
   assert.ok(events.includes('staged') && events.includes('orbit'))
-  assert.ok(a.dispatch({ type: 'transfer', value: 6 }))
+  assert.ok(a.dispatch({ type: 'node', value: { axis: 'prograde', amount: 40 } }))
   stop()
   const checkpoint: unknown = JSON.parse(JSON.stringify(a.snapshot()))
   assert.ok(isCheckpoint(checkpoint))
   const b = createSession({ checkpoint })
   assert.ok(b.state.f)
-  for (let i = 0; i < 4000 && b.state.f.transfer; i++) b.tick()
-  assert.equal(b.state.f.b.id, 6)
-  assert.ok(b.state.f.orbit)
-  assert.ok(!b.state.f.transfer)
+  assert.deepEqual(b.state.f.node, a.state.f.node)
+  assert.ok(b.state.f.orbit && !b.state.f.node?.armed)
 })
 
 await test('a manual vertical climb has the same motion at 1× and 25×', () => {
-  const real = fly(false),
-    warped = fly(false)
+  const real = fly(),
+    warped = fly()
   for (let i = 0; i < 3; i++) warped.dispatch({ type: 'warp' })
   assert.equal(warped.state.warp, 25)
   for (let i = 0; i < 51; i++) {
@@ -167,7 +166,7 @@ await test('a manual vertical climb has the same motion at 1× and 25×', () => 
 })
 
 await test('time warp steps up and down without wrapping', () => {
-  const s = fly(false)
+  const s = fly()
   const warp = (value: 'up' | 'down' | number) => {
     s.dispatch({ type: 'warp', value })
     return s.state.warp
@@ -205,11 +204,11 @@ await test('valid holds take manual control and an unknown hold leaves the pilot
   const session = fly()
   const hold = (value: string) => session.dispatch({ type: 'hold', value })
   assert.equal(hold('sideways'), false)
-  assert.equal(session.state.f?.auto, true)
+  assert.equal(session.state.f?.hold ?? null, null)
   for (const mode of ['prograde', 'retrograde', 'up', 'down']) {
     assert.ok(hold(mode))
     assert.equal(session.state.f?.hold, mode)
-    assert.equal(session.state.f?.auto, false)
+    assert.equal(session.state.f?.throttle, 1)
   }
   assert.ok(hold('free'))
   assert.equal(session.state.f?.hold, null)

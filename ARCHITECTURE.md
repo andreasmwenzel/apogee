@@ -56,7 +56,7 @@ Boarding another ship replaces the [session](src/flight/session.ts). Controllers
 Follow the [pre-launch policy](AGENTS.md). Test current-build round trips. Historical formats are outside routine development scope.
 
 - [Profile](src/app/profile.ts) owns the workshop and career. Boarding a ship must leave the player's draft intact. Use `emptyDesign()` for new vehicles. `design()` without arguments builds a legacy reference craft.
-- Each Career or Sandbox workshop remembers its own assistance and last chosen location (`build` or `pad`). The map and cockpit are transient. Only infer the location from vehicle completeness when a save lacks a recognized location. Returning to the pad never starts a countdown.
+- Each Career or Sandbox workshop remembers its own design and last chosen location (`build` or `pad`). The map and cockpit are transient. Only infer the location from vehicle completeness when a save lacks a recognized location. Returning to the pad never starts a countdown.
 - [Registry](src/fleet/registry.ts) owns each ship and its history. Boarding keeps its ID. Resuming a recorded event creates a new ship. [Remote traffic](src/fleet/client.ts) is display-only. Room codes provide no authentication.
 - [Validate checkpoints](src/flight/checkpoint.ts) before [restoring](src/flight/session-state.ts). A missing equipment field can mean the ship predates that feature. For example, early ships had a built-in canopy. After impact, `config` still describes the original blueprint, `hull` the surviving parts and `stages` the usable propulsion.
 
@@ -83,7 +83,7 @@ A local ID belongs to one flight. Use the registry ship ID with it when comparin
 
 ### Substep order and limits
 
-Use the current stage and mass properties for motion. Apply aggregate drag once and include the offset drag moment for an asymmetric fin arrangement in manual flight. Automatic guidance still prescribes attitude. Update exterior loads, then use dynamic pressure in Pa, heat flux in W/m² and skin temperature in K to advance each root. Bend is in radians. The skin acts as a prescribed thermal boundary. The strength curve and hinge constants are gameplay approximations.
+Use the current stage and mass properties for motion. Apply aggregate drag once and include the offset drag moment for an asymmetric fin arrangement. Update exterior loads, then use dynamic pressure in Pa, heat flux in W/m² and skin temperature in K to advance each root. Bend is in radians. The skin acts as a prescribed thermal boundary. The strength curve and hinge constants are gameplay approximations.
 
 Collect all failures before changing the hull. Process them in assembly order. Each detached fin keeps the velocity at its location. Shift the surviving center and velocity, subtract dry mass and lift, then rebind surviving state once before checking ground contact. Loss records describe the split. The game does not integrate detached debris. Session events follow the substep.
 

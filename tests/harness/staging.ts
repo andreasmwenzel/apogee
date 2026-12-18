@@ -130,7 +130,7 @@ function edit(config: Design, move: Move) {
 function launch(config: Design) {
   const s = createSession()
   const [first, ...rest] = preflight(config)
-  if (!s.dispatch({ type: 'launch', value: { site, config, auto: false } })) {
+  if (!s.dispatch({ type: 'launch', value: { site, config } })) {
     const { ratio } = performanceAt(config, s.state.bodies[site])
     assert.ok(ratio <= 1, 'A vehicle with enough thrust cannot launch')
     counts.grounded++

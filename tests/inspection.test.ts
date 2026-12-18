@@ -29,7 +29,7 @@ await test('An individual load overrides symmetry and survives a design and flig
   assert.equal(setTankFill(config, '0', 50, true), undefined)
   assert.deepEqual(both.nodes[1].sides[0].fills, [32, 32])
   const s = createSession()
-  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config, auto: false } }))
+  assert.ok(s.dispatch({ type: 'launch', value: { site: 2, config } }))
   const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))
   assert.ok(checkpoint?.flight)
   assert.deepEqual(

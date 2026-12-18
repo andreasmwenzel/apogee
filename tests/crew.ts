@@ -1,6 +1,5 @@
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { required } from '../src/required.ts'
-import { returnFlight } from './vehicle.ts'
 import { design, install, parts } from '../src/vehicle/parts.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -77,7 +76,7 @@ try {
     }, leg)
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('[data-result="success"]').count(), 1, text)
-    let outcome = await controls.evaluate(({ fly, click }, leg) => {
+    const outcome = await controls.evaluate(({ fly, click }, leg) => {
       click('.continueOrbit')
       fly(200)
       const act = (a: string) => {
@@ -98,26 +97,16 @@ try {
         }
         walkTo('sample', '+KeyD +KeyW')
         walkTo('eva', '+KeyA +KeyS')
-        for (const key of ['settings', 'assist', 'close']) click('[data-do="' + key + '"]')
         act('relaunch')
         act('warp')
-        fly(8500)
-        act('return')
+        fly(1500)
       }
       return document.body.innerText
     }, leg)
-    if (leg === 2) {
-      await returnFlight(page)
-      outcome = await controls.evaluate(({ fly, click }) => {
-        fly(22000)
-        click('#hud [data-do=recover]')
-        return document.body.innerText
-      })
-    }
-    assert.match(outcome, leg === 1 ? /orbit/i : /Basalt delivered to Terra/i)
+    assert.match(outcome, leg === 1 ? /orbit/i : /Selene/i)
     assert.deepEqual(errors, [])
   }
-  console.log('Station refuel, undock, surface survey and return and recovery passed')
+  console.log('Station refuel, undock, surface survey and relaunch passed')
 } finally {
   await browser.close()
 }
