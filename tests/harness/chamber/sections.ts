@@ -10,6 +10,8 @@ export interface Section {
   h: number
   size: number
   inertia: number
+  tornTop?: boolean
+  tornBase?: boolean
 }
 export interface Assembly extends Pose {
   label: string
@@ -66,43 +68,10 @@ export function separate(body: Assembly, cuts: Set<Section>) {
     else last.push(piece)
   }
   if (groups.length === 1) return [body]
-  return groups.map((g, i) => assemble({ ...body, label: body.label + (i + 1) }, g))
-}
-
-export interface Push {
-  piece: Section
-  x: number
-  y: number
-}
-// Cut the spine conceptually at each joint. The impulse needed to move
-// everything below it minus external contact impulses is transmitted by
-// that joint. Sum once from the base, including rotation about the COM.
-export function jointLoads(body: Assembly, before: Pose, pushes: Push[]) {
-  const loads = []
-  const ds = body.spin - before.spin
-  let x = 0,
-    y = 0,
-    mass = 0
-  const c = Math.cos(body.angle),
-    s = Math.sin(body.angle)
-  for (let i = 0; i < body.pieces.length - 1; i++) {
-    const lower = body.pieces[i],
-      upper = body.pieces[i + 1]
-    mass += lower.mass
-    x += lower.mass * (body.vx - before.vx - ds * lower.h * c)
-    y += lower.mass * (body.vy - before.vy - ds * lower.h * s)
-    for (const push of pushes)
-      if (push.piece === lower) {
-        x -= push.x
-        y -= push.y
-      }
-    const axial = Math.abs(y * c - x * s),
-      shear = Math.abs(x * c + y * s)
-    // Provisional impulse capacity from the weaker neighbor and the reduced
-    // mass of the two subassemblies. Side loading has a lower tolerance.
-    const limit = (Math.min(lower.part.impact, upper.part.impact) * mass * (body.mass - mass)) / body.mass
-    const ratio = Math.hypot(axial, 1.4 * shear) / limit
-    loads.push({ lower, upper, axial, shear, ratio })
+  for (let i = 1; i < groups.length; i++) {
+    const prev = groups[i - 1]
+    prev[prev.length - 1].tornTop = true
+    groups[i][0].tornBase = true
   }
-  return loads
+  return groups.map((g, i) => assemble({ ...body, label: body.label + (i + 1) }, g))
 }

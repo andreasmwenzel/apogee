@@ -82,6 +82,26 @@ function section(g: CanvasRenderingContext2D, p: Section, accent: string) {
   }
   g.fillStyle = '#415568'
   g.fillRect(-w, h / 2 - 0.1, 2 * w, 0.1)
+  // Leave the exposed ring on the actual fragment as it spins away.
+  // Matching tooth profiles on opposite faces identify the torn interface.
+  function torn(end: number) {
+    g.save()
+    g.translate(0, (end * h) / 2)
+    g.scale(p.part.slot === 'engine' ? 0.85 : w, 1)
+    g.fillStyle = '#271f28'
+    g.strokeStyle = '#ff8669'
+    g.lineWidth = 0.065
+    g.beginPath()
+    g.moveTo(-1, -end * 0.2)
+    for (const [i, y] of [0.07, -0.08, 0.15, -0.04, 0.02, -0.14, 0.08, -0.03, 0.09].entries())
+      g.lineTo(i / 4 - 1, y)
+    g.lineTo(1, -end * 0.2)
+    g.fill()
+    g.stroke()
+    g.restore()
+  }
+  if (p.tornBase) torn(1)
+  if (p.tornTop) torn(-1)
   g.restore()
 }
 

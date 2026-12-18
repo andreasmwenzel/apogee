@@ -11,7 +11,8 @@ import {
 } from '../../../src/flight/landing.ts'
 import { separate, stack, type Assembly as Body } from './sections.ts'
 import { parts } from '../../../src/vehicle/catalog.ts'
-import { collisions, probes } from './contacts.ts'
+import { collisions } from './contacts.ts'
+import { probes, nextStrike } from './sweep-contact.ts'
 export { stroke, dt, surfaces, point, probes }
 
 const motor = parts.engine[0],
@@ -93,9 +94,10 @@ interface Hit {
   speed: number
   energy: number
   ratio?: number
+  mode?: string
   cut: boolean
 }
-export function chamber(t: Trial) {
+export function chamber(t: Trial, interval = dt) {
   const a = fixture(t.a, 'A', t),
     plane = t.b === 'Surface'
   const nx = -Math.sin(t.slope * rad),
@@ -130,20 +132,21 @@ export function chamber(t: Trial) {
     grip: surfaces[t.surface],
     bodies,
     hits,
+    interval,
     tick: 0,
     compression: 0,
     gear,
     stance,
     legs: legReadings(),
     result: '',
-    peak: { name: '', ratio: 0, axial: 0, shear: 0 },
+    peak: { name: '', ratio: 0, axial: 0, shear: 0, bend: 0, mode: '', force: 0 },
   }
 }
 export type World = ReturnType<typeof chamber>
 export const settled = (b: Body) => b.rest >= 120
 export function step(w: World) {
   w.tick++
-  const { t, bodies, legs, stance } = w
+  const { t, bodies, legs, stance, interval: dt } = w
   if (bodies.every(settled)) return
   if (w.gear) {
     const b = bodies[0]
@@ -189,7 +192,13 @@ export function step(w: World) {
     }
     return
   }
-  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, dt)
-  const cuts = collisions(w)
-  if (cuts.size) w.bodies = bodies.flatMap((b) => separate(b, cuts))
+  // Bound the work of a cascade. Resolve any remaining overlaps at tick end.
+  let remaining = dt
+  for (let event = 0; remaining > 0; event++) {
+    const interval = w.plane || event >= 12 ? remaining : nextStrike(w.bodies, remaining)
+    for (const b of w.bodies) if (!settled(b)) drift(b, t.gravity, interval)
+    remaining -= interval
+    const cuts = collisions(w, w.tick * dt - remaining)
+    if (cuts.size) w.bodies = w.bodies.flatMap((b) => separate(b, cuts))
+  }
 }
