@@ -12,11 +12,17 @@
 
 {#if s.f}
   <div class="flightBar group">
-    <ActionButton a="pause" i={s.pause ? Play : Pause} label={s.pause ? 'Resume' : 'Pause'} />
+    {#if s.shared}<ActionButton a="room" label="Shared flight crew">
+        {s.shared.name} · {s.fleet.count} crew
+      </ActionButton>{:else}<ActionButton
+        a="pause"
+        i={s.pause ? Play : Pause}
+        label={s.pause ? 'Resume' : 'Pause'}
+      />{/if}
     <span id="clock">T+ {time(s.f.t)}</span>
     {#if !s.f.eva}<Warp {s} />{/if}
     <SunStatus {s} />
-    {#if !s.f.fieldTrip}<ActionButton a="revert" i={RotateCcw} label="Revert flight" />{/if}
+    {#if !s.shared && !s.f.fieldTrip}<ActionButton a="revert" i={RotateCcw} label="Revert flight" />{/if}
   </div>
   <OrbitPanel {s} />
 {:else}

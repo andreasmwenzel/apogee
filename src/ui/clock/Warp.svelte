@@ -8,21 +8,22 @@
 </script>
 
 <div class="warp" role="group" aria-label="Time warp" data-mode={mode.toLowerCase() || 'real'}>
-  <ActionButton
-    a="warpDown"
-    i={ChevronsLeft}
-    label="Slow time warp · ,"
-    aria-keyshortcuts=","
-    disabled={s.warp === 1}
-  />
-  <ActionButton
-    a="warp"
-    label={'Time warp ' + warpRate(s.warp) + (mode ? ' ' + mode : '') + ' · T cycles'}
-    aria-keyshortcuts="T"
-  >
-    <b>{warpRate(s.warp)}</b>{#if mode}<small>{mode}</small>{/if}
-  </ActionButton>
-  <ActionButton a="warpUp" i={ChevronsRight} label="Speed up time warp · ." aria-keyshortcuts="." />
+  {#if s.shared && !s.shared.host}<span title="Host controls time">{warpRate(s.warp)}</span>{:else}
+    <ActionButton
+      a="warpDown"
+      i={ChevronsLeft}
+      label="Slow time warp · ,"
+      aria-keyshortcuts=","
+      disabled={s.warp === 1}
+    />
+    <ActionButton
+      a="warp"
+      label={'Time warp ' + warpRate(s.warp) + (mode ? ' ' + mode : '') + ' · T cycles'}
+      aria-keyshortcuts="T"
+    >
+      <b>{warpRate(s.warp)}</b>{#if mode}<small>{mode}</small>{/if}
+    </ActionButton>
+    <ActionButton a="warpUp" i={ChevronsRight} label="Speed up time warp · ." aria-keyshortcuts="." />{/if}
 </div>
 
 <style>

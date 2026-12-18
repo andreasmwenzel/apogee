@@ -5,8 +5,8 @@ import { createServer } from 'vite'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { required } from '../../../src/required.ts'
 import { localServerURL } from '../../browser-helpers.ts'
-import { Mission, apply, pilot } from './model.ts'
-import { Feed, packet, isCommand } from './wire.ts'
+import { Mission, apply, pilot } from '../../../src/cooperative/model.ts'
+import { Feed, packet, isCommand } from '../../../src/cooperative/wire.ts'
 
 // One loopback-only, disposable mission per process. No hosted routes or saves.
 export async function lab(port = 0) {

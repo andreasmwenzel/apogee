@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Mission, advance, apply, distance, estimate, pilot, track } from './harness/launch/model.ts'
-import { Feed, Samples, packet, isCommand } from './harness/launch/wire.ts'
+import { Mission, advance, apply, distance, estimate, pilot, track } from '../src/cooperative/model.ts'
+import { Feed, Samples, packet, isCommand } from '../src/cooperative/wire.ts'
 import { step } from '../src/flight/sim.ts'
 import { required } from '../src/required.ts'
 

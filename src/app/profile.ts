@@ -1,3 +1,5 @@
+import type { Companion } from '../cooperative/client.ts'
+import type { SharedStatus } from '../cooperative/protocol.ts'
 import type { SolarSystem } from '../hosted/api.ts'
 import { localKey } from '../app/storage.ts'
 import { record, list, finite, integer } from '../validation.ts'
@@ -96,6 +98,8 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   following: MapKey | null
   minimap?: boolean
   worldData?: boolean
+  shared?: SharedStatus
+  companions?: Companion[]
   fleet: FleetState
   traffic: Traffic[]
   owned: OwnedTraffic[]

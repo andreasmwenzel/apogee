@@ -1,3 +1,4 @@
+import type { Companion } from '../cooperative/client.ts'
 import type { Models, Paint } from './palette.ts'
 import { setProjection } from './part-inspection.ts'
 import type { AscentView } from '../ascent/flight.ts'
@@ -40,6 +41,7 @@ export type RenderState = (MapState | AscentView) & {
   config: Design
   site: number
   f: Flight | null
+  companions?: Companion[]
   owned?: OwnedTraffic[]
   explorer?: string
   breakup?: number
@@ -377,6 +379,25 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
   const lowCenter = padY - shipH / 2 - Math.min(lift, h * 0.022)
   const center = underCanopy ? h * 0.64 : lowCenter * (1 - flying) + h * (compact ? 0.443 : 0.465) * flying
   const t = f?.t || time
+  if (f && m)
+    for (const peer of s.companions ?? []) {
+      const other = peer.at()
+      if (other.b !== f.b) continue
+      const dx = other.x - f.x,
+        dy = other.y - f.y,
+        dz = other.z - f.z
+      const unit = height / ship.height
+      const offset = (dx * m.ex + dy * m.ey) * unit
+      if (Math.abs(offset) < height * 0.18 || Math.abs(offset) > w) continue
+      const otherHeight = geometry(other.config, other.capsule ? 0 : other.stages.length).height
+      drawCanvasVehicle(
+        g,
+        { config: other.config, f: other },
+        w / 2 + offset,
+        center - (dx * m.ux + dy * m.uy + dz * m.uz) * unit,
+        unit * otherHeight,
+      )
+    }
   const partner = f && s.owned?.find((o) => canExchange(f, o))
   if (f && partner) {
     const other = partner.at(f.t)

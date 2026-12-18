@@ -10,6 +10,7 @@ export function displayState(s: AppState): AppState {
   return {
     ...s,
     fleet: { ...s.fleet },
+    shared: s.shared && { ...s.shared },
     lab: { ...s.lab },
     evaMenu: walk && s.evaMenu?.walk === f?.walk && s.evaMenu ? { ...s.evaMenu, walk } : undefined,
     f: f && {

@@ -6,11 +6,18 @@
   let {
     view,
     flying,
+    shared = false,
     status,
     label,
     system,
-  }: { system: AppState['system']; view: AppState['view']; flying: boolean; status: string; label: string } =
-    $props()
+  }: {
+    shared?: boolean
+    system: AppState['system']
+    view: AppState['view']
+    flying: boolean
+    status: string
+    label: string
+  } = $props()
   const tabs = $derived([
     ['pad', Rocket, flying ? 'Flight' : 'Launchpad'],
     ['build', Boxes, 'Assembly'],
@@ -36,7 +43,7 @@
   <ActionButton a="tracking" i={Satellite} label="Fleet · F · Switch ships with [ and ]" class="trackingLink">
     <span>Fleet</span>
   </ActionButton>
-  {#if view === 'pad' && !flying}<ActionButton
+  {#if shared || (view === 'pad' && !flying)}<ActionButton
       a="room"
       label="Multiplayer"
       class="roomLink"

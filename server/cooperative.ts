@@ -1,0 +1,269 @@
+import { WebSocketServer, type WebSocket } from 'ws'
+import type { IncomingMessage } from 'node:http'
+import type { UpgradeServer } from './fleet.ts'
+import { createSession, type Session } from '../src/flight/session.ts'
+import { rotateLanded } from '../src/flight/rotation.ts'
+import { terrainAt } from '../src/world/surface.ts'
+import { measure } from '../src/flight/sim.ts'
+import { Mission, track, type Pilot } from '../src/cooperative/model.ts'
+import { Feed } from '../src/cooperative/wire.ts'
+import { allowed, rates, roomKey, type Update } from '../src/cooperative/protocol.ts'
+import { integer, record } from '../src/validation.ts'
+import { required } from '../src/required.ts'
+
+type Member = {
+  id: number
+  socket: Pick<WebSocket, 'send' | 'bufferedAmount' | 'terminate' | 'ping'>
+  session: Session
+  ack: number
+  geometry: boolean
+  dirty: boolean
+  feed: Feed
+  stop: boolean
+  notice?: string
+  received: number
+  alive: boolean
+}
+export class FlightRoom {
+  clock = new Mission()
+  members = new Map<number, Member>()
+  frame = 0
+  rate = 1
+  constructor() {
+    this.clock.running = true
+  }
+  get host() {
+    return this.members.keys().next().value
+  }
+  join(socket: Member['socket']) {
+    const id = required([1, 2, 3, 4, 5, 6, 7, 8].find((n) => !this.members.has(n)))
+    const member: Member = {
+      id,
+      socket,
+      session: createSession(),
+      ack: 0,
+      geometry: true,
+      dirty: true,
+      feed: new Feed(),
+      stop: false,
+      received: 0,
+      alive: true,
+    }
+    this.members.set(id, member)
+    this.refresh()
+    return member
+  }
+  refresh() {
+    for (const m of this.members.values()) m.geometry = m.dirty = true
+  }
+  leave(id: number) {
+    this.members.delete(id)
+    this.clock.pilots.delete(id)
+    if (this.clock.rate !== 1) {
+      this.clock.rate = 1
+      this.clock.reason = 'Pilot left'
+    }
+    this.refresh()
+  }
+  input(m: Member, data: unknown) {
+    if (!record(data) || !integer(data.seq) || data.seq !== m.ack + 1) return
+    m.ack = data.seq
+    m.dirty = true
+    const c = data.command
+    if (!record(c)) return
+    const clock = this.clock
+    if (c.type === 'rate') {
+      if (this.host === m.id && integer(c.value) && rates.includes(c.value)) {
+        clock.rate = c.value
+        clock.reason = ''
+      }
+      return
+    }
+    if (c.type === 'stop') {
+      m.stop = !!m.session.state.f?.node && !m.stop
+      return
+    }
+    if (c.type === 'retire') {
+      clock.pilots.delete(m.id)
+      m.session = createSession()
+      m.stop = false
+      this.refresh()
+      return
+    }
+    if (!allowed(c)) return
+    if (c.type === 'launch') {
+      if (m.session.state.f || !record(c.value) || c.value.site !== 2) return
+      const session = createSession({ epoch: clock.tick / 60 })
+      if (!session.dispatch({ type: 'launch', value: { site: 2, config: c.value.config } })) {
+        m.notice = 'Launch rejected · Check the vehicle and thrust'
+        return
+      }
+      const f = required(session.state.f)
+      // Give each vehicle a separate launch site in the rotating Terra frame.
+      rotateLanded(f, ((m.id - 1) * 50) / (f.b.R * f.b.spin))
+      const h = terrainAt(f.b, measure(f), 0) + 1
+      f.x *= 1 + h / f.b.R
+      f.y *= 1 + h / f.b.R
+      rotateLanded(f, 0)
+      m.session = session
+      clock.pilots.set(m.id, { id: m.id, f, steer: 0, ack: 0 })
+      clock.rate = 1
+      clock.reason = ''
+      this.refresh()
+      return
+    }
+    if (!m.session.dispatch(c)) return
+    if (c.type === 'stage') this.refresh()
+    if (!m.session.state.f?.node) m.stop = false
+    if (
+      clock.rate > 4 &&
+      ['trim', 'throttle', 'stage', 'surge', 'slide', 'heave', 'relaunch'].includes(c.type)
+    ) {
+      clock.rate = 1
+      clock.reason = 'P' + m.id + ' · flight control'
+    }
+  }
+  advance = (p: Pilot) => {
+    const m = required(this.members.get(p.id)),
+      f = p.f
+    const body = f.b,
+      before = f.stages.length,
+      hull = f.hull,
+      end = f.end
+    m.session.tick()
+    if (m.stop && !f.node) m.stop = false
+    if (body !== f.b || before !== f.stages.length || hull !== f.hull || end !== f.end) this.refresh()
+  }
+  step() {
+    const clock = this.clock
+    for (const m of this.members.values()) {
+      const p = clock.pilots.get(m.id)
+      if (p) p.pauseAt = m.stop && p.f.node ? m.session.state.epoch + p.f.node.at : undefined
+    }
+    clock.frame(this.advance)
+    const change = this.rate !== clock.rate
+    this.rate = clock.rate
+    this.frame++
+    if (!change && this.frame % (clock.rate > 4 ? 2 : 6)) return
+    const tracks = [...clock.pilots.values()].map((p) => {
+      const t = track(p)
+      t.t += required(this.members.get(p.id)).session.state.epoch
+      return t
+    })
+    for (const m of this.members.values()) {
+      m.received = 0
+      if (m.socket.bufferedAmount > 262144) {
+        m.dirty = true
+        continue
+      }
+      const full = change || m.dirty || this.frame % 60 === 0
+      const msg: Update = {
+        id: m.id,
+        host: required(this.host),
+        roster: [...this.members.keys()],
+        tick: clock.tick,
+        rate: clock.rate,
+        reason: clock.reason,
+        ack: m.ack,
+        message: m.notice,
+        stop: m.stop,
+        tracks,
+
+        state: full ? m.session.snapshot() : undefined,
+      }
+      m.feed.thin(msg)
+      if (m.geometry) {
+        msg.shapes = []
+        for (const { id, f } of clock.pilots.values())
+          if (id !== m.id) msg.shapes.push({ id, design: f.hull ?? f.config, capsule: !!f.capsule })
+        m.geometry = false
+      }
+      m.socket.send(JSON.stringify(msg))
+      m.dirty = false
+      delete m.notice
+    }
+  }
+}
+
+export function serveCooperative(
+  server: UpgradeServer,
+  authorize: 'local' | ((req: IncomingMessage) => AbortSignal | undefined),
+) {
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768 })
+  const rooms = new Map<string, FlightRoom>()
+  server.on('upgrade', (req, socket, head) => {
+    if (!req.url?.startsWith('/cooperative?')) return
+    const key = req.url.slice('/cooperative?'.length)
+    const signal = authorize === 'local' ? undefined : authorize(req)
+    const origin = req.headers.origin
+    if (
+      !roomKey.test(key) ||
+      !origin ||
+      (origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) ||
+      (authorize !== 'local' && (!signal || signal.aborted)) ||
+      sockets.clients.size >= 64 ||
+      (rooms.get(key)?.members.size ?? 0) >= 8
+    ) {
+      socket.destroy()
+      return
+    }
+    sockets.handleUpgrade(req, socket, head, (ws) => {
+      const room = rooms.get(key) ?? new FlightRoom()
+      rooms.set(key, room)
+      const m = room.join(ws)
+      const close = () => ws.terminate()
+      signal?.addEventListener('abort', close, { once: true })
+      ws.on('error', close)
+      ws.on('pong', () => {
+        m.alive = true
+      })
+      ws.on('close', () => {
+        signal?.removeEventListener('abort', close)
+        room.leave(m.id)
+        if (!room.members.size) rooms.delete(key)
+      })
+      ws.on('message', (data, binary) => {
+        if (binary || !Buffer.isBuffer(data) || ++m.received > 64) {
+          ws.close(1008)
+          return
+        }
+        try {
+          room.input(m, JSON.parse(data.toString()))
+        } catch {
+          ws.close(1008)
+        }
+      })
+    })
+  })
+  let due = performance.now()
+  const timer = setInterval(() => {
+    const now = performance.now()
+    if (now - due > 100) {
+      due = now
+      for (const room of rooms.values()) {
+        room.clock.rate = 1
+        room.clock.reason = 'Server behind'
+      }
+    }
+    while (due <= now) {
+      for (const room of rooms.values()) room.step()
+      due += 1000 / 60
+    }
+  }, 5)
+  const heartbeat = setInterval(() => {
+    for (const r of rooms.values())
+      for (const m of r.members.values()) {
+        if (!m.alive) m.socket.terminate()
+        else {
+          m.alive = false
+          m.socket.ping()
+        }
+      }
+  }, 15000)
+  server.once('close', () => {
+    clearInterval(timer)
+    clearInterval(heartbeat)
+    for (const ws of sockets.clients) ws.terminate()
+    sockets.close()
+  })
+}

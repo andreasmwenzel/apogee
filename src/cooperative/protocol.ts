@@ -1,0 +1,58 @@
+import type { Checkpoint } from '../flight/session-state.ts'
+import type { Design } from '../vehicle/parts.ts'
+import type { Track } from './model.ts'
+import { record } from '../validation.ts'
+import type { Command } from '../flight/commands.ts'
+
+export const roomKey = /^[a-f0-9]{32}$/
+export const rates = [1, 2, 3, 4, 10]
+export interface Update {
+  id: number
+  host: number
+  roster: number[]
+  tick: number
+  rate: number
+  ack: number
+  reason: string
+  message?: string
+  tracks: Track[]
+  shapes?: { id: number; design: Design; capsule: boolean }[]
+  state?: Checkpoint
+  stop: boolean
+}
+export interface SharedStatus {
+  connected: boolean
+  host: boolean
+  name: string
+  rate: number
+  reason: string
+  stop: boolean
+  pilots: string[]
+}
+export function allowed(value: unknown): value is Command {
+  if (!record(value) || typeof value.type !== 'string') return false
+  return [
+    'launch',
+    'steer',
+    'trim',
+    'bank',
+    'yaw',
+    'throttle',
+    'stage',
+    'stageLock',
+    'staging',
+    'hold',
+    'wheels',
+    'rcs',
+    'slide',
+    'heave',
+    'surge',
+    'gear',
+    'node',
+    'removeNode',
+    'appendNode',
+    'circularize',
+    'finishBurn',
+    'relaunch',
+  ].includes(value.type)
+}

@@ -1,3 +1,4 @@
+import type { connectMission } from '../cooperative/client.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import type { campaign } from '../campaign/index.ts'
 import type { FleetClient } from '../fleet/client.ts'
@@ -15,6 +16,7 @@ import type { createSound } from './sound.ts'
 import type { createWorkshop } from './workshop.ts'
 
 export interface Runtime {
+  shared?: ReturnType<typeof connectMission>
   session: Session
   workshop: Workshop | null
   sound: ReturnType<typeof createSound> | null

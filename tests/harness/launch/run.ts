@@ -2,8 +2,8 @@
 // Compare one observer's estimates with authoritative same-tick positions.
 import { parseArgs } from 'node:util'
 import { required } from '../../../src/required.ts'
-import { Mission, pilot, apply, estimate, distance, switches } from './model.ts'
-import { Feed, Samples, packet, type Packet } from './wire.ts'
+import { Mission, pilot, apply, estimate, distance, switches } from '../../../src/cooperative/model.ts'
+import { Feed, Samples, packet, type Packet } from '../../../src/cooperative/wire.ts'
 
 const { values } = parseArgs({
   options: {

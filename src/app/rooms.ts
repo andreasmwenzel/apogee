@@ -9,8 +9,21 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
   function roomStatus() {
     const { status, count } = s.fleet
     const online = status === 'online'
-    const label = online ? count + ' online' : status === 'offline' ? 'Offline' : 'Connecting'
-    navigation.paint($('header'), { view: s.view, flying: !!s.f, status, label, system: s.system })
+    const label = s.shared
+      ? s.shared.name + ' · ' + count + ' crew'
+      : online
+        ? count + ' online'
+        : status === 'offline'
+          ? 'Offline'
+          : 'Connecting'
+    navigation.paint($('header'), {
+      view: s.view,
+      flying: !!s.f,
+      status,
+      label,
+      system: s.system,
+      shared: !!s.shared,
+    })
     if (modal.open && modal.dataset.kind === 'room') flightRoom()
   }
   function inviteURL(room: string) {
@@ -23,8 +36,9 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
   }
   function flightRoom() {
     const { status, count, callsign, room } = s.fleet
-    const label =
-      status === 'online'
+    const label = s.shared
+      ? s.shared.name + (s.shared.host ? ' · Host' : '') + ' · ' + count + ' online'
+      : status === 'online'
         ? callsign + ' · ' + count + ' online · ' + room
         : status === 'offline'
           ? 'Offline'
@@ -32,7 +46,10 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
     showRoom('Multiplayer', {
       label,
       publicRoom: room === 'public',
-      invite: room ? inviteURL(room) : '',
+      shared: s.shared && { ...s.shared },
+      flying: !!s.f,
+      node: !!s.f?.node,
+      invite: s.shared ? location.href : room ? inviteURL(room) : '',
       join: joinRoom,
     })
   }

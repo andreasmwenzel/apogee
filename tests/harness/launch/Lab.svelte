@@ -13,8 +13,8 @@
     type Switch,
     type Input,
     type Pilot,
-  } from './model.ts'
-  import { Samples, type Packet, type Command } from './wire.ts'
+  } from '../../../src/cooperative/model.ts'
+  import { Samples, type Packet, type Command } from '../../../src/cooperative/wire.ts'
   let packet = $state.raw<Packet>()
   let samples = new Samples()
   let own = $state.raw<Pilot>()

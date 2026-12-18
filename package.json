@@ -60,7 +60,8 @@
     "stack": "node scripts/stack.ts",
     "lab": "node tests/harness/launch/server.ts",
     "simulate": "node tests/harness/launch/run.ts",
-    "test:lab": "node tests/harness/launch/chrome.ts"
+    "test:lab": "node tests/harness/launch/chrome.ts",
+    "test:cooperative": "node tests/cooperative.ts && node tests/cooperative.ts --gl"
   },
   "dependencies": {
     "@sentry/core": "11.27.0",

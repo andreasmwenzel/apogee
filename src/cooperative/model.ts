@@ -1,16 +1,8 @@
-import { terrainAt } from '../../../src/world/surface.ts'
-import {
-  measure,
-  stage,
-  start,
-  step,
-  system,
-  type Flight,
-  type FlightExperiment,
-} from '../../../src/flight/sim.ts'
-import { horizon, railsLimit, railsMinimum } from '../../../src/flight/warp.ts'
-import { rotateLanded } from '../../../src/flight/rotation.ts'
-import { design } from '../../../src/vehicle/parts.ts'
+import { terrainAt } from '../world/surface.ts'
+import { measure, stage, start, step, system, type Flight, type FlightExperiment } from '../flight/sim.ts'
+import { horizon, railsLimit, railsMinimum } from '../flight/warp.ts'
+import { rotateLanded } from '../flight/rotation.ts'
+import { design } from '../vehicle/parts.ts'
 
 export const switches = ['noAirForces', 'noFinResponse', 'noEntryHeat', 'noExternalHeat'] as const
 export type Switch = (typeof switches)[number]
@@ -77,6 +69,8 @@ export function track({ f, id }: Pilot) {
     vy,
     vz,
     pitch,
+    yaw: f.yaw || undefined,
+    bank: f.bank || undefined,
     rate,
     t,
     body: f.b.id,
@@ -154,7 +148,7 @@ export class Mission {
         return 'P' + p.id + ' · maneuver'
     return ''
   }
-  frame() {
+  frame(integrate: typeof advance = advance) {
     if (!this.running) return
     for (let i = 0; i < this.rate; i++) {
       if (this.rate > 4) {
@@ -165,7 +159,7 @@ export class Mission {
         }
       }
       for (const p of this.pilots.values()) {
-        advance(p, this.options)
+        integrate(p, this.options)
         if (p.pauseAt !== undefined && (this.tick + 1) * dt + 1e-8 >= p.pauseAt) {
           delete p.pauseAt
           this.rate = 1
