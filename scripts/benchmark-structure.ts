@@ -8,20 +8,9 @@ import {
   jointFailure,
   structure,
 } from '../src/flight/structure.ts'
-import { compose, spine } from '../src/vehicle/assembly.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { rig } from '../tests/harness/rig.ts'
+import { fixture, rig } from '../tests/harness/rig.ts'
 import { required } from '../src/required.ts'
-
-// Synthetic axial stacks keep one rigid body and one powered pump circuit.
-// Each repeated tank carries a pair of independent fins.
-function fixture(size: number) {
-  const c = design({ boost: 0 })
-  const [pod, upperTank, upperEngine, tank, engine] = spine(c)
-  const tanks = Array.from({ length: Math.floor((size - 4) / 3) }, () => structuredClone(tank))
-  for (let i = 0; i < (size - 4) % 3; i++) tanks.push({ ...tank, sides: [] })
-  return compose(c, [pod, upperTank, upperEngine, ...tanks, engine])
-}
 
 function summary(samples: number[]) {
   samples.sort((a, b) => a - b)
