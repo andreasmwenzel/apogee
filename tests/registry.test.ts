@@ -1,3 +1,4 @@
+import { rotateBody } from '../src/flight/rcs.ts'
 import { FlightRoom } from '../src/cooperative/room.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -5,7 +6,7 @@ import { createSession } from '../src/flight/session.ts'
 import { replaySnapshot, registry, vesselMode } from '../src/fleet/registry.ts'
 import { position, measure, start, stats } from '../src/flight/sim.ts'
 import { design } from '../src/vehicle/parts.ts'
-import { coast } from '../src/flight/maneuvers.ts'
+import { coast, period } from '../src/flight/maneuvers.ts'
 import { pump, rendezvousPlans, separation, tankLevels } from '../src/fleet/rendezvous.ts'
 
 function orbit() {
@@ -386,4 +387,28 @@ await test('solo and server resolve the same intercept on the same tick', () => 
     assert.ok(Math.abs(parked.session.state.f[axis] - target.checkpoint.flight[axis]) < 0.01, axis)
     assert.ok(Math.abs(moving.session.state.f[axis] - f[axis]) < 0.01, axis)
   }
+})
+
+await test('a struck coast keeps turning across orbits, out-of-order map samples and boarding', () => {
+  const { world, target, pilot, f } = formation(18, 4)
+  f.y += 4
+  const original = target.checkpoint
+  for (let i = 0; i < 300 && target.checkpoint === original; i++) pilot.tick()
+  assert.equal(target.mode, 'coast')
+  const struck = target.checkpoint.flight
+  assert.ok(Math.abs(struck.rate) > 1e-6)
+  world.park(pilot)
+  const map = world.objects(f.bodies, world.clock).find((o) => o.id === target.id)
+  assert.ok(map)
+  const elapsed = period(map.at(0)) + 3
+  const expected = { ...struck }
+  rotateBody(expected, elapsed)
+  const later = map.at(elapsed)
+  map.at(1)
+  assert.equal(map.at(elapsed).pitch, later.pitch)
+  assert.ok(Math.abs(later.pitch - expected.pitch) < 1e-8)
+  world.advanceClock(elapsed)
+  const boarded = world.take(target.id)
+  assert.ok(boarded)
+  for (const k of ['pitch', 'yaw', 'bank'] as const) assert.equal(boarded.flight[k], later[k])
 })

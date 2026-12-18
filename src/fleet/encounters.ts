@@ -1,12 +1,22 @@
 import { freeFlight, resolveContacts, touching, type Sweep } from '../flight/contact.ts'
 import { reachOf } from '../flight/debris-rails.ts'
 import { approach, collisionCourse, lookAhead, sweptReach } from '../flight/encounter.ts'
+import { rotateBody } from '../flight/rcs.ts'
 import { coast, period } from '../flight/maneuvers.ts'
 import { createSession, type Session } from '../flight/session.ts'
 import type { Traffic } from '../flight/session-state.ts'
 import type { Flight } from '../flight/sim.ts'
 import { required } from '../required.ts'
 import type { Vessel } from './registry.ts'
+
+// Sample from the saved attitude every time. Map and collision queries
+// can arrive out of order. Only translation repeats each orbital period.
+export function coastPose(seed: Flight, elapsed: number, lap: number) {
+  const { pitch, yaw, bank, rate, yawRate, rollRate } = seed
+  const attitude = { pitch, yaw, bank, rate, yawRate, rollRate }
+  if (rate || yawRate || rollRate) rotateBody(attitude, elapsed)
+  return { ...coast(seed, elapsed % lap), pitch: attitude.pitch, yaw: attitude.yaw, bank: attitude.bank }
+}
 
 function orbit(entry: Vessel) {
   const seed = required(createSession({ checkpoint: entry.checkpoint }).state.f)
@@ -32,7 +42,7 @@ function orbit(entry: Vessel) {
     at(now: number) {
       const elapsed = Math.max(0, now - entry.savedAt)
       sampledAt = now
-      sample = elapsed ? Object.assign(pose, coast(seed, elapsed % lap)) : seed
+      sample = elapsed ? Object.assign(pose, coastPose(seed, elapsed, lap)) : seed
       return sample
     },
   }

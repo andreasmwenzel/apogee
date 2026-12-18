@@ -71,7 +71,9 @@ export function sweptReach(f: Flight, other: Flight, range: number, dt: number) 
     right = contactHull(other)
   const speed =
     Math.max(Math.hypot(f.vx, f.vy, f.vz), Math.hypot(other.vx, other.vy, other.vz)) + f.b.gravity * dt
-  const rotation = (2 * range * speed * dt) / f.b.R
+  // A coasting target can turn into the path before the next sample.
+  const spin = Math.hypot(other.rate, other.yawRate ?? 0)
+  const rotation = (2 * range * speed * dt) / f.b.R + (right.length / 2) * Math.min(2, spin * dt)
   return !!sweep({ ...left, radius: left.radius + error + rotation }, right, path.start, path.travel)
 }
 
