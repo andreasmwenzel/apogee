@@ -162,7 +162,7 @@ Apoapsis is the high point of your orbit. Periapsis is the low point. Both must 
 
 ## Plan a maneuver
 
-1. Coast in a stable orbit. Press **M** and click the cyan orbit, or choose **Add maneuver**. Press **P** to pause while you plan.
+1. Coast in a stable orbit. Press **M** and click the cyan orbit, or choose **Add maneuver**. In solo flight, press **P** to pause while you plan.
 2. Drag the gold diamond, move the time slider, or snap to the next **Ap** (highest point) or **Pe** (lowest point). To raise your orbit, try **Pe** and enter **100** for prograde.
 3. The dashed gold path and gold figures predict your new orbit. Use the fit icon beside **Maneuver** to see the entire path. **Normal** tilts the orbit and **Radial out** pushes outward in the orbital plane, perpendicular to velocity. Negative values reverse the direction. Type a precise value or use the buttons for 10 m/s steps.
 4. Select **Add next burn**, set the new marker at **Ap** and choose **Circularize**. The second marker uses time since the preceding burn. Each successive path starts from the previous prediction. Queue up to six burns, or remove the last one to change an earlier leg.
@@ -170,7 +170,7 @@ Apoapsis is the high point of your orbit. Periapsis is the low point. Both must 
 
 The editor shows total cost and final predicted orbit. A plan stays editable until the first thrust or until you reach a node selected for manual flight. Without that selection, an unused node rolls forward each orbit. The preview assumes gravity from the current world alone. Finite burns, drag and encounters can change the outcome.
 
-**Auto** becomes available with Heavy lift, Career tier 7, and is always available in Sandbox. Choosing it explicitly arms the sequence. It warps to each marker and spends fuel for an instantaneous velocity change. **Cancel burn** disarms the queue.
+**Auto** becomes available with Heavy lift, Career tier 7, and is always available in Sandbox. Choose it to arm the sequence. In solo flight the computer warps to each marker. In shared Sandbox flights the computer follows the room clock and only the host can speed up time. Each burn spends fuel for an instantaneous velocity change. **Cancel burn** disarms the queue.
 
 ## Camera and map
 
