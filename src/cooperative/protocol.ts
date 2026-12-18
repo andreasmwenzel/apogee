@@ -8,7 +8,7 @@ import { record } from '../validation.ts'
 import type { Command } from '../flight/commands.ts'
 
 export const roomKey = /^[a-f0-9]{32}$/
-export const rates = [1, 2, 3, 4, 10]
+export const rates = [1, 2, 3, 4, 10, 20, 50]
 export interface StationStatus {
   framingHeight?: number
   kind?: 'entry' | 'impacts' | 'descent' | 'crash'

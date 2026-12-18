@@ -152,3 +152,17 @@ void test('10× clears formation, brakes before a mounted spoke and checks the r
   assert.equal(room.rate, 1)
   assert.match(room.reason, /debris on collision course/)
 })
+
+void test('the default flyby clears all eight rings hands-off at 50×', () => {
+  const room = new FlightRoom()
+  const pilot = room.join()
+  const run = stationRun(room, pilot, 'flyby')
+  command(room, pilot, 'rate', 20)
+  room.step(run)
+  assert.equal(room.tick, 20)
+  command(room, pilot, 'rate', 50)
+  for (let i = 0; i < 60; i++) room.step(run)
+  assert.equal(room.tick, 3020)
+  assert.equal(room.station?.remaining, 512)
+  assert.equal(room.rate, 50)
+})

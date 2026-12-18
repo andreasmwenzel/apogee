@@ -22,11 +22,11 @@ const formation = [
 export function stationRun(
   room: FlightRoom,
   pilot: Member,
-  mode: 'crash' | 'entry' | 'descent' | 'station' | 'impacts' = 'impacts',
+  mode: 'flyby' | 'crash' | 'entry' | 'descent' | 'station' | 'impacts' = 'impacts',
 ) {
   const descent = mode === 'descent'
   const entry = mode === 'entry' || descent
-  const crash = mode === 'crash'
+  const crash = mode === 'crash' || mode === 'flyby'
   const manual = mode === 'station' || crash
   const crew = [pilot, ...formation.slice(1).map(() => room.join())]
   const surge = required(parts.utility.find((part) => part.shape === 'rcs' && part.force === 1500))
@@ -52,7 +52,7 @@ export function stationRun(
     const f = required(m.session.state.f)
     const [x, y, z] =
       crash && i === 0
-        ? [-170, 20, 0]
+        ? [-170, 20, mode === 'flyby' ? 22 : 0]
         : i === 7 && mode === 'entry'
           ? [210, 30, -85]
           : (manual || descent) && i === 7
@@ -77,7 +77,8 @@ export function stationRun(
   })
   // Setup commands predate the socket. The browser sends sequence 1 first.
   pilot.ack = 0
-  if (crash || descent) return installStation(room, crew[7], ships[7], crash ? 8 : 6, mode).step
+  if (crash || descent)
+    return installStation(room, crew[7], ships[7], crash ? 8 : 6, crash ? 'crash' : 'descent').step
   if (entry) return entrySequence(room, crew[7])
   const step = manual ? installStation(room, crew[7], ships[7]).step : impactSequence(room, ships, pilot.id)
   // Wing pilots separate gently with the same RCS commands as a human.

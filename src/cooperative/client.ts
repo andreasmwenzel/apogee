@@ -194,7 +194,7 @@ export function connectMission(
     if (
       msg.reason &&
       msg.reason !== lastReason &&
-      msg.rate === 1 &&
+      (msg.rate === 1 || msg.rate === 10) &&
       (status.host || msg.contacts?.includes(msg.id))
     )
       notify(msg.reason)
@@ -231,7 +231,7 @@ export function connectMission(
       }
       // Compare both poses on the same simulation tick. A fractional tick
       // of skew at orbital speed can exceed the entire separation.
-      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
+      const point = estimate(t, tick / 60, samples.previous.get(id), elapsed, status.rate)
       const f = obj.at()
       const { stages: _count, packs, power, ...motion } = point
       obj.stale = point.stale

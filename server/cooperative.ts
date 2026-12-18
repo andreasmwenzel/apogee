@@ -12,8 +12,18 @@ class Channel {
   replication = new Replication(this.room)
   clients = new Map<Member, { socket: WebSocket; alive: boolean; received: number }>()
   afterStep?: () => void
+  private slowFrames = 0
   step() {
+    const start = performance.now()
     this.room.step(this.afterStep)
+    // Shed acceleration locally before an overloaded room stalls all rooms.
+    if (this.room.rate > 10 && performance.now() - start > 1000 / 60) {
+      if (++this.slowFrames >= 2) {
+        this.room.rate = 10
+        this.room.reason = 'Server load · reduced warp to 10×'
+        this.slowFrames = 0
+      }
+    } else this.slowFrames = 0
     this.replication.publish(
       (m) => {
         const client = this.clients.get(m)

@@ -2,11 +2,11 @@
 
 Build with `npm run build`, then run `node tests/harness/station/server.ts`. Open the loopback server on port 4799 in an isolated browser profile. An optional port argument overrides the default. Keep the host private. No account or database is required.
 
-## Collision course
+## Flyby and collision course
 
-Open `/crash` to approach P8 at 18 m/s. The first ring is about 316 m ahead of your flight reference. Coast into the spoke, or hold L from mission second 2 through 5 to miss it. Follow P8 for a wide shot, or stay with My rocket. Reload for a new room.
+Open `/crash` for a hands-off pass through all eight rings at 18 m/s. P1 starts 22 m sideways from the impact line. Open `/impact` for the direct collision. The first ring is about 316 m ahead of your flight reference. Coast into the spoke, or hold L from mission second 2 through 5 to miss it. Follow P8 for a wide shot, or stay with My rocket. Reload for a new room.
 
-Press period repeatedly to reach 10×. On the direct approach the room returns to 1× around 11.7 seconds, about five simulated seconds before hitting the spoke. For the clear pass, finish the RCS burn before accelerating. Nearby pilots flying in formation can stay at 10×. A predicted debris strike also returns everyone to 1×.
+Press period repeatedly to step through 10×, 20× and 50×. Two consecutive server frames over budget above 10× drop the room to 10×. On the direct approach the room returns to 1× around 11.7 seconds, about five simulated seconds before hitting the spoke. For the clear pass, finish the RCS burn before accelerating. Nearby pilots flying in formation can stay at 10×. A predicted debris strike also returns everyone to 1×.
 
 The server sweeps the flight hulls against 512 mounted module capsules, excluding P8 from its own mounts. Each struck module takes the impulse with its own inertia and mass. A touch releases that 64-module bank. A rupture also trips the other banks at 18-tick intervals. The host can still fire the separators manually. Free pieces can hit the pilots again.
 
