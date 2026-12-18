@@ -64,6 +64,12 @@ Follow the [pre-launch policy](AGENTS.md). Test current-build round trips. Histo
 
 [Assembly](src/vehicle/assembly.ts) stores parts from nose to tail. Compiled stages run in ignition order. An inline separator belongs to the node above the joint and falls away with the stage below.
 
+## Compiled flight geometry
+
+[Resolved geometry](src/vehicle/resolved.ts) caches the axial layout for a live hull and retained stage count. Treat that input as immutable. Replace the hull on damage and rebind after separation. Fuel, bend, charge and heat stay on the flight. Never cache those values on a design.
+
+[Mass properties](src/flight/mass.ts) sum dry moments and unit contributions about the nose, then shift inertia to the current center of mass. A uniformly draining stage uses one coefficient group. Routed tanks contribute separately by port ID, including pump mass. RCS propellant follows its own block. Structure shares the layout, expands individual surface copies and records their mounting directions. The compiled data is disposable and stays out of checkpoints.
+
 ## Live structures
 
 One flight advances one rigid body. A fin can heat up, bend and break independently. The workshop keeps the original design. A damaged flight gets a separate hull. The session can run without a renderer.

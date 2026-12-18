@@ -1,15 +1,8 @@
+import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { measure, type Flight } from './sim.ts'
 import { massProperties, inertialForce } from './rcs.ts'
 import type { Design, Side } from '../vehicle/parts.ts'
-import {
-  spine,
-  geometry,
-  accessoryPosition,
-  parallel,
-  radial,
-  compose,
-  mountId,
-} from '../vehicle/assembly.ts'
+import { spine, accessoryPosition, parallel, radial, compose, mountId } from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { clamp } from './orbital-math.ts'
 
@@ -39,7 +32,7 @@ const count = (f: Craft) => (f.capsule ? 0 : f.stages.length)
 // The launch address allocates a local key once. Materialize it before any filtering.
 // A ship's registry ID scopes these keys when comparing different ships.
 export function liveNodes(f: Craft) {
-  const nodes = structuredClone(geometry(f.hull ?? f.config, count(f)).rows.map((row) => row.n))
+  const nodes = structuredClone(resolvedGeometry(f.hull ?? f.config, count(f)).rows.map((row) => row.n))
   for (const [i, n] of nodes.entries()) {
     for (const [j, m] of n.sides.entries())
       m.ids ??= Array.from({ length: m.copies }, (_, k) => mountId(i, j, k))
@@ -49,7 +42,7 @@ export function liveNodes(f: Craft) {
 }
 
 export function compileStructure(config: Design, retained: number) {
-  const layout = geometry(config, retained)
+  const layout = resolvedGeometry(config, retained)
   const fins: Array<{
     id: string
     rank: number
@@ -57,6 +50,8 @@ export function compileStructure(config: Design, retained: number) {
     y: number
     z: number
     angle: number
+    nx: number
+    nz: number
     mass: number
     lift: number
   }> = []
@@ -78,6 +73,8 @@ export function compileStructure(config: Design, retained: number) {
           id,
           rank: m.onRadial ? layout.sideRank : rank,
           angle: pos.angle,
+          nx: Math.sin(pos.angle),
+          nz: Math.cos(pos.angle),
           x: pos.x,
           z: pos.z,
           y: pos.y - layout.height,
@@ -231,7 +228,7 @@ export function advanceStructure(f: Flight, pitchFlow: number, dt: number, later
   const sideFlow = pitchFlow * sin + lateralFlow * cos
   for (const fin of model.fins) {
     const state = f.finState[fin.id]
-    const side = right * Math.sin(fin.angle) + sideFlow * Math.cos(fin.angle)
+    const side = right * fin.nx + sideFlow * fin.nz
     if (advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt)) {
       failed ??= new Set()
       failed.add(fin.id)
