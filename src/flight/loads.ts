@@ -1,6 +1,6 @@
 import type { Flight } from './sim.ts'
 import { parallel } from '../vehicle/assembly.ts'
-import { absorbedRadiation, emission, hullCapacity } from './thermal.ts'
+import { absorbedRadiation, emission, hullCapacity, thermalLimit } from './thermal.ts'
 
 // Retain the game's internal waste heat per square metre of hull. Alone it
 // holds a bare craft near 198 K in deep space. No battery draw is modeled.
@@ -28,7 +28,7 @@ export function loads(f: Flight, rho: number, speed: number, dt: number, alignme
     const net = flux + environment + internalHeat + air - loss * temp
     // Integrate the local cooling slope over long coasts. Atmospheric
     // substeps keep the original energy budget for finite ablation.
-    const slope = 4 * loss + 6 * trapped
+    const slope = 4 * loss
     const scale = (step * slope) / capacity
     let energy = net * step
     if (!rho && scale > 1e-6) energy *= -Math.expm1(-scale) / scale
@@ -45,7 +45,7 @@ export function loads(f: Flight, rho: number, speed: number, dt: number, alignme
   f.peakG = Math.max(f.peakG, f.gLoad)
   f.load = Math.max(f.gLoad / (f.capsule ? 32 : 16), f.q / (f.capsule ? 370000 : 180000))
   f.stress = Math.max(0, f.stress + dt * (f.load > 1 ? f.load - 1 : -0.5))
-  if (f.temperature > (f.capsule ? 1800 : 960)) f.end = 'Thermal failure'
+  if (f.temperature > thermalLimit(f)) f.end = 'Thermal failure'
   else if (f.stress > 1.5) f.end = 'Structural failure'
   if (f.end) f.throttle = 0
   return environment

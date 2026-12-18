@@ -9,6 +9,7 @@ const absorptance = 1 - reflectance
 const emissivity = 0.82
 export const emission = emissivity * 5.67e-8 // W/(m² K⁴)
 export const hullCapacity = (f: Flight) => (f.capsule ? 15800 : 22000) // J/(m² K)
+export const thermalLimit = (f: Flight) => (f.capsule ? 1800 : 960)
 
 // A common diffuse albedo for the fictional worlds. A planet redistributes
 // absorbed sunlight over its sphere and emits infrared even on the night side.
