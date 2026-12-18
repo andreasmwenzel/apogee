@@ -1,6 +1,6 @@
 import { gearFrequency, stroke } from '../../../src/flight/impact.ts'
 export { stroke }
-import { contactPoint, type RigidBody } from '../../../src/flight/impulse.ts'
+import { contactPoint, restitution, type RigidBody } from '../../../src/flight/impulse.ts'
 import { parts, type Part } from '../../../src/vehicle/catalog.ts'
 
 const motor = parts.engine[0],
@@ -205,7 +205,10 @@ export function step(w: World) {
     const penetration = Math.max(0, depth - (p.foot ? stroke : 0) - 0.001)
     const target = soft
       ? (depth * k) / (damping + dt * k)
-      : Math.max(c.closing > 0.5 ? 0.2 * c.closing : 0, b ? 0 : Math.min(0.2, (penetration * 0.15) / dt))
+      : Math.max(
+          c.closing > 0.5 ? restitution * c.closing : 0,
+          b ? 0 : Math.min(0.2, (penetration * 0.15) / dt),
+        )
     constraints.push(() => c.solve(target, b ? 0.35 : surfaces[t.surface], softness))
     if (p.foot) w.compression = Math.max(w.compression, Math.min(stroke, depth))
     if (c.closing < 0.5 || (soft && depth > dt * c.closing * 1.1)) return
@@ -233,11 +236,6 @@ export function step(w: World) {
   const sets = bodies.map((b) => probes(b, t))
   for (const [i, a] of bodies.entries())
     for (const p of sets[i]) {
-      if (w.plane && !settled(a)) {
-        const depth = p.r - p.x * nx - p.y * ny
-        if (depth >= 0)
-          touch(a, p, undefined, undefined, p.x - nx * (p.r - depth), p.y - ny * (p.r - depth), nx, ny, depth)
-      }
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j]
         if (settled(a) && settled(b)) continue
@@ -248,6 +246,16 @@ export function step(w: World) {
             d = Math.hypot(dx, dy)
           if (d < 2) touch(a, p, b, q, (p.x + q.x) / 2, (p.y + q.y) / 2, dx / (d || 1), d ? dy / d : 1, 2 - d)
         }
+      }
+    }
+  // Gather support after pair contacts have woken any sleeping debris.
+  if (w.plane)
+    for (const [i, a] of bodies.entries()) {
+      if (settled(a)) continue
+      for (const p of sets[i]) {
+        const depth = p.r - p.x * nx - p.y * ny
+        if (depth >= 0)
+          touch(a, p, undefined, undefined, p.x - nx * (p.r - depth), p.y - ny * (p.r - depth), nx, ny, depth)
       }
     }
   // Symmetric hard stops need more iterations than a single impact.

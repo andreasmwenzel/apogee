@@ -1,4 +1,4 @@
-import { normalImpulse } from './impulse.ts'
+import { normalImpulse, restitution } from './impulse.ts'
 import type { Vector } from '../world/ephemeris.ts'
 import { localScale } from '../world/ground.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
@@ -10,7 +10,6 @@ const sub = (a: Vector, b: Vector) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.
 const shift = (a: Vector, b: Vector, k: number) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k })
 const velocity = (f: Flight) => ({ x: f.vx, y: f.vy, z: f.vz })
 const radius = 1 / localScale
-const restitution = 0.2
 
 // The nearby renderer places the midpoint half a hull height above the
 // reference position, then rotates about that midpoint. Ignore appendages.

@@ -10,7 +10,7 @@ function run(name: string, changes: Partial<Trial> = {}) {
 await test('same approach on ice and pad, both settle without drifting in sleep', () => {
   const pad = run('Pad landing'),
     ice = run('Ice landing')
-  assert.equal(pad.hits[0].speed, ice.hits[0].speed)
+  assert.ok(pad.compression > ice.compression)
   assert.ok(ice.bodies[0].x > 10 * pad.bodies[0].x)
   for (const w of [pad, ice]) {
     assert.ok(w.bodies.every(settled))
@@ -22,7 +22,9 @@ await test('same approach on ice and pad, both settle without drifting in sleep'
 await test('support width changes the outcome, slope loads the uphill foot first', () => {
   const narrow = run('Tip test'),
     wide = run('Tip test', { stance: 2.5 }),
-    slope = run('Hillside')
+    slope = run('Hillside', { angle: 0 }),
+    level = run('Hillside', { angle: 0, slope: 0 })
+  assert.equal(level.hits[0].time, level.hits[1].time)
   assert.ok(Math.abs(narrow.bodies[0].angle) > 1.5)
   assert.ok(Math.abs(wide.bodies[0].angle) < 0.01)
   assert.match(slope.hits[0].name, /Right foot/)

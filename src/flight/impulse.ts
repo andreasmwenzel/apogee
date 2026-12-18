@@ -1,3 +1,5 @@
+export const restitution = 0.2
+
 // Positive speed closes the gap. A fixed surface contributes no inverse mass.
 export function normalImpulse(closing: number, inverseMass: number, restitution: number) {
   return (Math.max(0, closing) * (1 + restitution)) / inverseMass
