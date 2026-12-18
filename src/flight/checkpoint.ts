@@ -19,6 +19,8 @@ const mount = { index: integer, angle: number, at: number }
 const partKey = v.pipe(text, v.regex(/^\d+-\d+-\d+$/))
 const nonnegative = v.pipe(number, v.minValue(0))
 const fitting = {
+  onRadial: maybeFlag,
+  radialCopy: maybeNumber,
   tankId: maybeNumber,
   fills: v.optional(v.pipe(v.array(v.pipe(integer, v.minValue(0), v.maxValue(100))), v.maxLength(4))),
   ids: v.optional(v.array(partKey)),
@@ -34,7 +36,7 @@ const side = v.union([
 const node = v.object({
   tankId: maybeNumber,
   fills: v.optional(v.pipe(v.array(v.pipe(integer, v.minValue(0), v.maxValue(100))), v.maxLength(4))),
-  slot: v.picklist(['pod', 'upper', 'tank', 'engine']),
+  slot: v.picklist(['pod', 'tank', 'engine']),
   index: integer,
   sides: v.array(side),
   separator: maybeNumber,
@@ -45,7 +47,7 @@ const design = v.object({
   pod: v.nullable(integer),
   tank: v.nullable(integer),
   engine: v.nullable(integer),
-  upper: v.nullable(integer),
+  upper: v.nullable(v.object({ tank: integer, engine: integer })),
   boost: integer,
   fins: integer,
   paint: integer,
@@ -59,6 +61,7 @@ const design = v.object({
   target: maybeNumber,
 })
 const jet = v.object({
+  angle: maybeNumber,
   ...vector,
   id: text,
   index: v.pipe(

@@ -41,8 +41,8 @@ await test('off-axis flow breaks the exposed root and the alternate feed isolate
   assert.ok(single.sample().used < backed.sample().used)
   assert.ok(single.f.vx < backed.f.vx)
   const event = required(single.f.finLosses?.[0])
-  assert.equal(event.id, '2-0-0')
-  assert.equal(mirror.f.finLosses?.[0].id, '2-0-1')
+  assert.equal(event.id, '3-0-0')
+  assert.equal(mirror.f.finLosses?.[0].id, '3-0-1')
   assert.equal(backed.f.finLosses?.[0].time, event.time)
   assert.equal(single.f.finLosses?.length, 1)
   near(required(finMoment(single.f, 2)).x, -required(finMoment(mirror.f, 2)).x)
@@ -92,8 +92,8 @@ await test('a spinning vehicle splits without an impulse or a change in angular 
     vx = f.vx,
     vy = f.vy
   const states = required(f.finState)
-  states['2-0-0'].temperature = 850
-  states['2-0-0'].damage = 0.999
+  states['3-0-0'].temperature = 850
+  states['3-0-0'].damage = 0.999
   f.q = 130000
   advanceStructure(f, 0.5, dt)
   const after = massProperties(f)
@@ -114,7 +114,7 @@ await test('a spinning vehicle splits without an impulse or a change in angular 
 await test('multiple failures commit once, preserve the remaining IDs and never revive spent hardware', () => {
   const c = design()
   const nodes = spine(c)
-  const mount = required(nodes[2].sides.find((m) => m.slot === 'fins'))
+  const mount = required(nodes[3].sides.find((m) => m.slot === 'fins'))
   mount.copies = 4
   const f = start(system(), 2, compose(c, nodes), false)
   const original = structure(f)
@@ -174,19 +174,19 @@ await test('checkpoints around failure replay the same events and reject corrupt
   assert.deepEqual(restored.snapshot(), result.after)
   const bad = required(saved.flight)
   const live = required(bad.finState)
-  live['99-0-0'] = live['2-0-1']
+  live['99-0-0'] = live['3-0-1']
   assert.ok(!isCheckpoint(saved))
   delete live['99-0-0']
-  live['2-0-1'].temperature = NaN
+  live['3-0-1'].temperature = NaN
   assert.ok(!isCheckpoint(saved))
-  live['2-0-1'].temperature = 300
+  live['3-0-1'].temperature = 300
   bad.stages[0].fuel = bad.stages[0].full + 1
   assert.ok(!isCheckpoint(saved))
   const old = required(before.flight)
   delete old.finState
   assert.ok(isCheckpoint(before))
   const legacy = required(createSession({ checkpoint: before }).state.f)
-  assert.equal(legacy.finState?.['2-0-0'].temperature, legacy.temperature)
+  assert.equal(legacy.finState?.['3-0-0'].temperature, legacy.temperature)
   legacy.pitch = 0
   assert.ok(impact(legacy, 15, -15))
   assert.equal(legacy.finState, undefined)
@@ -202,15 +202,15 @@ await test('training and old damaged hulls save only the surviving mounts', () =
   s.state.f = f
   stage(f)
   const nodes = spine(c)
-  nodes[2].sides = nodes[2].sides.filter((m) => m.slot !== 'boost')
+  nodes[3].sides = nodes[3].sides.filter((m) => m.slot !== 'boost')
   f.hull = compose(c, nodes)
   delete f.finState
   const old = s.snapshot()
   assert.ok(isCheckpoint(old))
   const restored = createSession({ checkpoint: old }).snapshot()
   assert.ok(isCheckpoint(restored))
-  assert.deepEqual(Object.keys(required(restored.flight?.finState)), ['2-1-0', '2-1-1'])
-  const ids = required(restored.flight?.hull?.nodes?.[2].sides[0].ids)
+  assert.deepEqual(Object.keys(required(restored.flight?.finState)), ['3-1-0', '3-1-1'])
+  const ids = required(restored.flight?.hull?.nodes?.[3].sides[0].ids)
   ids[1] = ids[0]
   assert.ok(!isCheckpoint(restored))
 })
@@ -252,7 +252,7 @@ await test('a crosswind heats opposite fins when sideslip reverses', () => {
   function temperatures(vz: number) {
     const c = design({ boost: 0 })
     const nodes = spine(c)
-    const fins = required(nodes[2].sides.find((m) => m.slot === 'fins'))
+    const fins = required(nodes[3].sides.find((m) => m.slot === 'fins'))
     assert.ok(fins.slot === 'fins')
     fins.angle = 0
     const f = start(system(), 2, compose(c, nodes), false)

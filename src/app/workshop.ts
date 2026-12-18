@@ -228,6 +228,7 @@ export function createWorkshop({
       s.search = ''
     }
 
+    if (a === 'angleSnap') s.angleSnap = s.angleSnap === 15 ? 5 : s.angleSnap === 5 ? 0 : 15
     if (a === 'symmetry') s.symmetry = s.symmetry === 1 ? 2 : s.symmetry === 2 ? 4 : 1
     if (a.startsWith('discard-')) {
       const [, i, j, e] = a.split('-')

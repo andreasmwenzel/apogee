@@ -29,8 +29,7 @@ export function readings(item: Installed, items: Installed[], config: Design, f?
   const stage = f?.stages[f.stages.length - item.rank]
   const flow = f && (item.port != null || 'force' in p) ? pipeFlow(f.stages, f.throttle) : undefined
   const tank = item.port != null ? flow?.ports.get(item.port)?.tank : undefined
-  const pair = p.slot === 'boost' || p.slot === 'fins' ? 2 : 1
-  const full = 'fuel' in p ? p.fuel / pair : 0
+  const full = 'fuel' in p ? p.fuel : 0
   const fuel = tank?.fuel ?? full * (stage?.full ? stage.fuel / stage.full : (item.fill ?? 100) / 100)
   const specs: [string, string, string][] = []
   const routes: [string, string, string][] = []
@@ -66,7 +65,11 @@ export function readings(item: Installed, items: Installed[], config: Design, f?
       kg(pumps * fuelPump.dry),
       'Carried by this source tank, even if the destination is lost',
     ])
-  specs.push(['Dry mass', kg(p.dry / pair), 'Part alone, without propellant or pumps'])
+  specs.push([
+    'Dry mass',
+    kg(p.slot === 'fins' ? p.dry / 2 : p.dry),
+    'Part alone, without propellant or pumps',
+  ])
   if ('force' in p && p.slot !== 'utility') {
     if (f) {
       const burn = stage && flow?.burns.get(stage)
@@ -80,7 +83,7 @@ export function readings(item: Installed, items: Installed[], config: Design, f?
       ])
     }
     specs.push(
-      ['Rated thrust', +(p.force / pair / 1000).toFixed(1) + ' kN', 'Maximum vacuum thrust'],
+      ['Rated thrust', +(p.force / 1000).toFixed(1) + ' kN', 'Maximum vacuum thrust'],
       ['Isp', Math.round(p.seaIsp) + ' / ' + p.isp + ' s', 'Specific impulse at sea level and in vacuum'],
     )
   }

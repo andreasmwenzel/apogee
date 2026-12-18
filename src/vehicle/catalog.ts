@@ -14,11 +14,19 @@ import { tank } from './catalog/tanks.ts'
 import { engine } from './catalog/engines.ts'
 import { boost } from './catalog/boosters.ts'
 import { fins } from './catalog/aerodynamics.ts'
-import { upper } from './catalog/orbital.ts'
 import { separator } from './catalog/separators.ts'
 import { chute } from './catalog/parachutes.ts'
 import { utility } from './catalog/utilities.ts'
-export const defaults = { pod: 0, tank: 1, engine: 1, boost: 1, fins: 1, upper: 0, paint: 0, mounts: [] }
+export const defaults = {
+  pod: 0,
+  tank: 1,
+  engine: 1,
+  boost: 1,
+  fins: 1,
+  upper: { tank: 10, engine: 11 },
+  paint: 0,
+  mounts: [],
+}
 export const paintNames = ['Solar orange', 'Blue', 'Red', 'Graphite', 'Green', 'Violet', 'Gold', 'Polar']
 export const paints = ['#ff6224', '#0000ff', '#ff0000', '#29354b', '#00ff00', '#8c67ef', '#ffa916', '#e1eaf6']
 // Paint indexes are part of a design. Unlock order can vary without reindexing saves.
@@ -36,13 +44,12 @@ export function paintTier(index: number, primary?: Primary | null) {
   return position + (position < unlockOrder.indexOf(first) ? 2 : 1)
 }
 
-export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: 7 }
+export const starter = { ...defaults, tank: 8, engine: 9, boost: 0, upper: { tank: 17, engine: 18 } }
 // Ground-relative contact speed in m/s, before any suspension travel.
 const impactSpeed = {
   pod: 14,
   tank: 6,
   engine: 7,
-  upper: 7,
   separator: 9,
   boost: 7,
   fins: 6,
@@ -64,7 +71,6 @@ export const parts = {
   engine: category('engine', engine),
   boost: category('boost', boost),
   fins: category('fins', fins),
-  upper: category('upper', upper),
   separator: category('separator', separator),
   chute: category('chute', chute),
   utility: category('utility', utility),
@@ -76,10 +82,12 @@ export const catalogue = {
   engine: parts.engine.map(nameOf),
   boost: parts.boost.map(nameOf),
   fins: parts.fins.map(nameOf),
-  upper: parts.upper.map(nameOf),
   paint: paintNames,
 }
-const inventory: Part[] = Object.values(parts).flat()
+// Index zero represents the absence of a booster in stock templates.
+const inventory: Part[] = Object.values(parts)
+  .flat()
+  .filter((p) => p.slot !== 'boost' || p.index !== 0)
 export const available = (tier = Infinity) => inventory.filter((p) => p.tier <= tier)
 export const partsAtTier = (tier: number) => inventory.filter((p) => p.tier === tier)
 export const partById = (id: string) => inventory.find((p) => p.id === id)

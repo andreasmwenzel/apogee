@@ -5,7 +5,6 @@ import {
   Flame,
   Rocket,
   RotateCcw,
-  Orbit,
   Box,
   Satellite,
   Triangle,
@@ -27,7 +26,6 @@ export const symbols = {
   engine: Flame,
   boost: Rocket,
   fins: Triangle,
-  upper: Orbit,
   utility: Satellite,
 }
 export const attachments = {

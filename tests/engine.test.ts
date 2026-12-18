@@ -35,5 +35,5 @@ await test('each engine plume lines up with an open bell and a recessed throat',
 })
 
 await test('separation exposes the upper stage bell without a cap across the exit', () => {
-  checkBells(rocket(defaults, 1), 1)
+  checkBells(rocket({ ...defaults, sideOnly: true }, 1), 1)
 })

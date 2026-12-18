@@ -64,7 +64,7 @@ try {
       await stage.tap()
       await page.locator('#clock').waitFor()
       assert.equal(await page.locator('#percent').innerText(), '100%')
-      assert.equal(await page.locator('.stageNext').innerText(), 'Separate Twin 18')
+      assert.equal(await page.locator('.stageNext').innerText(), 'Separate 2× B-18')
       await stage.tap()
       await page.locator('.stageRow').nth(2).waitFor({ state: 'detached' })
       assert.equal(await page.locator('.stageRow').count(), 2)
@@ -161,9 +161,9 @@ try {
     assert.match(await page.locator('#speed').innerText(), /^0 m\/s$/)
     await page.keyboard.down('Space')
     await page.keyboard.down('Space')
-    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    assert.equal(await next.textContent(), 'Ignite 2× B-18')
     await run(2)
-    assert.equal(await next.textContent(), 'Ignite Twin 18')
+    assert.equal(await next.textContent(), 'Ignite 2× B-18')
     await page.keyboard.up('Space')
     await page.keyboard.press('Space')
     await run(1, 'stageLock', 1)
@@ -215,8 +215,10 @@ try {
         'fit-chute-radial-parachute',
         'category-separator',
         'fit-separator-inline-separator',
-        'category-upper',
-        'fit-upper-wisp',
+        'category-tank',
+        'fit-tank-wisp',
+        'category-engine',
+        'fit-engine-wisp',
         'category-separator',
         'fit-separator-inline-separator',
         'category-tank',

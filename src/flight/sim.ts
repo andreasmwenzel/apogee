@@ -348,7 +348,8 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   const pitchFlow = (along * Math.cos(f.pitch) - m.vr * Math.sin(f.pitch)) / speed
   const lateral = parallel(f.stages[0])
   const core = f.stages[lateral ? 1 : 0] ?? {}
-  const fins = core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)
+  const side = lateral ? f.stages[0] : undefined
+  const fins = (core.lift ?? (f.stages.length > 1 ? parts.fins[f.config.fins].lift : 0)) + (side?.lift ?? 0)
   const mach = flow.v / 336
   if (f.auto && force) pilot(f, m, force, mass, dt)
   else {
@@ -404,7 +405,8 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
     }
   }
   // Transonic wave drag, cross-flow drag and lifting surfaces.
-  const area = 10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0)
+  const area =
+    10 + (lateral ? 4 * (f.stages[0].copies ?? 2) : 0) + (core.extraArea || 0) + (side?.extraArea ?? 0)
   const { x: tx, y: ty, z: tz } = noseDirection(f, m)
   const dx = flow.x / (flow.v || 1),
     dy = flow.y / (flow.v || 1),

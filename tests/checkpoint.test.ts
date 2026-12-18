@@ -94,7 +94,20 @@ await test('version 1 part indices still resolve to the same hardware', () => {
     }
   }
   check('pod', ['Scout', 'Relay', 'Orion', 'Pico', 'Pioneer', 'Odyssey', 'Quasar', 'Nomad'])
-  check('tank', ['T-36', 'T-64', 'T-96', 'T-12', 'T-24', 'T-48', 'T-80', 'T-120', 'T-6', 'T-9'])
+  const names = ['Meridian', 'Firefly', 'Argon', 'Artemis', 'Pulsar', 'Eclipse', 'Halo', 'Wisp', 'Vela']
+  check('tank', [
+    'T-36',
+    'T-64',
+    'T-96',
+    'T-12',
+    'T-24',
+    'T-48',
+    'T-80',
+    'T-120',
+    'T-6',
+    'T-9',
+    ...names.map((name) => name + ' tank'),
+  ])
   check('engine', [
     'Swift',
     'Vector',
@@ -107,10 +120,10 @@ await test('version 1 part indices still resolve to the same hardware', () => {
     'Tempest',
     'Kite',
     'Kestrel',
+    ...names,
   ])
-  check('boost', ['Bare core', 'Twin 18', 'Heavy 32', 'Spark 8', 'Twin 24', 'Heavy 40', 'Colossus'])
+  check('boost', ['Bare core', 'B-18', 'Heavy 32', 'Spark 8', 'B-24', 'Heavy 40', 'Colossus'])
   check('fins', ['Clean', 'Swept', 'Delta', 'Canard', 'Vector wing', 'Strake', 'Glider'])
-  check('upper', ['Meridian', 'Firefly', 'Argon', 'Artemis', 'Pulsar', 'Eclipse', 'Halo', 'Wisp', 'Vela'])
   check('separator', ['Inline separator', 'Radial separator', 'Light separator'])
   check('chute', ['Parachute', 'Drogue', 'Radial parachute', 'Stage parachute'])
   check('utility', [

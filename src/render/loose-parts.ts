@@ -31,7 +31,10 @@ export interface Bay {
 
 // Draw a single example of a detached radial group at a neutral angle. The
 // original mount and copy count stay on the loose node for reattachment.
-export function figure({ node, tail }: Pick<Loose, 'node' | 'tail'>, paint: number): Figure {
+export function figure(
+  { node, tail, children }: Pick<Loose, 'node' | 'tail' | 'children'>,
+  paint: number,
+): Figure {
   if (node.sides) {
     const nodes = [node, ...(tail ?? [])]
     const config = { nodes, paint, pod: node.slot === 'pod' ? node.index : null }
@@ -50,7 +53,12 @@ export function figure({ node, tail }: Pick<Loose, 'node' | 'tail'>, paint: numb
   }
   const part = partOf(node)
   const side = { ...node, at: 0.5, angle: Math.PI / 2, copies: 1 }
-  const host: StackNode = { slot: 'tank', index: 0, sides: [side] }
+  delete side.onRadial
+  const host: StackNode = {
+    slot: 'tank',
+    index: 0,
+    sides: [side, ...(children ?? []).map((m) => ({ ...m, copies: 1 }))],
+  }
   const config = { nodes: [host], paint, sideOnly: true }
   const tank = parts.tank[host.index]
   const mid = 1.23 + tank.length / 2

@@ -17,10 +17,10 @@ import { required } from '../src/required.ts'
 // Each repeated tank carries a pair of independent fins.
 function fixture(size: number) {
   const c = design({ boost: 0 })
-  const [pod, upper, tank, engine] = spine(c)
-  const tanks = Array.from({ length: Math.floor((size - 3) / 3) }, () => structuredClone(tank))
-  for (let i = 0; i < (size - 3) % 3; i++) tanks.push({ ...tank, sides: [] })
-  return compose(c, [pod, upper, ...tanks, engine])
+  const [pod, upperTank, upperEngine, tank, engine] = spine(c)
+  const tanks = Array.from({ length: Math.floor((size - 4) / 3) }, () => structuredClone(tank))
+  for (let i = 0; i < (size - 4) % 3; i++) tanks.push({ ...tank, sides: [] })
+  return compose(c, [pod, upperTank, upperEngine, ...tanks, engine])
 }
 
 function summary(samples: number[]) {

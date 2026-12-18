@@ -2,7 +2,7 @@ import { vehicleModels, metal, panel, safety } from './palette.ts'
 import { required } from '../required.ts'
 import { canopyColor } from './canopies.ts'
 import { pipePaths } from './pipe-path.ts'
-import { geometry, partOf, radial, mountId, mountHeight } from '../vehicle/assembly.ts'
+import { geometry, partOf, radial, mountId, mountFrame, radialBody } from '../vehicle/assembly.ts'
 import * as T from 'three'
 import { bellGeometry, linerMaterial, thrusterGeometry, bellCenters } from './engine.ts'
 import { exhaust } from './exhaust.ts'
@@ -125,6 +125,7 @@ interface PieceData {
   branchEngine?: boolean
   engineJoint?: T.Vector3
   side?: number
+  onRadial?: boolean
   mount?: number
 }
 
@@ -137,7 +138,7 @@ export class RocketPiece extends T.Mesh<T.BufferGeometry, T.Material> {
   }
 }
 
-export function rocket(config: ModelDesign, count = Infinity) {
+export function rocket(config: ModelDesign, count = Infinity, preview?: { host: number; branch: number }) {
   const models = vehicleModels(config),
     paint = models.paint.primary,
     body = new T.Group()
@@ -187,7 +188,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
   const liners = new Map<boolean, ReturnType<typeof linerMaterial>>()
   const jacket = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x646b74, shininess: 32 })
   function engine(x: number, y: number, z: number, r: number, height: number, radial = false) {
-    const { liner, shell } = bellGeometry(r, height, slot === 'upper')
+    const { liner, shell } = bellGeometry(r, height)
     if (!liners.has(radial)) liners.set(radial, linerMaterial())
     part(liner, required(liners.get(radial)), x, y, z)
     part(shell, jacket, x, y, z)
@@ -280,7 +281,8 @@ export function rocket(config: ModelDesign, count = Infinity) {
     box(x + dir * (r + size - 0.06), y + 0.2, 0, 0.055, 0.78, 0.15, black)
     slot = previous
   }
-  function equipment(mount: Surface & { id: string }, y: number) {
+  function equipment(mount: Surface & { id: string }, frame: ReturnType<typeof mountFrame>) {
+    const { x, y, z, radius: r } = frame
     slot = 'utility'
     const device = parts.utility[mount.index],
       { shape } = device,
@@ -312,9 +314,9 @@ export function rocket(config: ModelDesign, count = Infinity) {
         )
         jet.visible = false
         const origin = new T.Vector3(
-          1.35 * Math.sin(mount.angle),
+          x + (r + 0.31) * Math.sin(mount.angle),
           y - layout.height / 2,
-          1.35 * Math.cos(mount.angle),
+          z + (r + 0.31) * Math.cos(mount.angle),
         )
         const direction = new T.Vector3().setComponent(axis, 1).applyAxisAngle(up, mount.angle)
         jets.push({ jet, origin, axis, direction, id: mount.id })
@@ -361,27 +363,25 @@ export function rocket(config: ModelDesign, count = Infinity) {
       for (const k of [-1, 1]) box(0, k * 0.17, 0.51, 0.59, 0.05, 0.055, black)
     }
     for (const mesh of body.children.slice(base)) {
-      mesh.position.z += 1.04
+      mesh.position.z += r
       mesh.position.y += y
       mesh.position.applyAxisAngle(new T.Vector3(0, 1, 0), mount.angle)
       mesh.rotateOnWorldAxis(new T.Vector3(0, 1, 0), mount.angle)
+      mesh.position.x += x
+      mesh.position.z += z
       mesh.userData.mount = meta.sideIndex
     }
   }
-  function sidePart(row: Row, m: Surface, angle: number) {
+  function sidePart(row: Row, m: Surface, frame: ReturnType<typeof mountFrame>) {
+    const { angle, y } = frame
     const start = body.children.length
     const a = partOf(m)
     if (a.slot === 'utility' || !('length' in row.p)) return
-    const y = row.base + 1.23 + row.p.length * m.at
     slot = m.slot
     if (a.slot === 'fins') {
-      const paired = row.n.sides.some(radial) && count >= layout.sideRank
-      fin(0, y - 0.94, paired ? 2.46 : 1.04, 1, a)
+      fin(0, y - 0.94, frame.radius, 1, a)
     } else if (a.slot !== 'separator') {
-      const r = a.slot === 'tank' ? 0.74 : a.r,
-        x = 1.12 + r
-      const base = Math.max(0.06, row.base - 1.2 + (m.at - 0.5) * row.p.length)
-      const bh = a.slot === 'tank' ? a.length : Math.max(1.2, row.p.length + a.offset)
+      const { radius: r, distance: x, bottom: base, length: bh } = radialBody(row.p.length, row.base, m)
       const motor =
         a.slot === 'tank' ? (m.engine == null ? undefined : parts.engine[m.engine]) : { r: r * 0.8, bells: 1 }
       if (motor) {
@@ -424,16 +424,47 @@ export function rocket(config: ModelDesign, count = Infinity) {
     for (const mesh of body.children.slice(start)) {
       mesh.position.applyAxisAngle(up, angle - Math.PI / 2)
       mesh.rotateOnWorldAxis(up, angle - Math.PI / 2)
+      mesh.position.x += frame.x
+      mesh.position.z += frame.z
+    }
+  }
+  function mountedParts(row: Row) {
+    const { n, base } = row
+    if (n.slot !== 'tank') return
+    for (const [sideIndex, m] of n.sides.entries()) {
+      if (m.slot === 'chute') continue
+      if (preview && sideIndex !== preview.branch && !(m.onRadial && radial(n.sides[preview.branch])))
+        continue
+      const side = radial(m) || m.onRadial
+      if (side && count < layout.sideRank) continue
+      for (let k = 0; k < m.copies; k++) {
+        const frame = mountFrame(n, base, m, k)
+        meta = {
+          node: row.i,
+          sideIndex,
+          rank: side ? layout.sideRank : row.rank,
+          onRadial: m.onRadial,
+          side: radial(m) ? frame.angle : frame.axis,
+        }
+        if (m.slot === 'utility')
+          equipment({ ...m, angle: frame.angle, id: m.ids?.[k] ?? mountId(row.i, sideIndex, k) }, frame)
+        else sidePart(row, m, frame)
+      }
     }
   }
   if (count === 0) tube(0, 0, 1.12, 0.2, black, 1.06)
   for (const row of layout.rows) {
     const { n, p, base } = row
+    if (preview && preview.host !== row.i) continue
+    if (preview && p.slot !== 'pod') {
+      mountedParts(row)
+      continue
+    }
     slot = n.slot
     let y = base
     meta = { node: row.i, rank: row.rank }
 
-    const above = layout.rows[row.i - 1]?.n
+    const above = !preview ? layout.rows[row.i - 1]?.n : undefined
     if (above?.separator != null && above.separator >= 0) {
       const y = row.top - 0.28
       tube(0, y, 1.1, 0.32, black)
@@ -487,34 +518,9 @@ export function rocket(config: ModelDesign, count = Infinity) {
         tube(0, y + 0.33, 1.05, 0.2, black)
         tube(0, y + 0.53, 1.06, 0.09, silver)
       }
-    } else if (p.slot === 'upper') {
-      const upper = p
-      if (row === layout.rows.at(-1)) {
-        engineCluster(0, 0, 0.73, 1, base - 0.05)
-        enginePlate(0, base, 1.04)
-      }
-      tube(0, y, 1.057, 0.18, black)
-      tube(0, y + 0.18, 1.046, upper.length, white)
-      for (let i = 0; i < 12; i++) {
-        const a = (tau * i) / 12
-        if (i % 2 === 0)
-          part(new T.CylinderGeometry(1.05, 1.05, 0.64, 10, 1, true, a - 0.26, 0.52), black, 0, y + 0.53)
-        box(
-          Math.sin(a) * 1.05,
-          y + upper.length * 0.86,
-          Math.cos(a) * 1.05,
-          0.13,
-          0.1,
-          0.024,
-          steel,
-        ).rotation.y = a
-      }
-      tube(0, y + upper.length * 0.7, 1.05, 0.025, silver)
-      tube(0, y + upper.length + 0.18, 1.066, 0.09, silver)
-      y += upper.length + 0.27
     } else {
       for (const [j, m] of n.sides.entries()) {
-        if (m.slot !== 'chute') continue
+        if (m.slot !== 'chute' || (preview && j !== preview.branch)) continue
         meta.sideIndex = j
         slot = 'chute'
         if (parts.chute[m.index].radial && !config.sideOnly) {
@@ -538,7 +544,7 @@ export function rocket(config: ModelDesign, count = Infinity) {
         delete meta.sideIndex
         slot = 'pod'
       }
-      if (config.sideOnly) continue
+      if (config.sideOnly || preview) continue
       const pod = p
       if (pod.probe) {
         tube(0, y, 1.05, 1.45 * pod.length, white)
@@ -616,25 +622,9 @@ export function rocket(config: ModelDesign, count = Infinity) {
         y += 1.72
       }
     }
-    if (n.slot === 'tank' || n.slot === 'upper') {
-      for (const [sideIndex, m] of n.sides.entries()) {
-        if (m.slot === 'chute') continue
-        if (radial(m) && count < layout.sideRank) continue
-        meta = { node: row.i, sideIndex, rank: radial(m) ? layout.sideRank : row.rank }
-        for (let k = 0; k < m.copies; k++) {
-          const angle = m.angle + (k * tau) / m.copies
-          if (radial(m)) meta.side = angle
-          if (m.slot === 'utility')
-            equipment(
-              { ...m, angle, id: m.ids?.[k] ?? mountId(row.i, sideIndex, k) },
-              base + mountHeight(p, m.at),
-            )
-          else sidePart(row, m, angle)
-        }
-      }
-    }
+    mountedParts(row)
   }
-  for (const { a, b, path } of pipePaths(config, count)) {
+  for (const { a, b, path } of preview ? [] : pipePaths(config, count)) {
     slot = 'tank'
     meta = { node: a.i, sideIndex: a.j < 0 ? undefined : a.j, rank: Math.max(a.rank, b.rank) }
     const [start, end] = path.map((p) => new T.Vector3(p.x, p.y, p.z))

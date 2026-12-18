@@ -9,7 +9,7 @@ import { parts, catalogue, defaults, defaultPaint, type Primary } from './catalo
 import { maxStageGroups } from './staging.ts'
 export { parts, catalogue, defaults, starter, available, paints, paintNames, groups } from './catalog.ts'
 
-const legacySlots = ['pod', 'upper', 'tank', 'engine'] as const
+const legacySlots = ['pod', 'tank', 'engine'] as const
 export function emptyDesign(color?: Primary | null): Design {
   const paint = defaultPaint(color)
   return { pod: null, upper: null, tank: null, engine: null, boost: 0, fins: 0, paint, mounts: [] }
@@ -23,6 +23,10 @@ export interface Mount {
   at: number
 }
 interface SideMount {
+  // One accessory per copy of this node's radial propulsion group.
+  // Its angle and height are local to the side body.
+  onRadial?: boolean
+  radialCopy?: number // surviving individual after a fin failure
   tankId?: number
   fills?: number[]
   ids?: string[]
@@ -49,7 +53,8 @@ export interface StackNode {
 export interface Design {
   pipes?: Pipe[]
   pod: number | null
-  upper: number | null
+  // Stock templates expand this pair into two ordinary nodes in spine().
+  upper: { tank: number; engine: number } | null
   tank: number | null
   engine: number | null
   boost: number
@@ -97,6 +102,16 @@ export function design(data: unknown = {}): Design {
     const index = input[slot]
     if (integer(index) && catalogue[slot][index]) c[slot] = index
   }
+  const upper = input.upper
+  if (
+    record(upper) &&
+    integer(upper.tank) &&
+    parts.tank[upper.tank] &&
+    integer(upper.engine) &&
+    parts.engine[upper.engine]
+  )
+    c.upper = { tank: upper.tank, engine: upper.engine }
+  else if (upper !== undefined) c.upper = null
   // Old flight checkpoints omit some slots. Explicit nulls belong to unfinished drafts.
   for (const slot of legacySlots) if (input[slot] === null) c[slot] = null
   c.mounts = (list(input.mounts) ? input.mounts : [])
@@ -117,6 +132,7 @@ export function launchDesign(input: unknown) {
   if (input.nodes != null) {
     if (!list(input.nodes) || config.nodes?.length !== input.nodes.length) return
   } else {
+    if (input.upper != null && !config.upper) return
     for (const slot of legacySlots) {
       if (config[slot] !== (input[slot] ?? null)) return
     }

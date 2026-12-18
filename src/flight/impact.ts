@@ -135,6 +135,11 @@ export function impact(f: Flight, speed: number, vertical: number) {
       detach(m, 'Crushed')
       return false
     })
+    if (!n.sides.some(radial))
+      n.sides = n.sides.filter((m) => {
+        if (m.onRadial) detach(m, 'Detached')
+        return !m.onRadial
+      })
   }
   // Each failed axial contact dissipates part of the kinetic energy. A
   // broadside hit loads the entire exposed length at once.

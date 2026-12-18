@@ -42,9 +42,9 @@ export function bellCenters(count: number, scale = 1) {
   })
 }
 
-export function bellGeometry(radius: number, height: number, vacuum = false) {
+export function bellGeometry(radius: number, height: number) {
   const segments = radius > 0.6 ? 96 : 64
-  const throat = vacuum ? 0.215 : 0.285
+  const throat = 0.285
   // A shallower flare at the exit flows into a rounded shoulder at the neck.
   const width = (t: number) => 0.953 - (0.953 - throat) * (0.29 * t + 0.71 * t * t)
   const liner = [
@@ -70,7 +70,7 @@ export function bellGeometry(radius: number, height: number, vacuum = false) {
     [1.006, 0.052, 0xc7d5e3],
     [0.985, 0.055, 0x364057],
   ]
-  const jacket = vacuum ? 0x8994a5 : 0x53627a
+  const jacket = 0x53627a
   for (let i = 1; i <= 10; i++) {
     const t = i / 10
     const r = width(t) + 0.043

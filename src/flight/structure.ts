@@ -1,7 +1,15 @@
 import { measure, type Flight } from './sim.ts'
 import { massProperties, inertialForce } from './rcs.ts'
 import type { Design, Side } from '../vehicle/parts.ts'
-import { spine, geometry, mountHeight, parallel, radial, compose, mountId } from '../vehicle/assembly.ts'
+import {
+  spine,
+  geometry,
+  accessoryPosition,
+  parallel,
+  radial,
+  compose,
+  mountId,
+} from '../vehicle/assembly.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { clamp } from './orbital-math.ts'
 
@@ -35,7 +43,7 @@ export function liveNodes(f: Craft) {
   for (const [i, n] of nodes.entries()) {
     for (const [j, m] of n.sides.entries())
       m.ids ??= Array.from({ length: m.copies }, (_, k) => mountId(i, j, k))
-    if (!parallel(f.stages[0])) n.sides = n.sides.filter((m) => !radial(m))
+    if (!parallel(f.stages[0])) n.sides = n.sides.filter((m) => !radial(m) && !m.onRadial)
   }
   return nodes
 }
@@ -48,29 +56,31 @@ export function compileStructure(config: Design, retained: number) {
     x: number
     y: number
     z: number
+    angle: number
     mass: number
     lift: number
   }> = []
   const ids = new Set<string>()
-  for (const { n, p, i, rank, base } of layout.rows) {
+  for (const { n, i, rank, base } of layout.rows) {
     ids.add('body-' + i)
     for (const [j, m] of n.sides.entries()) {
       if (m.ids && m.ids.length !== m.copies) throw Error('Incomplete mount IDs')
-      if (radial(m) && retained < layout.sideRank) continue
+      if ((radial(m) || m.onRadial) && retained < layout.sideRank) continue
       for (let k = 0; k < m.copies; k++) {
         const id = m.ids?.[k] ?? mountId(i, j, k)
         if (ids.has(id)) throw Error('Duplicate part ID')
         ids.add(id)
         if (m.slot !== 'fins') continue
         if (n.slot !== 'tank') throw Error('Fins must attach to a tank')
-        const a = m.angle + (2 * Math.PI * k) / m.copies
+        const pos = accessoryPosition(n, base, m, k)
         const part = parts.fins[m.index]
         fins.push({
           id,
-          rank,
-          x: 1.35 * Math.sin(a),
-          z: 1.35 * Math.cos(a),
-          y: base + mountHeight(p, m.at) - layout.height,
+          rank: m.onRadial ? layout.sideRank : rank,
+          angle: pos.angle,
+          x: pos.x,
+          z: pos.z,
+          y: pos.y - layout.height,
           mass: part.dry / 2,
           lift: part.lift / 2,
         })
@@ -187,13 +197,27 @@ export function advanceFin(
 // First moment of axial fin drag. The existing vehicle drag already includes
 // the area of all retained fins. Apply only its offset moment here.
 export function finMoment(f: Flight, rank: number) {
-  return structure(f).moments.get(rank)
+  const moments = structure(f).moments
+  const main = moments.get(rank)
+  const side = parallel(f.stages[0]) && rank === f.stages.length - 1 && moments.get(rank + 1)
+  return side ? { x: side.x + (main?.x ?? 0), z: side.z + (main?.z ?? 0) } : main
 }
 
 function survivingCopies(m: Side, failed: Set<string>): Side[] {
   if (m.slot !== 'fins' || !m.ids?.some((id) => failed.has(id))) return [m]
   return m.ids.flatMap((id, k) =>
-    failed.has(id) ? [] : [{ ...m, ids: [id], angle: m.angle + (2 * Math.PI * k) / m.copies, copies: 1 }],
+    failed.has(id)
+      ? []
+      : [
+          {
+            ...m,
+            ids: [id],
+            ...(m.onRadial
+              ? { radialCopy: m.radialCopy ?? k }
+              : { angle: m.angle + (2 * Math.PI * k) / m.copies }),
+            copies: 1,
+          },
+        ],
   )
 }
 
@@ -207,7 +231,7 @@ export function advanceStructure(f: Flight, pitchFlow: number, dt: number, later
   const sideFlow = pitchFlow * sin + lateralFlow * cos
   for (const fin of model.fins) {
     const state = f.finState[fin.id]
-    const side = (right * fin.x + sideFlow * fin.z) / 1.35
+    const side = right * Math.sin(fin.angle) + sideFlow * Math.cos(fin.angle)
     if (advanceFin(state, side, f.q, f.heatFlux, f.temperature, dt)) {
       failed ??= new Set()
       failed.add(fin.id)

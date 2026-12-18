@@ -1,10 +1,33 @@
 import { manualAscent } from './harness/manual-ascent.ts'
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { profile } from './saved-profile.ts'
-import { returnFlight } from './vehicle.ts'
+import { boosterPair, returnFlight } from './vehicle.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
+function twoStages(upper: string, tank: string, engine: string) {
+  return [
+    'defaults',
+    'fit-pod-scout',
+    'category-chute',
+    'fit-chute-parachute',
+    'category-separator',
+    'fit-separator-inline-separator',
+    'category-tank',
+    'fit-tank-' + upper,
+    'category-engine',
+    'fit-engine-' + upper,
+    'category-separator',
+    'fit-separator-inline-separator',
+    'category-tank',
+    'fit-tank-' + tank,
+    'category-engine',
+    'fit-engine-' + engine,
+    'category-fins',
+    'fit-fins-swept',
+    'paint-2',
+  ]
+}
 const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 800 } })
@@ -16,10 +39,12 @@ try {
   assert.equal(await page.locator('.emptyBay').count(), 1)
   assert.equal(await page.locator('.installed').count(), 0)
   assert.ok(await page.locator('[data-do=paint-2]').isDisabled())
-  await run('pad')
+  await run('.buildBottom [data-do=pad]', 1)
+  assert.equal(await page.locator('.stageNext').innerText(), 'Empty bay')
   assert.ok(await page.locator('[data-do=stage]').isDisabled())
   await page.keyboard.press('Space')
-  await run('fit-pod-scout', 'category-upper', 'fit-upper-wisp')
+  assert.equal(await page.locator('body').getAttribute('data-view'), 'pad')
+  await run('build', 'fit-pod-scout', 'category-tank', 'fit-tank-wisp')
   await page.reload()
   await run(1)
   assert.equal(await page.locator('.stackParts > div').count(), 2)
@@ -32,15 +57,15 @@ try {
     'fit-fins-swept',
     'category-tank',
   )
-  await run('discard-2')
-  assert.equal(await page.locator('.stackParts > div').count(), 3)
+  await run('discard-1')
+  assert.equal(await page.locator('.stackParts > div').count(), 2)
   await run('undo')
   assert.equal(await page.locator('[data-do=fit-tank-t-12]').isDisabled(), true)
   await run('addPack')
   assert.match(await page.locator('.stackParts').innerText(), /Stage parachute/)
   await run('undo', 'category-separator')
   assert.ok(await page.locator('[data-do=fit-separator-inline-separator]').isDisabled())
-  await run('discard-1', 'category-tank')
+  await run('category-tank')
   assert.match(await page.locator('.testStand').innerText(), /14.0 km/)
   await run('fit-tank-t-9')
   assert.match(await page.locator('.testStand').innerText(), /28.1 km/)
@@ -94,14 +119,7 @@ try {
     'tracking',
     'spaceCenter',
     'build',
-    'paint-2',
-    'category-upper',
-    'fit-upper-wisp',
-    'category-chute',
-    'fit-chute-parachute',
-    'category-separator',
-    'fit-separator-inline-separator',
-    'fit-separator-inline-separator',
+    ...twoStages('wisp', 't-6', 'kite'),
     'pad',
     'stage',
     'warp',
@@ -135,6 +153,8 @@ try {
   assert.ok((await lab()).earned.includes('space'))
   await run('program', 'unlock', 'close', 'tracking', 'spaceCenter')
   await page.reload()
+  // Initialize the animation clock before the first timed steering input.
+  await run(1)
   assert.equal((await lab()).level, 3)
   await run('flightPlan', 'storeDesign', 'acceptPlan', 'program', 'sandbox', 'close')
   assert.equal(await page.locator('.emptyBay').count(), 1)
@@ -145,16 +165,12 @@ try {
   assert.equal((await profile(page)).pilot, 'manual')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
-    'fit-tank-t-24',
-    'category-engine',
-    'fit-engine-kestrel',
-    'category-upper',
-    'fit-upper-vela',
-    'category-boost',
-    'fit-boost-spark-8',
+    ...twoStages('vela', 't-24', 'kestrel'),
+    ...boosterPair('spark-8'),
     'category-separator',
     'fit-separator-radial-separator',
     'category-utility',
+    'fit-utility-survey-camera',
     'fit-utility-relay-dish',
     'pad',
     'flightPlan',
@@ -171,14 +187,13 @@ try {
     'tracking',
     'spaceCenter',
     'build',
-    'category-tank',
-    'fit-tank-t-64',
-    'category-engine',
-    'fit-engine-vector',
-    'category-upper',
-    'fit-upper-meridian',
-    'category-boost',
-    'fit-boost-twin-18',
+    ...twoStages('meridian', 't-64', 'vector'),
+    ...boosterPair('twin-18'),
+    'category-utility',
+    'fit-utility-survey-camera',
+    'fit-utility-relay-dish',
+    'category-separator',
+    'fit-separator-radial-separator',
     'pad',
     'stage',
   )

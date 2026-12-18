@@ -92,8 +92,8 @@ try {
   await click('remove-0')
   assert.equal((await saved()).mounts.length, 0)
   await p.fill('#search', 'Halo')
-  await click('fit-upper-halo')
-  assert.equal((await saved()).upper, 6)
+  await click('fit-engine-halo')
+  assert.equal((await saved()).engine, 17)
   await click('map')
   const pixels = () =>
     p.locator('#scene').evaluate((el) => {

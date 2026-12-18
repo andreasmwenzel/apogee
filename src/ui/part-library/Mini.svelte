@@ -44,21 +44,19 @@
               <path d="M9 36H35L36 40H8Z" fill="#566377" />
             </g>
           {/each}
-        {:else}{#if ['tank', 'upper'].includes(part.slot)}<g transform={'translate(0 ' + (i % 3) * 2 + ')'}>
+        {:else}{#if part.slot === 'tank'}<g transform={'translate(0 ' + (i % 3) * 2 + ')'}>
               <rect x="10" y="5" width="24" height="36" rx="4" fill={metallic} />
               <path d="M10 9H34V14H10Z" fill={trim} />
               <path d="M10 33H34V38H10Z" fill={dark} />
-              {#if part.slot === 'upper'}<path d="M18 38H26L30 45H14Z" fill="#718198" />{/if}
             </g>{:else}{#if part.slot === 'fins' && i}
               <path d={'M9 6L' + (28 + part.width * 6) + ' 32V40H9Z'} fill={metallic} />
               <path d="M9 5L15 12V40H9Z" fill={trim} />
             {:else}{#if part.slot === 'boost' && i}
-                {#each [5, 24] as x}
-                  <g transform={'translate(' + x + ' 3)'}>
-                    <path d="M0 14L7 1L14 14V38H0Z" fill={metallic} />
-                    <path d="M0 14L7 1L14 14Z M0 30H14V35H0Z" fill={trim} />
-                  </g>
-                {/each}
+                <g transform="translate(14 2)">
+                  <path d="M0 13L8 1L16 13V36H0Z" fill={metallic} />
+                  <path d="M0 13L8 1L16 13Z M0 28H16V32H0Z" fill={trim} />
+                  <path d="M4 36H12L15 41H1Z" fill={dark} />
+                </g>
               {:else}<g transform="translate(9 11)" stroke="#d7eeff">
                   <Icon i={part.slot === 'utility' ? attachments[part.shape] || HardDrive : X} size={26} />
                 </g>{/if}{/if}{/if}{/if}{/if}{/if}{/if}

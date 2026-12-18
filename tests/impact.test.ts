@@ -1,4 +1,4 @@
-import { fit, mount, testCore } from './assembly-helpers.ts'
+import { insertStage, fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { Flight } from '../src/flight/sim.ts'
 import type { Design } from '../src/vehicle/parts.ts'
@@ -15,9 +15,9 @@ import { editStaging, stageSequence, stageHardware } from '../src/vehicle/stagin
 import { unlocked } from '../src/progress/program.ts'
 
 const core = testCore()
-const serial = fit(fit(core, parts.upper[7]), parts.separator[0])
+const serial = fit(insertStage(core, parts.tank[17], parts.engine[18]), parts.separator[0])
 const [main, drogue, radial] = parts.chute
-const pod = fit(core, parts.separator[0])
+const pod = mount(core, parts.separator[0], { host: 0 })
 const full = mount(fit(fit(pod, drogue), main), radial, { host: 0 }, 4)
 const bodies = system()
 const spawn = (c: Design = core) => start(bodies, 2, c, false)
@@ -69,7 +69,7 @@ await test('damage stops at a surviving upper stage, preserves fuel on reload an
   const g = required(s.state.f)
   assert.equal(g.stages.length, 1)
   assert.equal(g.stages[0].fuel, fuel)
-  assert.equal(g.hull?.nodes?.length, 2)
+  assert.equal(g.hull?.nodes?.length, 3)
   assert.deepEqual(g.config, serial)
   assert.ok(s.dispatch({ type: 'relaunch', value: false }))
   s.tick()

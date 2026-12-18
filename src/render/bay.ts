@@ -1,4 +1,6 @@
 import * as T from 'three'
+import type { MountPreview } from '../vehicle/attachment.ts'
+import { mountFrame, radial } from '../vehicle/assembly.ts'
 import type { DragSource, Loose } from '../vehicle/loose.ts'
 import type { Point } from '../map/types.ts'
 import { required } from '../required.ts'
@@ -12,6 +14,7 @@ function belongsToSection(piece: RocketPiece, source: DragSource) {
   const { node, sideIndex, branchEngine } = piece.userData
   if (source.i == null || node == null) return false
   if (source.j == null) return node >= source.i
+  if (piece.userData.onRadial && source.children?.length) return node === source.i
   return node === source.i && sideIndex === source.j && (!source.engine || branchEngine)
 }
 
@@ -90,7 +93,7 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
   }
 
   function grab(
-    item: Pick<Loose, 'node' | 'tail'>,
+    item: Pick<Loose, 'node' | 'tail' | 'children'>,
     paint: number,
     source: DragSource | undefined,
     pointer?: Point,
@@ -102,6 +105,76 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
     const group = section?.group ?? parkedModel?.root ?? model(shape)
     if (source?.loose) parked.delete(source.loose)
     if (!section && shape.config.sideOnly) group.quaternion.copy(camera.quaternion)
+    // Keep a single set of preview meshes in body coordinates. Sliding or
+    // rotating a mount moves the group without rebuilding the ship.
+    let preview: { root: T.Group; key: string; angle: number; y: number; pivots: T.Group[] } | undefined
+    const hidden: RocketPiece[] = []
+    function clearPreview() {
+      if (preview) discard(preview.root)
+      preview = undefined
+      group.visible = true
+      for (const piece of hidden) piece.visible = true
+      hidden.length = 0
+    }
+    function showPreview(next?: MountPreview) {
+      if (!next) return clearPreview()
+      const { host, branch, mount, replace, draft } = next
+      const angle = mount.slot === 'chute' ? 0 : mount.angle
+      const row = ship.layout.rows[host]
+      const n = draft.nodes[host]
+      const y = mount.slot === 'chute' ? 0 : mountFrame(n, row.base, mount, 0).y
+      // Side engines clamp to the deck, so their shape can change with height.
+      const key = [
+        host,
+        branch,
+        replace,
+        mount.slot,
+        mount.index,
+        mount.copies,
+        mount.onRadial,
+        mount.slot === 'boost' || mount.slot === 'tank' ? y : 0,
+      ].join('/')
+      if (preview?.key !== key) {
+        clearPreview()
+        if (replace != null && replace >= 0) {
+          for (const piece of ship.body.children) {
+            if (
+              piece instanceof RocketPiece &&
+              piece.visible &&
+              piece.userData.node === host &&
+              (piece.userData.sideIndex === replace || (radial(mount) && piece.userData.onRadial))
+            ) {
+              piece.visible = false
+              hidden.push(piece)
+            }
+          }
+        }
+        const { root, body } = rocket(draft, Infinity, next)
+        body.position.y = 0
+        ship.body.add(root)
+        // Each linked accessory swivels around its own cylinder.
+        const pivots: T.Group[] = []
+        if (mount.onRadial && mount.slot !== 'chute') {
+          for (let k = 0; k < mount.copies; k++) {
+            const frame = mountFrame(n, row.base, mount, k)
+            const pivot = new T.Group()
+            pivot.position.set(frame.x, 0, frame.z)
+            for (const piece of body.children.slice())
+              if (piece instanceof RocketPiece && piece.userData.side === frame.axis) {
+                piece.position.sub(pivot.position)
+                pivot.add(piece)
+              }
+            body.add(pivot)
+            pivots.push(pivot)
+          }
+        }
+        preview = { root, key, angle, y, pivots }
+        group.visible = false
+      }
+      if (preview.pivots.length) for (const pivot of preview.pivots) pivot.rotation.y = angle - preview.angle
+      else preview.root.rotation.y = angle - preview.angle
+      preview.root.position.y = y - preview.y
+    }
     const start = group.position.clone()
     const row = source?.i != null && source.j == null ? ship.layout.rows[source.i] : undefined
     const center = row
@@ -130,6 +203,7 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
     const anchor = hit?.point ?? (ship.layout.rows.length && item.node.sides ? end : center)
     const depth = anchor.clone().project(camera).z
     return {
+      preview: showPreview,
       move(p: Point) {
         // A constant projected depth is a plane parallel to the camera.
         const delta = world(p, depth).sub(anchor)
@@ -147,6 +221,7 @@ export function assemblyBay(scene: T.Scene, camera: T.PerspectiveCamera, current
         group.position.copy(start).add(joint.sub(end))
       },
       release() {
+        clearPreview()
         if (section) section.release()
         else if (parkedModel) {
           group.position.copy(start)

@@ -10,7 +10,7 @@ import { required } from '../../src/required.ts'
 import { complete, design, emptyDesign, parts, type Design } from '../../src/vehicle/parts.ts'
 import { compile, compose, parallel, spine } from '../../src/vehicle/assembly.ts'
 import { editStaging, sequenceKey, stageHardware, stageSequence } from '../../src/vehicle/staging.ts'
-import { fit } from '../assembly-helpers.ts'
+import { insertStage, fit } from '../assembly-helpers.ts'
 
 const { values } = parseArgs({
   options: { seed: { type: 'string', default: '1' }, flights: { type: 'string', default: '2000' } },
@@ -86,7 +86,7 @@ const recovery = fit(
   parts.chute.slice(0, 3).reduce((c, part) => fit(c, part), design()),
   parts.separator[0],
 )
-const [pod, upper, tank, engine] = spine(recovery)
+const [pod, upperTank, upperEngine, tank, engine] = spine(recovery)
 const bare = [parts.pod[0], parts.tank[8], parts.engine[9]].reduce((c, part) => fit(c, part), emptyDesign())
 const vehicles: Record<string, Design> = {
   'stock craft': design(),
@@ -95,8 +95,16 @@ const vehicles: Record<string, Design> = {
   'core lit before separation': design({ ...recovery, airStart: true, earlyCore: true }),
   'intact starter stage': fit(bare, parts.chute[3]),
   'single stage with recovery': fit(fit(bare, parts.chute[0]), parts.separator[0]),
-  'two small stages': fit(fit(bare, parts.upper[7]), parts.separator[0]),
-  'four powered stages': compose(recovery, [pod, upper, structuredClone(upper), tank, engine]),
+  'two small stages': fit(insertStage(bare, parts.tank[17], parts.engine[18]), parts.separator[0]),
+  'four powered stages': compose(recovery, [
+    pod,
+    upperTank,
+    upperEngine,
+    structuredClone(upperTank),
+    structuredClone(upperEngine),
+    tank,
+    engine,
+  ]),
 }
 for (const [name, config] of Object.entries(vehicles))
   assert.ok(complete(config), name + ' is not a finished vehicle')

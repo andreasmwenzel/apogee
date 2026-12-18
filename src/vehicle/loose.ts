@@ -9,6 +9,7 @@ export interface Loose {
   y: number
   node: StackNode | Side
   tail?: StackNode[]
+  children?: Side[]
 }
 export interface DragSource {
   i?: number
@@ -17,9 +18,20 @@ export interface DragSource {
   loose?: Loose
   part: StackNode | Side
   tail?: StackNode[]
+  children?: Side[]
 }
 import { parts } from './catalog.ts'
-import { geometry, separatorOf, compose, drop, partOf, restoreNodes, restoreSide, spine } from './assembly.ts'
+import {
+  radial,
+  geometry,
+  separatorOf,
+  compose,
+  drop,
+  partOf,
+  restoreNodes,
+  restoreSide,
+  spine,
+} from './assembly.ts'
 
 // Height sets the camera distance and floor. The stack's nose is a
 // fixed point (x, top, z) in hangar metres, independent of the view.
@@ -81,7 +93,14 @@ export function restoreLoose(items: unknown, level: number): Loose[] {
     if (!clean || !canPark(partOf(clean))) continue
     const tail = clean.sides ? restoreNodes(item.tail) : []
     if (tail.length >= 32 || tail.some((n) => n.slot === 'pod')) continue
-    const hardware = [clean, ...tail].flatMap((n) => [n, ...(n.sides ?? [])])
+    const children =
+      !clean.sides && radial(clean) && list(item.children)
+        ? item.children
+            .slice(0, 15)
+            .map(restoreSide)
+            .filter((m): m is Side => !!m?.onRadial)
+        : []
+    const hardware = [clean, ...tail, ...children].flatMap((n) => [n, ...(n.sides ?? [])])
     if (
       hardware.some(
         (n) =>
@@ -92,6 +111,7 @@ export function restoreLoose(items: unknown, level: number): Loose[] {
     )
       continue
     const loose: Loose = { node: clean, ...(tail.length ? { tail } : {}), x, y }
+    if (children.length) loose.children = children
     const p = item.position
     if (record(p) && finite(p.x) && finite(p.y) && finite(p.z)) loose.position = { x: p.x, y: p.y, z: p.z }
     result.push(loose)

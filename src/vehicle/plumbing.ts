@@ -19,7 +19,7 @@ export { fuelPump }
 // four adjacent addresses so a rotated set never depends on screen position.
 export function tankPorts(nodes: StackNode[]) {
   return nodes.flatMap((node, i) => {
-    if (node.slot !== 'tank' && node.slot !== 'upper') return []
+    if (node.slot !== 'tank') return []
     const group = node.tankId ?? -(2 * i + 1)
     const p = parts[node.slot][node.index]
     return [

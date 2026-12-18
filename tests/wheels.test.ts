@@ -27,7 +27,7 @@ const dt = 1 / 60
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
 await test('wheel torque and power follow the retained hardware through staging', () => {
   const config = fit(
-    fit(fit(fit(defaults, axis, 1, 0, 2), gyro, 2), battery, 2, Math.PI),
+    fit(fit(fit(defaults, axis, 1, 0, 2), gyro, 3), battery, 3, Math.PI),
     solar,
     1,
     Math.PI / 2,

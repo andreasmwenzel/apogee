@@ -3,7 +3,7 @@ import type { PickResult } from '../vehicle/attachment.ts'
 import type { RenderState } from './scene.ts'
 import type { Flight } from '../flight/sim.ts'
 import * as T from 'three'
-import { mountHeight } from '../vehicle/assembly.ts'
+import { mountHeight, radial, radialBody } from '../vehicle/assembly.ts'
 import { rocket, RocketPiece } from './rocket.ts'
 import { legs } from './hardware.ts'
 import { groundPoint } from '../world/ground.ts'
@@ -131,6 +131,20 @@ export function vehicleLayer(
     const { node, slot, sideIndex, branchEngine } = hit.object.userData
     if (node == null) return
     const row = ship.layout.rows[node]
+    const m = sideIndex == null ? undefined : row.n.sides[sideIndex]
+    const axis = hit.object.userData.side
+    if (axis != null && m && radial(m) && row.p.slot === 'tank' && !branchEngine) {
+      const body = radialBody(row.p.length, row.base, m)
+      const x = local.x - body.distance * Math.sin(axis)
+      const z = local.z - body.distance * Math.cos(axis)
+      return {
+        node,
+        slot: m.slot,
+        sideIndex,
+        angle: Math.atan2(x, z) - axis,
+        at: clamp((local.y - body.start) / body.length, 0.06, 0.94),
+      }
+    }
     return {
       node,
       slot,

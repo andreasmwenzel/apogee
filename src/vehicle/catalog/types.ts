@@ -4,14 +4,13 @@ export const groups = {
   engine: 'Engines',
   boost: 'Boosters',
   fins: 'Aero',
-  upper: 'Orbital',
   utility: 'Surface',
   chute: 'Recovery',
   separator: 'Separation',
 }
 export type Slot = keyof typeof groups
 export const isSlot = (slot: unknown): slot is Slot => typeof slot === 'string' && Object.hasOwn(groups, slot)
-export type AxialSlot = 'pod' | 'tank' | 'upper' | 'engine'
+export type AxialSlot = 'pod' | 'tank' | 'engine'
 export type SurfaceSlot = 'separator' | 'boost' | 'tank' | 'fins' | 'utility'
 export interface Motor {
   force: number
@@ -38,7 +37,6 @@ interface FuelStorage {
 type Specs = {
   pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
   tank: FuelStorage & { length: number }
-  upper: Motor & FuelStorage & { length: number }
   engine: Motor & { r: number; bells: number }
   boost: Motor & FuelStorage & { r: number; offset: number }
   fins: { lift: number; width: number; height: number }

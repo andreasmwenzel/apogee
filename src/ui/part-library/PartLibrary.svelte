@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AppState } from '../../app/profile.ts'
-  import { isSlot, parts, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
-  import { surfaceHost, hardware, quickPoint, place } from '../../vehicle/assembly.ts'
+  import { isSlot, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
+  import { hardware, quickPoint, place } from '../../vehicle/assembly.ts'
   import { paintTier } from '../../vehicle/catalog.ts'
   import { Check, Lock, RotateCcw, GripVertical, Search, Trash2 } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
@@ -15,7 +15,7 @@
   const filtered = $derived(
     s.search
       ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
-      : [...parts[s.category]],
+      : all.filter((p) => p.slot === s.category),
   )
   const list = $derived(s.career ? filtered.toSorted((a, b) => a.tier - b.tier) : filtered)
 </script>
@@ -92,14 +92,15 @@
                 ? ' · Isp ' + Math.round(p.seaIsp) + ' s sea level / ' + p.isp + ' s vacuum'
                 : '') +
               (p.slot === 'pod' ? ' · ' + p.torque / 1000 + ' kN·m wheels · ' + p.battery + ' EC' : '') +
-              (surfaceHost('upper', p)
-                ? ' · Mount on a tank or orbital stage'
-                : ' · Drag to mount or click to fit')}
+              ' · Drag to mount or click to fit'}
           >
             <Mini part={p} />
             <span>
               <strong>{p.name}</strong>
               <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+              {#if p.slot === 'boost' && p.tier <= tier(s)}<small>
+                  {p.dry.toLocaleString('en-US')} kg dry
+                </small>{/if}
               {#if alt && stats}<small class="delta">
                   {change(alt.dv - stats.dv, 0)} m/s · {change(alt.ratio - stats.ratio, 2)} TWR
                 </small>{/if}

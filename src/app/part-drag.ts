@@ -4,7 +4,7 @@ import type { Draft } from './profile.ts'
 import { required } from '../required.ts'
 import { clamp } from '../flight/orbital-math.ts'
 import { canvas, view, draw, w, h } from '../render/scene.ts'
-import { assembleAt, sockets, pickPart, pickFigure, type Socket } from '../vehicle/attachment.ts'
+import { assembleAt, sockets, pickPart, pickFigure, snapAngle, type Socket } from '../vehicle/attachment.ts'
 import {
   canPark,
   centeredFrame,
@@ -15,7 +15,7 @@ import {
   type DragSource,
   type Loose,
 } from '../vehicle/loose.ts'
-import { axial, spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
+import { radial, axial, mountCopies, spine, partOf, geometry, surfaceHost } from '../vehicle/assembly.ts'
 import { partById, parts, type Part } from '../vehicle/catalog.ts'
 import type { Design } from '../vehicle/parts.ts'
 
@@ -27,8 +27,9 @@ interface Drag extends Point {
   dy?: number
   touch?: boolean
   moving?: boolean
+  placementChanged?: boolean
   carried?: boolean
-  section?: Pick<Loose, 'node' | 'tail'>
+  section?: Pick<Loose, 'node' | 'tail' | 'children'>
   grip?: ReturnType<NonNullable<typeof view>['grab']>
   fromCanvas?: boolean
   connector?: HTMLElement
@@ -63,7 +64,12 @@ export function createPartDrag({
           ...p,
           id: e.pointerId,
           part: partOf(loose.item.node),
-          source: { loose: loose.item, part: loose.item.node, tail: loose.item.tail },
+          source: {
+            loose: loose.item,
+            part: loose.item.node,
+            tail: loose.item.tail,
+            children: loose.item.children,
+          },
           fromCanvas: true,
           dx: loose.x - p.x,
           dy: loose.y - p.y,
@@ -80,7 +86,11 @@ export function createPartDrag({
         const engine = !!(hit?.branchEngine || source?.[2])
         const part = engine ? parts.engine[required(node.engine)] : partOf(node)
         ;(btn ?? canvas).setPointerCapture(e.pointerId)
-        const origin = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
+        const origin: DragSource = j == null ? stackSource(s.config, i) : { i, j, engine, part: node }
+        if (!engine && !node.sides && radial(node)) {
+          const children = n.sides.filter((m) => m.onRadial)
+          if (children.length) origin.children = children
+        }
         partDrag = { ...p, part, source: origin, id: e.pointerId, fromCanvas: !!hit }
         if (!view && (hit || i === 0) && j == null) {
           const { rows, height } = geometry(s.config)
@@ -109,10 +119,18 @@ export function createPartDrag({
     if (!d.moving) {
       if (!d.carried && Math.hypot(p.x - d.x, p.y - d.y) < 6) return
       d.moving = true
+      const copies = !source?.engine && source?.part.copies
+      if (copies && (source?.part.slot !== 'chute' || copies > 1)) {
+        s.symmetry = copies === 4 || copies === 2 ? copies : 1
+      }
       delete s.partMenu
       d.targets = sockets(s, part, view, source)
       const node = looseNode(part, source, s.symmetry)
-      d.section = node && { node, ...(source?.tail?.length ? { tail: source.tail } : {}) }
+      d.section = node && {
+        node,
+        ...(source?.children && { children: source.children }),
+        ...(source?.tail?.length ? { tail: source.tail } : {}),
+      }
       if (view && d.section && canPark(part)) {
         d.grip = view.grab(d.section, s.config.paint, source, d.fromCanvas ? d : undefined)
       }
@@ -180,9 +198,23 @@ export function createPartDrag({
           best = t
         }
       }
-      if (surface && !best) {
+      if (surface) {
         const hit = pickPart(s, p, view)
-        if (hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
+        if (
+          hit &&
+          (part.slot === 'fins' || part.slot === 'utility') &&
+          hit.sideIndex != null &&
+          !hit.branchEngine &&
+          (hit.slot === 'tank' || hit.slot === 'boost') &&
+          hit.at != null
+        ) {
+          if (!best?.point.onRadial || best.point.host !== hit.node || dist > 7)
+            best = {
+              ...p,
+              point: { host: hit.node, onRadial: true, angle: hit.angle, at: hit.at },
+              label: hit.slot === 'tank' ? 'Side tank' : 'Booster',
+            }
+        } else if (!best && hit && surfaceHost(hit.slot, part) && hit.sideIndex == null) {
           best = {
             ...p,
             point: { host: hit.node, angle: hit.angle, at: hit.at },
@@ -194,7 +226,45 @@ export function createPartDrag({
     const remove = source && inside
     $('.removeDrop')?.classList.toggle('active', inside)
     const start = overBay && !free && axial(part.slot) && !spine(s.config).length
-    const draft = assembleAt(s.config, part, start ? { insert: 0 } : best?.point, s.symmetry, source)
+    let point = start ? { insert: 0 } : best?.point
+    if (point?.angle != null) point = { ...point, angle: snapAngle(point.angle, s.angleSnap) }
+    const moving = source && d.section?.node.copies ? { ...source, part: d.section.node } : source
+    const draft = assembleAt(s.config, part, point, s.symmetry, moving)
+    const host = point?.host
+    const linked = s.mountPreview?.linked
+    s.mountPreview = undefined
+    if (
+      draft &&
+      host != null &&
+      (source?.i == null || source.j != null) &&
+      canPark(part) &&
+      (part.slot !== 'chute' || part.radial)
+    ) {
+      const sides = draft.nodes[host].sides
+      const branch =
+        point?.branch ??
+        (part.slot === 'tank' || part.slot === 'boost' ? sides.findIndex(radial) : sides.length - 1)
+      const mount = sides[branch]
+      if (mount) {
+        const replace =
+          point?.branch ??
+          (mount.slot === 'boost' || mount.slot === 'fins'
+            ? spine(s.config)[host].sides.findIndex(
+                (m) => m.slot === mount.slot && !!m.onRadial === !!mount.onRadial,
+              )
+            : undefined)
+        s.mountPreview = {
+          draft,
+          host,
+          branch,
+          mount,
+          replace,
+          linked: point?.onRadial || point?.branch != null ? mount.copies : undefined,
+        }
+      }
+    }
+    if (linked !== s.mountPreview?.linked) paint()
+    d.grip?.preview(s.mountPreview)
     const park = overBay && !best && canPark(part)
     const frame = s.bayFrame ?? centeredFrame(s.config)
     d.hit = null
@@ -234,7 +304,7 @@ export function createPartDrag({
       d.hit = { draft: d.lifted, loose: [...d.remaining, item] }
     }
     if (draft && d.section?.node.sides && best?.jointY != null) d.grip?.snap(best.jointY)
-    s.floating = !d.grip && canPark(part) && d.section ? { ...d.section, x, y } : null
+    s.floating = !s.mountPreview && !d.grip && canPark(part) && d.section ? { ...d.section, x, y } : null
     if (d.connector) {
       d.connector.style.left = tip.x + 'px'
       d.connector.style.top = tip.y + 'px'
@@ -244,7 +314,18 @@ export function createPartDrag({
     for (const t of d.targets) {
       if (!t.dot) continue
       t.dot.hidden = free
-      t.dot.classList.toggle('snap', t === best && !!draft)
+      const sameGroup =
+        best &&
+        best.point.host === t.point.host &&
+        (best.point.branch != null
+          ? best.point.branch === t.point.branch
+          : best.point.onRadial && t.point.onRadial)
+      if (t.follow) {
+        const pos = sameGroup && s.mountPreview ? t.follow(s.mountPreview.mount) : t
+        t.dot.style.left = pos.x + 'px'
+        t.dot.style.top = pos.y + 'px'
+      }
+      t.dot.classList.toggle('snap', !!draft && (t === best || !!sameGroup))
     }
     target.hidden = !best || !draft
     ghost.hidden = false
@@ -254,7 +335,7 @@ export function createPartDrag({
     ghost.style.left = clamp(p.x + 18, 4, w - 164) + 'px'
     ghost.style.top = clamp(p.y + 18, 4, h - 52) + 'px'
     ghost.classList.toggle('valid', !!draft)
-    const copies = d.section?.node.copies ?? 1
+    const copies = s.mountPreview?.mount.copies ?? d.section?.node.copies ?? 1
     const name = d.section?.tail
       ? part.name + ' + ' + d.section.tail.length
       : copies > 1
@@ -265,7 +346,7 @@ export function createPartDrag({
       : draft
         ? start
           ? 'Start stack'
-          : required(best).label
+          : (copies > 1 ? copies + '× ' : '') + required(best).label
         : park
           ? root
             ? 'Move vehicle'
@@ -278,6 +359,7 @@ export function createPartDrag({
     s.dragPart = null
     s.dragSource = null
     s.floating = null
+    s.mountPreview = undefined
     const target = $('#mount-target')
     if (target) {
       target.hidden = true
@@ -318,12 +400,13 @@ export function createPartDrag({
       return false
     }
     if (d.moving) movePart(p, e.shiftKey)
+    const changedMount = d.placementChanged && s.mountPreview
     endDrag()
     if (!d.moving) {
       if (d.source) action('category-' + d.part.slot)
       return false
     }
-    if (d.fromCanvas && !e.shiftKey && Math.hypot(p.x - d.x, p.y - d.y) < 6) return true
+    if (d.fromCanvas && !changedMount && !e.shiftKey && Math.hypot(p.x - d.x, p.y - d.y) < 6) return true
     if (d.hit) fit(d.part, d.hit)
     else if (!d.source) notify('No compatible attachment point')
     return true
@@ -351,8 +434,25 @@ export function createPartDrag({
       required(partDrag).touch = e.pointerType === 'touch'
       movePart(p, e.shiftKey)
     },
-    freePlacement(free: boolean) {
-      if (partDrag?.moving) movePart(required(partDrag.pointer), free)
+    refresh(free: boolean, resize = false) {
+      const d = partDrag
+      if (!d?.moving) return
+      const node = d.source?.part ?? d.section?.node
+      if (
+        resize &&
+        !d.source?.engine &&
+        node?.copies &&
+        !node.sides &&
+        (node.slot !== 'chute' || parts.chute[node.index].radial)
+      ) {
+        const copies = mountCopies(node.slot, s.symmetry)
+        const resized = { ...node, copies }
+        if (node.fills)
+          resized.fills = Array.from({ length: copies }, (_, k) => node.fills?.[k % node.copies] ?? 100)
+        d.section = { ...d.section, node: resized }
+        d.placementChanged = true
+      }
+      movePart(required(d.pointer), free)
     },
     lostCapture(id: number) {
       if (partDrag?.id === id && !partDrag.carried) endDrag()

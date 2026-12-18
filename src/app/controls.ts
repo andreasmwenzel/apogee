@@ -70,6 +70,13 @@ export function bindControls({
     pinch = 0
     if (drag.active) drag.cancel()
   }
+  function placementControl(a?: string) {
+    return a === 'symmetry' || a === 'angleSnap'
+  }
+  function changePlacement(a: string, free: boolean) {
+    action(a)
+    drag.refresh(free, a === 'symmetry')
+  }
   document.addEventListener('click', (e) => {
     if (!(e.target instanceof Element)) return
     const btn = e.target.closest<HTMLElement>('[data-do]')
@@ -80,6 +87,7 @@ export function bindControls({
     }
     const a = btn.dataset.do
     if (!a) return
+    if (placementControl(a)) return changePlacement(a, e.shiftKey)
     // Keyboard activation or a second touch can edit the workshop while
     // a pointer still holds meshes borrowed from the current vehicle.
     if (drag.active) drag.cancel()
@@ -156,8 +164,12 @@ export function bindControls({
     )
       return
     const k = e.key.toLowerCase()
+    if (s.view === 'build' && !e.metaKey && !e.ctrlKey && (k === 'x' || k === 'c')) {
+      if (!e.repeat) changePlacement(k === 'x' ? 'symmetry' : 'angleSnap', e.shiftKey)
+      return
+    }
     if (drag.active) {
-      if (k === 'shift') drag.freePlacement(true)
+      if (k === 'shift') drag.refresh(true)
       if (k === 'delete' && !e.repeat && drag.remove()) {
         e.preventDefault()
         skipClick = true
@@ -224,7 +236,6 @@ export function bindControls({
     }
     if (k === 'h' && s.view === 'pad' && !e.repeat) return action('cinema')
     if (k === 'v' && s.view === 'pad' && !e.repeat) return action('telemetry')
-    if (s.view === 'build' && k === 'x' && !e.repeat) return action('symmetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
       if (s.debug) return action('debug')
@@ -278,7 +289,7 @@ export function bindControls({
     if (a) action(a)
   })
   document.addEventListener('keyup', (e) => {
-    if (e.key === 'Shift') drag.freePlacement(false)
+    if (e.key === 'Shift') drag.refresh(false)
     if (e.code === 'ShiftLeft' || e.code === 'ControlLeft') release(e.code)
     release(e.key.toLowerCase())
   })
@@ -328,9 +339,9 @@ export function bindControls({
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target instanceof Element)) return
     if (s.evaMenu && !e.target.closest('.evaMenu')) closeMenu()
-    if (drag.active && drag.resume(e, e.target)) return
-    skipClick = false
     const btn = e.target.closest('button')
+    if (drag.active && !placementControl(btn?.dataset.do) && drag.resume(e, e.target)) return
+    skipClick = false
     // Keep Space available for staging or jumping after a pointer interaction.
     if (btn?.dataset.do === 'pad' || (s.view === 'pad' && btn?.closest('#hud, header'))) e.preventDefault()
     if (btn?.dataset.do === 'jump' && e.button === 0 && !btn.disabled) return action('jump')
@@ -446,6 +457,7 @@ export function bindControls({
       const old = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       if (drag.pointerId === e.pointerId) {
+        if (e.target instanceof Element && placementControl(e.target.closest('button')?.dataset.do)) return
         if (drag.finish(e, point(e))) skipClick = true
         else if (name === 'pointerup' && (e.pointerType !== 'mouse' || s.partMenu) && e.target === canvas)
           inspect(point(e))

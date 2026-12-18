@@ -34,9 +34,11 @@ export function wheelSystem(config: Design, count = Infinity) {
     system.battery += ('battery' in p ? (p.battery ?? 0) : 0) * copies
     system.generation += ('generation' in p ? (p.generation ?? 0) : 0) * copies
   }
-  for (const { n, p } of geometry(config, count).rows) {
+  const { rows, sideRank } = geometry(config, count)
+  for (const { n, p } of rows) {
     add(p, 1)
-    for (const side of n.sides) if (side.slot === 'utility') add(partOf(side), side.copies)
+    for (const side of n.sides)
+      if (side.slot === 'utility' && (!side.onRadial || count >= sideRank)) add(partOf(side), side.copies)
   }
   systems.set(config, system)
   return system

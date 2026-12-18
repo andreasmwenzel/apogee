@@ -13,6 +13,7 @@ import { design, emptyDesign, complete, starter } from '../vehicle/parts.ts'
 import type { Design, Part, Slot } from '../vehicle/parts.ts'
 import type { SessionState } from '../flight/session-state.ts'
 import type { Walk } from '../flight/eva.ts'
+import type { MountPreview } from '../vehicle/attachment.ts'
 import type { Bay } from '../render/loose-parts.ts'
 import type { BayFrame, DragSource, Loose } from '../vehicle/loose.ts'
 import type { Rehearsal } from '../vehicle/rehearsal.ts'
@@ -65,6 +66,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   }
   category: Slot
   symmetry: 1 | 2 | 4
+  angleSnap: 15 | 5 | 0
   search: string
   past: Draft[]
   future: Draft[]
@@ -102,6 +104,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   hangarFlights: Vessel[]
   dragSource?: DragSource | null
   dragPart?: Part | null
+  mountPreview?: MountPreview
   floating?: Loose | null
   bay?: Bay
   partMenu?: { key: string; point?: { x: number; y: number } }
@@ -212,6 +215,7 @@ export function loadProfile(
     camera: { azimuth: 0, tilt: 0, zoom: 1 },
     category: 'pod',
     symmetry: 1,
+    angleSnap: 15,
     search: '',
     past: [],
     future: [],

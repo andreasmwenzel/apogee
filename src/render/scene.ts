@@ -3,6 +3,7 @@ import { setProjection } from './part-inspection.ts'
 import type { AscentView } from '../ascent/flight.ts'
 import { drawCanvasVehicle, glow } from './canvas-vehicle.ts'
 import type { MapState, OwnedTraffic } from '../map/sandbox.ts'
+import type { MountPreview } from '../vehicle/attachment.ts'
 import type { BayFrame, Loose, DragSource } from '../vehicle/loose.ts'
 import { required } from '../required.ts'
 import type { Pose } from './eva-motion.ts'
@@ -46,6 +47,7 @@ export type RenderState = (MapState | AscentView) & {
   bay?: Bay
   bayFrame?: BayFrame | null
   loose?: Loose[]
+  mountPreview?: MountPreview
   floating?: Loose | null
   dragSource?: DragSource | null
 }

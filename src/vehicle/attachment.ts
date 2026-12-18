@@ -1,9 +1,25 @@
-import type { Slot, Part, Design, StackNode } from './parts.ts'
+import type { Slot, Part, Design, StackNode, Assembly, Side } from './parts.ts'
 import type { Point } from './assembly.ts'
 import type { DragSource } from './loose.ts'
 import { parts } from './catalog.ts'
 
+export interface MountPreview {
+  linked?: number
+  draft: Assembly
+  host: number
+  branch: number
+  mount: Side
+  replace?: number
+}
+
+export function snapAngle(angle: number, degrees: number) {
+  if (!degrees) return angle
+  const step = (Math.PI * degrees) / 180
+  return Math.round(angle / step) * step
+}
+
 export interface PickResult {
+  cylinder?: { axis: number; radius: number; start: number; length: number }
   node: number
   slot: Slot
   sideIndex?: number
@@ -17,6 +33,7 @@ export interface Socket extends XY {
   label: string
   jointY?: number
   dot?: HTMLElement
+  follow?: (mount: Side) => XY
 }
 interface Bounds extends XY {
   width: number
@@ -44,7 +61,9 @@ import {
   partOf,
   radial,
   surfaceHost,
+  radialBody,
   mountHeight,
+  mountFrame,
 } from './assembly.ts'
 
 // The remaining sockets keep their original world positions while the
@@ -76,7 +95,7 @@ export function sockets(
         (radial(m) || m.slot === 'separator') && !(source?.i === i && source.j === j && !source.engine),
     ),
   )
-  const lowest = (i: number) => !rows.slice(i + 1, -1).some((r) => ['engine', 'upper'].includes(r.n.slot))
+  const lowest = (i: number) => !rows.slice(i + 1, -1).some((r) => r.n.slot === 'engine')
   if (slot === 'separator') {
     if (part.radial && !occupied) {
       for (const { i, p, base } of rows) {
@@ -121,14 +140,9 @@ export function sockets(
     for (const { n, top, i } of rows) {
       if ((slot === 'pod' && i !== 0) || n.slot === 'pod') continue
       if (slot === 'engine' && (rows[i - 1]?.n.slot !== 'tank' || n.slot === 'engine')) continue
-      if (slot === 'upper' && rows[i - 1]?.n.slot === 'tank') continue
       add(project(0, top), { insert: i }, i ? 'Insert' : 'Attach above', top)
     }
-    if (
-      slot !== 'pod' &&
-      (slot !== 'engine' || bottom.n.slot === 'tank') &&
-      (slot !== 'upper' || bottom.n.slot !== 'tank')
-    )
+    if (slot !== 'pod' && (slot !== 'engine' || bottom.n.slot === 'tank'))
       add(project(0, bottom.base), { insert: rows.length }, 'Attach below', bottom.base)
     if (!source)
       for (const { n, top, base, i } of rows) {
@@ -161,24 +175,38 @@ export function sockets(
       for (const dir of [-1, 1])
         add(
           project(dir * 1.86 * Math.sin(angle), mid, dir * 1.86 * Math.cos(angle)),
-          { host: i, at: 0.5, angle },
+          { host: i, at: 0.5, angle: s.camera.azimuth + (dir * Math.PI) / 2 },
           'Side tanks',
         )
     }
-    if (slot === 'engine')
+    if (slot === 'engine' || slot === 'utility' || slot === 'fins')
       for (const [j, m] of n.sides.entries()) {
-        if (m.slot !== 'tank') continue
+        if (!radial(m) || (slot === 'engine' && m.slot !== 'tank')) continue
+        const body = radialBody(p.length, base, m)
         for (let k = 0; k < m.copies; k++) {
           const a = m.angle + (2 * Math.PI * k) / m.copies
-          add(
-            project(
-              1.86 * Math.sin(a),
-              Math.max(0.06, base - 1.2 + (m.at - 0.5) * p.length) + 0.35,
-              1.86 * Math.cos(a),
-            ),
-            { host: i, branch: j },
-            'Side engines',
-          )
+          const at = slot === 'fins' ? 0.06 : 0.5
+          const motor = slot === 'engine'
+          if (motor) {
+            add(
+              project(body.distance * Math.sin(a), body.bottom + 0.69, body.distance * Math.cos(a)),
+              { host: i, branch: j },
+              'Side engines',
+            )
+            continue
+          }
+          const r = body.distance + body.radius
+          const start = project(r * Math.sin(a), body.start + at * body.length, r * Math.cos(a))
+          targets.push({
+            ...start,
+            point: { host: i, onRadial: true, angle: 0, at },
+            label: m.slot === 'tank' ? 'Side tank' : 'Booster',
+            follow(mount) {
+              if (mount.slot === 'chute') return start
+              const f = mountFrame(n, base, mount, k)
+              return project(f.x + f.radius * Math.sin(f.angle), f.y, f.z + f.radius * Math.cos(f.angle))
+            },
+          })
         }
       }
     if (
@@ -230,13 +258,21 @@ export function assembleAt(
     if (moving?.slot === 'tank' && point.insert != null && !moving.sides) {
       // Promote a mirrored side tank to the centreline, preserving its engine.
       const next = place(c, p, point, mode)
-      if (next && moving.fills) next.nodes[point.insert].fills = [moving.fills[0]]
-      if (next && moving.engine != null)
-        return place(next, parts.engine[moving.engine], { insert: point.insert + 1 })
-      return next
+      if (!next) return
+      if (moving.fills) next.nodes[point.insert].fills = [moving.fills[0]]
+      for (const m of source.children ?? []) {
+        if (m.slot === 'chute') continue
+        const child = { ...m, angle: moving.angle + m.angle, copies: m.slot === 'fins' ? 2 : 1 }
+        delete child.onRadial
+        next.nodes[point.insert].sides.push(child)
+      }
+      const promoted = compose(next, next.nodes)
+      return moving.engine == null
+        ? promoted
+        : place(promoted, parts.engine[moving.engine], { insert: point.insert + 1 })
     }
   }
-  return place(c, p, point, moving?.copies ?? mode, moving)
+  return place(c, p, point, moving?.copies ?? mode, moving, source?.children)
 }
 export function pickFigure<T extends Bounds>(figures: T[] | undefined, p: XY) {
   return figures?.findLast((f) => Math.abs(f.x - p.x) <= f.width / 2 && Math.abs(f.y - p.y) <= f.height / 2)
@@ -245,6 +281,14 @@ export function pickPart(s: Workshop, p: XY, view?: Picker | null): PickResult |
   if (view) return view.pick(p.x, p.y)
   if (!s.bay) return
   const side = pickFigure(s.bay.sides, p)
+  if (side?.cylinder) {
+    const { axis, radius, start, length } = side.cylinder
+    return {
+      ...side,
+      angle: Math.asin(Math.min(1, Math.max(-1, (p.x - side.x) / radius))) - axis,
+      at: Math.min(0.94, Math.max(0.06, (start - p.y) / length)),
+    }
+  }
   if (side) return side
   const { x, y, unit } = s.bay
   const { height, rows } = geometry(s.config)

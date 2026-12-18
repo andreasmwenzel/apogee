@@ -4,7 +4,7 @@
   import Progress from '../research/Progress.svelte'
   import PipeTool from './PipeTool.svelte'
   import { matchingPipes, tankPorts } from '../../vehicle/plumbing.ts'
-  import { fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
+  import { radial, fuelPump, parachute, spine, partOf, problem } from '../../vehicle/assembly.ts'
   import StageToggle from '../staging/StageToggle.svelte'
   import { canopyIcon } from '../staging/model.ts'
   import {
@@ -13,6 +13,7 @@
     Fuel,
     Mountain,
     Copy,
+    Magnet,
     SlidersHorizontal,
     Scan,
     ClipboardList,
@@ -118,11 +119,12 @@
           </ActionButton>
           <ActionButton a={'discard-' + i} label={'Remove ' + partOf(n).name} i={X} size={14} />
         </div>
+        {@const parent = n.sides.find(radial)}
         {#each n.sides as m, j}
           <div class="branch">
             <ActionButton data-source={i + '-' + j} a={'category-' + m.slot} i={symbols[m.slot]}>
               {m.copies > 1 ? m.copies + '× ' : ''}
-              {partOf(m).name}
+              {partOf(m).name}{m.onRadial && parent ? ' · ' + partOf(parent).name : ''}
             </ActionButton>
             <ActionButton
               a={m.slot === 'utility' ? 'remove-' + utilities.indexOf(m) : 'discard-' + i + '-' + j}
@@ -182,12 +184,26 @@
       </ActionButton>{/if}
     <ActionButton
       a="symmetry"
-      label="Auto pairs propulsion and fins, single equipment · X"
+      aria-keyshortcuts="X"
+      label="Cycle symmetry · X · 1×, 2× or 4× · Fins and radial parachutes start in pairs"
       i={Copy}
       size={15}
     >
-      <span>Symmetry</span>
-      {s.symmetry === 1 ? 'Auto' : s.symmetry + '×'}
+      <span>{s.mountPreview?.linked ? 'Linked' : 'Symmetry'}</span>
+      {s.mountPreview?.linked
+        ? s.mountPreview.linked + '×'
+        : s.symmetry === 1 && ['fins', 'chute'].includes(s.dragPart?.slot ?? s.category)
+          ? 'Auto'
+          : s.symmetry + '×'}<kbd>X</kbd>
+    </ActionButton>
+    <ActionButton
+      a="angleSnap"
+      aria-keyshortcuts="C"
+      label="Cycle angle snap · C · 15°, 5° or free"
+      i={Magnet}
+      size={15}
+    >
+      <span>Snap</span>{s.angleSnap ? s.angleSnap + '°' : 'Free'}<kbd>C</kbd>
     </ActionButton>
     {#if nodes.length > 0 && !s.dragPart}<ActionButton
         a="staging"
@@ -234,9 +250,7 @@
       TWR <b>{num(stats.ratio, 2)}</b>
     {:else}{partCount + (partCount === 1 ? ' part' : ' parts')}{/if}
   </span>
-  <ActionButton a="pad" label="To launchpad" i={Rocket} class="primary" disabled={!stats}>
-    To launchpad
-  </ActionButton>
+  <ActionButton a="pad" label="To launchpad" i={Rocket} class="primary">To launchpad</ActionButton>
 </div>
 <div id="mount-target" hidden></div>
 <div id="attachmentNodes"></div>

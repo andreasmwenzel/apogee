@@ -21,9 +21,9 @@ export function select(name?: string, frames?: string[]) {
 // the exact requested frame, even if the caller skips the default checkpoints.
 const expected: Record<Scenario, { lost: string[]; powered: boolean }> = {
   coast: { lost: [], powered: true },
-  load: { lost: ['2-0-0'], powered: false },
-  mirror: { lost: ['2-0-1'], powered: true },
-  backup: { lost: ['2-0-0'], powered: true },
+  load: { lost: ['3-0-0'], powered: false },
+  mirror: { lost: ['3-0-1'], powered: true },
+  backup: { lost: ['3-0-0'], powered: true },
 }
 export function replay(scenario: Scenario, frame: number) {
   const trial = rig(scenario)

@@ -1,6 +1,7 @@
 import type { Flight } from '../flight/sim.ts'
 import type { FlightEvent } from '../flight/session.ts'
 import { record, list, integer, finite } from '../validation.ts'
+import { geometry } from '../vehicle/assembly.ts'
 import { partsAtTier } from '../vehicle/catalog.ts'
 
 // Each research gate combines one flight result with a science budget.
@@ -107,7 +108,15 @@ export function credit(lab: Laboratory, f: Flight, event?: Partial<FlightEvent> 
   }
   if (event?.site && event.type === 'sample') award(fieldIds[event.site])
   if (f.fieldTrip) return earned
-  const equipped = (index: number) => f.config.mounts.some((p) => p.index === index)
+  function equipped(index: number) {
+    if (f.capsule || !f.config.mounts.some((p) => p.index === index)) return false
+    const { rows, sideRank } = geometry(f.hull ?? f.config, f.stages.length)
+    return rows.some(({ n }) =>
+      n.sides.some(
+        (m) => m.slot === 'utility' && m.index === index && (!m.onRadial || f.stages.length >= sideRank),
+      ),
+    )
+  }
   const body = f.b.id
   if (body === 2) {
     const peak = (f.testFlight.terraPeak = Math.max(f.testFlight.terraPeak ?? 0, event?.altitude ?? 0))
