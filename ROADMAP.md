@@ -57,4 +57,4 @@ The [multiplayer plan](docs/solar-systems.md#after-phase-1) covers shared flight
 - [x] Release the [offline game](https://github.com/andreasmwenzel/apogee/releases/tag/classic).
 - [x] Check [orbital accuracy](tests/expedition.test.ts), [daylight](tests/daylight.ts) and [structural failures](tests/harness/structure.md) in repeatable tests.
 
-[Flight guide](README.md) · [Test harnesses](CONTRIBUTING.md#test-harnesses) · [Architecture](ARCHITECTURE.md#where-a-new-feature-belongs)
+[Flight guide](README.md) · [Future ideas](docs/ideas/README.md) · [Test harnesses](CONTRIBUTING.md#test-harnesses) · [Architecture](ARCHITECTURE.md#where-a-new-feature-belongs)
