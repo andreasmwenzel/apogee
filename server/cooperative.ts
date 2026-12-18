@@ -11,10 +11,9 @@ class Channel {
   room = new FlightRoom()
   replication = new Replication(this.room)
   clients = new Map<Member, { socket: WebSocket; alive: boolean; received: number }>()
-  beforeStep?: () => void
+  afterStep?: () => void
   step() {
-    this.beforeStep?.()
-    this.room.step()
+    this.room.step(this.afterStep)
     this.replication.publish(
       (m) => {
         const client = this.clients.get(m)
@@ -59,7 +58,7 @@ export function serveCooperative(
         timer = setInterval(tick, 5)
       }
       const m = channel.room.join()
-      if (scenario) channel.beforeStep = scenario(channel.room, m)
+      if (scenario) channel.afterStep = scenario(channel.room, m)
       const client = { socket: ws, alive: true, received: 0 }
       channel.clients.set(m, client)
       const close = () => ws.terminate()

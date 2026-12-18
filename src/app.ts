@@ -299,6 +299,12 @@ function action(a: string): void {
     }
     if (s.shared && a.startsWith('camera-')) {
       const target = a.slice(7)
+      // Keep separate framing for the formation and individual ships.
+      if ((target === 'group') !== (s.shared.camera === 'group')) {
+        const previous = s.zoom
+        s.camera.zoom = s.zoom = s.shared.alternateZoom ?? 0.32
+        s.shared.alternateZoom = previous
+      }
       s.shared.camera = target === 'own' ? undefined : target
       if (modal.open) modal.close()
       return render()

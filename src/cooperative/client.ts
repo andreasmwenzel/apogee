@@ -136,14 +136,20 @@ export function connectMission(
         s.traffic = createTraffic(s.bodies)
       }
       if (replaced || !!before !== !!s.f) {
-        status.camera = s.f && msg.tracks.length > 1 ? 'group' : undefined
+        // A formation launch benefits from a wide shot. Joining in orbit starts on the pilot.
+        status.camera = s.f && !s.f.orbit && msg.tracks.length > 1 ? 'group' : undefined
+        status.alternateZoom = status.camera === 'group' ? 1 : 0.32
         s.view = 'pad'
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
         if (s.f && modal.open) modal.close()
-        s.zoom = s.f ? 0.32 : 0.42
-        Object.assign(s.camera, { zoom: s.zoom, azimuth: 0, tilt: 0 })
+        s.zoom = s.f?.orbit ? 0.82 : s.f ? 0.32 : 0.42
+        Object.assign(s.camera, {
+          zoom: s.zoom,
+          azimuth: s.f?.orbit ? -1.09 : 0,
+          tilt: s.f?.orbit ? -0.49 : 0,
+        })
         if (s.f) s.config = s.f.config
       }
       if (s.f?.end && !before?.end) notify(s.f.end + ' · Open Crew to return to the pad')

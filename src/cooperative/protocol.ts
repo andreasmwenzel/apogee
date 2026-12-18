@@ -33,6 +33,7 @@ export interface SharedStatus {
   impacts?: ImpactSettings
   vessel?: number
   camera?: string
+  alternateZoom?: number
   tags?: boolean
   pad: number
   ready: boolean
