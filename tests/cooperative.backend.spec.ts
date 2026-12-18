@@ -1,8 +1,8 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { WebSocket } from 'ws'
-import { serveFleet } from '../server/fleet.ts'
+import { FlightRoom, serveCooperative } from '../server/cooperative.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { isUpdate, type Update } from '../src/cooperative/protocol.ts'
 
@@ -21,7 +21,7 @@ test('eight authenticated pilots launch, transfer control and disconnect when ac
 }) => {
   const server = createServer()
   const access = new AbortController()
-  serveFleet(server, (req) => (req.headers.cookie === 'member' ? access.signal : undefined))
+  serveCooperative(server, (req) => (req.headers.cookie === 'member' ? access.signal : undefined))
   server.listen(0, 'localhost')
   await once(server, 'listening')
   const address = server.address()
@@ -60,4 +60,36 @@ test('eight authenticated pilots launch, transfer control and disconnect when ac
   const closed = Promise.all(pilots.slice(1).map((socket) => once(socket, 'close')))
   access.abort()
   await closed
+})
+
+test('a simulation exception closes only the failed room', async ({ onTestFinished }) => {
+  const server = createServer()
+  const report = vi.fn()
+  serveCooperative(server, 'local', report)
+  server.listen(0, 'localhost')
+  await once(server, 'listening')
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Missing port')
+  const host = 'localhost:' + address.port
+  const connect = (name: string) =>
+    new WebSocket('ws://' + host + '/cooperative?' + name.repeat(32), { origin: 'http://' + host })
+  const first = connect('a')
+  await once(first, 'open')
+  const second = connect('b')
+  await once(second, 'open')
+  const step = vi.spyOn(FlightRoom.prototype, 'step')
+  onTestFinished(() => {
+    step.mockRestore()
+    first.terminate()
+    second.terminate()
+    server.close()
+  })
+  const closed = once(first, 'close')
+  step.mockImplementationOnce(() => {
+    throw new Error('Test simulation failure')
+  })
+  await closed
+  expect(report).toHaveBeenCalledOnce()
+  second.send(JSON.stringify({ seq: 1, command: { type: 'rate', value: 2 } }))
+  expect((await until(second, (m) => m.ack === 1)).rate).toBe(2)
 })

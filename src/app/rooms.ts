@@ -45,6 +45,8 @@ export function createRooms({ s, tickFleet }: Host<'s' | 'tickFleet'>) {
           : 'Connecting'
     showRoom('Multiplayer', {
       label,
+      career: s.career,
+      local: !s.system,
       publicRoom: room === 'public',
       shared: s.shared && { ...s.shared },
       flying: !!s.f,

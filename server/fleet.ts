@@ -33,7 +33,11 @@ export function serveFleet(
   authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
   failed?: (error: Error) => void,
 ) {
-  serveCooperative(server, authorize)
+  if (authorize === 'local') serveCooperative(server, authorize, failed)
+  else
+    server.on('upgrade', (req, socket) => {
+      if (req.url?.startsWith('/cooperative?')) socket.destroy()
+    })
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
   const alive = new WeakSet<WebSocket>()

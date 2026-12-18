@@ -80,6 +80,11 @@ initScene(models)
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
 if (shared) {
+  if (location.hash === '#career') {
+    const draft = loadWorkshop(true)
+    Object.assign(s, draft, { view: draft.workshopView })
+    history.replaceState(null, '', location.pathname + location.search)
+  }
   s.offset = 0
   s.site = 2
   s.selected = 2

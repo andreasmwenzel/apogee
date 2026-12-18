@@ -1,3 +1,4 @@
+import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
 import type { AppState } from '../app/profile.ts'
 import type { Command } from '../flight/commands.ts'
@@ -115,6 +116,8 @@ export function connectMission(
     })
     Object.assign(s.fleet, { status: 'online', count: msg.roster.length, callsign: status.name })
     if (msg.message) notify(msg.message)
+    // Only the authority plays flight events. Prediction can replay a command several times.
+    if (s.sound) for (const cue of msg.cues ?? []) runtime.sound?.cue(cue)
     if (msg.state) {
       const target = changed ? msg.tick : Math.max(tick, msg.tick)
       while (pending.length && pending[0].seq <= msg.ack) pending.shift()
@@ -127,7 +130,10 @@ export function connectMission(
           f.b = s.bodies[f.b.id]
           f.config = before.config
           Object.assign(runtime.session.state, next.state, { bodies: s.bodies })
-        } else runtime.session = next
+        } else {
+          runtime.session = next
+          s.traffic = createTraffic(s.bodies)
+        }
         tick = msg.tick
         for (const item of pending) {
           advance(Math.min(target, item.tick))
@@ -137,7 +143,7 @@ export function connectMission(
       }
       if (!!before !== !!s.f) {
         s.view = 'pad'
-        s.clean = false
+        s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
         s.zoom = s.f ? 0.32 : 1

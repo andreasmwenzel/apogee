@@ -70,6 +70,11 @@ test('live access ends when refresh returns a different pilot', async ({ onTestF
     ';',
   )[0]
   expect(await (await request('/session', cookie)).text()).toContain('view')
+  const disabled = new WebSocket(origin.replace('http', 'ws') + '/cooperative?' + 'a'.repeat(32), {
+    origin,
+    headers: { cookie },
+  })
+  await expect(once(disabled, 'open')).rejects.toThrow()
   const socket = new WebSocket(origin.replace('http', 'ws') + '/fleet?room=test', {
     origin,
     headers: { cookie },

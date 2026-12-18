@@ -2,6 +2,8 @@
   import type { SharedStatus } from '../../cooperative/protocol.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
+    career,
+    local,
     invite,
     shared,
     flying,
@@ -10,6 +12,8 @@
     label,
     join,
   }: {
+    career: boolean
+    local: boolean
     shared?: SharedStatus
     flying?: boolean
     node?: boolean
@@ -24,6 +28,7 @@
     ).join('')
     const url = new URL('/index.html', location.href)
     url.searchParams.set('mission', key)
+    if (career) url.hash = 'career'
     location.assign(url)
   }
   let code = $state('')
@@ -57,7 +62,7 @@
       Retire my ship and return to pad
     </ActionButton>{/if}
 {:else}
-  {#if location.protocol !== 'file:'}<ActionButton onclick={createMission} class="primary wide">
+  {#if local && location.protocol !== 'file:'}<ActionButton onclick={createMission} class="primary wide">
       Start shared flight
     </ActionButton>
     <p>Fly together in a temporary Sandbox with one host clock. Each pilot brings their own rocket.</p>

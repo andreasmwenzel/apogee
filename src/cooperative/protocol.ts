@@ -15,6 +15,7 @@ export interface Update {
   ack: number
   reason: string
   message?: string
+  cues?: string[]
   tracks: Track[]
   shapes?: { id: number; design: Design; capsule: boolean }[]
   state?: Checkpoint

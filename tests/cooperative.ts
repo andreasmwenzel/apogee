@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { preview } from 'vite'
 import type { Page } from 'playwright'
 import { launchChrome, localServerURL } from './browser-helpers.ts'
+import { design, starter } from '../src/vehicle/parts.ts'
 import { assemble } from './vehicle.ts'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -77,6 +78,24 @@ try {
   await guest.getByText(/P2 · Host · 1 online/).waitFor()
   await click(guest, 'crewRetire')
   await guest.locator('body:not(.flying)').waitFor()
+  if (!process.argv.includes('--gl')) {
+    await guest.evaluate((config) => {
+      localStorage.setItem(
+        'apogee-v1',
+        JSON.stringify({ career: true, workshops: { career: { config, manual: true, location: 'pad' } } }),
+      )
+    }, design(starter))
+    await guest.goto(localServerURL(server.httpServer) + '/?mode=career')
+    await click(guest, 'room')
+    await guest.getByText('Start shared flight', { exact: true }).click()
+    await guest.waitForURL(/mission=/)
+    await click(guest, 'room')
+    await guest.getByText(/P1 · Host · 1 online/).waitFor()
+    assert.ok(!(await guest.getByLabel('Invite link', { exact: true }).inputValue()).includes('#career'))
+    await click(guest, 'close')
+    await click(guest, 'stage')
+    await guest.locator('#clock').waitFor()
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Shared flight passed · two launches, live tracks, host clock, throttle, map, save isolation and succession',

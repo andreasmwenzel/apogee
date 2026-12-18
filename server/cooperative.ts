@@ -20,6 +20,7 @@ type Member = {
   dirty: boolean
   feed: Feed
   stop: boolean
+  cues?: string[]
   notice?: string
   received: number
   alive: boolean
@@ -94,6 +95,13 @@ export class FlightRoom {
     if (c.type === 'launch') {
       if (m.session.state.f || !record(c.value) || c.value.site !== 2) return
       const session = createSession({ epoch: clock.tick / 60 })
+      session.subscribe((e) => {
+        if (e.message) m.notice = e.message
+        if (['launch', 'liftoff', 'staged', 'orbit', 'landed', 'ended'].includes(e.type)) {
+          m.cues ??= []
+          if (m.cues.length < 8) m.cues.push(e.type === 'ended' ? 'impact' : e.type)
+        }
+      })
       if (!session.dispatch({ type: 'launch', value: { site: 2, config: c.value.config } })) {
         m.notice = 'Launch rejected · Check the vehicle and thrust'
         return
@@ -167,6 +175,7 @@ export class FlightRoom {
         reason: clock.reason,
         ack: m.ack,
         message: m.notice,
+        cues: m.cues,
         stop: m.stop,
         tracks,
         state: full ? m.session.snapshot() : undefined,
@@ -181,6 +190,7 @@ export class FlightRoom {
       m.socket.send(JSON.stringify(msg))
       m.dirty = false
       delete m.notice
+      delete m.cues
     }
   }
 }
@@ -188,6 +198,7 @@ export class FlightRoom {
 export function serveCooperative(
   server: UpgradeServer,
   authorize: 'local' | ((req: IncomingMessage) => AbortSignal | undefined),
+  failed?: (error: Error) => void,
 ) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768 })
   const rooms = new Map<string, FlightRoom>()
@@ -210,6 +221,10 @@ export function serveCooperative(
     sockets.handleUpgrade(req, socket, head, (ws) => {
       const room = rooms.get(key) ?? new FlightRoom()
       rooms.set(key, room)
+      if (!timer) {
+        due = performance.now()
+        timer = setInterval(tick, 5)
+      }
       const m = room.join(ws)
       const close = () => ws.terminate()
       signal?.addEventListener('abort', close, { once: true })
@@ -220,7 +235,7 @@ export function serveCooperative(
       ws.on('close', () => {
         signal?.removeEventListener('abort', close)
         room.leave(m.id)
-        if (!room.members.size) rooms.delete(key)
+        if (!room.members.size && rooms.get(key) === room) rooms.delete(key)
       })
       ws.on('message', (data, binary) => {
         if (binary || !Buffer.isBuffer(data) || ++m.received > 64) {
@@ -235,8 +250,14 @@ export function serveCooperative(
       })
     })
   })
-  let due = performance.now()
-  const timer = setInterval(() => {
+  let due = 0
+  let timer: ReturnType<typeof setInterval> | undefined
+  function tick() {
+    if (!rooms.size) {
+      clearInterval(timer)
+      timer = undefined
+      return
+    }
     const now = performance.now()
     if (now - due > 100) {
       due = now
@@ -246,10 +267,19 @@ export function serveCooperative(
       }
     }
     while (due <= now) {
-      for (const room of rooms.values()) room.step()
+      for (const [key, room] of rooms) {
+        try {
+          room.step()
+        } catch (error) {
+          rooms.delete(key)
+          for (const m of room.members.values()) m.socket.terminate()
+          if (failed && error instanceof Error) failed(error)
+          else console.error('Shared flight stopped after a simulation error')
+        }
+      }
       due += 1000 / 60
     }
-  }, 5)
+  }
   const heartbeat = setInterval(() => {
     for (const r of rooms.values())
       for (const m of r.members.values()) {
