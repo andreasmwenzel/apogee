@@ -2,6 +2,14 @@
 
 Build with `npm run build`, then run `node tests/harness/station/server.ts`. Open the loopback server on port 4799 in an isolated browser profile. An optional port argument overrides the default. Keep the host private. No account or database is required.
 
+## Collision course
+
+Open `/crash` to approach P8 at 18 m/s. The first ring is about 316 m ahead of your flight reference. Coast into the spoke, or hold L from mission second 2 through 5 to miss it. Follow P8 for a wide shot, or stay with My rocket. Reload for a new room.
+
+The server sweeps the flight hulls against 512 mounted module capsules, excluding P8 from its own mounts. Each struck module takes the impulse with its own inertia and mass. A touch releases that 64-module bank. A rupture also trips the other banks at 18-tick intervals. The host can still fire the separators manually. Free pieces can hit the pilots again.
+
+This is a breakaway mounting experiment. The eight banks follow fixed offsets until contact. The solver does not transmit stress through a continuous station hull or test fragment pairs. The test in `tests/station.test.ts` compares coasting and a three-second RCS burn with no release commands.
+
 ## Station descent
 
 Choose **Detonate the station in atmosphere**. Click **P8** to follow the six rings, then **Detonate station**. The formation starts near 46 km descending into Terra's atmosphere. Around 15 seconds in, P8 is near 40 km. Four rim charges per ring rupture their tanks and impart opposite impulses to the adjacent modules. Six banks release 18 ticks apart. A thermal loss of the core frees the mounts without firing the charges. Try `--descent` with the Chrome runner below.
