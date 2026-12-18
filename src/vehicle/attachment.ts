@@ -53,6 +53,7 @@ interface Picker {
 }
 import { lift, looseNode } from './loose.ts'
 import {
+  transitions,
   axial,
   mounts,
   compose,
@@ -103,7 +104,11 @@ export function sockets(
         for (const dir of [-1, 1]) {
           const angle = s.camera.azimuth + (dir * Math.PI) / 2
           add(
-            project(1.1 * Math.sin(angle), base + mountHeight(p, 0.5), 1.1 * Math.cos(angle)),
+            project(
+              (p.diameter / 2 + 0.06) * Math.sin(angle),
+              base + mountHeight(p, 0.5),
+              (p.diameter / 2 + 0.06) * Math.cos(angle),
+            ),
             { host: i, at: 0.5, angle },
             'Radial mount',
           )
@@ -117,12 +122,25 @@ export function sockets(
     )) {
       const row = rows[host]
       const point = { host, branch }
-      if (branch == null) add(project(0, row.base), point, 'Inline joint')
-      else if (row.p.slot === 'tank')
+      if (branch == null) {
+        const lower = rows[host + 1]?.p
+        const steps = part.tapered && lower ? transitions(lower.diameter, row.p.diameter) : []
+        const label = steps.length
+          ? [lower.diameter, ...steps.map((s) => s.to)].join(' → ') +
+            ' m · +' +
+            Number(steps.reduce((h, s) => h + s.height, 0).toFixed(2)) +
+            ' m'
+          : 'Inline joint'
+        add(project(0, row.base), point, label)
+      } else if (row.p.slot === 'tank')
         for (let k = 0; k < target.copies; k++) {
           const a = target.angle + (2 * Math.PI * k) / target.copies
           add(
-            project(1.2 * Math.sin(a), row.base + 1.23 + row.p.length * target.at, 1.2 * Math.cos(a)),
+            project(
+              (row.p.diameter / 2 + 0.16) * Math.sin(a),
+              row.base + mountHeight(row.p, target.at),
+              (row.p.diameter / 2 + 0.16) * Math.cos(a),
+            ),
             point,
             'Radial joint',
           )
@@ -132,8 +150,24 @@ export function sockets(
   }
   if (slot === 'chute' && rows[0]?.n.slot === 'pod') {
     if (part.radial) {
-      for (const x of [-1, 1]) add(project(x, rows[0].base + 1), { host: 0 }, 'Radial mount')
-    } else add(project(0, rows[0].top - (part.drogue ? 0.9 : 0.4)), { host: 0 }, 'Pod mount')
+      for (const x of [-1, 1])
+        add(project((x * rows[0].p.diameter) / 2, rows[0].base + 1), { host: 0 }, 'Radial mount')
+    } else {
+      const pod = rows[0]
+      const seat =
+        pod.p.id === 'pod-pioneer'
+          ? 0.4
+          : pod.n.sides.some(
+                (m) => m.slot === 'chute' && !parts.chute[m.index].radial && !parts.chute[m.index].drogue,
+              )
+            ? 0.295
+            : 0
+      add(
+        project(0, pod.top - (part.drogue ? 0.9 : seat)),
+        { host: 0 },
+        part.drogue ? 'Pod mount' : 'Parachute mount',
+      )
+    }
   }
   const bottom = rows.at(-1)
   if (axial(slot) && bottom) {
@@ -151,7 +185,7 @@ export function sockets(
   }
   for (const { n, i, p, base } of rows) {
     if (!surfaceHost(n.slot, part) || !('length' in p)) continue
-    const mid = base + 1.23 + p.length / 2
+    const mid = base + mountHeight(p, 0.5)
     if (
       (slot === 'tank' || (slot === 'boost' && part.index)) &&
       !source?.tail?.length &&
@@ -163,7 +197,11 @@ export function sockets(
         for (let k = 0; k < m.copies; k++) {
           const a = m.angle + (2 * Math.PI * k) / m.copies
           add(
-            project(1.1 * Math.sin(a), base + mountHeight(p, m.at), 1.1 * Math.cos(a)),
+            project(
+              (p.diameter / 2 + 0.06) * Math.sin(a),
+              base + mountHeight(p, m.at),
+              (p.diameter / 2 + 0.06) * Math.cos(a),
+            ),
             { host: i, branch },
             'Radial separator',
           )
@@ -174,7 +212,11 @@ export function sockets(
     if (slot === 'tank' && !source?.tail?.length && lowest(i) && !occupied && !source?.part?.sides?.length) {
       for (const dir of [-1, 1])
         add(
-          project(dir * 1.86 * Math.sin(angle), mid, dir * 1.86 * Math.cos(angle)),
+          project(
+            dir * ((p.diameter + part.diameter) / 2 + 0.08) * Math.sin(angle),
+            mid,
+            dir * ((p.diameter + part.diameter) / 2 + 0.08) * Math.cos(angle),
+          ),
           { host: i, at: 0.5, angle: s.camera.azimuth + (dir * Math.PI) / 2 },
           'Side tanks',
         )
@@ -182,7 +224,7 @@ export function sockets(
     if (slot === 'engine' || slot === 'utility' || slot === 'fins')
       for (const [j, m] of n.sides.entries()) {
         if (!radial(m) || (slot === 'engine' && m.slot !== 'tank')) continue
-        const body = radialBody(p.length, base, m)
+        const body = radialBody(p, base, m)
         for (let k = 0; k < m.copies; k++) {
           const a = m.angle + (2 * Math.PI * k) / m.copies
           const at = slot === 'fins' ? 0.06 : 0.5
@@ -216,7 +258,11 @@ export function sockets(
       const at = slot === 'fins' ? 0.06 : 0.5
       for (const dir of [-1, 1])
         add(
-          project(dir * 1.23 * Math.sin(angle), base + mountHeight(p, at), dir * 1.23 * Math.cos(angle)),
+          project(
+            dir * (p.diameter / 2 + 0.19) * Math.sin(angle),
+            base + mountHeight(p, at),
+            dir * (p.diameter / 2 + 0.19) * Math.cos(angle),
+          ),
           { host: i, at, angle: s.camera.azimuth + (dir * Math.PI) / 2 },
           slot === 'utility' ? 'Surface' : 'Radial mount',
         )
@@ -293,17 +339,20 @@ export function pickPart(s: Workshop, p: XY, view?: Picker | null): PickResult |
   const { x, y, unit } = s.bay
   const { height, rows } = geometry(s.config)
   const local = height / 2 - (p.y - y) / unit
+  const joint = rows.find((r) => r.rise && local > r.top && local < r.top + r.rise)
+  if (joint && Math.abs(p.x - x) <= (unit * Math.max(joint.p.diameter, rows[joint.i - 1].p.diameter)) / 2)
+    return { node: joint.i - 1, slot: 'separator' }
   const row = rows.find((r) => local <= r.top && local >= r.base)
   if (
     !row ||
-    Math.abs(p.x - x) > unit * 1.15 ||
+    Math.abs(p.x - x) > unit * (row.p.diameter / 2 + 0.11) ||
     (s.dragSource?.j == null && s.dragSource?.i != null && row.i >= s.dragSource.i)
   )
     return
   return {
     node: row.i,
     slot: row.n.slot,
-    angle: s.camera.azimuth + Math.asin(Math.max(-1, Math.min(1, (p.x - x) / unit))),
+    angle: s.camera.azimuth + Math.asin(Math.max(-1, Math.min(1, (p.x - x) / ((unit * row.p.diameter) / 2)))),
     at:
       'length' in row.p
         ? Math.min(0.93, Math.max(0.07, (local - row.base - mountHeight(row.p, 0)) / row.p.length))

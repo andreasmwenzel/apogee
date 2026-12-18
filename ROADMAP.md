@@ -46,11 +46,11 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 
 ## Collision physics
 
-**Starting point.** The [shared server](src/flight/contact.ts) already exchanges linear momentum between moving core hulls. [Ground impact](src/flight/impact.ts) already models suspension travel and can crush or detach parts, but a surviving craft immediately stops upright. Terra's sea surface currently acts like solid ground.
+**In flight.** The [shared server](src/flight/contact.ts) exchanges linear momentum between moving core hulls. Solid-ground landings with deployed gear can rebound, slide, tip, shear a brace or exhaust suspension travel. The [crash chamber](tests/harness/chamber/README.md) shares the planar gear solver and tests joint separation with compiled stack geometry. The [landing trials](research/2026-12-18-landing-loads.md) show how stance, fuel and traction change the result.
 
-**Land with sideways drift.** The [crash chamber](tests/harness/chamber/README.md) now supports [controlled trials](research/2026-12-18-crash-chamber.md) with simplified planar fixtures. Repeat them with compiled flight geometry. Start with one lander, a hard pad and a patch of ice. Repeat the same descent with the same sideways speed, then change only the slope, fuel distribution or gear stance. Let each leg compress independently. Follow the vehicle through rebound, sliding, tipping and rest. Show which foot touched first, whether a strut bottomed out and where the center of mass sat relative to the supporting feet.
+**Make the next landing a design choice.** Show the support footprint and loaded center of mass in the VAB. Try two gear widths with a real mass or packaging cost. Compare the same approach across fuel loads and headings, then ask pilots to diagnose a tip or slide from the touchdown report and correct it on a second attempt. Check the projected two-foot model against independent feet on uneven terrain before relying on it for cross-slope landings.
 
-**Share what the experiment needs.** Use the contact point, local surface normal, relative velocity at that point, mass and inertia to compute impulses and rotation. Account for energy stored in suspension, returned by rebound or dissipated by friction, damping and crushing. Use compiled geometry with live mass properties. Skip detailed contact work for distant craft and let settled vehicles sleep until disturbed.
+**Calibrate structural failure.** Test whether a measured joint impulse and an explicit fracture energy budget predict the same failures across impact angles and solver rates. Compare with axial crushing before extending breakup to flight. Keep detached parts and surviving assemblies understandable without tracking repair states.
 
 **Check the result in orbit.** Repeat a push through the center of mass and off center with the same two vehicles. Check linear and angular momentum, energy loss and the direction of spin. Keep the [unequal mass, fast crossing, near miss and chained impact tests](tests/contact.test.ts). Extend contact to rotating hulls and exposed hardware as these trials demand.
 
@@ -67,6 +67,19 @@ These flights describe what players should eventually be able to do. Choose the 
 - **Bring a spaceplane home.** Plan for stability as fuel burns, survive atmospheric entry and land on a runway. Repeat with damage to one wing. Check that visible damage, handling and the restored flight agree.
 - **Assemble a station in orbit.** Launch two modules separately, dock them and keep the station intact through a tanker visit.
 - **Resupply a Selene outpost.** Survey a site, establish an outpost and return with supplies. Drive to a second site, collect a sample and bring it back to Terra.
+
+## Rendering pipeline for parts, worlds and pilots
+
+Plan for **300–500 selectable parts** across reusable families. Try 1,000 entries as a stress test for search, icons and Career performance previews. These are planning targets. The catalogue, installed hardware and objects visible in a frame have separate costs. The builder currently allows 32 axial nodes and up to 16 side entries on a host. Symmetry can draw several copies of one entry.
+
+Run `node tests/harness/render-cost.ts` to count geometry in the current models. The first three Blender parts total 14,108 packed bytes before base64 and 868,248 bytes of vertex and index buffers for one decoded copy of each. At that average, 500 unique models would take about 2.35 MB packed and 145 MB decoded, before textures, GPU copies or repeated hardware. One current EVA character uses roughly 2–3.5 MB of geometry. Measure terrain, atmosphere, water, shadows, animation and nearby ships in the same scene before setting device limits.
+
+After building, run `node tests/harness/render-scene.ts` for a scene comparison. At 1366 × 800, the reference vehicle took 92 WebGL draw calls in the VAB and 193 on the pad across all passes. These counts include the environment. They measure submitted work, and frame time still needs testing on real devices.
+
+1. **Show a usable vehicle immediately.** Keep catalogue metadata, small SVG icons and simple procedural family meshes available at startup. Preserve attachment points, picking, paint, plume origins and silhouettes across detail levels. Keep Canvas usable on its own. Check whether Canvas-only clients can skip downloading WebGL assets.
+2. **Load detail where the pilot looks.** The game already unpacks embedded models on first use. As artwork grows, split hosted detail into cacheable family downloads. Prioritize the current craft, then parts being inspected. Prefetch likely choices while idle. Keep the standalone file self-contained and defer decoding there. A slow or failed fetch must leave the basic mesh usable.
+3. **Share a frame budget.** Choose detail by projected size with different thresholds for zooming in and out. Use close detail in the VAB and for nearby pilots on foot. Simplify distant craft, terrain tiles, planets and animation. Share immutable buffers across repeated parts, batch compatible materials and release unused detail when switching scenes. Keep physics, saved designs and multiplayer timing independent of loaded assets.
+4. **Test the whole scene.** Try 25, 50 and 100 visible part copies on a phone and desktop. Inspect a stack, stage during ascent, approach a second ship, then walk near a landed craft with another pilot in view. Repeat with eight ships at different distances. Compare cold and cached startup, first inspection stalls, draw calls, texture and geometry memory, and 95th percentile frame time. Aim for 33 ms on phones and 16.7 ms on desktop. Verify memory settles after repeated trips between the VAB, orbit and surface.
 
 ## Hosted solar systems
 

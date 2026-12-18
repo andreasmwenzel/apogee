@@ -10,7 +10,7 @@ import { design, crewed, launchDesign } from '../vehicle/parts.ts'
 import { stageSequence, moveAction } from '../vehicle/staging.ts'
 import { isHoldMode } from './wheels.ts'
 import { rcsSupply } from './rcs.ts'
-import { performanceAt, stats, fireStageGroup } from './propulsion.ts'
+import { availableThrust, performanceAt, stats, fireStageGroup } from './propulsion.ts'
 import { station, canDock, stationPlans } from './docking.ts'
 import { jumpOff, newWalk, nearbyActions, packCapacity, packFuel } from './eva.ts'
 import { canDeployGear, canRelaunch } from './expedition.ts'
@@ -106,6 +106,16 @@ export function createDispatch({
       return true
     }
     if (!f || f.end) return false
+    if (f.landing && type !== 'pause' && type !== 'warp') {
+      // A pilot may lift clear of a skid after the initial compression.
+      // Wait for actual vertical thrust, so an empty tank can't skip a crash.
+      if (type !== 'throttle' || !finite(value) || value <= 0 || state.pause || !f.landing.legs.first)
+        return false
+      const up = availableThrust(f.stages, f.b.rho) * clamp(value) * Math.cos(f.pitch)
+      if (f.landing.body.vy < -0.01 || up <= f.b.gravity * f.landing.body.mass) return false
+      delete f.landing
+      f.phase = 'Ascent'
+    }
     if (f.docked && !['pause', 'undock', 'refuel', 'warp'].includes(type)) return false
     if (f.landed && f.eva && (type === 'steer' || type === 'trim') && finite(value)) {
       state[type] = clamp(value, -1, 1)
@@ -254,7 +264,12 @@ export function createDispatch({
         if (!warpChange(value)) return false
         const held = f.landed || f.docked
         const coasting = !f.throttle
-        state.warp = nextWarp(state.warp, value, held || coasting ? railsLimit(f) : 1, !held && !f.eva)
+        state.warp = nextWarp(
+          state.warp,
+          value,
+          !f.landing && (held || coasting) ? railsLimit(f) : 1,
+          !held && !f.eva,
+        )
         break
       }
       case 'appendNode':

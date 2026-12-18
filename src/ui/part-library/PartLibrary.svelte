@@ -1,23 +1,59 @@
 <script lang="ts">
   import type { AppState } from '../../app/profile.ts'
-  import { isSlot, groups, paintNames, paints, available } from '../../vehicle/parts.ts'
-  import { hardware, quickPoint, place } from '../../vehicle/assembly.ts'
+  import { isSlot, groups, paintNames, paints, available, parts, type Part } from '../../vehicle/parts.ts'
+  import { hardware, quickPoint, place, tankHeight } from '../../vehicle/assembly.ts'
   import { paintTier } from '../../vehicle/catalog.ts'
-  import { Check, Lock, RotateCcw, GripVertical, Search, Trash2 } from 'lucide'
+  import { Check, Lock, RotateCcw, GripVertical, ArrowRight, Search, Trash2 } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   import Icon from '../components/Icon.svelte'
   import { tier } from '../../progress/program.ts'
   import { draftPerformance } from '../../flight/propulsion.ts'
-  import { symbols, all } from './model.ts'
+  import Filters from './Filters.svelte'
+  import type { Family } from '../../vehicle/catalog/types.ts'
+  import { symbols, all, familyColors, partLabel, inRange } from './model.ts'
   import Mini from './Mini.svelte'
   let { s, stats }: { s: AppState; stats: ReturnType<typeof draftPerformance> } = $props()
   const fitted = $derived(hardware(s.config))
-  const filtered = $derived(
-    s.search
-      ? all.filter((p) => (p.name + ' ' + groups[p.slot]).toLowerCase().includes(s.search.toLowerCase()))
-      : all.filter((p) => p.slot === s.category),
-  )
-  const list = $derived(s.career ? filtered.toSorted((a, b) => a.tier - b.tier) : filtered)
+  const slot = $derived(s.category === 'tank' || s.category === 'engine' ? s.category : null)
+  let family = $state<Family | ''>('')
+  let diameter = $state(0)
+  let range = $state(0)
+  let selected = $state.raw<Part>()
+  $effect(() => {
+    if (!slot) {
+      family = ''
+      diameter = 0
+    }
+    range = 0
+    selected = undefined
+  })
+  const list = $derived.by(() => {
+    const query = s.search.trim().toLowerCase()
+    const filtered = all.filter((p) => {
+      if (slot && family && (!('family' in p) || p.family !== family)) return false
+      if (slot && diameter && (!('diameter' in p) || p.diameter !== diameter)) return false
+      if (slot && range && !inRange(p, slot, range)) return false
+      return query
+        ? (partLabel(p) + ' ' + groups[p.slot]).toLowerCase().includes(query)
+        : p.slot === s.category
+    })
+    return s.career ? filtered.sort((a, b) => a.tier - b.tier) : filtered
+  })
+  const related = $derived.by(() => {
+    const p =
+      selected && list.includes(selected) ? selected : (list.find((p) => fitted.includes(p)) ?? list[0])
+    if (!p || !('family' in p)) return
+    const target = p.slot === 'tank' ? 'engine' : 'tank'
+    const matches = parts[target].filter(
+      (other) => other.family === p.family && other.diameter === p.diameter,
+    )
+    const example =
+      matches.find((other) => fitted.includes(other)) ??
+      matches.find((other) => other.name.replace(/ tank$/, '') === p.name.replace(/ tank$/, '')) ??
+      matches.find((other) => other.tier <= tier(s)) ??
+      matches[0]
+    return example && { target, example, count: matches.length }
+  })
 </script>
 
 <div class="panel library" style:--trim-color={paints[s.config.paint]}>
@@ -43,16 +79,25 @@
     <h2>
       Parts{' '}
       <small>
-        {s.career ? available(tier(s)).length + '/' : ''}
-        {all.length}
+        {#if slot || s.search}{list.length}/{s.search ? all.length : slot ? parts[slot].length : all.length}
+        {:else}{s.career ? available(tier(s)).length + '/' : ''}{all.length}{/if}
       </small>
     </h2>
     <ActionButton a="defaults" label="Clear vehicle" i={RotateCcw} />
   </div>
-  <label class="search">
-    <Icon i={Search} size={15} />
-    <input type="search" value={s.search} id="search" aria-label="Find a part" placeholder="Find a part" />
-  </label>
+  <div class="find">
+    <label class="search">
+      <Icon i={Search} size={15} />
+      <input
+        type="search"
+        value={s.search}
+        id="search"
+        aria-label="Find a part"
+        placeholder="Find a part or family"
+      />
+    </label>
+    {#if slot}<Filters {slot} bind:family bind:diameter bind:range />{/if}
+  </div>
   <div class="shelf">
     <div class="categories">
       {#each Object.entries(groups) as [k, title]}
@@ -82,7 +127,9 @@
             data-part={p.id}
             a={'fit-' + p.id}
             class={on ? 'installed' : ''}
-            label={p.name +
+            onfocus={() => (selected = p)}
+            label={partLabel(p) +
+              ('diameter' in p ? ' · Ø ' + p.diameter + ' m' : '') +
               ' · Tier ' +
               p.tier +
               ' · Impact limit ' +
@@ -96,8 +143,29 @@
           >
             <Mini part={p} />
             <span>
-              <strong>{p.name}</strong>
-              <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+              <strong>
+                {#if 'family' in p}<b style:color={familyColors[p.family]}>{p.family}</b>{' '}{/if}{p.slot ===
+                'tank'
+                  ? p.name.replace(/ tank$/, '')
+                  : p.name}
+              </strong>
+              <small>
+                {#if 'diameter' in p}Ø {p.diameter} m ·
+                {/if}{p.tier > tier(s)
+                  ? 'Research tier ' + p.tier
+                  : p.slot === 'engine'
+                    ? (p.force / 1000).toLocaleString('en-US') +
+                      ' kN · ' +
+                      (p.model === 'vacuum' || p.model === 'halo' ? 'Vacuum' : p.isp + ' s')
+                    : p.info}
+              </small>
+              {#if (p.slot === 'tank' || p.slot === 'engine') && p.tier <= tier(s)}
+                <small>
+                  {p.slot === 'tank'
+                    ? Number(tankHeight(p).toFixed(2)) + ' m'
+                    : p.bells + (p.bells === 1 ? ' bell' : ' bells')} · {p.dry / 1000} t dry
+                </small>
+              {/if}
               {#if p.slot === 'boost' && p.tier <= tier(s)}<small>
                   {p.dry.toLocaleString('en-US')} kg dry
                 </small>{/if}
@@ -113,6 +181,32 @@
         {#if !list.length}<p>No matching parts</p>{/if}
       </div>{/key}
   </div>
+  {#if related}
+    {@const match = related.example}
+    <button
+      class="related"
+      data-do={'category-' + related.target}
+      onclick={() => {
+        family = match.family
+        diameter = match.diameter
+        range = 0
+      }}
+    >
+      <Mini part={match} />
+      <span>
+        <strong>
+          <b style:color={familyColors[match.family]}>{match.family}</b>
+          {match.name.replace(/ tank$/, '')}
+        </strong>
+        <small>
+          Ø {match.diameter} m · {related.count}
+          {match.family}
+          {groups[match.slot].toLowerCase()}
+        </small>
+      </span>
+      <Icon i={ArrowRight} size={16} />
+    </button>
+  {/if}
   <div class="paints">
     {#each paints as p, i}
       {@const level = paintTier(i, s.system?.primaryColor)}
@@ -136,6 +230,59 @@
 </div>
 
 <style>
+  .find {
+    display: flex;
+    gap: 6px;
+  }
+  .find .search {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0;
+  }
+  .search input {
+    width: 100%;
+  }
+  b {
+    font-weight: 600;
+  }
+  .related {
+    border-top: var(--line);
+    border-radius: 0;
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+  .related span {
+    flex: 1;
+    font-size: 14px;
+  }
+  .related small {
+    display: block;
+    font-size: 12px;
+    color: var(--ap-muted);
+  }
+  .related :global(svg:first-child) {
+    height: 38px;
+    width: 34px;
+  }
+  @media (max-width: 759px) {
+    .find {
+      margin-right: 40px;
+    }
+    .related span {
+      font-size: 12px;
+    }
+    .related small {
+      font-size: 11px;
+    }
+    .related :global(svg:first-child) {
+      width: 24px;
+      height: 30px;
+    }
+  }
+
   .removeDrop {
     position: absolute;
     inset: 5px;

@@ -11,7 +11,7 @@ import { boosterPair, returnFlight } from './vehicle.ts'
 import { installFlightDriver } from './flight-driver.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
-function twoStages(upper: string, tank: string, engine: string, instruments: string[] = []) {
+function twoStages(upper: string, tank: string, engine: string, relay = false) {
   return [
     'defaults',
     'fit-pod-scout',
@@ -23,20 +23,19 @@ function twoStages(upper: string, tank: string, engine: string, instruments: str
     'fit-tank-' + upper,
     'category-engine',
     'fit-engine-' + upper,
-    // Quick-fit instruments while the orbital stage is the only tank.
-    ...instruments,
+    // Quick-fit uses the last tank. Keep the relay on the stage that reaches orbit.
+    ...(relay ? ['category-utility', 'fit-utility-relay-dish'] : []),
     'category-separator',
     'fit-separator-inline-separator',
     'category-tank',
     'fit-tank-' + tank,
     'category-engine',
     'fit-engine-' + engine,
-    'category-fins',
-    'fit-fins-swept',
+    // The tier-three relay flight trades the fins for payload mass.
+    ...(relay ? [] : ['category-fins', 'fit-fins-swept']),
     'paint-2',
   ]
 }
-const science = ['category-utility', 'fit-utility-survey-camera', 'fit-utility-relay-dish']
 const browser = await launchChrome('canvas')
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 800 } })
@@ -184,10 +183,12 @@ try {
   await run('flightPlan', 'recall-0', 'toWorkshop', 'category-tank')
   assert.ok(await page.locator('[data-do=fit-tank-t-12].installed').count())
   await run(
-    ...twoStages('vela', 't-24', 'kestrel', science),
+    ...twoStages('vela', 't-24', 'kestrel', true),
     ...boosterPair('spark-8'),
     'category-separator',
     'fit-separator-radial-separator',
+    'category-utility',
+    'fit-utility-survey-camera',
     'pad',
     'flightPlan',
   )
@@ -204,8 +205,11 @@ try {
     'tracking',
     'spaceCenter',
     'build',
-    ...twoStages('meridian', 't-64', 'vector', science),
+    ...twoStages('meridian', 't-64', 'vector'),
     ...boosterPair('twin-18'),
+    'category-utility',
+    'fit-utility-survey-camera',
+    'fit-utility-relay-dish',
     'category-separator',
     'fit-separator-radial-separator',
     'pad',

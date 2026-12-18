@@ -35,6 +35,11 @@ export const planets = (
   id,
   name,
   terrain,
+  surface: [5, 8, 11].includes(id)
+    ? ('Ice' as const)
+    : [1, 7, 9, 12].includes(id)
+      ? ('Rock' as const)
+      : ('Pad' as const),
   r,
   g,
   rho,

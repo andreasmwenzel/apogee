@@ -78,7 +78,10 @@ export function createPartDrag({
       }
       const hit = e.target === canvas ? pickPart(s, p, view) : null
       const source = btn?.dataset.source?.split('-')
-      const i = source ? Number(source[0]) : hit?.node
+      // An inline joint belongs to the upper node for inspection. Grabbing it
+      // still lifts the lower stack, just as grabbing the tank beneath it does.
+      const grabbed = hit?.slot === 'separator' && hit.sideIndex == null ? hit.node + 1 : hit?.node
+      const i = source ? Number(source[0]) : grabbed
       const j = source?.[1] != null ? Number(source[1]) : hit?.sideIndex
       const n = i != null ? spine(s.config)[i] : undefined
       if (n && i != null && s.bay) {

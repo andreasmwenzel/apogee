@@ -2,18 +2,21 @@
 
 Run `npm run chamber` to open the chamber locally. With the dev server already running, open `/tests/harness/chamber/`. This tool has no player profile or save data.
 
-- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.5 m. The lander starts one metre above the plane. Horizontal position includes the approach.
+- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.8 m. The lander starts one metre above the plane. Horizontal position includes the approach.
 - Compare **Direct hit** and **Glancing hit**. Only the starting height changes. Both objects feel the same gravity when enabled. In vehicle trials there is no surface.
 - Choose **Rupture**, slow playback to 0.1× and select a separation in the log. Advance one tick at a time or scrub through the next contacts. Turn separation off for a control run. A and B identify the original fixtures. Numbers identify their fragments.
 
-Run `npm run harness:chamber --silent` for one JSON record per 12-second trial. The runner adds matched controls to the browser presets. Use `node --test tests/chamber.test.ts tests/contact.test.ts` for physics regressions and `npm run test:chamber` for the isolated browser flow.
+## Reproduce the trials
+
+- `npm run harness:chamber --silent` emits one JSON record for each of 15 twelve-second trials including matched controls.
+- `node tests/harness/chamber/sweep.ts` runs 162 stance trials, 16 descents through the game session and seven structural impacts. Each stance row lists outcomes at 0 through 8 m/s in order. The live descents allow 90 seconds.
+- `node --test tests/{landing,chamber,contact}.test.ts` checks the physics and replay. Run `npm run test:chamber` for the browser flow.
+- After `npm run build`, run `node tests/harness/chamber/gallery.ts test-results/landing` for the chamber and in-game reports. Append `--canvas` after a separate output directory to compare renderers. The game captures use isolated test flights.
 
 ## Model and limits
 
-The chamber uses a 240 Hz planar simulation. One disc of radius 1 m represents each part. The catalog supplies dry mass, propellant capacity and impact speed. The discs have uniform density and sit on a rigid spine. This deliberately standardizes geometry for comparisons. It does not predict the exact performance of a VAB design.
+The [fixture builder](sections.ts) uses core dimensions, cylinder inertias, catalog masses and live tank fill. The [gear solver](../../../src/flight/landing.ts) advances at 240 Hz in the plane of travel. Stance is half the distance between two projected supports. The chamber can vary it beyond the stock gear span. Grip is 0.8 on a pad, 0.035 on ice and 1.1 on rock. Compare the first foot, peak strokes, strut force and shear. The hard stop impulse is separate from strut force. A blank outcome at the time limit means the trial has no final gear result.
 
-The [impulse solver](../../../src/flight/impulse.ts) uses velocity at the contact point, including spin. A plane has zero inverse mass. Friction is bounded by the normal impulse. Pad, ice and rock use experimental friction coefficients of 0.8, 0.035 and 1.1. Hard contacts above 0.5 m/s use 0.2 restitution. Each massless foot works along the surface normal with half the combined spring and damping rates. Feet only contact terrain. Stroke and frequency come from [flight suspension](../../../src/flight/impact.ts).
+At each joint, subtract external impulses on the lower section from its change in momentum, including spin. Compare the resulting axial and transverse impulse with a provisional limit based on reduced mass and the weaker adjacent part’s impact speed. Shear is weighted by 1.4. Pieces inherit the parent velocity field. Turn separation off to isolate its effect. No energy is spent on fracture. Local strike energy estimates overlap across simultaneous contacts. Use the isolated run’s change in kinetic energy to measure loss.
 
-Each logged strike estimates available normal energy as half the effective contact mass times closing speed squared. These estimates overlap when several points touch. Never sum them as dissipated energy. At a hard contact, compare that estimate with half the struck part's loaded mass times its catalog impact speed squared. Exceeding this threshold cuts its neighboring joints. The pieces inherit the parent velocity field. Individual parts stay intact. This rule tests separation and momentum transfer. It does not model fracture work, load propagation or material deformation.
-
-The chamber detects contacts at tick boundaries within a limited input range. It can miss grazing hits. Live multiplayer retains swept 3D cores and shares the normal impulse calculation. Live landings retain their existing touchdown rules. Neither game mode enables experimental breakup.
+The chamber samples discrete contact probes and can miss grazing hits. It does not reproduce arbitrary VAB assemblies. Live multiplayer uses swept 3D cores. Flight uses axial crushing for hull damage. The experimental joint model stays in the chamber. See the [measured results](../../../research/2026-12-18-landing-loads.md).

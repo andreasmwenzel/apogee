@@ -1,3 +1,4 @@
+import { bells, bellWidth, type EngineModel } from './families.ts'
 import * as T from 'three'
 
 // A meridian runs from the recessed throat out to the lip, then back up
@@ -42,11 +43,11 @@ export function bellCenters(count: number, scale = 1) {
   })
 }
 
-export function bellGeometry(radius: number, height: number) {
+export function bellGeometry(radius: number, height: number, model: EngineModel) {
   const segments = radius > 0.6 ? 96 : 64
-  const throat = 0.285
+  const { throat, bands } = bells[model]
   // A shallower flare at the exit flows into a rounded shoulder at the neck.
-  const width = (t: number) => 0.953 - (0.953 - throat) * (0.29 * t + 0.71 * t * t)
+  const width = (t: number) => bellWidth(model, t)
   const liner = [
     [0, 0.96, 0x03050a],
     [throat, 0.96, 0x050810],
@@ -70,12 +71,12 @@ export function bellGeometry(radius: number, height: number) {
     [1.006, 0.052, 0xc7d5e3],
     [0.985, 0.055, 0x364057],
   ]
-  const jacket = 0x53627a
+  const jacket = new T.Color(bells[model].jacket).getHex()
   for (let i = 1; i <= 10; i++) {
     const t = i / 10
     const r = width(t) + 0.043
     const y = 0.018 + 0.66 * t
-    if (i === 2 || i === 5 || i === 8) {
+    if (bands.includes(i)) {
       shell.push(
         [r + 0.032, y - 0.018, 0x313b4b],
         [r + 0.052, y - 0.012, 0xd8e1eb],
@@ -85,7 +86,7 @@ export function bellGeometry(radius: number, height: number) {
     } else shell.push([r, y, jacket])
   }
   shell.push(
-    [0.33, 0.705, 0x313b4b],
+    [throat + 0.045, 0.705, 0x313b4b],
     [0.405, 0.713, 0xa6592b],
     [0.405, 0.753, 0xf3a663],
     [0.37, 0.764, 0x793720],

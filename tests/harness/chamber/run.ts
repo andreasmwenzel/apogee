@@ -1,11 +1,12 @@
 import { chamber, step, trials, totals, dt, settled, rad, type Trial } from './model.ts'
 const matrix: Record<string, Trial> = {
   ...trials,
-  'Wide stance': { ...trials['Tip test'], stance: 2.5 },
+  'Side load on ice': { ...trials['Side load'], surface: 'Ice' },
+  'Wide stance': { ...trials['Tip test'], stance: 2.8 },
   'Empty tank': { ...trials['Hard drop'], descent: 14, fuel: 0 },
   'Full tank': { ...trials['Hard drop'], descent: 14, fuel: 100 },
   'Rigid stack': { ...trials.Rupture, breakable: false },
-  Miss: { ...trials['Direct hit'], offset: 6, drift: 40 },
+  Miss: { ...trials['Direct hit'], offset: 10, drift: 40 },
 }
 for (const [name, trial] of Object.entries(matrix)) {
   const w = chamber(trial),
@@ -24,6 +25,9 @@ for (const [name, trial] of Object.entries(matrix)) {
       name,
       trial,
       first: w.hits[0],
+      result: w.result,
+      legs: w.legs,
+      peakJoint: w.peak,
       peakStrokeM: w.compression,
       cuts: w.hits.filter((h) => h.cut).map((h) => h.name),
       isolated:

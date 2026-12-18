@@ -1,4 +1,7 @@
+import { bells as bellStyles, tanks, type TankModel, type EngineModel } from './families.ts'
 import { vehicleModels, metal, panel, safety } from './palette.ts'
+import { component, type Component } from './components.ts'
+import { diameters } from '../vehicle/catalog/types.ts'
 import { required } from '../required.ts'
 import { canopyColor } from './canopies.ts'
 import { pipePaths } from './pipe-path.ts'
@@ -16,6 +19,7 @@ type Jet = {
   jet: T.Mesh<T.ConeGeometry, T.MeshBasicMaterial>
   origin: T.Vector3
   axis: number
+  offset: number
   direction: T.Vector3
   id: string
 }
@@ -148,7 +152,7 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
   const up = new T.Vector3(0, 1, 0)
   const nozzles: { position: T.Vector3; radius: number; radial: boolean }[] = [],
     jets: Jet[] = []
-  const tankSkins = new Map<number, T.Texture>()
+  const tankSkins = new Map<string, T.Texture>()
   let boosterSkin: T.Texture | undefined
   let slot: Slot = 'engine'
   const materials = new Map<Finish, T.MeshPhongMaterial>()
@@ -173,6 +177,10 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     body.add(obj)
     return obj
   }
+  function hardware(name: Component, y: number, width = 1, height = 1) {
+    for (const { geometry, material } of models.create(component, name))
+      part(geometry, material, 0, y).scale.set(width, height, width)
+  }
   function tube(x: number, y: number, r: number, h: number, color: Finish, top = r) {
     return part(new T.CylinderGeometry(top, r, h, 80), color, x, y + h / 2)
   }
@@ -187,14 +195,23 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
   }
   const liners = new Map<boolean, ReturnType<typeof linerMaterial>>()
   const jacket = new T.MeshPhongMaterial({ vertexColors: true, specular: 0x646b74, shininess: 32 })
-  function engine(x: number, y: number, z: number, r: number, height: number, radial = false) {
-    const { liner, shell } = bellGeometry(r, height)
+  function engine(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    height: number,
+    model: EngineModel,
+    radial = false,
+  ) {
+    const { liner, shell } = bellGeometry(r, height, model)
     if (!liners.has(radial)) liners.set(radial, linerMaterial())
     part(liner, required(liners.get(radial)), x, y, z)
     part(shell, jacket, x, y, z)
     // Feed pipes and angled braces connect the neck to the engine plate.
-    for (let i = 0; i < 8; i++) {
-      const a = (i * tau) / 8
+    const { feeds } = bellStyles[model]
+    for (let i = 0; i < feeds; i++) {
+      const a = (i * tau) / feeds
       const pipe = i % 2 === 0
       const span = pipe ? 0.18 : 0.35
       const rise = (pipe ? 0.27 : 0.17) * height
@@ -237,13 +254,15 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     r: number,
     bells: number,
     height: number,
+    model: EngineModel,
     angle?: number,
     scale = 1,
+    spread = scale,
   ) {
     const radial = angle != null
-    for (const offset of bellCenters(bells, scale)) {
+    for (const offset of bellCenters(bells, spread)) {
       const position = new T.Vector3(x + offset.x, y, offset.z)
-      engine(position.x, y, position.z, r * scale, height, radial)
+      engine(position.x, y, position.z, r * scale, height, model, radial)
       // Radial parts are rotated as a group below. Match each individual jet.
       if (radial) position.applyAxisAngle(up, angle - Math.PI / 2)
       nozzles.push({ position, radius: r * scale, radial })
@@ -281,26 +300,25 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     box(x + dir * (r + size - 0.06), y + 0.2, 0, 0.055, 0.78, 0.15, black)
     slot = previous
   }
+  let argent: ReturnType<typeof component> | undefined
   function equipment(mount: Surface & { id: string }, frame: ReturnType<typeof mountFrame>) {
     const { x, y, z, radius: r } = frame
     slot = 'utility'
     const device = parts.utility[mount.index],
       { shape } = device,
       base = body.children.length
-    box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
-    box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
+    if (shape !== 'rcs') {
+      box(0, 0, 0.04, 0.48, 0.58, 0.12, black)
+      box(0, 0, 0.15, 0.4, 0.5, 0.13, grey)
+    }
     if (shape === 'rcs') {
-      box(0, 0, 0.32, 0.44, 0.44, 0.34, steel)
-      box(0, 0, 0.5, 0.29, 0.29, 0.04, paint)
-      for (const sign of [-1, 1])
-        for (const axis of ['x', 'y'] as const) {
-          const nozzle = part(thrusterGeometry(), jacket, 0, 0, 0.32)
-          nozzle.position[axis] = sign * 0.2
-          nozzle.rotation.z = axis === 'x' ? (-sign * Math.PI) / 2 : sign === 1 ? 0 : Math.PI
-        }
-      const front = part(thrusterGeometry(), jacket, 0, 0, 0.51)
+      const scale = device.id === 'utility-puff-rcs' ? 1.36 : 1.68
+      argent ??= models.create(component, 'Argent')
+      for (const { geometry, material } of argent) part(geometry, material, 0, 0).scale.setScalar(scale)
+      // The flight mixer also commands an outward exhaust along the pad normal.
+      const front = part(thrusterGeometry(), jacket, 0, 0, 0.23 * scale)
       front.rotation.x = Math.PI / 2
-      front.scale.y = 0.8
+      front.scale.setScalar(0.65 * scale)
       for (let axis = 0; axis < 3; axis++) {
         const jet = new T.Mesh(
           new T.ConeGeometry(0.12, 1.25, 10),
@@ -313,13 +331,14 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
           }),
         )
         jet.visible = false
+        const depth = (axis === 2 ? 0.23 + 0.18 * 0.65 : 0.118) * scale
         const origin = new T.Vector3(
-          x + (r + 0.31) * Math.sin(mount.angle),
+          x + (r + depth) * Math.sin(mount.angle),
           y - layout.height / 2,
-          z + (r + 0.31) * Math.cos(mount.angle),
+          z + (r + depth) * Math.cos(mount.angle),
         )
         const direction = new T.Vector3().setComponent(axis, 1).applyAxisAngle(up, mount.angle)
-        jets.push({ jet, origin, axis, direction, id: mount.id })
+        jets.push({ jet, origin, axis, direction, id: mount.id, offset: axis === 2 ? 0 : 0.23 * scale })
       }
     } else if (shape === 'wheel') {
       const radius = device.radius
@@ -381,45 +400,69 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
     if (a.slot === 'fins') {
       fin(0, y - 0.94, frame.radius, 1, a)
     } else if (a.slot !== 'separator') {
-      const { radius: r, distance: x, bottom: base, length: bh } = radialBody(row.p.length, row.base, m)
+      const { radius: r, distance: x, bottom: base, length: bh } = radialBody(row.p, row.base, m)
       const motor =
-        a.slot === 'tank' ? (m.engine == null ? undefined : parts.engine[m.engine]) : { r: r * 0.8, bells: 1 }
+        a.slot === 'tank'
+          ? m.engine == null
+            ? undefined
+            : parts.engine[m.engine]
+          : { r: r * 0.8, bells: 1, model: 'sustainer' as const }
       if (motor) {
         meta.branchEngine = m.slot === 'tank'
         if (meta.branchEngine)
           meta.engineJoint = new T.Vector3(x, base + 0.69, 0).applyAxisAngle(up, angle - Math.PI / 2)
-        engineCluster(x, base, motor.r, motor.bells, 0.67, angle, meta.branchEngine ? 0.78 : 1)
+        engineCluster(
+          x,
+          base,
+          motor.r,
+          motor.bells,
+          0.67,
+          motor.model,
+          angle,
+          'diameter' in motor ? Math.min(1, (2 * r) / motor.diameter) : 1,
+          r * 0.94,
+        )
         meta.branchEngine = false
         delete meta.engineJoint
       }
-      enginePlate(x, base + 0.69, r * 0.73)
-      tube(x, base + 0.69, r * 0.73, 0.31, steel, r)
-      tube(x, base + 0.96, r * 1.02, 0.05, alloy)
-      tube(x, base + 1, r, 0.56, black)
-      strip(x, base + 1, r, 0.5, steel, 20)
-      tube(x, base + 1.56, r, bh, (boosterSkin ??= decal(paint, true)))
-      tube(x, base + 1.69, r + 0.01, 0.22, paint)
-      tube(x, base + bh + 1.56, r, 0.2, black)
-      tube(x, base + bh + 1.76, r, 0.38, white, r * 0.96)
-      tube(x, base + bh + 2.14, r * 0.96, 0.22, white, r * 0.86)
-      profile(
-        base + bh + 2.36,
-        paint,
-        [
-          [r * 0.86, 0],
-          [r * 0.72, 0.23],
-          [r * 0.51, 0.51],
-          [r * 0.23, 0.8],
-          [0.047, 0.9],
-          [0, 0.9],
-        ],
-        x,
-      )
-      for (const h of [1.96, bh + 1.2]) box(1.09, base + h, 0, 0.38, 0.24, 0.52, steel)
+      if (a.slot === 'boost' && a.height) {
+        for (const { geometry, material } of models.create(component, 'Strap')) {
+          part(geometry, material, x, base).rotation.y = Math.PI
+        }
+        tube(x, base + 0.67, 0.52, 0.72, steel, 0.86)
+      } else {
+        enginePlate(x, base + 0.69, r * 0.73)
+        tube(x, base + 0.69, r * 0.73, 0.31, steel, r)
+        tube(x, base + 0.96, r * 1.02, 0.05, alloy)
+        tube(x, base + 1, r, 0.56, black)
+        strip(x, base + 1, r, 0.5, steel, 20)
+        if (a.slot === 'tank') tankShell(a.model, x, base + 1.56, r, bh)
+        else {
+          tube(x, base + 1.56, r, bh, (boosterSkin ??= decal(paint, true)))
+          tube(x, base + 1.69, r + 0.01, 0.22, paint)
+        }
+        tube(x, base + bh + 1.56, r, 0.2, black)
+        tube(x, base + bh + 1.76, r, 0.38, white, r * 0.96)
+        tube(x, base + bh + 2.14, r * 0.96, 0.22, white, r * 0.86)
+        profile(
+          base + bh + 2.36,
+          paint,
+          [
+            [r * 0.86, 0],
+            [r * 0.72, 0.23],
+            [r * 0.51, 0.51],
+            [r * 0.23, 0.8],
+            [0.047, 0.9],
+            [0, 0.9],
+          ],
+          x,
+        )
+        for (const h of [1.96, bh + 1.2]) box(frame.radius + 0.05, base + h, 0, 0.38, 0.24, 0.52, steel)
+      }
     }
     if (a.slot === 'separator' || (m.separator != null && m.separator >= 0)) {
-      box(1.1, y, 0, 0.4, 1.1, 0.58, black)
-      for (const d of [-1, 0, 1]) box(1.1, y + d * 0.32, 0, 0.42, 0.16, 0.6, safety.stripe)
+      box(frame.radius + 0.06, y, 0, 0.4, 1.1, 0.58, black)
+      for (const d of [-1, 0, 1]) box(frame.radius + 0.06, y + d * 0.32, 0, 0.42, 0.16, 0.6, safety.stripe)
     }
     for (const mesh of body.children.slice(start)) {
       mesh.position.applyAxisAngle(up, angle - Math.PI / 2)
@@ -428,6 +471,48 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
       mesh.position.z += frame.z
     }
   }
+  function tankShell(model: TankModel, x: number, y: number, r: number, h: number) {
+    const style = tanks[model]
+    if (model === 'classic' || model === 'banded') {
+      const key = model + ':' + h
+      if (!tankSkins.has(key)) tankSkins.set(key, decal(paint, false, h))
+      tube(x, y, r, h, required(tankSkins.get(key)))
+    } else if (model === 'insulated') {
+      tube(x, y, r, h, style.shell)
+      for (let i = 1; i < Math.ceil(h / 0.85); i++)
+        tube(x, y + (h * i) / Math.ceil(h / 0.85), r + 0.004, 0.019, '#8c482e')
+      for (const t of [0, 0.94]) strip(x, y + h * t, r, h * 0.06, white, 36)
+    } else {
+      const n = style.ribs
+      const face = r * Math.cos(Math.PI / n)
+      tube(x, y, face - 0.02, h, black)
+      const panelled = model === 'panelled'
+      const span = r * Math.sin(Math.PI / n)
+      for (let i = 0; i < n; i++) {
+        const a = (tau * i) / n
+        const panel = (z: number, length: number, depth: number, width: number, color: string) => {
+          box(x + Math.sin(a) * depth, y + z, Math.cos(a) * depth, width, length, 0.055, color).rotation.y = a
+        }
+        panel(h / 2, h - 0.115, face - 0.0275, span * 1.9, panelled ? white : style.shell)
+        if (panelled) {
+          for (let j = 0; j < 4; j++) panel(0.22 + j * 0.063, 0.027, face, span * 1.23, steel)
+          panel(h * 0.79, 0.29, face, span * 0.51, i % 3 === 0 ? paint : silver)
+        } else panel(h / 2, h - 0.15, face, 0.052, steel)
+      }
+    }
+    for (const t of style.hoops) {
+      const thick = model === 'insulated' ? 0.14 : 0.084
+      tube(
+        x,
+        y + h * t - thick / 2,
+        r + 0.028,
+        thick,
+        model === 'banded' ? black : model === 'insulated' ? white : steel,
+      )
+      if (model === 'banded' || model === 'panelled') tube(x, y + h * t - 0.017, r + 0.035, 0.034, paint)
+    }
+  }
+
   function mountedParts(row: Row) {
     const { n, base } = row
     if (n.slot !== 'tank') return
@@ -461,62 +546,65 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
       continue
     }
     slot = n.slot
-    let y = base
+    const y = base
     meta = { node: row.i, rank: row.rank }
 
+    const radius = p.diameter / 2
+    const size = diameters.indexOf(p.diameter)
     const above = !preview ? layout.rows[row.i - 1]?.n : undefined
-    if (above?.separator != null && above.separator >= 0) {
+    if (above && row.rise) {
+      const reducers = ['Reducer0', 'Reducer1', 'Reducer2', 'Reducer3', 'Reducer4'] as const
+      let level = row.top
+      for (const step of row.reducers) {
+        const reverse = step.from < step.to
+        for (const { geometry, material } of models.create(component, reducers[step.index])) {
+          const adapter = part(geometry, material, 0, level + (reverse ? step.height : 0))
+          if (reverse) adapter.rotation.x = Math.PI
+          adapter.userData.slot = 'separator'
+          adapter.userData.node = row.i - 1
+        }
+        level += step.height
+      }
+    } else if (above?.separator === 0) {
+      // Pick the joint on its upper host, but release it with the lower stage.
+      for (const { geometry, material } of models.create(component, 'Summit')) {
+        const clamp = part(geometry, material, 0, row.top - 0.28)
+        clamp.userData.slot = 'separator'
+        clamp.userData.node = row.i - 1
+        clamp.scale.set((radius + 0.08) / 1.625, 0.32 / 0.384, (radius + 0.08) / 1.625)
+      }
+    } else if (above?.separator != null && above.separator >= 0) {
       const y = row.top - 0.28
-      tube(0, y, 1.1, 0.32, black)
-      tube(0, y + 0.08, 1.115, 0.16, above.separator === 2 ? '#73e3c8' : safety.stripe)
-      strip(0, y + 0.04, 1.12, 0.24, steel, 16)
+      slot = 'separator'
+      meta.node = row.i - 1
+      tube(0, y, radius + 0.06, 0.32, black)
+      tube(0, y + 0.08, radius + 0.075, 0.16, above.separator === 2 ? '#73e3c8' : safety.stripe)
+      strip(0, y + 0.04, radius + 0.08, 0.24, steel, 16)
+      slot = n.slot
+      meta.node = row.i
     }
     if (p.slot === 'engine' && row !== layout.rows.at(-1)) {
-      tube(0, y, 1.045, 1.2, black)
-      strip(0, y + 0.15, 1.05, 0.87, steel, 48)
-      tube(0, y + 0.06, 1.06, 0.1, paint)
+      const lower = layout.rows[row.i + 1].rise ? radius : layout.rows[row.i + 1].p.diameter / 2
+      tube(0, y, lower, p.height, black, radius)
+      tube(0, y, lower + 0.012, p.height * 0.07, paint, lower + (radius - lower) * 0.07 + 0.012)
+      tube(
+        0,
+        row.top - p.height * 0.1,
+        radius + (lower - radius) * 0.1 + 0.012,
+        p.height * 0.1,
+        bellStyles[p.model].jacket,
+        radius + 0.012,
+      )
     } else if (p.slot === 'engine') {
-      const height = p.bells > 1 ? 0.8 : 0.68 + p.r * 0.4
-      engineCluster(0, y, p.r, p.bells, height)
-      enginePlate(0, y + height + 0.045, 1)
-      tube(0, y + height + 0.045, 0.97, 1.155 - height, steel, 1.03)
-      tube(0, y + 1.115, 1.036, 0.052, alloy)
-      tube(0, y + 1.167, 1.04, 0.033, black)
+      const frames = ['Frame0', 'Frame1', 'Frame2', 'Frame3', 'Frame4', 'Frame5'] as const
+      hardware(frames[size], y)
+      engineCluster(0, y, p.r, p.bells, p.height * 0.77, p.model, undefined, 1, radius * 0.94)
     } else if (p.slot === 'tank') {
       if (!config.sideOnly) {
-        tube(0, y, 1.052, 0.32, black)
-        tube(0, y + 0.32, 1.06, 0.15, paint)
-        tube(0, y + 0.47, 1.04, 0.76, black)
-        strip(0, y + 0.47, 1.043, 0.75, steel, 60)
-        if (!tankSkins.has(p.length)) tankSkins.set(p.length, decal(paint, false, p.length))
-        tube(0, y + 1.23, 1.04, p.length, required(tankSkins.get(p.length)))
-        for (const dir of [-1, 1]) {
-          const start = y + 1.23
-          const conduit = part(
-            new T.CylinderGeometry(0.042, 0.042, p.length - 0.18, 10),
-            alloy,
-            0.91 * dir,
-            start + p.length / 2,
-            0.56,
-          )
-          for (let i = 0; i < 4; i++) {
-            const h = start + 0.11 + (i * (p.length - 0.22)) / 3
-            box(
-              conduit.position.x,
-              h,
-              0.56,
-              0.125,
-              i === 0 || i === 3 ? 0.21 : 0.055,
-              0.14,
-              i === 0 || i === 3 ? steel : grey,
-            ).rotation.y = dir * 1.02
-          }
-        }
-        y += 1.23 + p.length
-        tube(0, y, 1.055, 0.11, grey)
-        tube(0, y + 0.11, 1.04, 0.22, paint)
-        tube(0, y + 0.33, 1.05, 0.2, black)
-        tube(0, y + 0.53, 1.06, 0.09, silver)
+        const barrels = ['Barrel0', 'Barrel1', 'Barrel2', 'Barrel3', 'Barrel4', 'Barrel5'] as const
+        const lengths = [0.79, 4.7, 7.1, 3.95, 12.6, 16.5]
+        const variant = p.model === 'blanket' ? 0 : size
+        hardware(barrels[variant], y, p.diameter / diameters[variant], row.size / lengths[variant])
       }
     } else {
       for (const [j, m] of n.sides.entries()) {
@@ -526,8 +614,8 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
         if (parts.chute[m.index].radial && !config.sideOnly) {
           for (let k = 0; k < m.copies; k++) {
             const a = Math.PI / 2 + (k * tau) / m.copies
-            const x = Math.sin(a) * 1.08,
-              z = Math.cos(a) * 1.08
+            const x = Math.sin(a) * (radius + 0.04),
+              z = Math.cos(a) * (radius + 0.04)
             box(x, y + 0.95, z, 0.56, 0.91, 0.42, steel).rotation.y = a
             box(x, y + 1, z, 0.51, 0.65, 0.47, canopyColor(m.index, paint)).rotation.y = a
             box(x, y + 1, z, 0.14, 0.67, 0.49, white).rotation.y = a
@@ -535,6 +623,8 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
         } else if (parts.chute[m.index].drogue && !config.sideOnly) {
           tube(0, row.top - 1.2, 0.78, 0.31, canopyColor(m.index, paint), 0.71)
           tube(0, row.top - 1.13, 0.78, 0.08, black, 0.77)
+        } else if (p.id !== 'pod-pioneer') {
+          hardware('Pack2', row.top - 0.59)
         } else {
           tube(0, row.top - 0.85, 0.56, 0.16, black)
           tube(0, row.top - 0.69, 0.54, 0.49, canopyColor(m.index, paint), 0.47)
@@ -546,80 +636,23 @@ export function rocket(config: ModelDesign, count = Infinity, preview?: { host: 
       }
       if (config.sideOnly || preview) continue
       const pod = p
-      if (pod.probe) {
-        tube(0, y, 1.05, 1.45 * pod.length, white)
-        tube(0, y + pod.length, 1.06, 0.32, paint)
-        part(new T.SphereGeometry(1.05, 48, 32, 0, tau, 0, Math.PI / 2), white, 0, y + 1.45 * pod.length)
-        y += 1.45 * pod.length + 1.05
+      if (pod.id === 'pod-pioneer') {
+        // Retain the assembly envelope and leave the top 0.85 m for the recovery pack.
+        const collar = 0.69
+        tube(0, y, 1.05, collar, steel)
+        strip(0, y + 0.07, 1.05, collar - 0.14, alloy, 32)
+        tube(0, y + 0.04, 1.063, 0.078, paint)
+        for (const { geometry, material } of models.create(component, 'Kestrel'))
+          part(geometry, material, 0, y + collar).scale.set(1.68, (row.size - 0.85 - collar) / 1.32, 1.68)
+      } else if (!pod.probe) {
+        hardware(pod.diameter === 2 ? 'Cabin2' : 'Cabin3', y)
+      } else if (pod.id === 'pod-pico') {
+        hardware('Bus0', y)
+      } else if (pod.diameter === 0.75) {
+        hardware('Telemetry1', y)
+        hardware('Nose1', y + 0.66)
       } else {
-        const h = pod.length
-        tube(0, y, 1.06, 0.22, black)
-        tube(0, y + 0.22, 1.055, 0.06, alloy)
-        const sill = y + 0.28 + 1.13 * h
-        profile(y + 0.28, white, [
-          [1.05, 0],
-          [1.05, 0.1 * h],
-          [1.01, 0.52 * h],
-          [0.89, 1.13 * h],
-        ])
-        tube(0, sill, 0.89, 0.54 * h, black, 0.75)
-        for (let i = -2; i <= 2; i++) {
-          const a = i * 0.57
-          const pane = (
-            angle: number,
-            span: number,
-            bottom: number,
-            top: number,
-            offset: number,
-            color: Finish,
-          ) => {
-            const r = (t: number) => 0.89 - 0.14 * t + offset
-            part(
-              new T.CylinderGeometry(
-                r(top),
-                r(bottom),
-                0.54 * h * (top - bottom),
-                10,
-                1,
-                true,
-                a + angle - span / 2,
-                span,
-              ),
-              color,
-              0,
-              sill + 0.27 * h * (top + bottom),
-            )
-          }
-          pane(0, 0.469, 0.082, 0.91, 0.004, steel)
-          pane(0, 0.414, 0.136, 0.86, 0.009, glass)
-          pane(-0.115, 0.057, 0.146, 0.85, 0.012, '#59768c')
-          pane(0.036, 0.323, 0.79, 0.852, 0.012, '#87a3b6')
-        }
-        for (let i = 0; i < 12; i++) {
-          const a = ((i + 0.5) * tau) / 12
-          box(1.045 * Math.sin(a), y + 0.408, 1.045 * Math.cos(a), 0.062, 0.094, 0.029, steel).rotation.y = a
-        }
-        const hatch = box(0, y + 0.28 + 0.52 * h, -1.013, 0.55, 0.78 * h, 0.068, alloy)
-        hatch.rotation.x = 0.124 / h
-        box(0, hatch.position.y, -1.056, 0.478, 0.712 * h, 0.042, white).rotation.x = 0.124 / h
-        box(0.13, hatch.position.y - 0.12, -1.11, 0.132, 0.036, 0.045, paint)
-        y += 0.28 + 1.67 * h
-        profile(y, white, [
-          [0.75, 0],
-          [0.718, 0.139],
-          [0.602, 0.48],
-          [0.43, 0.87],
-        ])
-        tube(0, y + 0.87, 0.43, 0.24, paint, 0.3)
-        tube(0, y + 1.11, 0.31, 0.17, black, 0.25)
-        profile(y + 1.28, white, [
-          [0.25, 0],
-          [0.17, 0.24],
-          [0.078, 0.415],
-          [0.04, 0.44],
-          [0, 0.44],
-        ])
-        y += 1.72
+        hardware(pod.diameter === 3 ? 'Fairing4' : 'Fairing5', y)
       }
     }
     mountedParts(row)

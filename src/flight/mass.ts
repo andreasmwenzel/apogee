@@ -6,7 +6,7 @@ import type { Flight } from './sim.ts'
 
 // Unit mass at body coordinates relative to the nose. The diagonal moments
 // include the cylinder's own inertia and the displacement from the nose.
-function cylinder(x: number, y: number, z: number, h = 0, r = 0) {
+export function cylinder(x: number, y: number, z: number, h = 0, r = 0) {
   const transverse = (h * h + 3 * r * r) / 12
   return {
     mass: 1,
@@ -43,14 +43,19 @@ function compileMass(layout: Layout, count: number) {
   const tanks = new Map<number, Moments>()
   for (const { n, p, rank, size, base, i } of layout.rows) {
     const bottom = base - layout.height
-    const unit = cylinder(0, bottom + size / 2, 0, size, 1.04)
+    const unit = cylinder(0, bottom + size / 2, 0, size, p.diameter / 2)
     add(dry, unit, p.dry)
     if (p.slot === 'tank') {
       add(groups[count - rank], unit, p.fuel)
       tanks.set((n.tankId ?? -(2 * i + 1)) * 4, unit)
     }
     const joint = separatorOf(n)
-    if (n !== layout.rows.at(-1)?.n && joint) add(dry, cylinder(0, bottom, 0, 0.15, 1), joint.dry)
+    if (n !== layout.rows.at(-1)?.n && joint)
+      add(
+        dry,
+        cylinder(0, bottom - layout.rows[i + 1].rise / 2, 0, layout.rows[i + 1].rise || 0.15, 1),
+        joint.dry,
+      )
     for (const side of n.sides) {
       const a = partOf(side)
       if (side.slot === 'chute') {
@@ -69,7 +74,7 @@ function compileMass(layout: Layout, count: number) {
         }
         continue
       }
-      const body = radialBody(parts.tank[n.index].length, base, side)
+      const body = radialBody(parts.tank[n.index], base, side)
       const hardware =
         a.dry + (side.engine != null ? parts.engine[side.engine].dry : 0) + (separatorOf(side)?.dry ?? 0)
       const h = body.length + 3.2

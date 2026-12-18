@@ -12,14 +12,13 @@ import type { Touchdown } from './impact.ts'
 import type { Body } from '../world/system.ts'
 import type { Design } from '../vehicle/parts.ts'
 import type { Walk } from './eva.ts'
-import { impact } from './impact.ts'
+import { firstContact, rollOut, type Landing } from './touchdown.ts'
 import { canopyArea } from './parachute.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { capsuleMass } from '../vehicle/assembly.ts'
 import { drift } from './kepler.ts'
-import { groundTurn } from '../world/ground.ts'
 import { launchSite } from '../world/ephemeris.ts'
-import { wind, relative, surfaceMotion } from './rotation.ts'
+import { wind, surfaceMotion } from './rotation.ts'
 import { terrainAt } from '../world/surface.ts'
 import { attitudeTorque, recharge } from './wheels.ts'
 import { loads } from './loads.ts'
@@ -104,6 +103,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   rcs?: boolean
   jets?: Record<string, [number, number, number]>
   chute?: number
+  landing?: Landing
   gear?: boolean
   landed?: boolean
   achieved?: boolean
@@ -266,6 +266,7 @@ function integrate(
   experiment?: FlightExperiment,
 ) {
   if (f.end) return
+  if (f.landing) return rollOut(f, f.landing, dt)
   const b = f.b,
     m = measure(f)
   const routed = plumbed(f.stages)
@@ -397,40 +398,7 @@ function integrate(
   recharge(f, dt)
   if (f.end) return
   const ground = terrainAt(b, n, f.t)
-  if (n.alt <= ground && n.vr < 0 && ![0, 4].includes(b.id)) {
-    if (!impact(f, relative(f).v, n.vr)) {
-      f.throttle = f.thrust = 0
-      return
-    }
-    Object.assign(f, {
-      x: n.ux * (b.R + ground),
-      y: n.uy * (b.R + ground),
-      z: n.uz * (b.R + ground),
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      landed: true,
-      yaw: wrap(f.yaw + groundTurn(f, n)),
-      throttle: 0,
-      thrust: 0,
-      align: false,
-      hold: null,
-      pitch: 0,
-      rate: 0,
-      phase: 'Landed',
-      orbit: false,
-    })
-    const surfaceV = wind(f)
-    f.vx = surfaceV.x
-    f.vy = surfaceV.y
-    f.vz = surfaceV.z
-    if (!f.visited.includes(b.id)) f.visited.push(b.id)
-    f.event =
-      'Touchdown on ' +
-      b.name +
-      (f.touchdown?.damage?.length ? ' · Lost ' + f.touchdown.damage.map((d) => d.name).join(', ') : '')
-    return
-  }
+  if (n.vr < 0 && ![0, 4].includes(b.id) && firstContact(f, n, ground)) return
   if (n.alt < ground - 0.01) {
     f.end = [0, 4].includes(b.id) ? 'Lost in atmosphere' : 'Impact'
     f.throttle = 0

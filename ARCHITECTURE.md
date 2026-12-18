@@ -133,6 +133,14 @@ The fixture in `tests/harness/rig.ts` powers a 480 W pump from 10 kJ through one
 
 See [issue 32](https://github.com/andreasmwenzel/apogee/issues/32) for measurements and browser captures.
 
+## Landing and structural loads
+
+[Touchdown](src/flight/touchdown.ts) owns the transition from free flight through ground contact to rest or powered departure. It projects the four-leg footprint and live mass properties into the plane of travel, samples terrain across the footprint and tracks the ground in rotating coordinates. The first low foot can touch before the base center. Save the active contact state with the flight. Advance it at physical rates through 4×, with no rails steps. A settled craft leaves the solver. Water, capsules, large cross-plane tilts, broadside strikes, gearless arrivals and speeds above 40 m/s use the immediate [impact path](src/flight/impact.ts).
+
+[Landing](src/flight/landing.ts) knows only a rigid body, a stance and a local plane. Both flight and the chamber advance it at 240 Hz. [Contact impulses](src/flight/impulse.ts) act at the feet, so friction changes spin and redistributes load. Measure compression, damping, brace shear and hard stops separately. The flight adapter applies the outcome to the vehicle and records a touchdown report. [Axial crushing](src/flight/crush.ts) passes residual impact energy through successive parts. Keep catalog and stage mutations out of the impulse solver.
+
+The [chamber](tests/harness/chamber/README.md) also tests a separate joint failure hypothesis. It reconstructs the impulse crossing each stack interface, then splits a rigid spine while preserving its velocity field. Those provisional joint limits apply only to fixtures. Shared flights retain swept hull contact between free vehicles. See the [landing trials](research/2026-12-18-landing-loads.md) for controls and limitations.
+
 ## Time and coordinates
 
 System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.

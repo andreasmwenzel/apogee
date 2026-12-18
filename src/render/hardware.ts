@@ -1,3 +1,4 @@
+import { legRadius } from '../flight/landing.ts'
 import type { Paint } from './palette.ts'
 import type { Body } from '../world/system.ts'
 import * as T from 'three'
@@ -32,8 +33,8 @@ export function legs(paint: Paint, body: T.Object3D, offset: (x: number, z: numb
     const angle = Math.PI / 4 + (i * Math.PI) / 2,
       x = Math.sin(angle),
       z = Math.cos(angle)
-    const correction = offset(x * 2.32, z * 2.32)
-    const foot: [number, number, number] = [2.32 * x, 0.035 + correction, 2.32 * z]
+    const correction = offset(x * legRadius, z * legRadius)
+    const foot: [number, number, number] = [legRadius * x, 0.035 + correction, legRadius * z]
     strut(body, [x, 2.25, z], foot, 0.068, 0xc4d5e4)
     strut(body, [x, 1, z], foot, 0.045, 0x324354)
     strut(

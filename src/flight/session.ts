@@ -90,11 +90,13 @@ export function createSession(options: SessionOptions = {}) {
     while (remaining > 1e-9 && !f.end) {
       // Trim once per real-time step so physics warp repeats the same path.
       if (state.trim) f.throttle = clamp(f.throttle + state.trim * 0.7 * Math.min(remaining, 1 / 60))
+      const rolling = !!f.landing
       const losses = f.finLosses?.length ?? 0
       const n = f.stages.length,
         b = f.b,
         orbit = f.orbit
       const coast =
+        !rolling &&
         !f.throttle &&
         !state.steer &&
         !state.bank &&
@@ -119,6 +121,7 @@ export function createSession(options: SessionOptions = {}) {
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt
       let stop = false
+      if (f.landing && !rolling && (f.node || f.manualBurn)) clearNode('Maneuver ended')
       if (f.node) {
         if (b !== f.b || !canPlan(f)) {
           clearNode('Maneuver cancelled · orbit changed')
@@ -168,6 +171,11 @@ export function createSession(options: SessionOptions = {}) {
       }
       if (f.end) {
         emit('ended', { result: f.end })
+        break
+      }
+      if (f.landing && !rolling) {
+        state.warp = 1
+        resetAxes()
         break
       }
       if (f.docked) {

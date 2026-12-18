@@ -16,14 +16,14 @@ const stack = (...list: Part[]) => list.reduce((c, p, i) => mount(c, p, { insert
 await test('saved command pod indices retain their crew access, height and impact limit', () => {
   assert.equal(crewed(emptyDesign()), false)
   const expected = [
-    [true, 3.67, 14],
-    [false, 2.5, 12],
-    [true, 3.9372, 14],
-    [false, 2.094, 12],
+    [true, 2.72, 14],
+    [false, 1.98, 12],
+    [true, 3.06, 14],
+    [false, 0.48, 12],
     [true, 4.0708, 14],
-    [true, 4.3714, 14],
-    [false, 2.384, 12],
-    [true, 4.5885, 14],
+    [true, 3.06, 14],
+    [false, 5.82, 12],
+    [true, 3.06, 14],
   ]
   for (const [index, row] of expected.entries()) {
     const config = design({ pod: index })

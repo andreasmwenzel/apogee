@@ -82,8 +82,9 @@ export const boost: Definition<'boost'>[] = [
     fuel: 52000,
     isp: 255,
     seaIsp: 234,
-    r: 0.89,
-    offset: 1.3,
+    r: 1,
+    offset: 0,
+    height: 14.5,
   },
 ].map((p) => ({
   ...p,
