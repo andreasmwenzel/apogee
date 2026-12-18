@@ -1,19 +1,25 @@
 <script lang="ts">
   import { Funnel } from 'lucide'
-  import type { Family } from '../../vehicle/catalog/types.ts'
+  import { diameters, type Family } from '../../vehicle/catalog/types.ts'
   import Icon from '../components/Icon.svelte'
   import { familyColors, ranges } from './model.ts'
   let {
     slot,
     family = $bindable(),
+    diameter = $bindable(),
     range = $bindable(),
   }: {
     slot: 'tank' | 'engine'
     family: Family | ''
+    diameter: number
     range: number
   } = $props()
   let panel: HTMLDivElement
-  const active = $derived([family, range ? ranges[slot][range] : ''].filter(Boolean).join(' · '))
+  const active = $derived(
+    [family, diameter ? 'Ø ' + diameter + ' m' : '', range ? ranges[slot][range] : '']
+      .filter(Boolean)
+      .join(' · '),
+  )
   function handleKey(event: KeyboardEvent) {
     if (panel.matches(':popover-open')) event.stopPropagation()
   }
@@ -38,6 +44,13 @@
     </select>
   </label>
   <label>
+    Diameter
+    <select bind:value={diameter}>
+      <option value={0}>All diameters</option>
+      {#each diameters as size}<option value={size}>{size} m</option>{/each}
+    </select>
+  </label>
+  <label>
     {slot === 'tank' ? 'Installed height' : 'Thrust'}
     <select bind:value={range}>
       {#each ranges[slot] as name, i}<option value={i}>{name}</option>{/each}
@@ -46,6 +59,7 @@
   <div class="actions">
     <button
       onclick={() => {
+        diameter = 0
         family = ''
         range = 0
       }}
@@ -89,7 +103,7 @@
     box-shadow: 0 10px 24px #0008;
   }
   @supports (top: anchor(bottom)) {
-    @media (min-height: 780px), (min-width: 760px) and (min-height: 530px) {
+    @media (min-height: 780px), (min-width: 760px) and (min-height: 620px) {
       #part-filters {
         top: anchor(bottom);
         left: anchor(right);

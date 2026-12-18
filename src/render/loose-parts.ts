@@ -3,7 +3,7 @@ import type { Loose } from '../vehicle/loose.ts'
 import type { PickResult } from '../vehicle/attachment.ts'
 import { required } from '../required.ts'
 import type { RenderState } from './scene.ts'
-import { geometry, partOf } from '../vehicle/assembly.ts'
+import { geometry, partOf, radialBody, mountHeight } from '../vehicle/assembly.ts'
 import type { ModelDesign } from './rocket.ts'
 
 interface Figure {
@@ -38,8 +38,14 @@ export function figure(
   if (node.sides) {
     const nodes = [node, ...(tail ?? [])]
     const config = { nodes, paint, pod: node.slot === 'pod' ? node.index : null }
-    const { height } = geometry(config)
-    return { config, width: nodes.some((n) => n.sides.length) ? 5.2 : 2.12, height, cx: 0, cy: height / 2 }
+    const { height, rows } = geometry(config)
+    return {
+      config,
+      width: Math.max(...rows.map(({ p, n }) => p.diameter + (n.sides.length ? 3.2 : 0.12))),
+      height,
+      cx: 0,
+      cy: height / 2,
+    }
   }
   if (node.slot === 'chute') {
     const pod: StackNode = { slot: 'pod', index: 0, sides: [node] }
@@ -48,7 +54,7 @@ export function figure(
       width: 1.1,
       height: 0.8,
       cx: 0,
-      cy: 3.27,
+      cy: geometry({ nodes: [pod] }).height - 0.295,
     }
   }
   const part = partOf(node)
@@ -61,7 +67,7 @@ export function figure(
   }
   const config = { nodes: [host], paint, sideOnly: true }
   const tank = parts.tank[host.index]
-  const mid = 1.23 + tank.length / 2
+  const mid = mountHeight(tank, 0.5)
   if (part.slot === 'separator') return { config, width: 0.6, height: 1.1, cx: 1.1, cy: mid }
   if (part.slot === 'fins')
     return {
@@ -76,9 +82,9 @@ export function figure(
     const panel = ['grid', 'solar'].includes(part.shape)
     return { config, width: panel ? 3 : 1, height: 1, cx: panel ? 2 : 1, cy: mid }
   }
-  const r = part.slot === 'tank' ? 0.74 : part.r
-  const height = 3.26 + (part.slot === 'tank' ? part.length : tank.length + part.offset)
-  return { config, width: 2 * r, height, cx: 1.12 + r, cy: height / 2 }
+  const body = radialBody(tank, 0, side)
+  const height = 3.26 + body.length
+  return { config, width: 2 * body.radius, height, cx: body.distance, cy: body.bottom + height / 2 }
 }
 
 // Parking coordinates are relative to the usable bay, so resizing or switching

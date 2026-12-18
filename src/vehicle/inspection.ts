@@ -45,23 +45,28 @@ export function installedParts(config: Design, count = Infinity) {
       fill: axial ? (n.fills?.[0] ?? (main === rank ? (config.fill ?? 100) : 100)) : undefined,
     })
     const joint = separatorOf(n)
-    if (joint && i < rows.length - 1) result.push({ ...root, key: i + '-joint', part: joint, y: base })
+    if (joint && i < rows.length - 1)
+      result.push({ ...root, key: i + '-joint', part: joint, y: base - rows[i + 1].rise / 2 })
     for (const [j, m] of n.sides.entries()) {
       if ((radial(m) || m.onRadial) && count < sideRank) continue
       const part = partOf(m)
       for (let copy = 0; copy < m.copies; copy++) {
         const a = (m.slot === 'chute' ? Math.PI / 2 : m.angle) + (2 * Math.PI * copy) / m.copies
         const r =
-          m.slot === 'separator' ? 1.1 : radial(m) ? 1.86 : m.slot === 'chute' && m.copies === 1 ? 0 : 1.35
+          m.slot === 'chute' && m.copies === 1 ? 0 : p.diameter / 2 + (m.slot === 'separator' ? 0.06 : 0.31)
         const pin = pins.find((t) => t.i === i && t.j === j && t.copy === copy)
         const key = m.ids?.[copy] ?? mountId(i, j, copy)
         const y =
           pin?.y ??
           (m.slot === 'chute'
-            ? base + size - (m.copies > 1 ? 0.95 : part.slot === 'chute' && part.drogue ? 1.04 : 0.42)
+            ? m.copies > 1
+              ? base + 0.95
+              : base +
+                size -
+                (part.slot === 'chute' && part.drogue ? 1.04 : p.id === 'pod-pioneer' ? 0.42 : 0.295)
             : base + mountHeight(p, m.at))
         const pos = m.onRadial && m.slot !== 'chute' ? accessoryPosition(n, base, m, copy) : undefined
-        const body = radial(m) && p.slot === 'tank' ? radialBody(p.length, base, m) : undefined
+        const body = radial(m) && p.slot === 'tank' ? radialBody(p, base, m) : undefined
         const side = {
           i,
           j,

@@ -55,7 +55,7 @@
           {#if part.id === 'pod-scout'}<path d="M9 30H35V32H9Z" fill={trim} />{/if}
         </g>{:else}{#if part.slot === 'engine'}
           {@const style = bells[part.model]}
-          {@const radius = part.bells === 1 ? 7 + part.r * 10 : 18 / part.bells}
+          {@const radius = part.bells === 1 ? 6 + (17 * part.r) / part.diameter : 18 / part.bells}
           <rect x="6" y="7" width="32" height="10" rx="2" fill={metallic} />
           <path d="M6 13H38V17H6Z" fill={trim} />
           {#each Array.from({ length: part.bells }) as _, j}

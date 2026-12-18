@@ -287,7 +287,7 @@ await test('Campaign handoff scales individual fuel balances before the next tic
   const f = session.state.f
   assert.ok(f)
   const fuel = f.stages[0].fuel
-  close(fuel, 8640)
+  close(fuel, parts.tank[10].fuel * 0.64)
   assert.ok(Number.isFinite(stats(f.stages).dv))
   f.docked = false
   step(f, 1 / 60)
@@ -508,7 +508,7 @@ await test('Adjacent four-way connections repeat in opposite pairs and reject a 
 })
 
 await test('Pump reach uses 3D centers and protects the entire mirrored edit and existing lines', () => {
-  const c = insertStage(fit(craft(), parts.tank[9]), parts.tank[10], parts.engine[11])
+  const c = insertStage(fit(craft(), parts.tank[9]), parts.tank[10], parts.engine[3])
   const core = fit(fit(fit(emptyDesign(), parts.pod[0]), parts.tank[1]), motor)
   const pair = mount(mount(core, parts.tank[8], { insert: 1 }), parts.tank[5], { insert: 1 })
   const exact = connect(pair, pair.nodes, 0, 1, false)

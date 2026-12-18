@@ -22,8 +22,8 @@ function checkBells(craft: ReturnType<typeof rocket>, count: number) {
     assert.ok(throat.object instanceof Mesh && wall.object instanceof Mesh)
     assert.equal(throat.object.material, jet.userData.liner)
     assert.equal(wall.object.material, jet.userData.liner)
-    assert.ok(throat.distance > wall.distance + 0.4)
-    assert.ok(wall.distance > lip.distance + 0.1)
+    assert.ok(throat.distance > wall.distance + radius * 0.32)
+    assert.ok(wall.distance > lip.distance + radius * 0.14)
     assert.ok(Math.abs(lip.distance - 1) < 0.01)
   }
 }

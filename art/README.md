@@ -39,6 +39,8 @@ Run the [family generator](concepts/families.py) from the repository root with N
 blender -b --factory-startup --python-exit-code 1 -P art/concepts/families.py
 ```
 
+Append `-- --game` to the command to rebuild [the flight hardware](../src/render/stacks.json). The game supplies heated engine bells, separable joints and user-installed service module panels. The Pico bus includes its fixed arrays. The two fairings are probe shells without a deployable payload bay.
+
 Open `.scratch/parts/families/Review.html` offline to compare the common-scale lineup, joined and exploded hardware, engines, cabin sections and a VAB fit prototype. The two editable scenes are `Families.blend` and `Exploded.blend`. Isolate one collection in the Outliner to work on a vehicle. The seat sections and five transitions sit on separate rows. Save edits elsewhere before regenerating. The [interface proposal](concepts/families.md) explains the dimensions and fit tests.
 
 ### Rocket part studies

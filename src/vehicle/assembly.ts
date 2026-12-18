@@ -6,6 +6,7 @@ import { record, list, integer, finite } from '../validation.ts'
 import type { Design, Side, StackNode } from './parts.ts'
 // Axial parts run from nose to tail. Radial parts travel with their parent tank.
 import { parts } from './catalog.ts'
+import { diameters, type Diameter } from './catalog/types.ts'
 
 export { fuelPump }
 export function chuteMount(index: number) {
@@ -75,33 +76,35 @@ export function partOf(n: { slot: Slot; index: number }): Part {
 export const parallel = (s?: Pick<Stage, 'airStart'>) => s?.airStart !== undefined
 export const radial = (n: Side): n is Surface & { slot: 'boost' | 'tank' } =>
   n.slot === 'boost' || n.slot === 'tank'
-export function radialBody(length: number, base: number, m: Surface) {
+export function radialBody(host: Part<'tank' | 'pod'>, base: number, m: Surface) {
+  const { length, diameter } = host
   const part = partOf(m)
   if (part.slot !== 'tank' && part.slot !== 'boost') throw Error('Expected a side tank or booster')
-  const radius = part.slot === 'tank' ? 0.74 : part.r
-  const bottom = Math.max(0.06, base - 1.2 + (m.at - 0.5) * length)
+  const radius = part.slot === 'tank' ? part.diameter / 2 : part.r
+  const strap = part.slot === 'boost' && part.height
+  const bottom = Math.max(0.06, base - (strap ? 3.56 : 1.2) + (m.at - 0.5) * length)
   return {
     radius,
-    distance: 1.12 + radius,
+    distance: diameter / 2 + (strap ? 0.39 : 0.08) + radius,
     bottom,
     start: bottom + 1.56,
-    length: part.slot === 'tank' ? part.length : Math.max(1.2, length + part.offset),
+    length: part.slot === 'tank' ? part.length : strap ? strap - 3.26 : Math.max(1.2, length + part.offset),
   }
 }
 
 // The origin and normal of a fitting rotate with its own parent copy.
 export function mountFrame(n: StackNode, base: number, m: Surface, copy: number) {
-  const length = parts.tank[n.index].length
+  const tank = parts.tank[n.index]
   const parent = m.onRadial && n.sides.find(radial)
   if (!parent)
     return {
       x: 0,
       z: 0,
-      radius: 1.04,
-      y: base + 1.23 + length * m.at,
+      radius: tank.diameter / 2,
+      y: base + mountHeight(tank, m.at),
       angle: m.angle + (2 * Math.PI * copy) / m.copies,
     }
-  const body = radialBody(length, base, parent)
+  const body = radialBody(tank, base, parent)
   const axis = parent.angle + (2 * Math.PI * (m.radialCopy ?? copy)) / parent.copies
   return {
     x: body.distance * Math.sin(axis),
@@ -329,7 +332,8 @@ export function drop(c: Design, i: number, j?: number, engine = false) {
 }
 export const surfaceHost = (slot: string | undefined, p: Part) =>
   p.slot === 'chute' ? slot === 'pod' : slot === 'tank'
-export const mountHeight = (p: Part, at: number) => 1.23 + ('length' in p ? p.length * at : 0)
+export const mountHeight = (p: Part, at: number) =>
+  (p.slot === 'tank' && p.diameter === 0.75 ? 0.12 : 1.23) + ('length' in p ? p.length * at : 0)
 export const mountId = (i: number, j: number, k: number) => i + '-' + j + '-' + k
 
 export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
@@ -340,6 +344,15 @@ export function quickPoint(c: Design, p: Part, angle = 0): Point | undefined {
     if (p.radial && !points.length) {
       const host = nodes.findLastIndex((n) => n.slot === 'tank')
       if (host >= 0) return { host, angle: angle + Math.PI / 2, at: 0.5 }
+    }
+    if (p.tapered) {
+      const mismatch = points.find(
+        ({ host, target }) =>
+          target.separator !== p.index &&
+          nodes[host + 1] &&
+          partOf(nodes[host]).diameter !== partOf(nodes[host + 1]).diameter,
+      )
+      if (mismatch) return mismatch
     }
     // Start a second stage under the engine. With a chute or an existing
     // interstage, prefer the pod joint once all required joints are fitted.
@@ -487,13 +500,13 @@ export function place(
       if (slot === 'utility') {
         for (const existing of n.sides.filter((a): a is Surface => a.slot === 'utility')) {
           if (!!existing.onRadial !== !!parent) continue
-          const body = parent && radialBody(parts.tank[n.index].length, 0, parent)
+          const body = parent && radialBody(parts.tank[n.index], 0, parent)
           const count = parent ? 1 : Math.max(copies, existing.copies)
           for (let i = 0; i < count; i++) {
             const diff = m.angle - existing.angle + (i * 2 * Math.PI) / count
             if (
               Math.hypot(
-                2 * (body?.radius ?? 1) * Math.sin(diff / 2),
+                2 * (body?.radius ?? parts.tank[n.index].diameter / 2) * Math.sin(diff / 2),
                 (m.at - existing.at) * (body?.length ?? parts.tank[n.index].length),
               ) < 0.71
             )
@@ -633,7 +646,28 @@ export function compile(c: Design): Stage[] {
 }
 
 export function tankHeight(p: Part<'tank'>) {
-  return p.length + 1.85
+  return p.length + (p.diameter === 0.75 ? 0.24 : 1.85)
+}
+
+function podHeight(p: Part<'pod'>, n: StackNode) {
+  const pack = n.sides.some((m) => m.slot === 'chute' && chuteMount(m.index) === 'main') ? 0.59 : 0
+  if (p.id === 'pod-pioneer') return 2 + 1.67 * p.length
+  if (!p.probe) return (p.diameter === 2 ? 2.72 : 3.06) + pack
+  if (p.diameter === 0.75) return (p.id === 'pod-pico' ? 0.48 : 1.98) + pack
+  return p.diameter * 1.94 + pack
+}
+
+// A tapered joint belongs to the departing lower stage. Each step uses
+// the same reducer in either orientation and spans two adjacent sizes.
+export function transitions(lower: Diameter, upper: Diameter) {
+  const steps = []
+  const dir = Math.sign(upper - lower)
+  for (let i = diameters.indexOf(lower); i !== diameters.indexOf(upper); i += dir) {
+    const from = diameters[i],
+      to = diameters[i + dir]
+    steps.push({ index: Math.min(i, i + dir), from, to, height: Math.abs(to - from) * 0.92 })
+  }
+  return steps
 }
 
 // Shared physical coordinates for mesh construction, picking and canvas fallback.
@@ -645,15 +679,12 @@ export function geometry(c: Partial<Design>, count = Infinity) {
       const p = partOf(n)
       const rank = n.slot === 'pod' ? 0 : stage
       if (n.slot === 'engine') stage++
-      const size =
-        p.slot === 'pod'
-          ? p.probe
-            ? 1.45 * p.length + 1.05
-            : 2 + 1.67 * p.length
-          : p.slot === 'tank'
-            ? tankHeight(p)
-            : 1.2
-      return { n, p, i, rank, size, base: 0, top: 0 }
+      const size = p.slot === 'pod' ? podHeight(p, n) : p.slot === 'tank' ? tankHeight(p) : p.height
+      const above = nodes[i - 1]
+      const reducers =
+        above && separatorOf(above)?.tapered ? transitions(p.diameter, partOf(above).diameter) : []
+      const rise = reducers.reduce((h, r) => h + r.height, 0)
+      return { n, p, i, rank, size, reducers, rise, base: 0, top: 0 }
     })
     .filter((r) => r.rank <= count)
   let y = count === 0 ? 0.2 : 0
@@ -662,6 +693,7 @@ export function geometry(c: Partial<Design>, count = Infinity) {
     row.base = y
     y += row.size
     row.top = y
+    y += row.rise
   }
   // A trailing tank still compiles into a stage when its engine is missing.
   // Rank the parallel group after that stage so it leaves with its fittings.
@@ -673,13 +705,22 @@ export function anchors(config: Partial<Design>, count = Infinity) {
   const { rows, sideRank } = geometry(config, count)
   return tankPorts(rows.map((r) => r.n)).flatMap((port) => {
     const { n, p, base, size, rank } = rows[port.i]
-    if (port.j < 0) return [{ ...port, x: 0, y: base + size / 2, z: 0, rank }]
+    if (port.j < 0) return [{ ...port, x: 0, y: base + size / 2, z: 0, rank, radius: p.diameter / 2 }]
     const m = n.sides[port.j]
     if (count < sideRank || m.slot !== 'tank' || p.slot !== 'tank') return []
     const a = m.angle + (2 * Math.PI * port.copy) / m.copies
-    const body = radialBody(p.length, base, m)
+    const body = radialBody(p, base, m)
     const y = body.start + body.length / 2
-    return [{ ...port, x: body.distance * Math.sin(a), y, z: body.distance * Math.cos(a), rank: sideRank }]
+    return [
+      {
+        ...port,
+        radius: body.radius,
+        x: body.distance * Math.sin(a),
+        y,
+        z: body.distance * Math.cos(a),
+        rank: sideRank,
+      },
+    ]
   })
 }
 

@@ -112,7 +112,7 @@ def drive(i, d, h, count):
         box(silver, a, 0.89 * r, h * 0.821, 0.071 * r, 0.045 * r, 0.115 * h)
     spread = 0.61 * r if count > 1 else 0
     lip = [0.72, 0.64, 0.72, 0.81, 0.8, 0.34][i] * r
-    for a in angles(count):
+    for a in ([] if "--game" in sys.argv else angles(count)):
         pos = radial(a, spread, 0)
         # Size the cooling hoops to the local flare so they sit on the bell.
         throat = [0.21, 0.32, 0.285, 0.19, 0.37, 0.32][i]
@@ -441,7 +441,8 @@ def bus(d, h):
 
 
 def booster(d, h):
-    nozzle(0, 0, d * 0.375, d * 0.768, carbon)
+    if "--game" not in sys.argv:
+        nozzle(0, 0, d * 0.375, d * 0.768, carbon)
     turn(
         "Solid case",
         white,
@@ -512,7 +513,7 @@ def stack(i):
     drive(i, d, engine_h, bells)
     tank_root = piece(tank + " tank", length, d)
     barrel(i, d, length)
-    if i == 3:
+    if i == 3 and "--game" not in sys.argv:
         solar(d, length * 0.58, d * 0.71)
     if i in (1, 4, 5):
         top = diameters[i - 1]
@@ -565,6 +566,42 @@ def stack(i):
 
 
 vehicles = [stack(i) for i in range(6)]
+if "--game" in sys.argv:
+    from game_asset import compress, game_asset
+
+    # Bells remain dynamic for liner heating and exhaust. Solar panels on
+    # service tanks are separate player-installed equipment.
+    assets = {}
+    collection("Flight adapters")
+    reducers = []
+    for j, (lo, hi) in enumerate(pairwise(diameters)):
+        reducers.append(start(f"Reducer {j}"))
+        adapter(hi, lo, (hi - lo) * 0.92)
+
+    for obj in scene.objects:
+        obj.modifiers.clear()
+        if obj.type == "FONT":
+            obj.data.resolution_u = 3
+    bpy.context.view_layer.update()
+    for j, root in enumerate(reducers):
+        data = game_asset(root, root.children_recursive)
+        assets[f"Reducer{j}"] = base64.b64encode(compress(data)).decode()
+    for root, n, i, side in roots:
+        if side:
+            if side == 1:
+                data = game_asset(root, root.children_recursive)
+                assets["Strap"] = base64.b64encode(compress(data)).decode()
+            continue
+        title = records[i]["parts"][n]["part"]
+        name = ("Frame" if n == 0 else "Barrel" if n == 1 else {
+            "Guidance bus": "Bus", "Return capsule": "Cabin", "Main parachute": "Pack" if i == 2 else None,
+            "Telemetry": "Telemetry", "Nose cone": "Nose", "Payload fairing": "Fairing"
+        }.get(title))
+        if name:
+            assets[name + str(i)] = base64.b64encode(compress(game_asset(root, root.children_recursive))).decode()
+    Path("src/render/stacks.json").write_text(json.dumps(assets, indent=2) + "\n")
+    sys.exit(0)
+
 reference = collection("Scale · Terran")
 pilot(-17.55)
 transitions = collection("Transitions")

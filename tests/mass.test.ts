@@ -37,7 +37,7 @@ function check(f: Flight) {
       : p.slot === 'tank'
         ? (s.fuel * p.fuel) / s.full
         : 0
-    pieces.push(add(p.dry + fuel, base - height + size / 2, size, 1.04))
+    pieces.push(add(p.dry + fuel, base - height + size / 2, size, p.diameter / 2))
     const joint = separatorOf(n)
     if (joint && n !== rows.at(-1)?.n) pieces.push(add(joint.dry, base - height, 0.15, 1))
     for (const side of n.sides) {
@@ -45,7 +45,7 @@ function check(f: Flight) {
       const group = f.stages[0]
       for (let k = 0; k < side.copies; k++) {
         if (radial(side)) {
-          const body = radialBody(parts.tank[n.index].length, base, side)
+          const body = radialBody(parts.tank[n.index], base, side)
           const angle = side.angle + (2 * Math.PI * k) / side.copies
           const h = body.length + 3.2
           const accessories = n.sides.reduce(

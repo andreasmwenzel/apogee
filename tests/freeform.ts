@@ -36,8 +36,18 @@ try {
   await drawer.getByText('Reset', { exact: true }).click()
   await p.keyboard.press('Escape')
   assert.equal(await drawer.locator('#part-filters').isVisible(), false)
+  await filter.click()
+  await drawer.getByRole('combobox', { name: 'Diameter' }).selectOption({ label: '6 m' })
+  await drawer.getByText('Done', { exact: true }).click()
+  assert.equal(await drawer.locator('[data-part]').count(), 2)
+  await drawer.locator('.related').click()
+  assert.equal(await drawer.locator('[data-part]').count(), 1)
+  assert.ok(await drawer.locator('[data-part=tank-t-120]').isVisible())
+  await filter.click()
+  await drawer.getByText('Reset', { exact: true }).click()
+  await p.keyboard.press('Escape')
   await p.fill('#search', 'Lumen')
-  assert.equal(await drawer.locator('[data-part]').count(), 10)
+  assert.equal(await drawer.locator('[data-part]').count(), 12)
   await click('category-pod')
   await p.locator('.emptyBay').waitFor()
   async function drag(slot: string, id: string, target: string | { x: number; y: number }, shot?: string) {
@@ -110,6 +120,18 @@ try {
   const tank = await inspect(1)
   await p.keyboard.press('Escape')
   if (!mobile) {
+    // Nose-mounted hardware must not drag the vehicle down with it.
+    await click('category-chute')
+    await click('fit-chute-parachute')
+    const packed = await inspect(1)
+    assert.ok(Math.hypot(packed.x - tank.x, packed.y - tank.y) < 1, 'fitting a parachute moved the tank')
+    await p.keyboard.press('Escape')
+    await click('category-separator')
+    await click('fit-separator-tapered')
+    assert.equal((await config()).nodes[0].separator, 3)
+    await click('undo')
+    await click('undo')
+    await click('category-engine')
     // The hangar, an off-axis part and a second part at another depth
     // must magnify about the same point, even in the perspective view.
     const scene = await bounds(p.locator('#scene'))

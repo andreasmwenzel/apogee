@@ -3,11 +3,13 @@ import * as v from 'valibot'
 import { isMesh } from './resources.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import packed from './components.json' with { type: 'json' }
+import stacks from './stacks.json' with { type: 'json' }
+import originals from './components.json' with { type: 'json' }
 import { importedModel } from './imported.ts'
 import type { Paint } from './palette.ts'
 
-type Component = keyof typeof packed
+const packed = { ...originals, ...stacks }
+export type Component = keyof typeof packed
 const numbers = v.array(v.number())
 const assetSchema = v.object({
   shapes: v.array(v.tuple([v.array(numbers), v.union([numbers, v.number()])])),

@@ -87,8 +87,16 @@ export function compileStructure(config: Design, retained: number) {
       }
     }
   }
-  // Treat the core as a 2.08 m cylinder and fin lift area as exposed area.
-  const hullArea = Math.PI * 2.08 * (layout.height + 1.04)
+  // Wetted area of each barrel, tapered joint and the two exposed ends.
+  let hullArea = 0
+  for (const { p, size, reducers } of layout.rows) {
+    hullArea += Math.PI * p.diameter * size
+    for (const { from, to, height } of reducers)
+      hullArea += ((Math.PI * (from + to)) / 2) * Math.hypot(height, (from - to) / 2)
+  }
+  if (layout.rows.length)
+    hullArea +=
+      (Math.PI / 4) * (layout.rows[0].p.diameter ** 2 + layout.rows[layout.rows.length - 1].p.diameter ** 2)
   return { config, retained, ids, fins, hullArea }
 }
 

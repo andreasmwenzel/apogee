@@ -16,10 +16,14 @@
   const fitted = $derived(hardware(s.config))
   const slot = $derived(s.category === 'tank' || s.category === 'engine' ? s.category : null)
   let family = $state<Family | ''>('')
+  let diameter = $state(0)
   let range = $state(0)
   let selected = $state.raw<Part>()
   $effect(() => {
-    if (!slot) family = ''
+    if (!slot) {
+      family = ''
+      diameter = 0
+    }
     range = 0
     selected = undefined
   })
@@ -27,6 +31,7 @@
     const query = s.search.trim().toLowerCase()
     const filtered = all.filter((p) => {
       if (slot && family && (!('family' in p) || p.family !== family)) return false
+      if (slot && diameter && (!('diameter' in p) || p.diameter !== diameter)) return false
       if (slot && range && !inRange(p, slot, range)) return false
       return query
         ? (partLabel(p) + ' ' + groups[p.slot]).toLowerCase().includes(query)
@@ -39,7 +44,9 @@
       selected && list.includes(selected) ? selected : (list.find((p) => fitted.includes(p)) ?? list[0])
     if (!p || !('family' in p)) return
     const target = p.slot === 'tank' ? 'engine' : 'tank'
-    const matches = parts[target].filter((other) => other.family === p.family)
+    const matches = parts[target].filter(
+      (other) => other.family === p.family && other.diameter === p.diameter,
+    )
     const example =
       matches.find((other) => fitted.includes(other)) ??
       matches.find((other) => other.name.replace(/ tank$/, '') === p.name.replace(/ tank$/, '')) ??
@@ -89,7 +96,7 @@
         placeholder="Find a part or family"
       />
     </label>
-    {#if slot}<Filters {slot} bind:family bind:range />{/if}
+    {#if slot}<Filters {slot} bind:family bind:diameter bind:range />{/if}
   </div>
   <div class="shelf">
     <div class="categories">
@@ -122,6 +129,7 @@
             class={on ? 'installed' : ''}
             onfocus={() => (selected = p)}
             label={partLabel(p) +
+              ('diameter' in p ? ' · Ø ' + p.diameter + ' m' : '') +
               ' · Tier ' +
               p.tier +
               ' · Impact limit ' +
@@ -141,7 +149,16 @@
                   ? p.name.replace(/ tank$/, '')
                   : p.name}
               </strong>
-              <small>{p.tier > tier(s) ? 'Research tier ' + p.tier : p.info}</small>
+              <small>
+                {#if 'diameter' in p}Ø {p.diameter} m ·
+                {/if}{p.tier > tier(s)
+                  ? 'Research tier ' + p.tier
+                  : p.slot === 'engine'
+                    ? (p.force / 1000).toLocaleString('en-US') +
+                      ' kN · ' +
+                      (p.model === 'vacuum' || p.model === 'halo' ? 'Vacuum' : p.isp + ' s')
+                    : p.info}
+              </small>
               {#if (p.slot === 'tank' || p.slot === 'engine') && p.tier <= tier(s)}
                 <small>
                   {p.slot === 'tank'
@@ -171,6 +188,7 @@
       data-do={'category-' + related.target}
       onclick={() => {
         family = match.family
+        diameter = match.diameter
         range = 0
       }}
     >
@@ -180,7 +198,11 @@
           <b style:color={familyColors[match.family]}>{match.family}</b>
           {match.name.replace(/ tank$/, '')}
         </strong>
-        <small>See all {related.count} {match.family} {groups[match.slot].toLowerCase()}</small>
+        <small>
+          Ø {match.diameter} m · {related.count}
+          {match.family}
+          {groups[match.slot].toLowerCase()}
+        </small>
       </span>
       <Icon i={ArrowRight} size={16} />
     </button>

@@ -1,10 +1,10 @@
 # Family and diameter study
 
-[Generate the review](../README.md#family-and-diameter-study) to inspect all six vehicles. Use the lineup to judge scale and the hardware views to judge detail. Hardware and engine views frame each subject individually. These are proposed dimensions for the next art pass. The playable catalogue still has its current geometry, mounting rules and flight values.
+[Generate the review](../README.md#family-and-diameter-study) to inspect all six vehicles. Use the lineup to judge scale and the hardware views to judge detail. Hardware and engine views frame each subject individually. The game uses the six nominal diameters below. The original study remains a scale reference.
 
 ## Nominal stack diameters
 
-Measure the circular contact face in metres. Fins, panel spans, fairing envelopes, flanges and bell exits can differ from that diameter. The examples use names from the catalogue to identify a part's role. Their new proportions need a separate flight review before adoption.
+Measure the circular contact face in metres. Fins, panel spans, fairing envelopes, flanges and bell exits can differ from that diameter. The examples use names from the catalogue to identify a part's role. The compact tank and engine ship as Glint. Wisp keeps its Career fuel and thrust in a longer tank with a smaller bell.
 
 | Joint  | Example         | Hardware above the engine                                                   | Design cues                                                              |
 | ------ | --------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -29,7 +29,7 @@ Each axial component has its origin at its lower plane. Local +Z points toward t
 
 Select the open socket first. Show its type and diameter beside the highlighted face. Keep the family filter independent from size. Offer **Direct fit** in the existing filter menu. With the full list visible, show the required adapter path and added height before the pilot commits. The 6 m Thunder and 4.5 m Thunder share styling but still need a transition. Explain incompatible mount types in words. Leave placement, staging and adapter choice to the player.
 
-The review's **VAB fit** tab exercises these outcomes with axial and recovery selectors. It does not edit a vehicle. Before enabling placement in the game, check bell and fin clearance, interstage shrouds, fairing volume, aerodynamic area, mass and symmetry on every size. In particular, the current Wisp bell exit is 0.8 m across. Its proposed 0.75 m mount requires an overhang allowance or a revised bell.
+The review's **VAB fit** tab exercises these outcomes with axial and recovery selectors. It does not edit a vehicle. Before enabling placement in the game, check bell and fin clearance, interstage shrouds, fairing volume, aerodynamic area, mass and symmetry on every size. The flight Wisp now has a 0.54 m bell exit. The optional tapered separator packages the required reducers as one staged joint. Standard separators still allow mixed-width builds.
 
 ## Crew scale
 

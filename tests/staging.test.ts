@@ -80,7 +80,7 @@ await test('radial separators accept tanks before engines and release the full s
 await test('joint types, tier gates, dry mass and saved drafts track installed hardware', () => {
   assert.deepEqual(
     parts.separator.map((p) => p.tier),
-    [2, 3, 4],
+    [2, 3, 4, 2],
   )
   assert.ok(complete(core))
   assert.equal(install(core, radial)?.nodes?.[1].sides[0].slot, 'separator')

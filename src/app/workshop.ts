@@ -42,6 +42,17 @@ export function createWorkshop({
   const snapshot = () => ({ config: s.config, loose: s.loose, bayFrame: s.bayFrame })
   const currentFrame = () => s.bayFrame ?? centeredFrame(s.config)
   function edit(config: Design, loose = s.loose, bayFrame: Draft['bayFrame'] = currentFrame()) {
+    // A recovery pack extends the nose. Keep the capsule base and every
+    // lower joint fixed for click, drag, removal and undo.
+    if (
+      bayFrame &&
+      (!s.bayFrame || bayFrame === s.bayFrame) &&
+      config.pod != null &&
+      config.pod === s.config.pod
+    ) {
+      const change = geometry(config).rows[0]?.size - geometry(s.config).rows[0]?.size
+      if (change) bayFrame = { ...bayFrame, top: bayFrame.top + change }
+    }
     s.past.push(snapshot())
     if (s.past.length > 50) s.past.shift()
     s.future = []

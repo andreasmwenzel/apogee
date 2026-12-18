@@ -82,11 +82,12 @@ export function drawCanvasVehicle(
     bells = 1,
     scale = 1,
     side = false,
+    spread = scale,
   ) {
     const firing = f?.thrust && (!parallel(f.stages[0]) || engines(f.stages).includes(f.stages[side ? 0 : 1]))
     const vacuum = f && (!f.b.H || measure(f).alt > f.b.H * 0.45)
     const azimuth = s.camera?.azimuth ?? 0
-    const positions = bellCenters(bells, scale)
+    const positions = bellCenters(bells, spread)
       .map(({ x, z }) => ({
         x: cx + x * Math.cos(azimuth) - z * Math.sin(azimuth),
         depth: z * Math.cos(azimuth) + x * Math.sin(azimuth),
@@ -167,23 +168,26 @@ export function drawCanvasVehicle(
     if (lifted?.i != null && lifted.j == null && i >= lifted.i) continue
     const a = length - top,
       b = length - base
+    const r = p.diameter / 2
     if (p.slot === 'engine') {
       if (base > 0) {
-        shell(0, a, b, 1.045, 1.045, '#384459')
-        shell(0, b - 0.905, b - 0.76, 1.073, 1.073, bellStyles[p.model].jacket)
+        const lower = rows[i + 1].rise ? r : rows[i + 1].p.diameter / 2
+        shell(0, a, b, lower, r, ink)
+        shell(0, b - p.height * 0.07, b, lower, lower + (r - lower) * 0.07, paint)
       } else {
-        const height = p.bells > 1 ? 0.8 : 0.68 + p.r * 0.4
-        shell(0, a, b - height, 0.97, 1.03, ink)
-        engine(0, p.r, height, p.model, p.bells)
+        const height = p.height * 0.8
+        shell(0, a, b - height, r * 0.89, r, ink)
+        shell(0, a + p.height * 0.06, a + p.height * 0.1, r, r, paint)
+        engine(0, p.r, height, p.model, p.bells, 1, false, r * 0.94)
       }
     }
     if (p.slot !== 'tank') continue
     if (!config.sideOnly) {
-      shell(0, a, b, 1)
-      shell(0, a + 0.1, a + 0.35, 1, 1, paint)
-      shell(0, b - 1.18, b, 1, 1, ink)
-      shell(0, b - 0.55, b - 0.32, 1, 1, paint)
-      tankShell(p.model, 0, a + 0.62, p.length, 1.04)
+      const cap = (b - a) * 0.09
+      shell(0, a, b, r, r, p.model === 'insulated' ? '#eef2fa' : ink)
+      shell(0, a + cap * 0.6, a + cap * 0.9, r, r, paint)
+      shell(0, b - cap * 0.9, b - cap * 0.6, r, r, paint)
+      tankShell(p.model, 0, a + cap, b - a - 2 * cap, r)
       if (p.model === 'banded') {
         // Short tanks carry the same round insignia as the WebGL skin.
         const center = a + 0.62 + p.length / 2
@@ -211,7 +215,7 @@ export function drawCanvasVehicle(
       if (moving && !lifted.engine) continue
       if (m.onRadial && lifted?.i === i && lifted.children?.length) continue
       if ((radial(m) || m.onRadial) && count < sideRank) continue
-      const body = radial(m) ? radialBody(p.length, base, m) : undefined
+      const body = radial(m) ? radialBody(p, base, m) : undefined
       function region(
         cx: number,
         top: number,
@@ -315,7 +319,7 @@ export function drawCanvasVehicle(
         } else if (Math.cos(angle) > -0.65) {
           const cx = Math.sin(angle) * (body?.distance ?? 1.85)
           if (m.slot === 'separator' || (m.separator != null && m.separator >= 0)) {
-            const offset = cx * 0.6
+            const offset = Math.sin(angle) * (frame.radius + 0.06)
             shell(offset, pos - 0.58, pos + 0.58, 0.18, 0.18, ink)
             for (const k of [-0.35, 0, 0.35])
               shell(offset, pos + k - 0.08, pos + k + 0.08, 0.2, 0.2, safety.stripe)
@@ -329,14 +333,21 @@ export function drawCanvasVehicle(
           const start = length - body.start - body.length
           const r = body.radius
           region(cx, start - 1.65, end - 0.78, r, false, angle)
-          shell(cx, start - 1.65, start, r, 0.04, paint)
+          const strap = m.slot === 'boost' && parts.boost[m.index].height
+          shell(cx, start - 1.65, start, r, 0.04, strap ? '#eef2fa' : paint)
           shell(cx, start, end - 0.78, r)
           if (m.slot === 'tank') tankShell(parts.tank[m.index].model, cx, start, body.length, r)
+          if (strap)
+            for (const t of [0.16, 0.43, 0.7, 0.778]) {
+              const y = end - t * strap
+              shell(cx, y - 0.06, y + 0.06, r, r, ink)
+              if (t === 0.16 || t === 0.7) shell(cx, y - 0.17, y - 0.06, r, r, paint)
+            }
           shell(cx, end - 1.65, end - 0.78, r, r, ink)
           if (!moving && (m.slot === 'boost' || m.engine != null)) {
             g.save()
             g.translate(0, end - length)
-            region(cx, end - 0.9, end, 0.51, m.slot === 'tank')
+            region(cx, end - 0.9, end, r * 0.8, m.slot === 'tank')
             const motor = m.engine == null ? undefined : parts.engine[m.engine]
             engine(
               cx,
@@ -344,8 +355,9 @@ export function drawCanvasVehicle(
               0.8,
               motor?.model ?? 'sustainer',
               motor?.bells,
-              motor ? 0.78 : 1,
+              motor ? Math.min(1, (2 * r) / motor.diameter) : 1,
               true,
+              r * 0.94,
             )
             g.restore()
           }
@@ -368,19 +380,44 @@ export function drawCanvasVehicle(
       shell(0, pod - 0.69, pod, 1.05, 1.05, metal.steel)
       shell(0, pod - 0.12, pod - 0.04, 1.06, 1.06, paint)
     } else {
-      shell(0, 0, 0.72, 0.4, 0.045)
-      shell(0, 0.68, 1, 0.56, 0.4, paint)
-      shell(0, 1, pod - 0.26, 1, 0.56)
-      shell(0, 1.62, 2.11, 0.83, 0.75, ink)
-      for (const j of [-1, 0, 1]) shell(j * 0.48, 1.7, 2.02, 0.18, 0.16, '#6398c5')
-      shell(0, pod - 0.26, pod, 1.02, 1.02, ink)
-      if (rows[0].p.id === 'pod-scout') shell(0, pod - 0.62, pod - 0.55, 1.02, 1.01, paint)
+      const p = rows[0].p
+      const r = p.diameter / 2
+      const start = rows[0].n.sides.some(
+        (m) => m.slot === 'chute' && !parts.chute[m.index].radial && !parts.chute[m.index].drogue,
+      )
+        ? 0.59
+        : 0
+      if (p.id === 'pod-pico') {
+        shell(0, start, pod, r, r)
+        shell(0, start + 0.07, start + 0.13, r, r, '#edbc5a')
+        for (const sign of [-1, 1]) shell(sign * 0.91, start + 0.09, pod - 0.06, 0.51, 0.51, '#2357a6')
+      } else if (p.slot === 'pod' && p.probe) {
+        const shoulder = start + (pod - start) * 0.42
+        shell(0, start, shoulder, r, 0.05)
+        shell(0, shoulder, pod, r, r)
+        shell(0, start, start + 0.15, r * 0.28, 0.04, paint)
+      } else {
+        shell(0, start, pod, r, 0.375, r === 1 ? '#eef2fa' : ink)
+        for (const j of [-1, 0, 1]) shell(j * 0.39, start + 0.88, start + 1.29, 0.15, 0.12, '#41718a')
+        shell(0, pod - 0.33, pod - 0.2, r, r, paint)
+        shell(0, pod - 0.2, pod, r, r, ink)
+      }
     }
   }
   for (const row of rows) {
     if (lifted?.i != null && row.i >= lifted.i && lifted.j == null) continue
     const above = rows[row.i - 1]?.n
-    if (above?.separator != null && above.separator >= 0) {
+    if (row.rise) {
+      let level = length - row.top
+      for (const step of row.reducers) {
+        shell(0, level - step.height, level, step.from / 2, step.to / 2)
+        shell(0, level - step.height, level - step.height * 0.9, step.to / 2 + 0.03, step.to / 2, paint)
+        shell(0, level - step.height * 0.1, level, step.from / 2, step.from / 2, ink)
+        level -= step.height
+      }
+    } else if (above?.separator != null && above.separator >= 0) {
+      g.save()
+      g.scale((row.p.diameter / 2 + 0.08) / 1.12, 1)
       const a = length - row.top - (above.separator === 0 ? 0.04 : 0)
       shell(0, a, a + 0.32, 1.1, 1.1, ink)
       if (above.separator === 0) {
@@ -388,6 +425,7 @@ export function drawCanvasVehicle(
         shell(0, a + 0.24, a + 0.32, 1.12, 1.12)
         for (let j = -3; j <= 3; j++) shell(j * 0.324, a + 0.093, a + 0.23, 0.092, 0.092, paint)
       } else shell(0, a + 0.08, a + 0.24, 1.12, 1.12, above.separator === 2 ? '#73e3c8' : safety.stripe)
+      g.restore()
     }
   }
   if (pod)
@@ -399,10 +437,11 @@ export function drawCanvasVehicle(
       for (let k = 0; k < (radial ? m.copies : 1); k++) {
         const angle = Math.PI / 2 + (2 * Math.PI * k) / m.copies - (s.camera?.azimuth ?? 0)
         if (radial && Math.cos(angle) < -0.65) continue
-        const cx = radial ? 1.06 * Math.sin(angle) : 0
-        const cy = radial ? pod - 0.95 : drogue ? 1.04 : 0.42
-        const r = radial ? 0.26 : drogue ? 0.8 : 0.55
-        const h = drogue ? 0.17 : 0.42
+        const cx = radial ? (rows[0].p.diameter / 2 + 0.04) * Math.sin(angle) : 0
+        const compact = !radial && !drogue && rows[0].p.id !== 'pod-pioneer'
+        const cy = compact ? 0.295 : radial ? pod - 0.95 : drogue ? 1.04 : 0.42
+        const r = compact ? 0.375 : radial ? 0.26 : drogue ? 0.8 : 0.55
+        const h = compact ? 0.295 : drogue ? 0.17 : 0.42
         shell(cx, cy - h, cy + h, r, r * 0.86, ink)
         shell(cx, cy - h * 0.78, cy + h * 0.78, r, r * 0.9, canopyColor(m.index, paint))
         shell(cx, cy - h * 0.14, cy + h * 0.14, r, r)
