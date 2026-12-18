@@ -152,3 +152,24 @@ await test('reject ambiguous serials and impossible detached masses', () => {
   a.mass = a.fuel
   assert.ok(!isDebrisSave(data))
 })
+
+await test('a bounced motor carries debug provenance across a pilot change without marking its sibling', () => {
+  const { db, board } = departure()
+  const { world, pilot } = board()
+  pilot.state.mode = 'debug'
+  const group = world.debris.groups[0]
+  for (const p of group.save.released) p.impact = 10000
+  for (let i = 0; i < 78; i++) pilot.tick()
+  const [right, left] = group.save.released
+  assert.equal(right.hit, undefined)
+  assert.notEqual(right.rate, 0)
+  assert.equal(left.rate, 0)
+  world.park(pilot)
+  const field = registry(db).debris
+  const [bounced, other] = required(field.groups.find((g) => g.source.number === group.source.number)).save
+    .released
+  assert.equal(bounced.serial, right.serial)
+  assert.equal(other.serial, left.serial)
+  assert.ok(field.debug(bounced))
+  assert.ok(!field.debug(other))
+})

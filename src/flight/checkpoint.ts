@@ -387,7 +387,9 @@ const debrisSave = v.object({
       design,
       debug: flag,
       impacts: v.optional(v.custom<ImpactSettings>(validImpactSettings)),
-      released: v.array(v.object({ ...released.entries, serial: v.pipe(integer, v.minValue(1)) })),
+      released: v.array(
+        v.object({ ...released.entries, debug: maybeFlag, serial: v.pipe(integer, v.minValue(1)) }),
+      ),
     }),
   ),
 }) satisfies v.GenericSchema<unknown, DebrisSave>

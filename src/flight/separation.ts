@@ -17,6 +17,7 @@ import { measure, noseDirection, G0, type Flight, type FlightExperiment } from '
 // anchor stays in assembly units so both renderers use the same cut.
 export interface Released {
   serial?: number
+  debug?: boolean
   nodes?: StackNode[]
   rank: number
   side?: number

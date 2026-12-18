@@ -1,7 +1,7 @@
 import { sources, views } from '../flight/debris-view.ts'
 import { advanceDetached, obstacles, type Detached } from '../flight/debris-field.ts'
 import { approach, pieceReach } from '../flight/encounter.ts'
-import { railTarget, reachOf } from '../flight/debris-rails.ts'
+import { onRail, railTarget, reachOf } from '../flight/debris-rails.ts'
 import type { DebrisSave } from '../flight/checkpoint.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Released } from '../flight/separation.ts'
@@ -60,8 +60,13 @@ export class FleetDebris {
     this.retain(entry, f, f.body, entry.savedAt, f.released, entry.checkpoint.mode === 'debug')
     delete f.released
   }
+  hasLocal(body: number) {
+    return this.groups.some(
+      (g) => g.save.body === body && g.save.released.some((p) => p.hit == null && !onRail(p)),
+    )
+  }
   debug(piece: Released) {
-    return this.groups.some((g) => g.save.debug && g.save.released.includes(piece))
+    return !!piece.debug || this.groups.some((g) => g.save.debug && g.save.released.includes(piece))
   }
   // Return a physical-warp ceiling only when the proposed coast is unsafe.
   // Use deterministic counts so replay never depends on the host's CPU.

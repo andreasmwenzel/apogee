@@ -1,3 +1,4 @@
+import type { Released } from '../flight/separation.ts'
 import type { FleetDebris } from './debris.ts'
 import { freeFlight, resolveContacts, touching, type Sweep } from '../flight/contact.ts'
 import { railTarget, reachOf } from '../flight/debris-rails.ts'
@@ -73,8 +74,7 @@ export function fleetTraffic(host: {
     if (!pilot || !f || !freeFlight(f)) return
     const now = host.epoch() + f.t
     const body = f.b
-    const near: { stage: boolean; entry: Vessel; start: Sweep['start']; rail: ReturnType<typeof orbit> }[] =
-      []
+    const near: { entry: Vessel; start: Sweep['start']; rail: ReturnType<typeof orbit> }[] = []
     const released = f.released
     let stagesNear = false
     let warning = ''
@@ -123,7 +123,7 @@ export function fleetTraffic(host: {
         )
       if (threatened) stagesNear = true
       if (threatened || sweptReach(f, other, range, seconds))
-        near.push({ stage: !!threatened, entry, rail, start: { x: other.x, y: other.y, z: other.z } })
+        near.push({ entry, rail, start: { x: other.x, y: other.y, z: other.z } })
     }
     const field = host.debris
     if (!near.length && !warning && !field.groups.length && !released) return
@@ -146,30 +146,34 @@ export function fleetTraffic(host: {
         field.advance(now + dt, f)
         if (body !== f.b || !freeFlight(f)) return
         const current = { id: pilot.number, f, start }
-        // A distant field should never force the restoration of unrelated coasts.
-        const involved = near.filter(
-          ({ stage, entry, rail, start }) =>
-            stage || touching(current, { id: entry.number, f: rail.at(now + dt), start }),
-        )
-        if (!involved.length && !field.groups.length) return
+        // Probe the group once. A stage or hull impulse can turn an initial
+        // miss into a second hit within the remaining fraction of this tick.
+        const restoreNear =
+          near.length > 0 &&
+          (stagesNear ||
+            field.hasLocal(body.id) ||
+            near.some(({ entry, rail, start }) =>
+              touching(current, { id: entry.number, f: rail.at(now + dt), start }),
+            ))
+        if (!restoreNear && !field.groups.length) return
         const ships: Sweep[] = [current]
         const targets = new Map<number, { entry: Vessel; session: Session }>()
-        for (const { entry, start } of involved) {
+        for (const { entry, start } of restoreNear ? near : []) {
           const session = host.restore(entry, now + dt)
           ships.push({ id: entry.number, f: required(session.state.f), start })
           targets.set(entry.number, { entry, session })
         }
         const contacts = new Map<number, number>()
         let message = ''
-        let struck = false
+        let rebounds: Released[] | undefined
         resolveContacts(
           ships,
           dt,
           (a, b, speed, release, piece) => {
             if (release) {
-              struck = true
               if (piece && field.debug(piece)) state.mode = 'debug'
               if (b === pilot.number) {
+                if (piece && release === 'bounce') (rebounds ??= []).push(piece)
                 message = 'Debris · contact at ' + speed.toFixed(1) + ' m/s'
                 return
               }
@@ -188,7 +192,8 @@ export function fleetTraffic(host: {
         const debug =
           state.mode === 'debug' ||
           [...contacts.keys()].some((id) => targets.get(id)?.session.state.mode === 'debug')
-        if (!struck && !contacts.size) return
+        if (!message && !contacts.size) return
+        if (debug && rebounds) for (const piece of rebounds) piece.debug = true
         for (const [id, speed] of contacts) {
           const { entry, session } = required(targets.get(id))
           if (debug) state.mode = session.state.mode = 'debug'
