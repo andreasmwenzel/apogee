@@ -1,3 +1,4 @@
+import { FleetDebris } from './debris.ts'
 import { coastPose, fleetTraffic } from './encounters.ts'
 import { coastPumps } from '../flight/pump.ts'
 import { cloneSupply, plumbed } from '../flight/pipe-flow.ts'
@@ -13,7 +14,7 @@ import { measure, stableOrbit, step, tau } from '../flight/sim.ts'
 import { rotate, rotateLanded } from '../flight/rotation.ts'
 import { dockedTick } from '../flight/docking.ts'
 import { createSession } from '../flight/session.ts'
-import { isCheckpoint } from '../flight/checkpoint.ts'
+import { isCheckpoint, isDebrisSave, type DebrisSave } from '../flight/checkpoint.ts'
 import { restoreFlight, type Checkpoint } from '../flight/session-state.ts'
 
 export type Registry = ReturnType<typeof registry>
@@ -31,6 +32,7 @@ interface LogEntry {
   checkpoint?: VesselCheckpoint
 }
 export interface Vessel {
+  debris?: DebrisSave
   parent?: { id: string; at: number }
   id: string
   number: number
@@ -42,7 +44,9 @@ export interface Vessel {
   checkpoint: VesselCheckpoint
 }
 // A new launch has an ID and log before the first flight checkpoint is written.
-type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history' | 'parent'> & { mode?: VesselMode }
+type ActiveVessel = Pick<Vessel, 'id' | 'name' | 'number' | 'history' | 'parent' | 'debris'> & {
+  mode?: VesselMode
+}
 type LogEvent = Pick<FlightEvent, 'type' | 'message' | 'speed' | 'result'>
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>
 const moving = new Set(['surface', 'coast', 'docked'])
@@ -95,6 +99,7 @@ function isVessel(value: unknown): value is Vessel {
         typeof value.parent.id === 'string' &&
         'at' in value.parent &&
         Number.isFinite(value.parent.at))) &&
+    (!('debris' in value) || isDebrisSave(value.debris)) &&
     'savedAt' in value &&
     Number.isFinite(value.savedAt) &&
     'updated' in value &&
@@ -293,6 +298,8 @@ export function registry(
     }
   }
   read()
+  const debris = new FleetDebris()
+  for (const entry of entries.values()) debris.restore(entry)
   let written = 0
   function keepClock(force = false) {
     if (!clockKey || !storage || (!force && Date.now() - written < 1000)) return
@@ -347,6 +354,7 @@ export function registry(
   const pilots = new Map<Vessel, Session>()
   const dirty = new Set<Vessel>()
   function advance(now: number, announce: (message: string) => void = () => {}) {
+    debris.advance(now)
     let changed = false
     for (const entry of entries.values()) {
       if (entry === active || entry.mode !== 'ballistic' || entry.savedAt >= now) continue
@@ -393,6 +401,7 @@ export function registry(
   }
   let trafficChanged = false
   const traffic = fleetTraffic({
+    debris,
     entries: () => entries.values(),
     active: () => active,
     epoch: () => base,
@@ -403,6 +412,7 @@ export function registry(
       entry.savedAt = now
       entry.updated = Date.now()
       entry.checkpoint = flightSnapshot(session)
+      debris.park(entry)
       if (session.state.mode === 'debug')
         for (const mark of entry.history) if (mark.checkpoint) mark.checkpoint.mode = 'debug'
       record(
@@ -416,7 +426,17 @@ export function registry(
     },
   })
   advance(clock)
-  function store(session: Session, terminal?: ArchiveMode) {
+  function flushBackground(db: Store) {
+    // Include the field when the pre-launch clock is saved. Replaying
+    // a long catch-up as one step can differ from several short burns.
+    debris.flush((source) => {
+      const entry = entries.get(source.id)
+      if (entry && entry !== active) dirty.add(entry)
+    })
+    for (const entry of dirty) if (entry !== active) db.setItem(prefix + entry.id, JSON.stringify(entry))
+    dirty.clear()
+  }
+  function store(session: Session, terminal?: ArchiveMode, parking = false) {
     if (!active || !session.state.f) return true
     const f = session.state.f
     if (session.state.mode === 'debug') {
@@ -431,10 +451,11 @@ export function registry(
       checkpoint: flightSnapshot(session),
     })
     entries.set(saved.id, saved)
+    if (parking) debris.park(saved)
+    debris.advance(clock)
     try {
       if (!storage) throw Error('Fleet storage unavailable')
-      for (const entry of dirty) storage.setItem(prefix + entry.id, JSON.stringify(entry))
-      dirty.clear()
+      flushBackground(storage)
       storage.setItem(prefix + active.id, JSON.stringify(active))
       return true
     } catch {
@@ -495,7 +516,7 @@ export function registry(
       active.history.push({ body: f.b.id, t: f.t, text: 'Maneuver cancelled on switching · Coasting' })
     }
     advance(base + f.t)
-    store(session, terminal)
+    store(session, terminal, true)
     active = null
     base = clock
     return true
@@ -511,6 +532,7 @@ export function registry(
   }
   return {
     traffic,
+    debris,
     begin,
     park,
     take,
@@ -535,6 +557,13 @@ export function registry(
     // Write the pre-launch clock now, for example as the page closes.
     saveClock() {
       keepClock(true)
+      if (!active && storage) {
+        try {
+          flushBackground(storage)
+        } catch {
+          onFailure()
+        }
+      }
     },
     syncClock(now: number) {
       if (active || now <= clock) return false

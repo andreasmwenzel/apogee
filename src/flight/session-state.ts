@@ -1,3 +1,4 @@
+import type { RailTarget } from './debris-rails.ts'
 import type { FlightMode, Segment } from './history.ts'
 import type { ImpactSettings } from './impact-settings.ts'
 import { bindStructure, restoreMounts } from './structure.ts'
@@ -44,7 +45,14 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
 export type Traffic = (
   state: SessionState,
   seconds: number,
-) => { warning: string; resolve: (dt: number) => string | undefined } | undefined
+) =>
+  | {
+      physicalLimit?: number
+      observers?: RailTarget[]
+      warning: string
+      resolve: (dt: number) => string | undefined
+    }
+  | undefined
 export interface SessionOptions {
   traffic?: Traffic
   mode?: FlightMode

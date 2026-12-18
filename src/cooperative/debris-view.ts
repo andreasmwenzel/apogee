@@ -1,14 +1,8 @@
+import { sources, views } from '../flight/debris-view.ts'
 import { advanceGroup, type Released } from '../flight/separation.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Fragment } from './debris-feed.ts'
 import type { Update } from './protocol.ts'
-
-// A display layer, outside the predicted pilot checkpoint. One scene has
-// one copy of the field even while its original pilot is between flights.
-const views = new WeakMap<Flight, Released[]>()
-const sources = new WeakMap<Released, Fragment>()
-export const visibleDebris = (f: Flight) => views.get(f) ?? f.released
-export const debrisSource = (piece: Released) => sources.get(piece)
 
 export class DebrisView {
   private subject?: Flight

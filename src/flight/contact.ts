@@ -136,7 +136,7 @@ export function resolveContacts(
 ) {
   if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
-  if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh)
+  if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh, damage.focus)
   if (ships.length < 2) return
   const cores = ships.map((s) => contactHull(s.f))
   // Bound work for pathological piles of overlapping vehicles.
@@ -250,9 +250,13 @@ function releasedContacts(
   dt: number,
   report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce', piece?: Released) => void,
   refresh: (id: number, f: Flight) => void,
+  focus?: number,
 ) {
   if (!owners.some((owner) => owner.f.released?.length)) return
-  const targets = ships.map((ship) => ({ ship, reach: reachOf(ship.f) }))
+  const targets: { ship: Sweep; reach: number; hull?: Core }[] = ships.map((ship) => ({
+    ship,
+    reach: reachOf(ship.f),
+  }))
   for (const owner of owners)
     for (const p of owner.f.released ?? []) {
       if (p.hit != null || !p.age || onRail(p)) continue
@@ -264,6 +268,7 @@ function releasedContacts(
       let first
       for (const candidate of targets) {
         const target = candidate.ship
+        if (focus != null && owner.id !== focus && target.id !== focus) continue
         if (target.id === owner.id || target.f.end || target.f.b.id !== owner.f.b.id) continue
         // Reject only if both ends of the relative sweep lie beyond the
         // same face. A fast crossing can start and finish outside the box.
@@ -274,15 +279,25 @@ function releasedContacts(
           outside(target.start.z - z, target.f.z - p.z, reach)
         )
           continue
+        // Reuse the oriented capsule until a strike moves or changes the hull.
+        // Its axis-aligned bounds are much tighter than the reach of a tall ship.
+        const hull = (candidate.hull ??= contactHull(target.f))
+        if (
+          clearAxis(hull, 'x', target.start.x - x, target.f.x - p.x, radius) ||
+          clearAxis(hull, 'y', target.start.y - y, target.f.y - p.y, radius) ||
+          clearAxis(hull, 'z', target.start.z - z, target.f.z - p.z, radius)
+        )
+          continue
         shape ??= releasedShape(p, owner.f.b)
         const delta = sub(target.start, { x, y, z })
         const travel = sub(sub(target.f, p), delta)
-        const hit = sweep(shape, contactHull(target.f), delta, travel)
+        const hit = sweep(shape, hull, delta, travel)
         if (hit && (!first || hit.time < first.time)) first = { ...hit, target, candidate }
       }
       if (!first || !shape) continue
       const { axis } = shape
       const { target, normal, time, left, right } = first
+      delete first.candidate.hull
       const f = target.f,
         m = massProperties(f).mass
       const arm = lever(f, normal, right)
@@ -345,4 +360,12 @@ function releasedContacts(
 
 function outside(a: number, b: number, reach: number) {
   return (a > reach && b > reach) || (a < -reach && b < -reach)
+}
+
+// Separation is target minus piece. Shift to the capsule midpoint and
+// expand the half-extent by both radii, retaining the sweep tolerance.
+function clearAxis(hull: Core, axis: 'x' | 'y' | 'z', start: number, end: number, radius: number) {
+  const half = (hull.axis[axis] * hull.length) / 2
+  const center = hull.base[axis] + half
+  return outside(start + center, end + center, Math.abs(half) + hull.radius + radius + 1e-7)
 }

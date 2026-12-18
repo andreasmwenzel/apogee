@@ -1,3 +1,4 @@
+import { soloDebris } from '../fleet/debris.ts'
 import type { Host, Events } from './controllers.ts'
 import type { AppState } from './profile.ts'
 import { fleetMilestone } from '../progress/program.ts'
@@ -103,6 +104,8 @@ export function createFrame({
       if (s.career && formation === 4) science({ type: 'sync' })
       else reward(formation)
     }
+    if (!runtime.shared)
+      s.mapDebris = s.f ? soloDebris(vessels.debris, s.f, s.view === 'map' && !!s.showDebris) : undefined
     if (s.view === 'map') {
       if (chart.update(s, dt, reduce.matches)) runtime.dirty = true
       if (now - lastHUD > 100) {

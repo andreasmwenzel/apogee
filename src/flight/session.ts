@@ -135,18 +135,22 @@ export function createSession(options: SessionOptions = {}) {
       // Stop the integrator at the exact burn time, even at maximum warp.
       const at = f.node?.armed || f.node?.tracking ? f.node.at : Infinity
       const until = Math.min(remaining, Math.max(0, at - f.t))
-      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, experiment)
       let dt = Math.min(until, 1 / 60)
       const rails = coast && onRails(state.warp)
       const traffic = dt > 0 ? options.traffic?.(state, rails ? Math.min(until, lookAhead) : dt) : undefined
+      const local = traffic?.observers ? { ...experiment, observers: traffic.observers } : experiment
+      const fly = (dt: number) => step(f, dt, state.steer, state.yaw, state.bank, state, local)
       // Bound the cost of a close formation even at maximum solo warp.
-      if (rails && traffic) {
+      if (rails && traffic?.physicalLimit) {
         history?.interaction()
-        if (state.warp > 50) {
-          state.warp = 50
-          remaining = Math.min(remaining, 50 / 60)
+        if (state.warp > traffic.physicalLimit) {
+          state.warp = traffic.physicalLimit
+          remaining = Math.min(remaining, state.warp / 60)
           if (f.node) f.node.armed = false
-          if (!traffic.warning) emit('notice', { message: 'Nearby vessel · 50×' })
+          if (!traffic.warning)
+            emit('notice', {
+              message: (state.warp === 10 ? 'Dense debris' : 'Nearby traffic') + ' · ' + state.warp + '×',
+            })
         }
       }
       if (traffic?.warning) {
@@ -157,7 +161,8 @@ export function createSession(options: SessionOptions = {}) {
       }
       // A node already due is handled below without a zero-length step.
       if (dt <= 0) dt = 0
-      else if (rails && !traffic) dt = railsStep(f, options.traffic ? Math.min(until, lookAhead) : until, fly)
+      else if (rails && !traffic?.physicalLimit)
+        dt = railsStep(f, options.traffic ? Math.min(until, lookAhead) : until, fly)
       else fly(dt)
       if (!f.rcs) state.slide = state.heave = state.surge = 0
       remaining -= dt

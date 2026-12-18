@@ -30,7 +30,7 @@
     "test:mission": "node tests/expedition.ts && node tests/expedition.ts --navigation && node tests/expedition.ts --mobile",
     "start": "node server/start.ts",
     "test:campaign": "node tests/pilot.ts && node tests/crew.ts",
-    "test:world": "node tests/world.ts",
+    "test:world": "node tests/world.ts && node tests/fleet-debris.ts",
     "test:assembly": "node tests/blueprint.ts && node tests/freeform.ts && node tests/freeform.ts --gl && node tests/freeform.ts --mobile && node tests/assembly.ts && node tests/staging.ts && node tests/inspection.ts",
     "test:progress": "node tests/startup.ts && node tests/career.ts && npm run test:campaign",
     "test:fleet": "npm run test:world && node tests/multiplayer.ts",

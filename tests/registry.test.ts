@@ -1,3 +1,4 @@
+import { contactHull } from '../src/flight/contact.ts'
 import { rotateBody } from '../src/flight/rcs.ts'
 import { FlightRoom } from '../src/cooperative/room.ts'
 import test from 'node:test'
@@ -411,4 +412,33 @@ await test('a struck coast keeps turning across orbits, out-of-order map samples
   const boarded = world.take(target.id)
   assert.ok(boarded)
   for (const k of ['pitch', 'yaw', 'bank'] as const) assert.equal(boarded.flight[k], later[k])
+})
+
+await test('a second coast hits the slowing pilot within the same tick', () => {
+  const db = storage()
+  const world = registry(db)
+  const lead = orbit()
+  const f = lead.state.f
+  assert.ok(f)
+  const spacing = 2 * contactHull(f).radius + 0.005
+  const trailing = createSession({ checkpoint: lead.snapshot() })
+  const pilot = createSession({ checkpoint: lead.snapshot(), traffic: world.traffic })
+  assert.ok(trailing.state.f && pilot.state.f)
+  // Both followers start with identical velocities and a small positive gap.
+  pilot.state.f.x -= spacing
+  trailing.state.f.x -= 2 * spacing
+  pilot.state.f.vx += 4
+  trailing.state.f.vx += 4
+  world.begin('Lead', lead)
+  world.park(lead)
+  world.begin('Trailing', trailing)
+  world.park(trailing)
+  const [back, front] = world.entries
+  const initial = back.checkpoint.flight.vx
+  world.begin('Middle', pilot)
+  pilot.tick()
+  assert.ok(front.checkpoint.flight.vx > f.vx + 0.5)
+  assert.ok(back.checkpoint.flight.vx < initial - 0.1)
+  world.park(pilot)
+  assert.equal(registry(db).find(back.id)?.checkpoint.flight.vx, back.checkpoint.flight.vx)
 })

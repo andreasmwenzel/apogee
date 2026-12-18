@@ -16,6 +16,8 @@ import { measure, noseDirection, G0, type Flight, type FlightExperiment } from '
 // Center position and velocity in the primary frame, in metres. The model
 // anchor stays in assembly units so both renderers use the same cut.
 export interface Released {
+  serial?: number
+  debug?: boolean
   nodes?: StackNode[]
   rank: number
   side?: number
@@ -189,6 +191,7 @@ export function advanceGroup(f: ReleasedGroup, dt: number, start: number, experi
     for (let i = 0; i < steps; i++) {
       p.age += h
       if (p.hit != null) {
+        if (p.age - p.hit >= 2) return false
         if (p.groundHit) Object.assign(p, rotate(b, p, h))
         else {
           p.x += p.vx * h
