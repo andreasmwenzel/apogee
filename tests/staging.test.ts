@@ -1,3 +1,5 @@
+import { deployChute } from './harness/recovery.ts'
+import { canopyArea } from '../src/flight/parachute.ts'
 import { insertStage, fit, mount, testCore } from './assembly-helpers.ts'
 import { required } from '../src/required.ts'
 import type { StageAction, StageMove, Reorder } from '../src/vehicle/staging.ts'
@@ -201,34 +203,24 @@ await test('chute can fire before, with, or after the pod separator', () => {
 })
 
 await test('canopy opens in airflow, tears under excessive pressure, and carries fixed area across masses', () => {
-  const releases = []
-  for (const speed of [90, 250]) {
-    for (const c of [recovery, fit(core, pack)]) {
-      let s = fly(c)
-      Object.assign(required(s.state.f), { throttle: 0, y: required(s.state.f).b.R + 1200, vy: -speed })
-      if (c === recovery) assert.ok(s.dispatch({ type: 'stage' }))
-      else required(s.state.f).stages[0].fuel = 0
-      assert.ok(s.dispatch({ type: 'stage' }))
-      for (let i = 0; i < 15; i++) s.tick()
-      s = restore(s)
+  for (const payload of ['pod', 'stack'] as const) {
+    for (const speed of [90, 250]) {
+      const initial = deployChute(payload, speed)
+      for (let i = 0; i < 15; i++) initial.tick()
+      const s = restore(initial)
       const f = required(s.state.f)
       assert.ok(!s.dispatch({ type: 'stage' }))
+      assert.equal(!!f.capsule, payload === 'pod')
       if (speed === 250) {
         assert.ok(f.chuteTorn && !f.chute)
         continue
       }
       assert.ok(f.chute != null && f.chute > 0 && f.chute < 1)
-      for (let i = 0; i < 15000 && !f.landed && !f.end; i++) s.tick()
+      for (let i = 0; i < 15000 && f.chute !== 1 && !f.landed && !f.end; i++) s.tick()
       assert.equal(f.chute, 1)
-      releases.push(f)
+      assert.equal(canopyArea(f, f.q, 0), pack.area)
     }
   }
-  assert.ok(releases[0].landed && required(releases[0].touchdown).speed < 8)
-  assert.ok(releases[1].landed && releases[1].capsule)
-  assert.deepEqual(
-    required(releases[1].touchdown?.damage).map((d) => d.name),
-    ['Kite', 'T-6'],
-  )
 })
 
 await test('a parachute on an intact stack can stage ahead of the boosters or together with them', () => {

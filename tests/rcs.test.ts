@@ -6,7 +6,7 @@ import { defaults, parts, design, install } from '../src/vehicle/parts.ts'
 import { place, quickPoint } from '../src/vehicle/assembly.ts'
 import { G0, stats, start, step, stage, system, measure } from '../src/flight/sim.ts'
 import { createSession } from '../src/flight/session.ts'
-import { performanceAt } from '../src/flight/propulsion.ts'
+import { efficiency, performanceAt } from '../src/flight/propulsion.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { fireRcs, massProperties, rcsSupply, inertialForce, rotateBody } from '../src/flight/rcs.ts'
 
@@ -77,7 +77,9 @@ await test('per-engine atmospheric performance agrees with launch estimates and 
     f.vy = 1
     step(f, 1 / 60)
     near(required(f.thrust), perf.ratio * perf.mass * f.b.gravity)
-    near(required(f.thrust), (e.force * e.seaIsp) / e.isp)
+    // Catalogue ratings refer to standard sea-level density.
+    near(efficiency(e, 1.225), e.seaIsp / e.isp)
+    near(efficiency(e, 0), 1)
     near(f.stages[0].full - f.stages[0].fuel, e.force / 60 / G0 / e.isp)
   }
 })

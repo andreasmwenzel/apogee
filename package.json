@@ -66,6 +66,7 @@
     "test:lab": "node tests/harness/launch/chrome.ts",
     "test:cooperative": "node --test tests/cooperative.test.ts tests/prediction.test.ts tests/launch-lab.test.ts tests/network.test.ts tests/contact.test.ts",
     "test:cooperative:browser": "node tests/cooperative.ts && node tests/cooperative.ts --gl",
+    "benchmark:balance": "node tests/harness/balance.ts",
     "benchmark:cooperative": "node tests/harness/launch/benchmark.ts",
     "replay:cooperative": "node tests/harness/launch/replay.ts"
   },

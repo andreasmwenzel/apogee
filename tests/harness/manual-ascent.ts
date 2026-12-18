@@ -1,3 +1,4 @@
+import { required } from '../../src/required.ts'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 import { clamp, rad, wrap } from '../../src/flight/orbital-math.ts'
@@ -58,6 +59,13 @@ export async function manualAscent(page: Page) {
 }
 
 export function flyAscent(session: ReturnType<typeof createSession>) {
+  const inputs = attemptAscent(session)
+  const f = required(session.state.f)
+  assert.ok(f.orbit, f.end ?? 'Failed to reach orbit around ' + f.b.name)
+  return inputs
+}
+
+export function attemptAscent(session: ReturnType<typeof createSession>) {
   const { f } = session.state
   assert.ok(f && !f.orbit)
   for (let i = 0; i < 3 && session.state.warp < 4; i++) session.dispatch({ type: 'warp', value: 'physicsUp' })
@@ -90,7 +98,6 @@ export function flyAscent(session: ReturnType<typeof createSession>) {
     inputs.push({ steer, key })
     for (let j = 0; j < 3; j++) session.tick()
   }
-  assert.ok(f.orbit, f.end ?? 'Failed to reach orbit around ' + f.b.name)
   session.dispatch({ type: 'steer', value: 0 })
   session.dispatch({ type: 'throttle', value: 0 })
   session.dispatch({ type: 'warp', value: 1 })

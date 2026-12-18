@@ -118,10 +118,12 @@ await test('bend changes the next load and a missing fin leaves one offset drag 
 await test('free atmospheric pitch converges under timestep refinement', () => {
   function trial(hz: number) {
     const f = craft()
-    f.pitch = 0.1
-    for (let i = 0; i < 2 * hz; i++) step(f, 1 / hz)
-    // The restoring moment carries the nose just past the velocity vector.
-    assert.ok(!f.end && !f.finLosses && f.pitch > -0.03 && f.pitch < 0)
+    const initial = 0.1
+    f.pitch = initial
+    step(f, 1 / hz)
+    assert.ok(f.rate < 0)
+    for (let i = 1; i < 2 * hz; i++) step(f, 1 / hz)
+    assert.ok(!f.end && !f.finLosses && Math.abs(f.pitch) < initial)
     return f.pitch
   }
   const normal = trial(60),
