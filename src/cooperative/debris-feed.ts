@@ -59,22 +59,11 @@ export class DebrisFeed {
     viewer: Flight | undefined,
     tick: number,
   ): DebrisDelta | undefined {
-    const remove: number[] = []
-    // Reserve most of the allowance for spawns and corrections during mass expiry.
-    let left = budget - envelope
-    for (const id of this.sent.keys()) {
-      if (field.has(id)) continue
-      this.sent.delete(id)
-      remove.push(id)
-      left -= String(id).length + 1
-      if (left < budget * 0.75) break
-    }
     for (const f of field.values()) {
       const last = this.sent.get(f.id)
       if (last?.revision === f.revision && tick - last.tick < refreshTicks) continue
       if (!this.waiting.has(f.id)) this.waiting.set(f.id, tick)
     }
-    if (!this.waiting.size) return remove.length ? { put: [], remove } : undefined
 
     const queues: Fragment[][] = [[], [], [], [], []]
     let oldest: Fragment | undefined
@@ -94,6 +83,20 @@ export class DebrisFeed {
       queues[changed || f.piece.hit != null ? 0 : priority(f, viewer)].push(f)
     }
     if (oldest) queues[0].unshift(oldest)
+    // Reserve space for the oldest overdue item before paging removals.
+    // Otherwise even one disappearing ID per packet can hold it indefinitely.
+    const remove: number[] = []
+    const reserve = oldest ? wireCost(oldest, tick) : 0
+    const floor = Math.max(budget * 0.75, reserve)
+    let left = budget - envelope
+    for (const id of this.sent.keys()) {
+      if (field.has(id)) continue
+      const cost = String(id).length + 1
+      if (left - cost < floor) break
+      this.sent.delete(id)
+      remove.push(id)
+      left -= cost
+    }
     const put: Fragment[] = []
     // A single large design can exceed the allowance. Send it alone rather
     // than permanently blocking that fragment and everything behind it.

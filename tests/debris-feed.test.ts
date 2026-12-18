@@ -113,7 +113,7 @@ await test('distant debris makes progress under continuous nearby releases', () 
   assert.fail('far fragment never arrived')
 })
 
-await test('a design larger than the allowance travels alone and cannot block later spawns', () => {
+function oversizedFragment() {
   const big = fragment(1)
   big.design = {
     ...big.design,
@@ -124,13 +124,43 @@ await test('a design larger than the allowance travels alone and cannot block la
       fills: Array<number>(80).fill(1),
     })),
   }
+  assert.ok(Buffer.byteLength(JSON.stringify(big)) > 16 * 1024)
+  return big
+}
+
+await test('continuous removals cannot starve an oversized hazard', () => {
+  const feed = new DebrisFeed()
+  const field = new Map<number, Fragment>()
+  for (let id = 2; id <= 32; id++) field.set(id, fragment(id))
+  for (let tick = 0; tick < 60; tick += 6) feed.take(field, pilot, tick)
+  field.set(1, oversizedFragment())
+  const removed: number[] = []
+  const arrivals: number[] = []
+  for (let i = 0; i < 31; i++) {
+    field.delete(i + 2)
+    const packet = required(feed.take(field, pilot, 60 + i * 6))
+    removed.push(...packet.remove)
+    if (packet.put.length) {
+      assert.deepEqual(packet.remove, [])
+      assert.ok(i <= 20)
+      arrivals.push(...packet.put.map((f) => f.id))
+    }
+  }
+  assert.deepEqual(arrivals, [1])
+  assert.deepEqual(
+    removed,
+    Array.from({ length: 31 }, (_, i) => i + 2),
+  )
+})
+
+await test('a design larger than the allowance travels alone and cannot block later spawns', () => {
+  const big = oversizedFragment()
   const small = fragment(2)
   const field = new Map([
     [1, big],
     [2, small],
   ])
   const feed = new DebrisFeed()
-  assert.ok(Buffer.byteLength(JSON.stringify(big)) > 16 * 1024)
   assert.deepEqual(feed.take(field, undefined, 0)?.put, [big])
   assert.deepEqual(feed.take(field, undefined, 6)?.put, [small])
 })

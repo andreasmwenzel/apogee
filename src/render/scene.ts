@@ -434,15 +434,6 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         continue
       }
       const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
-      if (other.released)
-        canvasReleased(
-          g,
-          other,
-          focusX + offset,
-          center + ((ship.height - otherHeight) / 2 - y * localScale) * unit,
-          otherHeight,
-          unit,
-        )
       if (other.wreck) {
         canvasWreck(
           g,
