@@ -116,7 +116,7 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
   Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0, heatFlux: 0 })
   coastPumps(f.stages, used)
   f.solarSample = undefined
-  const radiation = loads(f, 0, 0, used)
+  const radiation = loads(f, 0, 0, used, -1, !!f.finState)
   advanceStructure(f, 0, used, 0, undefined, radiation)
   // Charge with the mean sunlight at both ends of the step.
   const after = f.irradiance

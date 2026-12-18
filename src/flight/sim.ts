@@ -364,7 +364,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
   f.drag = drag
   f.gLoad = Math.hypot(ax, ay, az) / G0
   f.thrust = thrust
-  const radiation = loads(f, rho, flow.v, dt, dot)
+  const radiation = loads(f, rho, flow.v, dt, dot, !!f.finState)
   advanceStructure(f, pitchFlow, dt, lateralFlow, undefined, radiation)
   const n = measure(f)
   f.peak = Math.max(f.peak, n.alt)

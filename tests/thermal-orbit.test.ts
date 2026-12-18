@@ -1,3 +1,4 @@
+import { loads } from '../src/flight/loads.ts'
 import { emission, hullCapacity } from '../src/flight/thermal.ts'
 import { advanceStructure, heatFin, structure } from '../src/flight/structure.ts'
 import assert from 'node:assert/strict'
@@ -72,4 +73,16 @@ await test('opposite contact heat reaches the hull once, including in vacuum', (
   const gained = (f.temperature - skin) * structure(f).hullArea * hullCapacity(f)
   assert.ok(gained > 0)
   assert.ok(Math.abs(gained + expected) < 1e-6)
+})
+
+await test('the hull limit uses the temperature after fin contact', () => {
+  for (const initial of [960.0018, 970]) {
+    const f = start(system(), 2, design())
+    f.temperature = initial
+    const light = loads(f, 0, 0, 0.001, -1, true)
+    assert.ok(f.temperature > 960)
+    advanceStructure(f, 0, 0.001, 0, undefined, light)
+    assert.equal(f.peakHeat, f.temperature)
+    assert.equal(f.end === 'Thermal failure', initial === 970)
+  }
 })
