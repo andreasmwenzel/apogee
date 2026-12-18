@@ -10,8 +10,11 @@ import { measure } from '../src/flight/sim.ts'
 
 function member(room: FlightRoom) {
   const out: string[] = []
+  let queued = 0
   const peer = room.join({
-    bufferedAmount: 0,
+    get bufferedAmount() {
+      return queued
+    },
     send(data: unknown) {
       if (typeof data === 'string') out.push(data)
     },
@@ -20,7 +23,15 @@ function member(room: FlightRoom) {
   })
   const command = (type: string, value?: unknown) =>
     room.input(peer, { seq: peer.ack + 1, command: { type, value } })
-  return { peer, out, command, launch: () => command('launch', { site: 2, config: design() }) }
+  return {
+    peer,
+    out,
+    command,
+    backlog: (bytes: number) => {
+      queued = bytes
+    },
+    launch: () => command('launch', { site: 2, config: design() }),
+  }
 }
 await test('flight rooms isolate clocks, designs and control authority across eight staggered launches', () => {
   const room = new FlightRoom(),
@@ -181,4 +192,36 @@ await test('proximity interrupts warp and the server rebounds approaching pilots
   for (let i = 0; i < 360; i++) room.step()
   assert.ok(b.x - a.x > 15 && !a.end && !b.end && !a.docked && !b.docked)
   assert.ok(Math.abs(b.vx - a.vx - 2) < 0.02)
+})
+
+await test('sustained contact uses the regular cadence and survives a blocked socket', () => {
+  const room = new FlightRoom()
+  const crew = [member(room), member(room)]
+  for (const p of crew) p.launch()
+  const [a, b] = crew.map((p) => required(p.peer.session.state.f))
+  crew[1].backlog(300000)
+  for (let i = 0; i < 60; i++) {
+    for (const f of [a, b])
+      Object.assign(f, {
+        x: f === a ? -2 : 2,
+        y: f.b.R + 200000,
+        z: 0,
+        vx: 2100 + (f === a ? 1 : -1) * (1 + i / 100),
+        vy: 0,
+        vz: 0,
+        orbit: true,
+        throttle: 0,
+      })
+    room.step()
+    assert.ok(b.vx > a.vx)
+  }
+  assert.equal(crew[0].out.length, 11)
+  assert.equal(new Set(crew[0].out.map((s) => required(s.match(/"reason":"[^"]*"/)?.[0]))).size, 1)
+  assert.equal(crew[1].out.length, 0)
+  crew[1].backlog(0)
+  b.x += 500
+  for (let i = 0; i < 6; i++) room.step()
+  const recovery = required(crew[1].out[0])
+  assert.match(recovery, /"contacts":\[1,2\]/)
+  assert.match(recovery, /"state":/)
 })

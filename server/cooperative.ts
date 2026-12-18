@@ -27,6 +27,7 @@ type Member = {
   cues?: string[]
   notice?: string
   received: number
+  contacts: Set<number>
   alive: boolean
 }
 export class FlightRoom {
@@ -52,6 +53,7 @@ export class FlightRoom {
       feed: new Feed(),
       stop: false,
       received: 0,
+      contacts: new Set(),
       alive: true,
     }
     this.members.set(id, member)
@@ -157,18 +159,30 @@ export class FlightRoom {
     rotateLanded(f, 0)
     delete m.ready
     m.session = session
+    for (const key of this.lastTouch.keys())
+      if (key.split('-').includes(String(m.id))) this.lastTouch.delete(key)
     clock.pilots.set(m.id, { id: m.id, f, steer: 0, ack: 0 })
     clock.rate = 1
     clock.reason = ''
     this.refresh()
   }
   private moving: Sweep[] = []
-  private contacts = new Set<number>()
+  private lastTouch = new Map<string, number>()
+  private impact = false
   private resolveContacts = () => {
     resolveContacts(this.moving, dt, (a, b, speed) => {
-      this.contacts.add(a)
-      this.contacts.add(b)
+      for (const m of this.members.values()) {
+        m.contacts.add(a)
+        m.contacts.add(b)
+      }
       this.clock.rate = 1
+      // A sustained push still resolves every tick. Only the first touch
+      // interrupts the normal publication cadence and announces speed.
+      const pair = a + '-' + b
+      const last = this.lastTouch.get(pair)
+      this.lastTouch.set(pair, this.clock.tick)
+      if (last !== undefined && this.clock.tick - last < 30) return
+      this.impact = true
       this.clock.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
     })
     this.moving.length = 0
@@ -193,12 +207,12 @@ export class FlightRoom {
       const p = clock.pilots.get(m.id)
       if (p) p.pauseAt = m.stop && p.f.node ? m.session.state.epoch + p.f.node.at : undefined
     }
-    this.contacts.clear()
+    this.impact = false
     clock.frame(this.advance, this.resolveContacts)
     const change = this.rate !== clock.rate
     this.rate = clock.rate
     this.frame++
-    if (!this.contacts.size && !change && this.frame % (clock.rate > 4 ? 2 : 6)) return
+    if (!this.impact && !change && this.frame % (clock.rate > 4 ? 2 : 6)) return
     const tracks = [...clock.pilots.values()].map((p) => {
       const t = track(p)
       t.t += required(this.members.get(p.id)).session.state.epoch
@@ -211,14 +225,14 @@ export class FlightRoom {
         m.dirty = true
         continue
       }
-      const full = this.contacts.size > 0 || change || m.dirty || this.frame % 60 === 0
+      const full = m.contacts.size > 0 || change || m.dirty || this.frame % 60 === 0
       const msg: Update = {
         id: m.id,
         host: required(this.host),
         roster: [...this.members.keys()],
         ready: ready.length ? ready : undefined,
         tick: clock.tick,
-        contacts: this.contacts.size ? [...this.contacts] : undefined,
+        contacts: m.contacts.size ? [...m.contacts] : undefined,
         rate: clock.rate,
         reason: clock.reason,
         ack: m.ack,
@@ -239,6 +253,7 @@ export class FlightRoom {
         m.geometry = false
       }
       m.socket.send(JSON.stringify(msg))
+      m.contacts.clear()
       m.dirty = false
       delete m.notice
       delete m.cues
