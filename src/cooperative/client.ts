@@ -203,7 +203,7 @@ export function connectMission(
     const elapsed = Math.max(0, now - received)
     prediction.advance(prediction.target(at, elapsed, status.rate))
     const tick = prediction.tick
-    if (s.f) debris.frame(s.f, tick)
+    s.mapDebris = s.f ? debris.frame(s.f, tick, s.view === 'map' && s.showDebris) : undefined
     status.wreckAge =
       s.f?.end && s.f.wreck ? tick / 60 - runtime.session.state.epoch - s.f.wreck.time : undefined
     status.pilots = []

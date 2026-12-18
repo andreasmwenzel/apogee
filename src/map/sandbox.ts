@@ -1,3 +1,5 @@
+import { debrisSource } from '../cooperative/debris-view.ts'
+import type { Released } from '../flight/separation.ts'
 import type { Vector3Like } from 'three'
 import type { Body } from '../world/system.ts'
 import type { Flight, OrbitalState } from '../flight/sim.ts'
@@ -11,7 +13,7 @@ import { station } from '../flight/docking.ts'
 import { rad, tau, measure } from '../flight/sim.ts'
 
 export type MapKey = string | number
-export type TrafficKind = 'probe' | 'asteroid' | 'ship' | 'relay' | 'station' | 'pilot'
+export type TrafficKind = 'probe' | 'asteroid' | 'ship' | 'relay' | 'station' | 'pilot' | 'debris'
 interface Definition {
   id: string
   name: string
@@ -56,6 +58,8 @@ export interface MapState {
   showStars?: boolean
   objectId?: string | null
   showTraffic?: boolean
+  showDebris?: boolean
+  mapDebris?: Released[]
   editingNode?: boolean
   owned?: OwnedTraffic[]
   fleet?: { peers: Traffic[] }
@@ -251,10 +255,32 @@ function activeShip(f: Flight, name?: string): MapObject {
   return { id: 'active', kind: 'ship', name: name ?? 'Active vehicle', b: f.b, state: f, vertices: [] }
 }
 
+// Room IDs survive corrections. Solo objects retain identity as older pieces expire.
+const localIds = new WeakMap<Released, number>()
+let nextId = 1
+function fragmentId(p: Released) {
+  const remote = debrisSource(p)
+  if (remote) return 'debris-' + remote.id
+  if (!localIds.has(p)) localIds.set(p, nextId++)
+  return 'debris-' + localIds.get(p)
+}
+
+function fragment(f: Flight, p: Released, selected?: string | null): MapObject {
+  const id = fragmentId(p)
+  const state = { b: f.b, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz }
+  const curve = id === selected ? orbitGeometry(state) : null
+  const vertices = curve ? Array.from({ length: 193 }, (_, j) => curve.point((tau * j) / 192)) : []
+  return { id, kind: 'debris', name: 'Debris ' + id.slice(7), state, b: f.b, vertices }
+}
+
 // Keep the same priority as mapObjects. Selecting a target only needs its parent.
 export function mapTarget(s: MapState, id: MapKey) {
   if (typeof id !== 'string') return
   if (id === 'active' && s.f) return activeShip(s.f, s.name)
+  if (s.showDebris && s.f && id.startsWith('debris-')) {
+    const p = (s.mapDebris ?? s.f.released ?? []).find((p) => p.hit == null && fragmentId(p) === id)
+    return p && fragment(s.f, p)
+  }
   const matches = (o: Traffic) => o.id === id
   return s.owned?.find(matches) ?? s.fleet?.peers.find(matches) ?? s.traffic?.find(matches)
 }
@@ -273,6 +299,9 @@ export function mapObjects(s: MapState, t: number) {
   const traffic = [...(s.owned ?? []), ...(s.fleet?.peers ?? []), ...(s.traffic ?? [])]
   const objects = traffic.map((object) => sample(object, t))
   if (s.f) objects.unshift(activeShip(s.f, s.name))
+  if (s.showDebris && s.f)
+    for (const p of s.mapDebris ?? s.f.released ?? [])
+      if (p.hit == null) objects.push(fragment(s.f, p, s.objectId))
   return objects
 }
 

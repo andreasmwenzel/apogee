@@ -1,3 +1,4 @@
+import type { Released } from '../flight/separation.ts'
 import type { Companion } from '../cooperative/client.ts'
 import type { SharedStatus } from '../cooperative/protocol.ts'
 import type { SolarSystem } from '../hosted/api.ts'
@@ -55,6 +56,8 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   clock: number
   grid: boolean
   showTraffic: boolean
+  showDebris?: boolean
+  mapDebris?: Released[]
   blueprints: { name: string; config: Design }[]
   camera: {
     azimuth: number

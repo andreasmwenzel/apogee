@@ -75,7 +75,7 @@ export function mapCamera() {
     } else if (object) {
       fit = Math.max(b.R, Math.hypot(object.state.x, object.state.y, object.state.z)) * 0.95
     }
-    const span =
+    let span =
       mode === 'center'
         ? Math.max(frame.span, fit * 0.55)
         : mode === 'object'
@@ -94,6 +94,9 @@ export function mapCamera() {
               : mode === 'surface'
                 ? b.R * 2.2
                 : Math.max(b.R * 2.7, ...b.children.map((c) => c.D * 1.04))
+    // Resolve individual pieces at metre scales. Keep the local view while switching targets.
+    if (mode === 'debris') span = 380
+    if (mode === 'center' && object?.kind === 'debris') span = frame.span
     wheel = null
     transition = instant ? null : { from: { ...frame }, id, span, elapsed: 0 }
     if (instant) {
@@ -335,7 +338,12 @@ export function mapCamera() {
     if (following !== null) {
       const p = target(following)
       if (!p) return
-      const minimum = typeof following === 'number' ? bodies[following].R * 0.74 : 30000
+      const minimum =
+        typeof following === 'number'
+          ? bodies[following].R * 0.74
+          : objects.some((o) => o.kind === 'debris')
+            ? 40
+            : 30000
       const span = clamp(
         (wheel?.span ?? transition?.span ?? frame.span) * ratio,
         minimum,
@@ -449,7 +457,9 @@ export function mapCamera() {
     },
     hit(x: number, y: number) {
       const symbol =
-        symbols.find((p) => Math.hypot(p.x - x, p.y - y) < 10) ||
+        symbols
+          .filter((p) => Math.hypot(p.x - x, p.y - y) < 10)
+          .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ||
         symbols.find(({ tag: t }) => t && x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + 20)
       return symbol?.id ?? pickBody(x, y)?.id
     },

@@ -15,7 +15,7 @@ export class DebrisView {
   get size() {
     return this.entries.size
   }
-  receive({ debris, tick }: Update) {
+  receive({ debris, tick }: Pick<Update, 'debris' | 'tick'>) {
     if (!debris) return
     for (const id of debris.remove) this.entries.delete(id)
     for (const fragment of debris.put) {
@@ -23,7 +23,8 @@ export class DebrisView {
       sources.set(fragment.piece, fragment)
     }
   }
-  frame(f: Flight, tick: number) {
+  frame(f: Flight, tick: number, map = false) {
+    const mapped: Released[] | undefined = map ? [] : undefined
     const visible: Released[] = []
     views.set(f, visible)
     for (const entry of this.entries.values()) {
@@ -44,8 +45,10 @@ export class DebrisView {
         }
       }
       if (body !== f.b.id) continue
+      if (piece.hit == null) mapped?.push(piece)
       const range2 = (piece.x - f.x) ** 2 + (piece.y - f.y) ** 2 + (piece.z - f.z) ** 2
       if (range2 <= 2000 ** 2) visible.push(piece)
     }
+    return mapped
   }
 }
