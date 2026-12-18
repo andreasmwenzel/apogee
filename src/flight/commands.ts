@@ -1,6 +1,7 @@
 import { balance } from './pipe-flow.ts'
 import { required } from '../required.ts'
-import { clamp } from './orbital-math.ts'
+import { clamp, wrap } from './orbital-math.ts'
+import { groundTurn } from '../world/ground.ts'
 import { finite, integer } from '../validation.ts'
 import { liftX } from '../world/spaceport.ts'
 import { afloat, closestSite } from '../world/terra.ts'
@@ -215,7 +216,7 @@ export function createDispatch({ state, emit, clearNode, resetAxes, canAutoExecu
           auto: value !== false,
           throttle: 1,
           phase: 'Ascent',
-          yaw: 0,
+          yaw: wrap(f.yaw - groundTurn(f, measure(f))),
           bank: 0,
         })
         state.pause = false

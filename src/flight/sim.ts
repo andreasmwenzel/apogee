@@ -8,6 +8,7 @@ import { canopyArea } from './parachute.ts'
 import { stageHardware } from '../vehicle/staging.ts'
 import { parallel, capsuleMass } from '../vehicle/assembly.ts'
 import { drift } from './kepler.ts'
+import { groundTurn } from '../world/ground.ts'
 import { launchSite } from '../world/ephemeris.ts'
 import { wind, relative, surfaceMotion } from './rotation.ts'
 import { terrainAt } from '../world/surface.ts'
@@ -491,6 +492,7 @@ export function step(f: Flight, dt: number, steer = 0, yaw = 0, roll = 0, contro
       vy: 0,
       vz: 0,
       landed: true,
+      yaw: wrap(f.yaw + groundTurn(f, n)),
       throttle: 0,
       thrust: 0,
       auto: false,

@@ -145,3 +145,19 @@ await test('a new epoch preserves the launch meridian and the parent-facing side
     close(new Vector3().copy(parentAngle(b)).distanceTo(parentAngle(next)), 0)
   }
 })
+
+await test('a landed ship keeps its heading through contact, rotation and manual relaunch', () => {
+  const s = approach(2, -1, 0)
+  const f = required(s.state.f)
+  const turn = () => surfaceBasis(inertialBasis(measure(f)), f.b, f.t, groundPoint(f).lon, 0)
+  const heading = turn()
+  assert.ok(Math.abs(heading) > 0.01)
+  close(f.yaw, heading)
+  const dt = spinPeriod(f.b) / 4
+  f.t += dt
+  rotateLanded(f, dt)
+  close(f.yaw, heading)
+  assert.ok(Math.abs(turn() - heading) > 0.01)
+  assert.ok(s.dispatch({ type: 'relaunch', value: false }))
+  close(f.yaw + turn(), heading)
+})

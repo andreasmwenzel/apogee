@@ -1,6 +1,6 @@
 import type { Measurement } from '../flight/sim.ts'
 import type { Body } from '../world/system.ts'
-import { rotate } from '../flight/rotation.ts'
+import { groundEast } from '../world/ground.ts'
 import { Matrix3, Matrix4, MathUtils, Vector3, type Vector3Like } from 'three'
 import { shadowCaster, geographic, type sunlight } from '../world/ephemeris.ts'
 
@@ -30,7 +30,7 @@ export function inertialBasis(m?: Measurement | null) {
 // terrain grid. Tilt makes these differ from inertial east and south.
 export function surfaceBasis(basis: Matrix3, b: Body, t: number, lon: number, radar: number) {
   if (radar >= 2600) return 0
-  const east = rotate(b, { x: Math.cos(lon), y: -Math.sin(lon), z: 0 }, (b.epoch ?? 0) + t)
+  const east = groundEast(b, t, lon)
   const local = new Vector3().copy(east).applyMatrix3(basis.clone().transpose())
   const turn = Math.atan2(local.z, local.x) * (1 - MathUtils.smoothstep(radar, 1300, 2600))
   basis.multiply(new Matrix3().setFromMatrix4(new Matrix4().makeRotationY(-turn)))
