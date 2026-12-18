@@ -1,4 +1,6 @@
-import { roomSession, pilotSnapshot } from '../src/cooperative/session.ts'
+import { FlightRoom } from '../src/cooperative/room.ts'
+import { Replication } from '../src/cooperative/replication.ts'
+import { launch, command } from './harness/launch/mission.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Prediction } from '../src/cooperative/prediction.ts'
@@ -64,16 +66,26 @@ await test('rate changes reset prediction lead and new vessels discard old comma
 })
 
 await test('shared wreck keeps coasting between checkpoints without a local debris list', () => {
-  const server = roomSession()
-  server.dispatch({ type: 'launch', value: { site: 2, config: design() } })
-  const f = required(server.state.f)
-  Object.assign(f, { x: 0, y: f.b.R + 200000, vx: 2000, vy: 0, end: 'Impact' })
-  const client = roomSession({ checkpoint: pilotSnapshot(server.state) })
-  for (let i = 0; i < 30; i++) {
-    server.tick()
-    client.tick()
-  }
-  assert.ok(f.x > 990)
-  assert.equal(client.state.f?.x, f.x)
-  assert.equal(client.state.f?.t, f.t)
+  const server = new FlightRoom(),
+    owner = server.join()
+  const f = launch(server, owner, true)
+  command(server, owner, 'stage')
+  assert.ok(f.released?.length)
+  f.end = 'Impact'
+  const client = new Prediction()
+  new Replication(server).publish(
+    () => true,
+    (_, packet) => {
+      client.receive(packet)
+    },
+    60,
+  )
+  assert.ok(client.session.state.f)
+  assert.equal(client.session.state.f.released, undefined)
+  const x = f.x
+  for (let i = 0; i < 30; i++) server.step()
+  client.advance(30)
+  assert.notEqual(f.x, x)
+  assert.equal(client.session.state.f.x, f.x)
+  assert.equal(client.session.state.f.t, f.t)
 })

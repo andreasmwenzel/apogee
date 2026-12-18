@@ -90,6 +90,8 @@ Follow the [pre-launch policy](AGENTS.md). Test current-build round trips. Histo
 
 [Scripted construction](docs/scripted-assembly.md) uses the same `place`, tank fill and pump operations as the workshop. [Spacecraft](src/vehicle/blueprint.ts) resolves local names to append-only stack and side positions during construction. The result is a normal `Design` and follows the existing compiler and launch path. The blueprint reader checks the catalogue IDs and normalized design, replays attachments and checks pump reach. Import checks research before adding a library entry. [Flight parity](tests/blueprint.test.ts) compares the resulting stages and checkpoint against quick placement.
 
+[Scenario recipes](tests/harness/scenarios/README.md) compose ordinary flight sessions with placements, tick callbacks and one optional host action. Run the same setup headlessly or through the private scenario server. The client receives display labels and camera settings. The server owns commands and outcomes. Passive mounted modules have named parent connections resolved once before simulation.
+
 [Assembly](src/vehicle/assembly.ts) stores parts from nose to tail. Compiled stages run in ignition order. An inline separator belongs to the node above the joint and falls away with the stage below.
 
 ## Compiled flight geometry

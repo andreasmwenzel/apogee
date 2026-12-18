@@ -16,6 +16,10 @@ import {
   type Point,
 } from './assembly.ts'
 
+// A recipe can install more recipes. Only explicitly bound ports are visible
+// from the parent. Local handles become instance/part in the parent.
+export type Subassembly = (craft: Spacecraft) => void
+
 type Socket = { host: number; branch?: number }
 type Mount = { copies?: number } & ({ at: number; angle: number } | { at?: never; angle?: never })
 
@@ -25,8 +29,35 @@ export class Spacecraft {
   #config = emptyDesign()
   #sockets = new Map<string, Socket | null>()
 
+  install(instance: string, assemble: Subassembly, ports: Record<string, string> = {}) {
+    if (!instance.trim() || instance.includes('/') || this.#sockets.has(instance))
+      throw Error('Expected a unique subassembly name: ' + instance)
+    const child = new Spacecraft()
+    child.#config = structuredClone(this.#config)
+    const bindings = new Map(Object.entries(ports))
+    const used = new Set<string>()
+    for (const [local, parent] of bindings) {
+      const socket = this.#sockets.get(parent)
+      if (!local.trim() || local.includes('/') || !socket || used.has(parent))
+        throw Error('Invalid port: ' + local)
+      used.add(parent)
+      child.#sockets.set(local, socket)
+    }
+    assemble(child)
+    // Commit only after every operation has succeeded, including nested installs.
+    const next = new Map(this.#sockets)
+    next.set(instance, null)
+    for (const [name, socket] of child.#sockets) {
+      next.set(bindings.get(name) ?? instance + '/' + name, socket)
+    }
+    this.#sockets = next
+    this.#config = child.#config
+    return this
+  }
+
   #add(name: string, id: string, point: Point, copies = 1) {
-    if (!name || this.#sockets.has(name)) throw Error('Expected a unique part name: ' + name)
+    if (!name.trim() || name.includes('/') || this.#sockets.has(name))
+      throw Error('Expected a unique part name: ' + name)
     const part = partById(id)
     if (!part) throw Error('Unknown part: ' + id)
     const next = place(this.#config, part, point, copies)

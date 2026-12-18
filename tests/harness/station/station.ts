@@ -23,19 +23,6 @@ export function compileModule(nodes: StackNode[]) {
   return { mass: dryModule(layout), length: layout.height / localScale, parts: structure.ids.size }
 }
 
-// Index order in wheel(): rim, four spokes, central spine, outer wings.
-// Follow each joint inward to the spine and then to P8's command core.
-function connection(i: number) {
-  if (i >= 56) return { parent: (i - 56) * 4, separator: 1 }
-  if (i >= 52) return { parent: i === 53 ? -1 : i === 52 ? 53 : i - 1, separator: 0 }
-  if (i >= 32) return { parent: (i - 32) % 5 === 0 ? 53 : i - 1, separator: (i - 32) % 5 === 0 ? 3 : 2 }
-  const spoke = Math.round(i / 8) % 4
-  const side = ((i + 4) % 8) - 4
-  return side === 0
-    ? { parent: 36 + 5 * spoke, separator: 1 }
-    : { parent: (i - Math.sign(side) + 32) % 32, separator: 2 }
-}
-
 export function installStation(
   room: FlightRoom,
   owner: Member,
@@ -57,14 +44,13 @@ export function installStation(
   const cache = new Map<string, ReturnType<typeof compileModule>>()
   const rings = Array.from({ length: count }, (_, bank) => {
     const i = bank % 3
-    const { modules, center } = wheel(core, i, explosive ? 10 : 8)
+    const { links, center } = wheel(core, i, explosive ? 10 : 8)
     const shift = rotate(core.b, { x: (bank - (count - 1) / 2) * 44, y: 0, z: 0 }, 7200)
-    return modules.map((p, j) => {
+    return links.map(({ piece: p, parent, separator, name }, j) => {
       const nodes = required(p.nodes)
       const key = JSON.stringify(nodes)
       const template = cache.get(key) ?? compileModule(nodes)
       cache.set(key, template)
-      const { parent, separator } = connection(j)
       p.rank = bank * 64 + j + 1
       p.mass = template.mass + parts.separator[separator].dry
       p.length = template.length
@@ -75,19 +61,33 @@ export function installStation(
       p.z = hub.z + (p.z - center.z) + shift.z
       p.vz = core.vz
       room.debris.attach(core, p, separator)
-      return { p, parent, separator, nodes, offset: { x: p.x - core.x, y: p.y - core.y, z: p.z - core.z } }
+      return {
+        name,
+        p,
+        parent,
+        separator,
+        nodes,
+        offset: { x: p.x - core.x, y: p.y - core.y, z: p.z - core.z },
+      }
     })
   })
   const touched = new Set<Released>()
   if (crash) room.debris.collider = { id: owner.id, core, touched }
   const status = {
-    ...(explosive && { kind: 'descent' as const, framingHeight: 164 * localScale }),
-    ...(crash && { kind: 'crash' as const, framingHeight: 290 * localScale }),
+    ...(explosive && { camera: { zoom: 0.82, azimuth: -0.32, tilt: 0.34 }, framingHeight: 164 * localScale }),
+    ...(crash && {
+      camera: { zoom: 1.55, azimuth: -1.2, tilt: -0.5, tags: false },
+      framingHeight: 290 * localScale,
+    }),
+    label:
+      'P' + owner.id + ' · ' + (explosive ? 'Detonate station' : 'Break apart station') + ' · ' + count * 64,
+    progress: 'Separating',
+    complete: 'Core released',
     owner: owner.id,
     remaining: count * 64,
     armed: true,
   }
-  room.station = status
+  room.scenario = status
   let attachedMass = rings.flat().reduce((sum, m) => sum + m.p.mass, 0)
   let next = 0
   let detonate = false

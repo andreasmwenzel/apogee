@@ -79,7 +79,7 @@ await test('a manual release creates secondary impacts without any pilot touchin
   const r = new FlightRoom(),
     pilot = r.join()
   const run = stationRun(r, pilot, 'crash')
-  r.input(pilot, { seq: 1, command: { type: 'releaseStation' } })
+  r.input(pilot, { seq: 1, command: { type: 'triggerScenario' } })
   let shipHits = 0
   r.onContact = () => shipHits++
   r.step(run)

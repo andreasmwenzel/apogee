@@ -19,7 +19,7 @@ room.onContact = (a, b) => {
   if (b !== pilot.id || (a > 0 && a !== 8)) process.exitCode = 1
 }
 while (room.tick < seconds * 60) {
-  if (room.tick === Number(release) * 60) command(room, pilot, 'releaseStation')
+  if (room.tick === Number(release) * 60) command(room, pilot, 'triggerScenario')
   room.step(run)
 }
 console.log({ release, seconds, firstContactSeconds: Object.fromEntries(first) })

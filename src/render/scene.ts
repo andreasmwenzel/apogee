@@ -1,4 +1,4 @@
-import type { StationStatus } from '../cooperative/protocol.ts'
+import type { ScenarioAction } from '../cooperative/protocol.ts'
 import { visibleDebris } from '../cooperative/debris-view.ts'
 import { canvasReleased } from './released.ts'
 import { canvasWreck } from './wreck.ts'
@@ -50,7 +50,7 @@ export type RenderState = (MapState | AscentView) & {
   site: number
   f: Flight | null
   shared?: {
-    station?: StationStatus
+    scenario?: ScenarioAction
     vessel?: number
     pad: number
     camera?: string
@@ -263,7 +263,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
       : Math.min(h * (0.715 - 0.285 * flightSize), w * (compact ? 1.17 - 0.42 * flightSize : 0.94)) * scale
   // Hold the tracking shot through the entire release instead of zooming
   // into each smaller stage and losing the rest of the vehicle.
-  const station = s.shared?.station
+  const station = s.shared?.scenario
   const framingHeight =
     station && s.shared?.camera === 'crew-' + station.owner ? station.framingHeight : undefined
   const shipH = framingHeight

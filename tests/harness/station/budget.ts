@@ -48,7 +48,7 @@ for (const phase of ['setup', 'attached', 'separation', 'free']) {
     sends: number[] = []
   let bytes = 0,
     puts = 0
-  if (phase === 'separation') command(room, host, 'releaseStation')
+  if (phase === 'separation') command(room, host, 'triggerScenario')
   for (let i = 0; i < 300; i++) {
     const t = performance.now()
     room.step(run)
@@ -71,6 +71,6 @@ for (const phase of ['setup', 'attached', 'separation', 'free']) {
     publish: stats(sends),
     bytes,
     puts,
-    remaining: required(room.station).remaining,
+    remaining: required(room.scenario).remaining,
   })
 }

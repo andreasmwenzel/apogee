@@ -11,6 +11,7 @@ New pilots start in Career with an empty vehicle. Let players choose the craft, 
 - For the game, run `npm run dev` and edit [Svelte controls](src/ui/Hud.svelte). For accounts and solar systems, run `npm run demo` and edit [SvelteKit routes](web/src/routes). The demo uses a disposable database. `npm start` requires private hosted configuration.
 - For UI changes, follow the [design guide](docs/design.md) and look at the [flight](docs/design/flight.png) or [VAB](docs/design/vab.png) reference. Use `/design.html` to try controls and scaling. Judge layout in the game.
 - For part definitions, start with the [part catalogue](src/vehicle/catalog/README.md).
+- For agent-built craft and large flight experiments, start with [composable blueprints](docs/scripted-assembly.md) and the [scenario guide](tests/harness/scenarios/README.md). Reuse one setup for headless tests, flight and recording.
 - Before adding game logic, check [where a new feature belongs](ARCHITECTURE.md#where-a-new-feature-belongs). Use the [HUD benchmark](docs/hud-benchmark.md) before sharing calculations across views.
 - Keep flight deterministic and runnable in Node. See [architecture](ARCHITECTURE.md) for clocks, coordinates and current save behavior.
 - For changes to heating, part loss or flight performance, run or extend the [structural flight harnesses](tests/harness/structure.md). Use the Node runner for physics and Chrome for visible readings and screenshots.

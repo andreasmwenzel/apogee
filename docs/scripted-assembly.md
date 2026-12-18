@@ -43,3 +43,25 @@ const stages = compile(config)
 - Build returns an independent game design. Use the normal staging editor or `editStaging`, then pass that design to the flight session or `writeBlueprint(name, config)`. Read an exported file with `readBlueprint(text)` to get its name and design.
 
 Files contain data only. The current format targets complete, connected VAB stacks with explicit separators. It omits loose parts, construction handles, camera settings and pilot state. The 32-row stack limit and single radial propulsion group still apply. Older templates with built-in massless joints need real separators before export.
+
+## Composing subassemblies
+
+A `Subassembly` is a synchronous TypeScript function that receives a builder. Use a factory for parameters and `install` for reuse. Each instance has its own names. A port maps a local attachment name to an existing handle in the enclosing recipe.
+
+```ts
+import { Spacecraft, type Subassembly } from '../src/vehicle/blueprint.ts'
+import { boosters } from '../scripts/four-boosters.ts'
+
+const stage: Subassembly = (part) => {
+  part.stack('tank', 'tank-t-64').stack('motor', 'engine-vector')
+  part.install('pack', boosters(4), { host: 'tank' })
+}
+
+const craft = new Spacecraft()
+  .stack('pod', 'pod-scout')
+  .install('lower', stage)
+  .fill('lower/tank', 75)
+  .build()
+```
+
+Only bound parent handles are visible inside an installation. A parent can use the resulting names such as `lower/tank` and `lower/pack/motors`. Slashes separate scopes. Failed placement rolls back the whole installation. Consumed separator sockets stay consumed. Recipes stay in TypeScript and the blueprint contains only the resulting game data. See the [twelve-stage vehicle](../tests/harness/station/entry.ts) and [scenario guide](../tests/harness/scenarios/README.md).

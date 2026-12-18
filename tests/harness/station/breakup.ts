@@ -1,3 +1,4 @@
+import { connectModules, type Joint } from '../scenarios/connections.ts'
 import { sweep } from '../../../src/flight/contact.ts'
 import { impactDefaults } from '../../../src/flight/impact-settings.ts'
 import { normalImpulse } from '../../../src/flight/impulse.ts'
@@ -9,16 +10,14 @@ import type { StackNode } from '../../../src/vehicle/parts.ts'
 import { localScale } from '../../../src/world/ground.ts'
 import { rotate } from '../../../src/flight/rotation.ts'
 
-export function daylight(f: Flight, p: Pick<Flight, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>) {
-  const v = rotate(f.b, { x: p.vx, y: p.vy, z: p.vz }, 7200)
-  Object.assign(p, rotate(f.b, p, 7200), { vx: v.x, vy: v.y, vz: v.z })
-}
+import { daylight } from '../scenarios/placement.ts'
 
 // Three independently frangible wheels. During the short approach their
 // modules share an inertial velocity and drift under the actual gravity field.
 export function wheel(f: Flight, index: number, rimTank = 8) {
   const x = 260 + (index - 1) * 44
   const r = f.b.R + 200000
+  const mounts: (Joint & { piece: Released })[] = []
   const modules: Released[] = []
   function build(y: number, z: number, pitch: number, tank: number, utility?: number, dx = 0) {
     const node: StackNode = { slot: 'tank', index: tank, sides: [] }
@@ -53,32 +52,62 @@ export function wheel(f: Flight, index: number, rimTank = 8) {
     modules.push(p)
     return p
   }
-  for (let j = 0; j < 32; j++) {
+  const rimName = (i: number) => 'rim-' + ((i + 32) % 32)
+  const spokeName = (i: number, k: number) => 'spoke-' + i + '/' + k
+  function rimSection(j: number) {
     const a = (j * Math.PI) / 16
-    build(
-      61 * Math.cos(a),
-      61 * Math.sin(a),
-      -a - Math.PI / 2,
-      j % 8 === 0 ? rimTank : 8,
-      j % 4 === 0 ? [2, 7, 1][index] : undefined,
-    )
+    const side = ((j + 4) % 8) - 4
+    const spoke = Math.round(j / 8) % 4
+    return {
+      name: rimName(j),
+      parent: side === 0 ? spokeName(spoke, 4) : rimName(j - Math.sign(side)),
+      separator: side === 0 ? 1 : 2,
+      piece: build(
+        61 * Math.cos(a),
+        61 * Math.sin(a),
+        -a - Math.PI / 2,
+        j % 8 === 0 ? rimTank : 8,
+        j % 4 === 0 ? [2, 7, 1][index] : undefined,
+      ),
+    }
   }
-  for (let j = 0; j < 4; j++) {
+  function spoke(j: number) {
     const a = (j * Math.PI) / 2
-    for (let k = 0; k < 5; k++)
-      build(
+    return Array.from({ length: 5 }, (_, k) => ({
+      name: spokeName(j, k),
+      parent: k === 0 ? 'spine-1' : spokeName(j, k - 1),
+      separator: k === 0 ? 3 : 2,
+      piece: build(
         (10 + k * 11) * Math.cos(a),
         (10 + k * 11) * Math.sin(a),
         -a,
         k === 0 ? 10 : 11,
         k === 2 ? 4 : undefined,
-      )
+      ),
+    }))
   }
-  for (let j = 0; j < 4; j++) build(0, 0, Math.PI / 2, 10, [9, 5, 11, 10][j], (j - 1.5) * 11).yaw = 0
+  for (let j = 0; j < 32; j++) mounts.push(rimSection(j))
+  for (let j = 0; j < 4; j++) mounts.push(...spoke(j))
+  for (let j = 0; j < 4; j++) {
+    const piece = build(0, 0, Math.PI / 2, 10, [9, 5, 11, 10][j], (j - 1.5) * 11)
+    piece.yaw = 0
+    mounts.push({
+      name: 'spine-' + j,
+      parent: j === 1 ? undefined : 'spine-' + (j === 0 ? 1 : j - 1),
+      separator: 0,
+      piece,
+    })
+  }
   for (let j = 0; j < 8; j++) {
     const a = (j * Math.PI) / 4
-    build(68 * Math.cos(a), 68 * Math.sin(a), -a, 18, 2)
+    mounts.push({
+      name: 'wing-' + j,
+      parent: rimName(4 * j),
+      separator: 1,
+      piece: build(68 * Math.cos(a), 68 * Math.sin(a), -a, 18, 2),
+    })
   }
+  const links = connectModules(mounts)
   // A derelict tank crosses the rim between two wing mounts.
   const rim = [6, 18, 26][index]
   const target = modules[rim],
@@ -93,7 +122,7 @@ export function wheel(f: Flight, index: number, rimTank = 8) {
   incoming.vz = -45 * Math.sin(a)
   for (const p of modules) daylight(f, p)
   modules.pop()
-  return { modules, incoming, target, center: rotate(f.b, { x, y: r, z: 0 }, 7200) }
+  return { links, modules, incoming, target, center: rotate(f.b, { x, y: r, z: 0 }, 7200) }
 }
 
 function capsule(f: Flight, p: Released) {
@@ -180,10 +209,17 @@ export function impactSequence(room: FlightRoom, ships: Flight[], owner: number)
     )
     return { ...ring, initial: { ...ring.target } }
   })
-  room.station = { kind: 'impacts', owner, remaining: rings.length, armed: true }
+  room.scenario = {
+    label: 'Trigger three impacts',
+    progress: 'Incoming tanks',
+    complete: 'All three impacts',
+    owner,
+    remaining: rings.length,
+    armed: true,
+  }
   let launched = false
   return () => {
-    const status = room.station
+    const status = room.scenario
     if (!status || status.armed || !status.remaining) return
     if (!launched) {
       launched = true

@@ -9,15 +9,18 @@ import type { Command } from '../flight/commands.ts'
 
 export const roomKey = /^[a-f0-9]{32}$/
 export const rates = [1, 2, 3, 4, 10, 20, 50]
-export interface StationStatus {
+export interface ScenarioAction {
   framingHeight?: number
-  kind?: 'entry' | 'impacts' | 'descent' | 'crash'
+  label: string
+  progress: string
+  complete: string
+  camera?: { zoom: number; azimuth: number; tilt: number; tags?: boolean }
   owner: number
   remaining: number
   armed: boolean
 }
 export interface Update {
-  station?: StationStatus
+  scenario?: ScenarioAction
   id: number
   host: number
   roster: number[]
@@ -33,11 +36,12 @@ export interface Update {
   tracks: Track[]
   debris?: DebrisDelta
   shapes?: { id: number; design: Design; capsule: boolean; wreck?: Wreck }[]
+  coastWreck?: boolean
   state?: Checkpoint
   stop: boolean
 }
 export interface SharedStatus {
-  station?: StationStatus
+  scenario?: ScenarioAction
   wreckAge?: number
   impacts?: ImpactSettings
   vessel?: number

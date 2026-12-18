@@ -18,10 +18,10 @@ void test('three independent strikes transfer momentum and disperse real hardwar
   const f = required(pilot.session.state.f)
   assert.equal(f.stages[0].rcs?.length, 8)
   assert.equal(f.stages[0].force, 510000)
-  command(room, required(room.members.get(2)), 'releaseStation')
+  command(room, required(room.members.get(2)), 'triggerScenario')
   for (let i = 0; i < 1200; i++) room.step(run)
   assert.equal(room.debris.field(room.active()).size, 192)
-  command(room, pilot, 'releaseStation')
+  command(room, pilot, 'triggerScenario')
   room.step(run)
   assert.equal(room.debris.field(room.active()).size, 195)
   const groups = room.debris.detached.map((d) => required(d.f.released))
@@ -49,7 +49,7 @@ void test('a missed tank does not trigger a timed explosion', () => {
   const room = new FlightRoom(),
     pilot = room.join(),
     run = stationRun(room, pilot)
-  command(room, pilot, 'releaseStation')
+  command(room, pilot, 'triggerScenario')
   room.step(run)
   const [tank] = required(room.debris.detached[3].f.released)
   const [rim] = required(room.debris.detached[0].f.released)
@@ -89,12 +89,12 @@ void test('suborbital P8 uses the workshop compiler and normal staging in air', 
   assert.deepEqual(f.stages, compile(entryVehicle()))
   assert.equal(structure(f).fins.length, 4)
   const mass = massProperties(f).mass
-  command(room, owner, 'releaseStation')
+  command(room, owner, 'triggerScenario')
   for (let i = 0; i < 1800; i++) room.step(run)
   assert.ok(measure(f).alt < f.b.H && f.q > 9000)
   assert.equal(f.released?.length ?? 0, 0)
   assert.equal(f.stages.length, 13)
-  command(room, pilot, 'releaseStation')
+  command(room, pilot, 'triggerScenario')
   room.step(run)
   assert.equal(f.stages.length, 12)
   assert.ok(massProperties(f).mass < mass)
@@ -102,7 +102,7 @@ void test('suborbital P8 uses the workshop compiler and normal staging in air', 
   assert.equal(f.capsule, true)
   assert.equal(room.debris.field(room.active()).size, 16)
   assert.ok(required(f.released).every((p) => (p.temperature ?? 0) > 285))
-  assert.equal(room.station?.remaining, 0)
+  assert.equal(room.scenario?.remaining, 0)
 })
 
 void test('a pilot can hit a mounted spoke or steer through the same station intact', () => {
@@ -119,12 +119,12 @@ void test('a pilot can hit a mounted spoke or steer through the same station int
       if (dodge && i === 310) command(room, pilot, 'rate', 10)
       if (dodge && (i === 120 || i === 300)) command(room, pilot, 'heave', i === 120 ? 1 : 0)
       room.step(run)
-      if (!dodge && room.station?.remaining === 448 && room.debris.detached.length === 1) {
+      if (!dodge && room.scenario?.remaining === 448 && room.debris.detached.length === 1) {
         assert.deepEqual(contacts[0], [8, 1])
         assert.ok(room.debris.detached[0].f.released?.some((p) => p.hit != null))
       }
     }
-    assert.equal(room.station?.remaining, dodge ? 512 : 0)
+    assert.equal(room.scenario?.remaining, dodge ? 512 : 0)
     assert.equal([...field().values()].filter((p) => p.mount).length, dodge ? 512 : 0)
     if (dodge) {
       assert.deepEqual(contacts, [])
@@ -144,7 +144,7 @@ void test('10× clears formation, brakes before a mounted spoke and checks the r
   assert.equal(room.rate, 1)
   assert.match(room.reason, /P1 · station on collision course/)
   const warning = room.tick
-  while (room.station?.remaining === 512 && room.tick < 1100) room.step(run)
+  while (room.scenario?.remaining === 512 && room.tick < 1100) room.step(run)
   assert.ok(Math.abs(room.tick - warning - 300) <= 1)
   while (room.tick < 1200) room.step(run)
   command(room, pilot, 'rate', 50)
@@ -168,7 +168,7 @@ void test('the default flyby clears all eight rings hands-off at 50×', () => {
   command(room, pilot, 'rate', 50)
   for (let i = 0; i < 60; i++) room.step(run)
   assert.equal(room.tick, 3020)
-  assert.equal(room.station?.remaining, 512)
+  assert.equal(room.scenario?.remaining, 512)
   assert.equal(room.rate, 50)
 })
 
@@ -191,8 +191,8 @@ void test('observer orbits are circular and the command ship clears the ejecting
   )
   const hits: number[] = []
   room.onContact = (a, b) => hits.push(a, b)
-  command(room, pilot, 'releaseStation')
+  command(room, pilot, 'triggerScenario')
   for (let i = 0; i < 600; i++) room.step(run)
-  assert.equal(room.station?.remaining, 0)
+  assert.equal(room.scenario?.remaining, 0)
   assert.deepEqual(hits, [])
 })

@@ -79,7 +79,7 @@ export class Replication {
       const msg: Update = {
         id: m.id,
         host: required(clock.host),
-        station: clock.station && { ...clock.station },
+        scenario: clock.scenario && { ...clock.scenario },
         impacts: geometry ? clock.impacts : undefined,
         roster: [...clock.members.keys()],
         ready: ready.length ? ready : undefined,
@@ -92,6 +92,7 @@ export class Replication {
         cues: r.cues,
         stop: m.stop,
         tracks,
+        coastWreck: full && m.session.state.f?.end && m.session.state.f.released?.length ? true : undefined,
         state: full ? pilotSnapshot(m.session.state) : undefined,
         debris: r.debris.take(field, m.session.state.f ?? undefined, clock.tick),
       }

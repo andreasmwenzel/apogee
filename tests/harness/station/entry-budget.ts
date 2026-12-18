@@ -14,7 +14,7 @@ for (const trigger of [10, 30, 60, undefined]) {
   const f = required(room.members.get(8)?.session.state.f)
   for (let i = 0; i < 4800; i++) {
     if (trigger != null && i === trigger * 60) {
-      command(room, pilot, 'releaseStation')
+      command(room, pilot, 'triggerScenario')
     }
     room.step(step)
     if (f.end || f.capsule) {
@@ -39,7 +39,7 @@ for (let run = -5; run < 30; run++) {
     pilot = room.join(),
     step = stationRun(room, pilot, 'entry')
   for (let i = 0; i < 180; i++) {
-    if (!i) command(room, pilot, 'releaseStation')
+    if (!i) command(room, pilot, 'triggerScenario')
     const start = performance.now()
     room.step(step)
     const elapsed = performance.now() - start

@@ -115,7 +115,7 @@ export function connectMission(
     received = performance.now()
     if (!status.connected && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
     Object.assign(status, {
-      station: msg.station,
+      scenario: msg.scenario,
       pad: msg.id,
       ready: msg.ready?.includes(msg.id) ?? false,
       readyCount: msg.ready?.length ?? 0,
@@ -138,8 +138,8 @@ export function connectMission(
       }
       if (replaced || !!before !== !!s.f) {
         // A formation launch benefits from a wide shot. Joining in orbit starts on the pilot.
-        const entry = msg.station?.kind === 'entry' || msg.station?.kind === 'descent'
-        const airborne = s.f?.orbit || entry
+        const shot = msg.scenario?.camera
+        const airborne = s.f?.orbit || shot
         status.camera = s.f && !airborne && msg.tracks.length > 1 ? 'group' : undefined
         status.alternateZoom = status.camera === 'group' ? 1 : 0.32
         s.view = 'pad'
@@ -147,13 +147,12 @@ export function connectMission(
         s.editingNode = false
         s.objectId = null
         if (s.f && modal.open) modal.close()
-        const crash = msg.station?.kind === 'crash'
-        if (crash) status.tags = false
-        s.zoom = crash ? 1.55 : airborne ? 0.82 : s.f ? 0.32 : 0.42
+        if (shot?.tags != null) status.tags = shot.tags
+        s.zoom = shot?.zoom ?? (airborne ? 0.82 : s.f ? 0.32 : 0.42)
         Object.assign(s.camera, {
           zoom: s.zoom,
-          azimuth: crash ? -1.2 : entry ? -0.32 : airborne ? -1.09 : 0,
-          tilt: crash ? -0.5 : entry ? 0.34 : airborne ? -0.49 : 0,
+          azimuth: shot?.azimuth ?? (airborne ? -1.09 : 0),
+          tilt: shot?.tilt ?? (airborne ? -0.49 : 0),
         })
         if (s.f) s.config = s.f.config
       }
@@ -267,7 +266,7 @@ export function connectMission(
         at: obj.at,
       })
     }
-    const core = status.station && shapes.get(status.station.owner)?.at()
+    const core = status.scenario && shapes.get(status.scenario.owner)?.at()
     const subject =
       s.view === 'pad' && status.camera
         ? (s.companions.find((o) => o.id === status.camera && o.b === s.f?.b)?.at() ?? s.f)
@@ -307,7 +306,7 @@ export function connectMission(
     send,
     time: () => prediction.tick / 60,
     ready,
-    releaseStation: () => status.host && status.station?.armed && sendCommand({ type: 'releaseStation' }),
+    triggerScenario: () => status.host && status.scenario?.armed && sendCommand({ type: 'triggerScenario' }),
     launchTogether: () => sendCommand({ type: 'launchTogether' }),
     retire: () => sendCommand({ type: 'retire' }),
     stop: () => sendCommand({ type: 'stop' }),

@@ -118,3 +118,51 @@ await test('export accepts exactly the names import can read', () => {
   for (const name of ['X', 'x'.repeat(80)])
     assert.equal(readBlueprint(writeBlueprint(name, craft)).name, name)
 })
+
+await test('nested recipes isolate local handles and failed installations roll back', () => {
+  const stage = (craft: Spacecraft) => {
+    craft.stack('tank', 'tank-t-64').stack('engine', 'engine-vector')
+    craft.install(
+      'equipment',
+      (s) => {
+        s.attach('rcs', 'utility-surge-rcs', 'host', { at: 0.5, angle: 0, copies: 2 })
+      },
+      { host: 'tank' },
+    )
+  }
+  const craft = new Spacecraft()
+    .stack('pod', 'pod-scout')
+    .install('upper', stage)
+    .attach('joint', 'separator-inline-separator', 'upper/engine')
+    .install('lower', stage)
+    .fill('upper/tank', 75)
+    .fill('lower/tank', 50)
+  const before = craft.build()
+  assert.throws(() => craft.install('upper', stage))
+  assert.throws(() =>
+    craft.install(
+      'extra',
+      (s) => {
+        s.fill('inlet', 10)
+        s.attach('x', 'missing', 'inlet')
+      },
+      { inlet: 'upper/tank' },
+    ),
+  )
+  assert.throws(() =>
+    craft.install('extra', (s) => {
+      s.fill('lower/tank', 20)
+    }),
+  )
+  assert.deepEqual(craft.build(), before)
+  craft.install(
+    'extra',
+    (s) => {
+      s.fill('supply', 45).fill('target', 85)
+    },
+    { supply: 'lower/tank', target: 'upper/tank' },
+  )
+  const config = craft.build()
+  assert.notDeepEqual(config, before)
+  assert.deepEqual(readBlueprint(writeBlueprint('Two stages', config)).config, config)
+})
