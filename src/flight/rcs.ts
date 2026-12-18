@@ -1,15 +1,7 @@
-import type { Design } from '../vehicle/parts.ts'
 import type { Stage } from '../vehicle/assembly.ts'
 import type { Flight, Measurement, Translation } from './sim.ts'
-import {
-  fuelPump,
-  geometry,
-  accessoryPosition,
-  radialBody,
-  partOf,
-  radial,
-  separatorOf,
-} from '../vehicle/assembly.ts'
+import type { massProperties } from './mass.ts'
+export { massProperties } from './mass.ts'
 import { parts } from '../vehicle/catalog.ts'
 import { G0, clamp, wrap } from './orbital-math.ts'
 import { efficiency } from './propulsion.ts'
@@ -24,104 +16,6 @@ export function rcsSupply(stages: Stage[]) {
       if (p.shape === 'rcs') capacity += p.capacity
     }
   return { fuel, capacity }
-}
-
-// Positions are measured from the nose in the same body frame as the assembly.
-// The centroid and diagonal moments change with fuel, even between separations.
-const layouts = new WeakMap<Design, ReturnType<typeof geometry> & { count: number }>()
-export function massProperties(f: Flight) {
-  const count = f.capsule ? 0 : f.stages.length
-  const config = f.hull ?? f.config
-  let layout = layouts.get(config)
-  if (layout?.count !== count) {
-    layout = { ...geometry(config, count), count }
-    layouts.set(config, layout)
-  }
-  let mass = 0,
-    x = 0,
-    y = 0,
-    z = 0,
-    pitch = 0,
-    yaw = 0,
-    roll = 0
-  // Uniform cylinders plus the parallel-axis terms about the nose.
-  function add(m: number, a: number, b: number, c: number, h = 0, r = 0) {
-    mass += m
-    x += m * a
-    y += m * b
-    z += m * c
-    const transverse = (h * h + 3 * r * r) / 12
-    pitch += m * (transverse + a * a + b * b)
-    yaw += m * (transverse + b * b + c * c)
-    roll += m * ((r * r) / 2 + a * a + c * c)
-  }
-  for (const { n, p, rank, size, base, i: nodeIndex } of layout.rows) {
-    const stage = f.stages[count - rank]
-    const reservoir = stage?.tanks?.find((t) => t.id === (n.tankId ?? -(2 * nodeIndex + 1)) * 4)
-    const fuel = reservoir
-      ? reservoir.fuel + reservoir.outlets.length * fuelPump.dry
-      : 'fuel' in p && p.fuel && stage?.full
-        ? (p.fuel * stage.fuel) / stage.full
-        : 0
-    const bottom = base - layout.height
-    add(p.dry + fuel, 0, bottom + size / 2, 0, size, 1.04)
-    const joint = separatorOf(n)
-    if (n !== layout.rows.at(-1)?.n && joint) add(joint.dry, 0, bottom, 0, 0.15, 1)
-    for (const side of n.sides) {
-      const a = partOf(side)
-      if (side.slot === 'chute') {
-        add(a.dry * side.copies, 0, bottom + size * 0.8, 0, 0.4, 'radial' in a && a.radial ? 1.35 : 0.6)
-        continue
-      }
-      const branch = radial(side)
-      if ((branch || side.onRadial) && count < layout.sideRank) continue
-      const k = side.copies
-      if (!branch) {
-        for (let i = 0; i < k; i++) {
-          const pos = accessoryPosition(n, base, side, i)
-          add(side.slot === 'fins' ? a.dry / 2 : a.dry, pos.x, pos.y - layout.height, pos.z)
-        }
-        continue
-      }
-      const body = radialBody(parts.tank[n.index].length, base, side)
-      const group = f.stages[0]
-      const pumps = group.tanks?.reduce((n, t) => n + t.outlets.length * fuelPump.dry, 0) ?? 0
-      // Accessories contribute at their own positions, including surviving single fins.
-      const hardware = n.sides.reduce(
-        (kg, m) => (m.onRadial ? kg + (partOf(m).dry * m.copies) / (m.slot === 'fins' ? 2 : 1) : kg),
-        0,
-      )
-      const dry = (group.dry - hardware - pumps) / k
-      const h = body.length + 3.2
-      for (let i = 0; i < k; i++) {
-        const angle = side.angle + (2 * Math.PI * i) / k
-        const tank = group.tanks?.[i]
-        const mass = dry + (tank ? tank.fuel + tank.outlets.length * fuelPump.dry : group.fuel / k)
-        add(
-          mass,
-          body.distance * Math.sin(angle),
-          body.bottom - layout.height + h / 2,
-          body.distance * Math.cos(angle),
-          h,
-          body.radius,
-        )
-      }
-    }
-  }
-  for (const s of f.stages) for (const b of s.rcs ?? []) add(b.fuel, b.x, b.y, b.z)
-  x /= mass
-  y /= mass
-  z /= mass
-  return {
-    mass,
-    x,
-    y,
-    z,
-    length: layout.height,
-    pitch: pitch - mass * (x * x + y * y),
-    yaw: yaw - mass * (y * y + z * z),
-    roll: roll - mass * (x * x + z * z),
-  }
 }
 
 // Each block has axial and tangential pairs plus an outward-facing nozzle.
