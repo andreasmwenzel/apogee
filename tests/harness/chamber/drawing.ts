@@ -87,7 +87,7 @@ function section(g: CanvasRenderingContext2D, p: Section, accent: string) {
   function torn(end: number) {
     g.save()
     g.translate(0, (end * h) / 2)
-    g.scale(p.part.slot === 'engine' ? 0.82 : 1, 1)
+    g.scale(p.part.slot === 'engine' ? 0.85 : w, 1)
     g.fillStyle = '#271f28'
     g.strokeStyle = '#ff8669'
     g.lineWidth = 0.065

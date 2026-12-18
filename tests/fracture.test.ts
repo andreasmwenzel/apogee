@@ -28,6 +28,7 @@ await test('dissipation is shared only across connected contacts and includes sp
 await test('first contact and torn interfaces are stable across solver rates', () => {
   for (const [offset, drift, descent] of [
     [-2.2, 22, 0],
+    [-2.2 - 12 * Math.tan(Math.PI / 9), 22 * Math.cos(Math.PI / 9), -22 * Math.sin(Math.PI / 9)],
     [0, 22, 0],
     [4, 22, 0],
     [-4 + 12 * Math.tan(Math.PI / 9), 12 * Math.cos(Math.PI / 9), 12 * Math.sin(Math.PI / 9)],
@@ -42,10 +43,11 @@ await test('first contact and torn interfaces are stable across solver rates', (
       const pieces = w.bodies.flatMap((b) => b.pieces)
       assert.equal(pieces.filter((p) => p.tornBase).length, cuts.length)
       assert.equal(pieces.filter((p) => p.tornTop).length, cuts.length)
-      return { time: w.hits[0].time, cuts: cuts.map((h) => [h.name, h.mode]) }
+      return { energy: totals(w.bodies).K, time: w.hits[0].time, cuts: cuts.map((h) => [h.name, h.mode]) }
     })
     for (const run of runs) {
       assert.ok(Math.abs(run.time - runs[0].time) < 1e-9)
+      assert.ok(Math.abs(run.energy - runs[0].energy) < 0.01)
       assert.deepEqual(run.cuts, runs[0].cuts)
     }
     if (offset === 0) assert.equal(runs[0].cuts.length, 3)

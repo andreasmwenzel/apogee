@@ -169,7 +169,7 @@ function draw(ctx: CanvasRenderingContext2D) {
     if (h.mode && age < 0.3 && width > 520) {
       const x = X(h.x),
         y = Y(h.y)
-      const end = x + 215 < width ? x + 85 : x - 215
+      const end = Math.max(0, Math.min(width - 130, x + 215 < width ? x + 85 : x - 215))
       line(x, y, end + 65, y, '#ff8669')
       ctx.fillStyle = '#411f29'
       ctx.fillRect(end, y - 11, 130, 22)

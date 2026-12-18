@@ -4,44 +4,7 @@ import type { Assembly, Section } from './sections.ts'
 import { jointLoads, budgets, type Push } from './fracture.ts'
 import type { World } from './model.ts'
 
-// A row of overlapping probes spans the compiled part. Rounded ends
-// keep glancing contacts continuous at the joints.
-export function probes(b: Assembly) {
-  return b.pieces.flatMap((piece) => {
-    const r = Math.min(1.04, piece.size / 2)
-    const span = piece.size - 2 * r
-    const n = 2 * Math.ceil(span / (2 * r))
-    return Array.from({ length: n + 1 }, (_, i) => ({
-      ...point(b, 0, piece.h - span / 2 + (i * span) / (n || 1)),
-      piece,
-      r,
-    }))
-  })
-}
-type Probe = ReturnType<typeof probes>[number]
-
-// Before the first hit, the fixtures translate under identical gravity.
-// Solve the relative ray against each summed probe radius. This avoids
-// activating several neighboring probes just because one tick ran long.
-export function firstStrike(a: Assembly, b: Assembly, dt: number) {
-  const vx = a.vx - b.vx,
-    vy = a.vy - b.vy
-  const speed2 = vx * vx + vy * vy
-  if (!speed2) return dt
-  const target = probes(b)
-  let first = dt
-  for (const p of probes(a))
-    for (const q of target) {
-      const x = p.x - q.x,
-        y = p.y - q.y
-      const approach = -(x * vx + y * vy)
-      if (approach <= 0) continue
-      const gap = x * x + y * y - (p.r + q.r) ** 2
-      const disc = approach * approach - speed2 * gap
-      if (disc >= 0) first = Math.min(first, Math.max(0, gap / (approach + Math.sqrt(disc))))
-    }
-  return first
-}
+import { probes, type Probe } from './sweep-contact.ts'
 
 export function collisions(w: World, time: number) {
   const { bodies, nx, ny, interval: dt } = w
@@ -135,7 +98,10 @@ export function collisions(w: World, time: number) {
           touch(a, p, undefined, undefined, p.x - nx * (p.r - depth), p.y - ny * (p.r - depth), nx, ny, depth)
       }
     }
-  if (!constraints.length) return cuts
+  if (!constraints.length) {
+    for (const b of bodies) if (b.rest < 120) b.rest = 0
+    return cuts
+  }
   converge(constraints)
   for (const read of collect) read()
   for (const row of strikes.values()) w.hits.push(...row.values())

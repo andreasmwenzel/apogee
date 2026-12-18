@@ -11,7 +11,8 @@ import {
 } from '../../../src/flight/landing.ts'
 import { separate, stack, type Assembly as Body } from './sections.ts'
 import { parts } from '../../../src/vehicle/catalog.ts'
-import { collisions, probes, firstStrike } from './contacts.ts'
+import { collisions } from './contacts.ts'
+import { probes, nextStrike } from './sweep-contact.ts'
 export { stroke, dt, surfaces, point, probes }
 
 const motor = parts.engine[0],
@@ -191,12 +192,13 @@ export function step(w: World) {
     }
     return
   }
-  const interval =
-    !w.plane && !w.hits.length && bodies.length === 2 && bodies.every((b) => !b.spin)
-      ? firstStrike(bodies[0], bodies[1], dt)
-      : dt
-  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, interval)
-  const cuts = collisions(w, (w.tick - 1) * dt + interval)
-  if (cuts.size) w.bodies = bodies.flatMap((b) => separate(b, cuts))
-  if (interval < dt) for (const b of w.bodies) drift(b, t.gravity, dt - interval)
+  // Bound the work of a cascade. Resolve any remaining overlaps at tick end.
+  let remaining = dt
+  for (let event = 0; remaining > 0; event++) {
+    const interval = w.plane || event >= 12 ? remaining : nextStrike(w.bodies, remaining)
+    for (const b of w.bodies) if (!settled(b)) drift(b, t.gravity, interval)
+    remaining -= interval
+    const cuts = collisions(w, w.tick * dt - remaining)
+    if (cuts.size) w.bodies = w.bodies.flatMap((b) => separate(b, cuts))
+  }
 }
