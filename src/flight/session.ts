@@ -1,3 +1,4 @@
+import { advanceReleased } from './separation.ts'
 import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
 import type { Touchdown } from './impact.ts'
@@ -63,19 +64,32 @@ export function createSession(options: SessionOptions = {}) {
     if (state.f) delete state.f.jets
   }
   function tick(limit = Infinity, experiment?: FlightExperiment) {
-    if (state.pause || state.f?.end) return
+    if (state.pause) return
+    if (state.f?.end) {
+      // Keep the mission result frozen while detached bodies finish their flight.
+      const f = state.f
+      if (f.released) {
+        const dt = Math.min(limit, 1 / 60)
+        f.t += dt
+        advanceReleased(f, dt)
+      }
+      return
+    }
     state.tick++
     const f = state.f
     if (!f) return
     // A ship held by a port or the ground turns in closed form at any rate.
     if (f.eva) state.warp = 1
     if (f.docked) {
-      dockedTick(f, Math.min(limit, state.warp / 60))
+      const dt = Math.min(limit, state.warp / 60)
+      dockedTick(f, dt)
+      advanceReleased(f, dt)
       return
     }
     if (f.landed) {
       const dt = Math.min(limit, state.warp / 60)
       f.t += dt
+      advanceReleased(f, dt)
       if (f.wreck && f.t - f.wreck.time > lifetime) delete f.wreck
       rotateLanded(f, dt)
       if (f.eva) stepEva(f, state)

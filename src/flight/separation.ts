@@ -1,0 +1,179 @@
+import { partOf, radial, radialBody, parallel } from '../vehicle/assembly.ts'
+import { resolvedGeometry } from '../vehicle/resolved.ts'
+import { localScale, terrainAt } from '../world/surface.ts'
+import { inertialForce, rotateBody } from './rcs.ts'
+import { efficiency, stageMass } from './propulsion.ts'
+import { relative } from './rotation.ts'
+import { measure, noseDirection, G0, type Flight } from './sim.ts'
+
+// Center position and velocity in the primary frame, in metres. The model
+// anchor stays in assembly units so both renderers use the same cut.
+export interface Released {
+  rank: number
+  side?: number
+  anchor: { x: number; y: number; z: number }
+  length: number
+  radius: number
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  pitch: number
+  yaw: number
+  bank: number
+  rate: number
+  yawRate: number
+  rollRate: number
+  mass: number
+  fuel: number
+  force: number
+  isp: number
+  seaIsp?: number
+  impact: number
+  age: number
+  hit?: number
+}
+export function release(f: Flight) {
+  const stage = f.stages[0],
+    rank = f.stages.length
+  const layout = resolvedGeometry(f.hull ?? f.config, rank)
+  const m = measure(f)
+  function spawn(
+    x: number,
+    y: number,
+    z: number,
+    length: number,
+    radius: number,
+    impact: number,
+    side?: number,
+    lit = false,
+  ) {
+    const copies = stage.copies ?? 1
+    const along = side == null ? -length / 2 : y - layout.height / 2
+    const pos = inertialForce(f, m, { x, y: along, z })
+    const base = side == null ? 0 : layout.height / 2
+    // The separator pushes opposing copies apart at equal speeds.
+    const kick = side == null ? 0 : 5 * localScale
+    const v = inertialForce(f, m, {
+      x: f.rate * along + (f.rollRate ?? 0) * z + kick * Math.sin(side ?? 0),
+      y: -f.rate * x + (f.yawRate ?? 0) * z,
+      z: -(f.yawRate ?? 0) * along - (f.rollRate ?? 0) * x + kick * Math.cos(side ?? 0),
+    })
+    const body: Released = {
+      rank,
+      side,
+      impact,
+      anchor: { x, y, z },
+      length: length / localScale,
+      radius: radius / localScale,
+      x: f.x + (base * m.ux + pos.x) / localScale,
+      y: f.y + (base * m.uy + pos.y) / localScale,
+      z: f.z + (base * m.uz + pos.z) / localScale,
+      vx: f.vx + v.x / localScale,
+      vy: f.vy + v.y / localScale,
+      vz: f.vz + v.z / localScale,
+      pitch: f.pitch,
+      yaw: f.yaw,
+      bank: f.bank,
+      rate: f.rate,
+      yawRate: f.yawRate ?? 0,
+      rollRate: f.rollRate ?? 0,
+      mass: (stageMass(stage) - (rank === 1 ? f.podMass : 0)) / copies,
+      fuel: stage.fuel / copies,
+      force: lit ? (stage.force * f.throttle) / copies : 0,
+      isp: stage.isp,
+      seaIsp: stage.seaIsp,
+      age: 0,
+    }
+    f.released ??= []
+    f.released.push(body)
+    if (kick && copies === 1) {
+      const ratio = body.mass / f.stages.slice(1).reduce((sum, s) => sum + stageMass(s), 0)
+      const recoil = inertialForce(f, m, { x: 5 * Math.sin(side ?? 0), y: 0, z: 5 * Math.cos(side ?? 0) })
+      f.vx -= recoil.x * ratio
+      f.vy -= recoil.y * ratio
+      f.vz -= recoil.z * ratio
+    }
+  }
+  if (parallel(stage)) {
+    for (const row of layout.rows) {
+      const mount = row.n.sides.find(radial)
+      if (!mount || row.p.slot !== 'tank') continue
+      const r = radialBody(row.p, row.base, mount)
+      const length = r.length + (mount.slot === 'boost' ? 3.26 : 1.56)
+      for (let i = 0; i < mount.copies; i++) {
+        const side = mount.angle + (i * 2 * Math.PI) / mount.copies
+        spawn(
+          r.distance * Math.sin(side),
+          r.bottom + length / 2,
+          r.distance * Math.cos(side),
+          length,
+          r.radius,
+          partOf(mount).impact,
+          side,
+          mount.slot === 'boost' && !!f.thrust && !stage.waiting && stage.fuel > 0,
+        )
+      }
+    }
+  } else {
+    const rows = layout.rows.filter((r) => r.rank === rank)
+    if (!rows.length) return
+    const length = rows[0].top
+    spawn(0, length / 2, 0, length, Math.max(...rows.map((r) => r.p.diameter / 2)), rows[0].p.impact)
+  }
+}
+
+export function advanceReleased(f: Flight, dt: number, start = f.t - dt) {
+  if (!f.released) return
+  const b = f.b
+  f.released = f.released.filter((p) => {
+    // Local debris has a bounded lifetime. Skip expired objects on rails.
+    if (p.age + dt > 120) return false
+    const steps = Math.max(1, Math.ceil(dt * 60 - 1e-8))
+    const h = dt / steps
+    for (let i = 0; i < steps; i++) {
+      p.age += h
+      if (p.hit != null) {
+        p.x += p.vx * h
+        p.y += p.vy * h
+        p.z += p.vz * h
+        continue
+      }
+      const state = { ...p, b },
+        m = measure(state),
+        axis = noseDirection(state, m)
+      const rho = b.H && m.alt < b.H ? b.rho * Math.exp((-8 * Math.max(0, m.alt)) / b.H) : 0
+      const flow = relative(state)
+      const along = flow.x * axis.x + flow.y * axis.y + flow.z * axis.z
+      const side = Math.sqrt(Math.max(0, flow.v ** 2 - along ** 2))
+      const areaSpeed = Math.PI * p.radius ** 2 * Math.abs(along) + 2 * p.radius * p.length * side
+      const drag = Math.min(1, (0.5 * rho * areaSpeed * 0.6 * h) / p.mass)
+      const burn = p.force && p.isp ? Math.min(p.fuel, (p.force * h) / (G0 * p.isp)) : 0
+      const dv = burn ? G0 * p.isp * efficiency(p, rho) * Math.log(p.mass / (p.mass - burn)) : 0
+      p.mass -= burn
+      p.fuel -= burn
+      if (!p.fuel) p.force = 0
+      const dx = dv * axis.x - drag * flow.x - h * m.g * m.ux
+      const dy = dv * axis.y - drag * flow.y - h * m.g * m.uy
+      const dz = dv * axis.z - drag * flow.z - h * m.g * m.uz
+      p.x += h * (p.vx + dx / 2)
+      p.y += h * (p.vy + dy / 2)
+      p.z += h * (p.vz + dz / 2)
+      p.vx += dx
+      p.vy += dy
+      p.vz += dz
+      rotateBody(p, h)
+      const next = measure({ ...p, b })
+      const foot = (Math.abs(Math.cos(p.pitch)) * p.length) / 2 + Math.abs(Math.sin(p.pitch)) * p.radius
+      if (next.alt - foot <= terrainAt(b, next, start + (i + 1) * h)) {
+        p.hit = p.age
+        p.force = 0
+        p.vx = p.vy = p.vz = 0
+      }
+    }
+    return p.hit == null || p.age - p.hit < 2
+  })
+  if (!f.released.length) delete f.released
+}

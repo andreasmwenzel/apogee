@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { stage, stageMass } from '../src/flight/propulsion.ts'
+import { crossing } from './harness/launch/crossing.ts'
+import { required } from '../src/required.ts'
+import { ruptureImpulse } from '../src/flight/strike.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { createSession } from '../src/flight/session.ts'
+import { descent } from './harness/chamber/flight.ts'
+import { crushDistance } from '../src/flight/wreck.ts'
+import { Replication } from '../src/cooperative/replication.ts'
+
+await test('live motors keep burning independently after release and replay from checkpoint', () => {
+  const { room, a, step } = crossing()
+  for (let i = 0; i < 70; i++) step()
+  const p = required(a.released)[0]
+  assert.equal(a.throttle, 0)
+  assert.equal(p.force, 450000)
+  const fuel = p.fuel
+  const saved: unknown = JSON.parse(JSON.stringify(required(room.members.get(1)).session.snapshot()))
+  assert.ok(isCheckpoint(saved))
+  const restored = createSession({ checkpoint: saved })
+  required(restored.state.f).throttle = 1
+  for (let i = 0; i < 40; i++) {
+    step()
+    restored.tick()
+  }
+  assert.ok(p.fuel < fuel)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(restored.state.f?.released)),
+    JSON.parse(JSON.stringify(a.released)),
+  )
+})
+await test('a detached B-18 strikes another pilot, leaving its twin in powered flight', () => {
+  const { room, a, b, step } = crossing()
+  const rep = new Replication(room)
+  let published = false
+  for (let i = 0; i < 180; i++) {
+    step()
+    rep.publish(
+      () => true,
+      (member, msg) => {
+        if (member.id === 2 && msg.contacts) {
+          assert.ok(msg.state?.flight?.wreck)
+          assert.ok(msg.shapes?.find((s) => s.id === 1)?.released?.some((p) => p.hit != null))
+          published = true
+        }
+      },
+    )
+  }
+  assert.ok(published)
+  assert.ok(b.capsule && b.wreck && !a.wreck)
+  const [hit, free] = required(a.released)
+  assert.ok(hit.hit && hit.fuel > 0 && !hit.force)
+  assert.ok(free.force && free.fuel < hit.fuel)
+  assert.ok(b.wreck.pieces.some((p) => p.axial && p.axial < 0))
+})
+await test('opposite impulses conserve momentum and leave most dissipated energy as heat', () => {
+  const j = ruptureImpulse(100, 300, 4000)
+  const a = j / 100,
+    b = -j / 300
+  assert.equal(a * 100 + b * 300, 0)
+  assert.ok(Math.abs((100 * a * a + 300 * b * b) / 2 - 200) < 1e-8)
+  assert.equal(ruptureImpulse(1, 2, 0), 0)
+})
+await test('the collapsing stack slows after each axial crush', () => {
+  const s = descent(2, 0, 45),
+    f = required(s.state.f)
+  while (!f.end && f.t < 2) s.tick()
+  const w = required(f.wreck),
+    [a, b, c] = required(w.crush)
+  assert.ok((b.distance - a.distance) / (b.time - a.time) > (c.distance - b.distance) / (c.time - b.time))
+  assert.equal(w.pieces[0].destroy, c.time)
+  assert.equal(crushDistance(w, b.time), b.distance)
+  assert.equal(crushDistance(w, c.time), c.distance)
+})
+await test('the final separation counts the command pod mass only once', () => {
+  const f = required(descent(2, 0).state.f)
+  f.podSeparator = true
+  const before = stageMass(f.stages[0])
+  stage(f)
+  assert.ok(f.capsule)
+  assert.equal(required(f.released)[0].mass + stageMass(f.stages[0]), before)
+})
+await test('released boosters can still strike after the carrier is lost', () => {
+  const { room, a, b, step } = crossing()
+  for (let i = 0; i < 80; i++) step()
+  a.end = 'Impact'
+  const fuel = required(a.released)[0].fuel
+  const notices: string[] = []
+  room.onEvent = (id, e) => {
+    if (id === 1 && e.message) notices.push(e.message)
+  }
+  for (let i = 0; i < 100; i++) step()
+  assert.ok(b.wreck && required(a.released)[0].hit)
+  assert.ok(required(a.released)[1].fuel < fuel)
+  assert.deepEqual(notices, [])
+  assert.match(room.reason, /stage and P2/)
+})

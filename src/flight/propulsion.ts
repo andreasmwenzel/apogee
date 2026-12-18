@@ -1,3 +1,4 @@
+import { release } from './separation.ts'
 import { advancePipes, cloneSupply, pipeFlow, plumbed } from './pipe-flow.ts'
 import type { StageAction } from '../vehicle/staging.ts'
 import type { Body } from '../world/system.ts'
@@ -101,7 +102,9 @@ function parallelBudget(stages: Stage[], mass: number, requested = Infinity) {
 }
 
 export function stage(f: Flight) {
-  if (f.stages.length === 1 && f.podSeparator && !f.capsule) {
+  if (!f.stages.length || (f.stages.length === 1 && (!f.podSeparator || f.capsule))) return
+  release(f)
+  if (f.stages.length === 1) {
     // The unpowered pod was included in the last stage's dry mass.
     // Both halves keep the velocity and attitude they had at separation.
     f.stages.push({ name: 'Command pod', dry: f.podMass, fuel: 0, full: 0, force: 0, isp: 1 })
@@ -110,7 +113,6 @@ export function stage(f: Flight) {
     f.gear = f.align = false
     f.throttle = 0
   }
-  if (f.stages.length < 2) return
   const spent = required(f.stages.shift())
   bindStructure(f)
   if (spent.rcs) {

@@ -8,6 +8,14 @@ import { localScale } from '../world/ground.ts'
 import { inertialForce } from './rcs.ts'
 import { measure, noseDirection, type Flight } from './sim.ts'
 
+// Redirect a small share of the dissipated energy into axial separation.
+// The two sides get opposite impulses. Include the destroyed row as ejecta
+// when a strike takes out an end cap. No impulse comes from the flash.
+export function ruptureImpulse(above: number, below: number, energy: number) {
+  if (above <= 0 || below <= 0 || energy <= 0) return 0
+  return Math.sqrt((2 * energy * 0.05) / (1 / above + 1 / below))
+}
+
 // A contact impulse acts on one row. Balance the impulse needed to
 // accelerate the stack on the far side of each joint. Use remaining
 // propellant in the inertial load, never in the material rating.
@@ -68,6 +76,20 @@ export function strike(
   const keep = Math.min(nodes.length, ...destroyed, ...cuts)
   if (keep === nodes.length) return false
   splitHull(f, nodes, keep, destroyed, cuts, false, 0, 0, f.rate)
+  let recoil = 0
+  if (f.wreck && destroyed.size) {
+    const above = weights.slice(0, index).reduce((a, b) => a + b, 0) * scale
+    const below = weights.slice(index + 1).reduce((a, b) => a + b, 0) * scale
+    const front = above || weights[index] * scale,
+      back = below || weights[index] * scale
+    const impulse = ruptureImpulse(front, back, budget)
+    recoil = impulse / front
+    let row = keep
+    for (const p of f.wreck.pieces) {
+      if (p.destroy == null) p.axial = localScale * (row < index ? recoil : -impulse / back)
+      row += p.nodes.length
+    }
+  }
   f.throttle = f.thrust = 0
   delete f.node
   delete f.manualBurn
@@ -94,8 +116,8 @@ export function strike(
   f.y += shift * (m.uy + axis.y)
   f.z += shift * (m.uz + axis.z)
   if (f.wreck) f.wreck.coast = { body: f.b.id, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz }
-  f.vx += v.x
-  f.vy += v.y
-  f.vz += v.z
+  f.vx += v.x + axis.x * recoil
+  f.vy += v.y + axis.y * recoil
+  f.vz += v.z + axis.z * recoil
   return true
 }

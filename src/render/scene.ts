@@ -1,3 +1,4 @@
+import { canvasReleased } from './released.ts'
 import { canvasWreck } from './wreck.ts'
 import { trailHistory } from './trails.ts'
 import { cameraSubject, groupFrame, pilotLabel, visiblePeer } from './crew-camera.ts'
@@ -432,6 +433,15 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         continue
       }
       const otherHeight = geometry(other.hull ?? other.config, other.capsule ? 0 : other.stages.length).height
+      if (other.released)
+        canvasReleased(
+          g,
+          other,
+          focusX + offset,
+          center + ((ship.height - otherHeight) / 2 - y * localScale) * unit,
+          otherHeight,
+          unit,
+        )
       if (other.wreck) {
         canvasWreck(
           g,
@@ -451,6 +461,7 @@ export function draw(s: RenderState, time: number, pose?: Pose) {
         unit * otherHeight,
       )
     }
+  if (f?.released) canvasReleased(g, f, focusX, center, ship.height, wakeScale)
   const partner = f && s.owned?.find((o) => canExchange(f, o))
   if (f && partner) {
     const other = partner.at(f.t)

@@ -185,6 +185,9 @@ const wreck = v.object({
   air: nonnegative,
   height: nonnegative,
   duration: nonnegative,
+  crush: v.optional(
+    v.pipe(v.array(v.object({ time: nonnegative, distance: nonnegative })), v.minLength(1), v.maxLength(129)),
+  ),
   pieces: v.pipe(
     v.array(
       v.object({
@@ -193,12 +196,39 @@ const wreck = v.object({
         height: v.pipe(number, v.minValue(0.01)),
         radius: v.pipe(number, v.minValue(0.01)),
         destroy: maybeNumber,
+        axial: maybeNumber,
       }),
     ),
     v.maxLength(128),
   ),
 })
+const released = v.object({
+  impact: nonnegative,
+  rank: v.pipe(integer, v.minValue(1)),
+  side: maybeNumber,
+  anchor: v.object(vector),
+  length: nonnegative,
+  radius: nonnegative,
+  ...vector,
+  vx: number,
+  vy: number,
+  vz: number,
+  pitch: number,
+  yaw: number,
+  bank: number,
+  rate: number,
+  yawRate: number,
+  rollRate: number,
+  mass: v.pipe(number, v.minValue(0.001)),
+  fuel: nonnegative,
+  force: nonnegative,
+  isp: nonnegative,
+  seaIsp: maybeNumber,
+  age: nonnegative,
+  hit: maybeNumber,
+})
 const flight = v.object({
+  released: v.optional(v.pipe(v.array(released), v.maxLength(128))),
   wreck: v.optional(wreck),
   ...vector,
   vx: number,
@@ -356,6 +386,9 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
   )
     return false
   if (
+    f.released?.some(
+      (p) => p.mass <= p.fuel || p.radius <= 0 || p.length <= 0 || (p.force > 0 && p.isp <= 0),
+    ) ||
     f.wreck?.pieces.some((p) =>
       p.nodes.some((n) => !parts[n.slot][n.index] || n.sides.some((m) => !parts[m.slot][m.index])),
     )

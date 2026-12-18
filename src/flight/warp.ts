@@ -1,3 +1,4 @@
+import { advanceReleased } from './separation.ts'
 import type { Flight, Measurement } from './sim.ts'
 import { measure, settle } from './sim.ts'
 import { drift, coast } from './kepler.ts'
@@ -113,6 +114,7 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
   }
   const sunlit = f.irradiance ?? 0
   f.t += used
+  advanceReleased(f, used)
   Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0, heatFlux: 0 })
   coastPumps(f.stages, used)
   f.solarSample = undefined

@@ -1,6 +1,7 @@
+import { releasedLayer } from './released.ts'
 import * as T from 'three'
 import type { Flight } from '../flight/sim.ts'
-import { coastOffset, fragmentPose, lifetime } from '../flight/wreck.ts'
+import { crushDistance, coastOffset, fragmentPose, lifetime } from '../flight/wreck.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { rocket } from './rocket.ts'
 import { discard } from './resources.ts'
@@ -19,8 +20,8 @@ function sample(f: Flight, height: number, elapsed?: number) {
   const offset = coastOffset(f, w, age)
   const floor = centerHeight(f, height)
   const yaw = w.yaw
-  const collapse = w.duration ? Math.max(0, 1 - age / w.duration) : 0
-  const lift = w.ground && !f.end ? Math.max(0, w.height - height) * collapse : 0
+  const drop = crushDistance(w, age)
+  const lift = w.ground && !f.end ? Math.max(0, w.height - height - drop) : 0
   const bursts: Burst[] = []
   const pieces = []
   for (const [i, p] of w.pieces.entries()) {
@@ -33,8 +34,7 @@ function sample(f: Flight, height: number, elapsed?: number) {
     if (p.destroy != null) {
       if (w.ground) {
         y += (Math.abs(cos) * w.height) / 2 - floor
-        if (cos > 0.5)
-          y -= Math.max(0, p.center + w.height / 2 - p.height / 2) * cos * Math.min(1, age / (p.destroy || 1))
+        if (cos > 0.5) y -= Math.min(drop, Math.max(0, p.center + w.height / 2 - p.height / 2)) * cos
       }
       if (age >= p.destroy) {
         if (age - p.destroy < 2)
@@ -106,11 +106,13 @@ function rubbleModel(radius: number) {
 // Every nearby craft contributes to the same instanced burst draw. Meshes
 // are keyed by the owning root, which stays stable through network replay.
 export function wreckLayer(scene: T.Scene) {
+  const released = releasedLayer(scene)
   const flashes = impactBursts(scene)
   const bursts: Burst[] = []
   const cache = new Map<T.Group, { key: string; models: Map<number, T.Group> }>()
   const visible = new Set<T.Group>()
   function draw(ship: ReturnType<typeof rocket>, f: Flight | null, elapsed?: number, turn = 0) {
+    if (f?.released) released.draw(ship, f, turn, bursts)
     if (!f?.wreck) return
     ship.root.visible = !f.end
     const frame = sample(f, ship.height, elapsed)
@@ -162,6 +164,7 @@ export function wreckLayer(scene: T.Scene) {
         cache.delete(owner)
       }
     visible.clear()
+    released.flush()
     flashes.draw(bursts)
     bursts.length = 0
   }

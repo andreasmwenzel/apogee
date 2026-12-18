@@ -77,7 +77,10 @@ export function fireRcs(
 
 // Rotate the thrust vector by body rates without dividing by sin(pitch) at
 // vertical launch. Carry the transverse frame along the same great-circle arc.
-export function rotateBody(f: Flight, dt: number) {
+export function rotateBody(
+  f: Pick<Flight, 'rate' | 'pitch' | 'yaw' | 'bank' | 'yawRate' | 'rollRate'>,
+  dt: number,
+) {
   const cb = Math.cos(f.bank),
     sb = Math.sin(f.bank)
   const right = f.rate * cb - (f.yawRate ?? 0) * sb
@@ -115,7 +118,11 @@ export function rotateBody(f: Flight, dt: number) {
 
 // Rotate body-frame forces through bank, pitch and heading, then the local
 // orbital basis. +Y is the nose, +X is pitch-right and +Z is navball right.
-export function inertialForce(f: Flight, m: Measurement, force: { x: number; y: number; z: number }) {
+export function inertialForce(
+  f: Pick<Flight, 'pitch' | 'bank' | 'yaw'>,
+  m: Measurement,
+  force: { x: number; y: number; z: number },
+) {
   const cb = Math.cos(f.bank),
     sb = Math.sin(f.bank)
   const right = cb * force.x + sb * force.z

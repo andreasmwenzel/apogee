@@ -1,3 +1,4 @@
+import { advanceReleased, type Released } from './separation.ts'
 import { lifetime, type Wreck } from './wreck.ts'
 import { aerodynamicLoads } from './aerodynamics.ts'
 import {
@@ -104,6 +105,7 @@ export interface Flight extends ReturnType<typeof initialFlight> {
   rcs?: boolean
   jets?: Record<string, [number, number, number]>
   chute?: number
+  released?: Released[]
   wreck?: Wreck
   landing?: Landing
   gear?: boolean
@@ -218,6 +220,7 @@ export function noseDirection(f: Pick<Flight, 'pitch' | 'yaw'> & OrbitalState, m
 function changeBody(f: Flight, b: Body, dir: number) {
   const pos = position(dir === 1 ? f.b : b, f.t)
   for (const k of ['x', 'y', 'vx', 'vy'] as const) f[k] += dir * pos[k]
+  delete f.released
   f.b = b
   f.orbit = false
   f.event = 'Entered ' + b.name + ' space'
@@ -238,6 +241,7 @@ export function step(
   controls?: Translation,
   experiment?: FlightExperiment,
 ) {
+  if (f.released && !f.end) advanceReleased(f, dt, f.t)
   // Even at minimum strength, local pressure cannot overload a joint
   // below 65 kPa / 2.6. Refine only when the previous sample indicates
   // damaged, loaded roots. A cold launch or a vacuum needs no extra steps.

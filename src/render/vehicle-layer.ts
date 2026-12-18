@@ -11,14 +11,6 @@ import { localElevation } from '../world/surface.ts'
 import { clamp } from '../flight/orbital-math.ts'
 
 type Craft = ReturnType<typeof rocket> & { count: number }
-interface Debris {
-  group: T.Group
-  side: number
-  depth: number
-  t: number
-  q: T.Quaternion
-}
-
 // Assembly, flight and picking use the same mesh. The scene requests the model
 // before framing the camera so a stage change affects framing in the same tick.
 export function vehicleLayer(
@@ -26,41 +18,7 @@ export function vehicleLayer(
   camera: T.PerspectiveCamera,
   discard: (root: T.Object3D) => void,
 ) {
-  let ship: Craft | undefined,
-    key: string,
-    debris: Debris[] = [],
-    lastFlight: Flight | null,
-    lastTime = 0
-  function separate(old: Craft, t: number) {
-    const angles = new Set<number | undefined>(
-      old.body.children
-        .filter((piece) => piece instanceof RocketPiece)
-        .filter((piece) => piece.userData.rank === old.count)
-        .map((piece) => piece.userData.side),
-    )
-    for (const angle of angles) {
-      const side = angle == null ? 0 : Math.sin(angle),
-        depth = angle == null ? 0 : Math.cos(angle)
-      const group = new T.Group()
-      group.quaternion.copy(old.root.quaternion)
-      // Adding a child to the debris group removes it from the original array.
-      for (const piece of old.body.children.slice()) {
-        if (
-          !(piece instanceof RocketPiece) ||
-          piece.userData.rank !== old.count ||
-          piece.userData.side !== angle
-        )
-          continue
-        piece.material = piece.material.clone()
-        if ('map' in piece.material && piece.material.map instanceof T.Texture)
-          piece.material.map = piece.material.map.clone()
-        piece.position.y -= old.height / 2
-        group.add(piece)
-      }
-      debris.push({ group, side, depth, t, q: group.quaternion.clone() })
-      scene.add(group)
-    }
-  }
+  let ship: Craft | undefined, key: string
   function deployLegs(f: Flight, ship: Craft) {
     if (f.landed) {
       const { lon, lat } = groundPoint(f)
@@ -75,7 +33,7 @@ export function vehicleLayer(
     } else ship.models.create(legs, ship.body)
   }
   const ray = new T.Raycaster()
-  function model(s: Pick<RenderState, 'config' | 'f'>, samePilot = false) {
+  function model(s: Pick<RenderState, 'config' | 'f'>) {
     const count = s.f?.fieldTrip ? Infinity : s.f?.capsule ? 0 : (s.f?.stages.length ?? Infinity)
     const config = s.f?.hull ?? s.config
     const id = JSON.stringify([
@@ -85,43 +43,14 @@ export function vehicleLayer(
       s.f?.landed && !s.f.fieldTrip ? s.f.touchdown : null,
     ])
     if (!ship || id !== key) {
-      if (ship) {
-        if (
-          s.f &&
-          !s.f.landed &&
-          (!s.f.wreck || s.f.wreck.time < lastTime) &&
-          (samePilot || s.f === lastFlight) &&
-          s.f.t - lastTime < 5 &&
-          count === ship.count - 1 &&
-          !matchMedia('(prefers-reduced-motion: reduce)').matches
-        ) {
-          separate(ship, s.f.t)
-        }
-        discard(ship.root)
-      }
+      if (ship) discard(ship.root)
       ship = { ...rocket(config, count), count }
       if (s.f?.gear) deployLegs(s.f, ship)
       ship.body.children.forEach((o) => (o.castShadow = o instanceof T.Mesh))
       scene.add(ship.root)
       key = id
     }
-    lastFlight = s.f
-    lastTime = s.f?.t ?? 0
     return ship
-  }
-  function updateDebris(f: Flight | null) {
-    debris = debris.filter(({ group, t, side, depth, q }) => {
-      const age = f ? f.t - t : 99
-      if (age > 5 || age < 0) {
-        discard(group)
-        return false
-      }
-      group.position.set(age * side * 2, -age * (2 + age * 1.8), age * depth * 2).applyQuaternion(q)
-      group.quaternion.copy(q)
-      group.rotateZ(side * age * 0.19)
-      group.rotateX(age * 0.15)
-      return true
-    })
   }
   function pick(x: number, y: number, W: number, H: number): PickResult | undefined {
     if (!ship) return
@@ -167,7 +96,6 @@ export function vehicleLayer(
     model,
     pick,
     project,
-    updateDebris,
     get current() {
       return required(ship)
     },

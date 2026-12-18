@@ -49,3 +49,7 @@ Run `node tests/harness/launch/film.ts .scratch/launch.mp4` with an existing out
 For a real outbound application message from an eight-ship room, run `node tests/harness/launch/room.ts --packet`. At tick 12 the roster contains all pilots. Only nearby tracks need a fresh update on this tick. Room rate is a time multiplier, while each track's rate is angular velocity. Track positions are in metres relative to the body's centre and velocities are in metres per second. An owner checkpoint or a change in vehicle geometry produces a larger message.
 
 The contact pair closes at 4 m/s and rebounds intact. Breakup repeats the 10 m/s approach and measures both noses through pod separation, since the base reference moves when hardware falls away. Both trials check the complete corrected checkpoint.
+
+## Detached stages and breakup cost
+
+Run `node --test tests/separation.test.ts` for a powered orbital crossing, loss of the carrier, save and restore, and impact response. Run `node tests/harness/launch/breakup-cost.ts` for eight pilots with dispersed stages followed by a separate packed chamber test. See the [measurements and limits](../../../research/2026-12-18-physical-separation.md).

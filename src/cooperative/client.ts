@@ -1,3 +1,4 @@
+import { advanceReleased } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
@@ -158,6 +159,8 @@ export function connectMission(
         const signature = JSON.stringify([shape, t?.vessel, t?.stages, t?.body, pad])
         if (shapes.get(shape.id)?.signature === signature) continue
         const f = visualFlight(s.bodies, shape, t)
+        f.released = shape.released
+        f.t = msg.tick / 60 - runtime.session.state.epoch
         if (shape.wreck) f.wreck = { ...shape.wreck, time: shape.wreck.time - runtime.session.state.epoch }
         shapes.set(shape.id, {
           id: 'crew-' + shape.id,
@@ -213,6 +216,7 @@ export function connectMission(
       // of skew at orbital speed can exceed the entire separation.
       const point = estimate(t, tick / 60, samples.previous.get(id), elapsed)
       const f = obj.at()
+      const previousTime = f.t
       const { stages: _count, packs, power, ...motion } = point
       obj.stale = point.stale
       Object.assign(f, motion, {
@@ -228,11 +232,14 @@ export function connectMission(
         yaw: t.yaw ?? 0,
         bank: t.bank ?? 0,
       })
+      // A release packet contains the initial conditions. Reuse the same
+      // free-flight step between authoritative impacts, even when tracks thin.
+      if (f.released && f.t > previousTime) advanceReleased(f, f.t - previousTime)
       obj.b = f.b
       const range = s.f && s.f.b === f.b ? Math.round(distance(s.f, f)) + ' m' : f.b.name
       status.pilots.push(name + ' · ' + range + ' · ' + (obj.stale ? 'Stale' : t.status))
       if (t.frozen && !t.landed) f.end = t.status
-      if (!t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
+      if (f.released || !t.frozen || t.landed || (f.wreck && f.t - f.wreck.time < 5)) s.companions.push(obj)
       s.fleet.peers.push({
         id: obj.id,
         name,

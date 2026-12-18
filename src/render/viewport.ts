@@ -731,7 +731,6 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     field.position.copy(camera.position)
     field.visible = !build && (stars > 0 || nightSky > 0.01)
     field.material.opacity = 0.75 * Math.max(stars, nightSky)
-    vehicle.updateDebris(f)
     aftermath(s, ship, h * renderer.getPixelRatio())
     wrecks.draw(ship, f, s.breakup ?? s.shared?.wreckAge, f?.landed ? 0 : turn)
     wrecks.flush()
