@@ -69,3 +69,22 @@ node tests/harness/launch/debris-budget.ts --events 1024 4096
 - `realtimeCorePct` is process CPU demand per five seconds of simulation as a percentage of a single core. `wallMs` is measured wall time in ms. `--paced` approximates the server timer. `elapsed` includes scheduling delay, `late` counts finishes over one tick past due, and `skips` counts clock resets after falling over 100 ms behind.
 - `--events` estimates a lower bound by excluding debris from owner checkpoints following initial publication. There are no later releases or contacts in this scenario. A real protocol needs client retention, corrections and recovery. The flag has no effect on the game.
 - Totals above 1,024 exceed the current 128 releases per pilot checkpoint limit. These are server stress tests. See the [measurements and limitations](../../../research/2026-12-18-debris-budget.md).
+
+## Debris stress experiments
+
+Use Node 24. Run the timing trials separately from builds and other CPU benchmarks. On Linux, prefix the first two commands with `taskset -c` and an available logical CPU number to constrain the whole process.
+
+```sh
+node tests/harness/launch/debris-stress.ts
+node tests/harness/launch/debris-stress.ts --paced
+node tests/harness/launch/debris-link.ts
+node tests/harness/launch/debris-chain.ts
+node tests/harness/launch/debris-drift.ts
+```
+
+- Stress runs use the room, solver and JSON publication path with synthetic fragments. The first command runs five simulated seconds per case after one second of warmup. The paced run includes simultaneous staging, steering and one pilot replacement over 60 seconds. Each timing covers every room on that tick. `peak` is the largest aggregate send by bytes. `totalKBps` covers all recipients. `revisions` counts shape packets to pilot one across rooms. `late` and `resets` only apply when paced.
+- Link estimates delivery from serialized sizes on a virtual ordered connection. The retain and delta variants are bandwidth experiments only. The last three cases use the existing network replay with a half-second outage.
+- Chain asserts that a released booster hitting a second ship and the resulting engine hitting a third produce matching outcomes with different publication rates, blocked sends, pilot order and clock rates.
+- Drift requires local Chrome and Playwright Firefox (`npx playwright install firefox`). It opens disposable browser contexts and compares orbital positions with Node and an analytic circular orbit. Only this fixture extends debris life to two hours.
+
+See the [stress report](../../../research/2026-12-18-debris-stress.md) for the workload, units, limitations and results.
