@@ -65,6 +65,26 @@ Open `.scratch/parts/Fleet.blend` and isolate the Light, Medium or Heavy collect
 
 The generator renders each collection from the front and rear, keeping column order fixed. Compare the vehicles at the same scale in `Lineup.png`. These studies explore appearance only. The roles and dimensions do not change the playable catalogue.
 
+### Orbital and launch studies
+
+Run [the orbital generator](concepts/orbital.py) from the repository root using the same Blender and Node setup.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/concepts/orbital.py
+```
+
+Open `.scratch/parts/Orbital.blend` and isolate a vehicle collection. The script renders each design from the front and from below and behind. Each image frames its subject independently. Diameters refer to the nominal stack joint. The models use original proportions and geometry throughout.
+
+| Joint  | Study      | Reference and design decision                                                                                                                                                                                       |
+| ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.25 m | D2 Kestrel | [NASA Gemini spacecraft](https://ntrs.nasa.gov/api/citations/19660029776/downloads/19660029776.pdf#page=37) inspired the split between the ribbed return capsule and the white equipment adapter.                   |
+| 1.25 m | F2 Skimmer | [ESA Space Rider](https://www.esa.int/sl/articles/about-us/directorates/space-transportation/space-rider/plasma-hot-space-rider-tests-for-belly-and-flaps) informed the flat dark belly and short control surfaces. |
+| 2 m    | G2 Argent  | [ESA European Service Module](https://www.esa.int/ESA_Multimedia/Images/2026/01/European_Service_Module_heads_to_the_Moon) informed the four solar wings, attitude jets and auxiliary engines.                      |
+| 2 m    | H2 Crater  | [NASA Apollo lunar module](https://www.nasa.gov/wp-content/uploads/static/history/alsj/LM04_Lunar_Module_ppLV1-17.pdf) informed the separate ascent cabin and landing platform.                                     |
+| 3.25 m | J2 Summit  | [ESA Ariane 6](https://www.esa.int/ga/articles/about-us/directorates/space-transportation/launch-vehicles/ariane-6-overview) informed the twin boosters flanking the core and the covered payload.                  |
+
+These models explore how a small part might look after separation in space. The thrusters, panels and control surfaces are static. The four cabins retain the game's common parachute attachment convention. Summit carries a payload fairing.
+
 ### Surveyor spacecraft
 
 Run [the generator](concepts/surveyor.py) from the repository root with Blender 4.5 LTS.

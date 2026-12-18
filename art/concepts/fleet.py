@@ -67,8 +67,8 @@ def window(a, r, z, w, h, frame=white, tilt=0):
         ).rotation_euler.x = tilt
 
 
-def nozzle(a, orbit, r, h, mat):
-    pos = radial(a, orbit, 0)
+def nozzle(a, orbit, r, h, mat, z=0):
+    pos = radial(a, orbit, z)
     turn(
         "Bell",
         mat,
@@ -130,7 +130,7 @@ def spine(h, r, n, mat):
             )
 
 
-def hull(i, h):
+def hull(i, h, exposed_tanks=True):
     band(ink, 0.065, 1, 0.13)
     band(ink, h - 0.065, 1, 0.13)
     flange(0, -1)
@@ -180,9 +180,10 @@ def hull(i, h):
     elif i == 4:
         band(foil, h / 2, 1, h - 0.09, 8)
         for a in angles(4):
-            o = radial(a, 0.986, 0)
-            oval(silver, h / 2, 0.406, 0.59, o)
-            band(ink, h / 2, 0.421, 0.106).location = o
+            if exposed_tanks:
+                o = radial(a, 0.986, 0)
+                oval(silver, h / 2, 0.406, 0.59, o)
+                band(ink, h / 2, 0.421, 0.106).location = o
             b = a + pi / 4
             foot = radial(b, 1.94, -1.455)
             rod(steel, radial(b, 1, h - 0.14), foot, 0.071)
@@ -331,118 +332,119 @@ def cabin(i):
     return 1.798
 
 
-families = [
-    ("D Kestrel", "E Beetle", "F Skimmer"),
-    ("G Argent", "H Crater", "I Pelagic"),
-    ("J Summit", "K Arcade", "L Farpoint"),
-]
-sizes = [0.625, 1, 1.625]
-heights = [5.16, 3.84, 4.03, 4.63, 1.55, 3.67, 4.74, 3.08, 4.61]
-rows = []
-for row, names in enumerate(families):
-    row_group = bpy.data.collections.new(["Light", "Medium", "Heavy"][row])
-    scene.collection.children.link(row_group)
-    rows.append(row_group)
-    radius = sizes[row]
-    for col, name in enumerate(names):
-        i = 3 * row + col
-        p.group = bpy.data.collections.new(name)
-        row_group.children.link(p.group)
-        p.x = 0
-        base = drive(i)
-        part("Separator", base)
-        ring(steel, 0.104, 0.79, 1, 0.208)
-        for a in angles([8, 5, 6, 12, 4, 6, 16, 8, 6][i]):
-            box(orange, a, 1, 0.102, 0.171, 0.081, 0.147)
-        part("Body", base + 0.208)
-        hull(i, heights[i])
-        part("Cabin", base + 0.208 + heights[i])
-        seat = cabin(i)
-        band(ink, seat, 0.386, 0.097)
-        parachute([2, 0, 2, 1, 1, 0, 2, 0, 1][i], seat + 0.0485, 0)
-        for obj in p.group.objects:
-            if not obj.parent:
-                obj.location.z *= radius
-                obj.location.x = radius * [[-5.0, -1.05, 3.65], [-4.21, 0, 4.21], [-3.94, 0, 3.94]][row][col]
-                obj.location.y = row * 19
-                obj.scale = (radius,) * 3
-                obj.rotation_euler.z = radians([-14, -11, -13, -19, -15, -13, -17, -13, -26][i])
-
-
-scene.world = bpy.data.worlds.new("Studio")
-scene.world.color = (0.036, 0.058, 0.093)
-scene.render.engine = "CYCLES"
-scene.cycles.samples = 6
-scene.cycles.use_denoising = True
-camera = bpy.data.cameras.new("Lineup")
-scene.camera = bpy.data.objects.new("Lineup", camera)
-scene.collection.objects.link(scene.camera)
-camera.type = "ORTHO"
-lights = []
-for pos, power, size, color in [
-    ((-6, -6, 11), 1740, 5, (1, 0.91, 0.82)),
-    ((6, -5, 6), 1120, 4, (0.64, 0.82, 1)),
-    ((0, -6, 1), 382, 5, (0.77, 0.86, 1)),
-    ((1, 4, 9), 2150, 4, (0.76, 0.88, 1)),
-]:
-    data = bpy.data.lights.new("Panel", "AREA")
-    data.color = color
-    obj = bpy.data.objects.new("Panel", data)
-    scene.collection.objects.link(obj)
-    lights.append((obj, Vector(pos), power, size))
-
-
-def stage(row, rear):
-    r = sizes[row]
-    center = Vector((0, row * 19, 0))
-    target = center + Vector((0, 0, [5.12, 4.52, 4.36][row] * r))
-    for collection in rows:
-        collection.hide_render = collection != rows[row]
-    for obj, pos, power, size in lights:
-        obj.data.energy = power * r * r
-        obj.data.size = size * r
-        obj.location = center + pos * r
-        obj.rotation_euler = (target - obj.location).to_track_quat("-Z", "Y").to_euler()
-    scene.camera.location = target + Vector((0, 30 if rear else -30, -7 if rear else 3.6)) * r
-    scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.ortho_scale = [14.1, 12.63, 11.82][row] * r
-    scene.render.resolution_x = 1536
-    scene.render.resolution_y = [1220, 1200, 1250][row]
-    scene.render.filepath = str(out / (rows[row].name + ("Rear" if rear else "") + ".png"))
-
-
-stage(0, False)
-bpy.ops.wm.save_as_mainfile(filepath=str(out / "Fleet.blend"))
-for rear in [False, True]:
-    for row, collection in enumerate(rows):
-        if rear:
-            # Hold the comparison order when the camera crosses the centerline.
-            for obj in collection.all_objects:
+if __name__ == "__main__":
+    families = [
+        ("D Kestrel", "E Beetle", "F Skimmer"),
+        ("G Argent", "H Crater", "I Pelagic"),
+        ("J Summit", "K Arcade", "L Farpoint"),
+    ]
+    sizes = [0.625, 1, 1.625]
+    heights = [5.16, 3.84, 4.03, 4.63, 1.55, 3.67, 4.74, 3.08, 4.61]
+    rows = []
+    for row, names in enumerate(families):
+        row_group = bpy.data.collections.new(["Light", "Medium", "Heavy"][row])
+        scene.collection.children.link(row_group)
+        rows.append(row_group)
+        radius = sizes[row]
+        for col, name in enumerate(names):
+            i = 3 * row + col
+            p.group = bpy.data.collections.new(name)
+            row_group.children.link(p.group)
+            p.x = 0
+            base = drive(i)
+            part("Separator", base)
+            ring(steel, 0.104, 0.79, 1, 0.208)
+            for a in angles([8, 5, 6, 12, 4, 6, 16, 8, 6][i]):
+                box(orange, a, 1, 0.102, 0.171, 0.081, 0.147)
+            part("Body", base + 0.208)
+            hull(i, heights[i])
+            part("Cabin", base + 0.208 + heights[i])
+            seat = cabin(i)
+            band(ink, seat, 0.386, 0.097)
+            parachute([2, 0, 2, 1, 1, 0, 2, 0, 1][i], seat + 0.0485, 0)
+            for obj in p.group.objects:
                 if not obj.parent:
-                    obj.location.x *= -1
-        stage(row, rear)
-        bpy.ops.render.render(write_still=True)
+                    obj.location.z *= radius
+                    obj.location.x = radius * [[-5.0, -1.05, 3.65], [-4.21, 0, 4.21], [-3.94, 0, 3.94]][row][col]
+                    obj.location.y = row * 19
+                    obj.scale = (radius,) * 3
+                    obj.rotation_euler.z = radians([-14, -11, -13, -19, -15, -13, -17, -13, -26][i])
 
-# Put every class on the same baseline, at physical scale.
-for collection, positions in zip(
-    rows, [[-15.4, -13, -9.78], [-6.22, -2.73, 1.12], [5.08, 9.54, 15.05]], strict=True
-):
-    collection.hide_render = False
-    for family, offset in zip(collection.children, positions, strict=True):
-        for obj in family.objects:
-            if not obj.parent:
-                obj.location.x = offset
-                obj.location.y = 0
-                if family.name.startswith("H "):
-                    obj.location.z += 0.262
-for obj, pos, power, size in lights:
-    obj.location = pos * 3
-    obj.data.energy = power * 10
-    obj.data.size = size * 3
-    obj.rotation_euler = (Vector((0, 0, 7)) - obj.location).to_track_quat("-Z", "Y").to_euler()
-scene.camera.location = (0, -56, 7.1)
-scene.camera.rotation_euler = (pi / 2, 0, 0)
-camera.ortho_scale = 37.4
-scene.render.resolution_x, scene.render.resolution_y = 2700, 1160
-scene.render.filepath = str(out / "Lineup.png")
-bpy.ops.render.render(write_still=True)
+
+    scene.world = bpy.data.worlds.new("Studio")
+    scene.world.color = (0.036, 0.058, 0.093)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 6
+    scene.cycles.use_denoising = True
+    camera = bpy.data.cameras.new("Lineup")
+    scene.camera = bpy.data.objects.new("Lineup", camera)
+    scene.collection.objects.link(scene.camera)
+    camera.type = "ORTHO"
+    lights = []
+    for pos, power, size, color in [
+        ((-6, -6, 11), 1740, 5, (1, 0.91, 0.82)),
+        ((6, -5, 6), 1120, 4, (0.64, 0.82, 1)),
+        ((0, -6, 1), 382, 5, (0.77, 0.86, 1)),
+        ((1, 4, 9), 2150, 4, (0.76, 0.88, 1)),
+    ]:
+        data = bpy.data.lights.new("Panel", "AREA")
+        data.color = color
+        obj = bpy.data.objects.new("Panel", data)
+        scene.collection.objects.link(obj)
+        lights.append((obj, Vector(pos), power, size))
+
+
+    def stage(row, rear):
+        r = sizes[row]
+        center = Vector((0, row * 19, 0))
+        target = center + Vector((0, 0, [5.12, 4.52, 4.36][row] * r))
+        for collection in rows:
+            collection.hide_render = collection != rows[row]
+        for obj, pos, power, size in lights:
+            obj.data.energy = power * r * r
+            obj.data.size = size * r
+            obj.location = center + pos * r
+            obj.rotation_euler = (target - obj.location).to_track_quat("-Z", "Y").to_euler()
+        scene.camera.location = target + Vector((0, 30 if rear else -30, -7 if rear else 3.6)) * r
+        scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.ortho_scale = [14.1, 12.63, 11.82][row] * r
+        scene.render.resolution_x = 1536
+        scene.render.resolution_y = [1220, 1200, 1250][row]
+        scene.render.filepath = str(out / (rows[row].name + ("Rear" if rear else "") + ".png"))
+
+
+    stage(0, False)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "Fleet.blend"))
+    for rear in [False, True]:
+        for row, collection in enumerate(rows):
+            if rear:
+                # Hold the comparison order when the camera crosses the centerline.
+                for obj in collection.all_objects:
+                    if not obj.parent:
+                        obj.location.x *= -1
+            stage(row, rear)
+            bpy.ops.render.render(write_still=True)
+
+    # Put every class on the same baseline, at physical scale.
+    for collection, positions in zip(
+        rows, [[-15.4, -13, -9.78], [-6.22, -2.73, 1.12], [5.08, 9.54, 15.05]], strict=True
+    ):
+        collection.hide_render = False
+        for family, offset in zip(collection.children, positions, strict=True):
+            for obj in family.objects:
+                if not obj.parent:
+                    obj.location.x = offset
+                    obj.location.y = 0
+                    if family.name.startswith("H "):
+                        obj.location.z += 0.262
+    for obj, pos, power, size in lights:
+        obj.location = pos * 3
+        obj.data.energy = power * 10
+        obj.data.size = size * 3
+        obj.rotation_euler = (Vector((0, 0, 7)) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera.location = (0, -56, 7.1)
+    scene.camera.rotation_euler = (pi / 2, 0, 0)
+    camera.ortho_scale = 37.4
+    scene.render.resolution_x, scene.render.resolution_y = 2700, 1160
+    scene.render.filepath = str(out / "Lineup.png")
+    bpy.ops.render.render(write_still=True)
