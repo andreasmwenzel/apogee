@@ -64,6 +64,8 @@ After building, run `npm run test:cooperative` for the two-pilot Canvas and WebG
 
 ### Other harnesses
 
+For repeatable landings, glancing impacts and breakup, use the [crash chamber](tests/harness/chamber/README.md).
+
 Harnesses in `tests/harness` look for problems that single test cases miss. Run them when a change touches their area. CI formats, lints and typechecks them with the rest of the code but never runs them.
 
 | Run                       | Use it to answer                                                                                                                                                                     |

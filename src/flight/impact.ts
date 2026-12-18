@@ -16,9 +16,12 @@ export interface Touchdown {
   damage?: { name: string; copies: number; reason: string; speed: number }[]
   suspension?: ReturnType<typeof suspension>
 }
+export const stroke = 0.65
+export function gearFrequency(mass: number) {
+  return 10 * Math.min(1, Math.sqrt(12000 / mass))
+}
 export function suspension(mass: number, vertical: number, alignment: number) {
-  const stroke = 0.65
-  const omega = 10 * Math.min(1, Math.sqrt(12000 / mass)) * alignment
+  const omega = gearFrequency(mass) * alignment
   const peak = vertical / (omega * Math.E)
   let residual = 0
   if (peak > stroke) {

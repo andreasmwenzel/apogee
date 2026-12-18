@@ -1,3 +1,4 @@
+import { normalImpulse, restitution } from './impulse.ts'
 import type { Vector } from '../world/ephemeris.ts'
 import { localScale } from '../world/ground.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
@@ -9,7 +10,6 @@ const sub = (a: Vector, b: Vector) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.
 const shift = (a: Vector, b: Vector, k: number) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k })
 const velocity = (f: Flight) => ({ x: f.vx, y: f.vy, z: f.vz })
 const radius = 1 / localScale
-const restitution = 0.2
 
 // The nearby renderer places the midpoint half a hull height above the
 // reference position, then rotates about that midpoint. Ignore appendages.
@@ -112,20 +112,22 @@ export function resolveContacts(
     dt *= 1 - time
     const ma = massProperties(a.f).mass,
       mb = massProperties(b.f).mass
-    const speed = closing * (1 + restitution)
-    const correction = overlap + speed * dt
+    const inverse = 1 / ma + 1 / mb
+    const impulse = normalImpulse(closing, inverse, restitution)
+    const separation = overlap / inverse
     function apply(s: Sweep, weight: number) {
       const f = s.f
-      s.start = shift(s.start, normal, overlap * weight)
+      s.start = shift(s.start, normal, separation * weight)
+      const correction = separation + impulse * dt
       f.x += normal.x * correction * weight
       f.y += normal.y * correction * weight
       f.z += normal.z * correction * weight
-      f.vx += normal.x * speed * weight
-      f.vy += normal.y * speed * weight
-      f.vz += normal.z * speed * weight
+      f.vx += normal.x * impulse * weight
+      f.vy += normal.y * impulse * weight
+      f.vz += normal.z * impulse * weight
     }
-    apply(a, -mb / (ma + mb))
-    apply(b, ma / (ma + mb))
+    apply(a, -1 / ma)
+    apply(b, 1 / mb)
     report(a.id, b.id, closing)
   }
 }
