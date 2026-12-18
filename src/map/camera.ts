@@ -71,7 +71,7 @@ export function mapCamera() {
     if (object?.kind === 'pilot' || (object?.owned && object.mode !== 'surface')) {
       // Frame the full ellipse while keeping the other pilot under the reticle.
       const { ap, pe } = measure(object.state)
-      fit = 2 * b.R + ap + pe
+      if (Number.isFinite(ap)) fit = 2 * b.R + ap + pe
     } else if (object) {
       fit = Math.max(b.R, Math.hypot(object.state.x, object.state.y, object.state.z)) * 0.95
     }

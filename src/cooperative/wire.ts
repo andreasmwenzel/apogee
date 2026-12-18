@@ -1,5 +1,5 @@
-import type { FlightExperiment } from '../../../src/flight/sim.ts'
-import type { Checkpoint } from '../../../src/flight/session-state.ts'
+import type { FlightExperiment } from '../flight/sim.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
 import {
   distance,
   switches,
@@ -96,7 +96,7 @@ export function isCommand(value: unknown): value is Command & { run: number } {
 // configuration or phase. A full update also repairs dropped deltas.
 export class Feed {
   prior = new Map<number, Track>()
-  thin(msg: Packet) {
+  thin(msg: Pick<Packet, 'id' | 'rate' | 'tracks'> & { state?: unknown }) {
     const owner = msg.tracks.find((t) => t.id === msg.id)
     if (!owner) return
     msg.tracks = msg.tracks.filter((t) => {
@@ -122,7 +122,7 @@ export class Feed {
 export class Samples {
   current = new Map<number, Track>()
   previous = new Map<number, Track>()
-  receive(msg: Packet) {
+  receive(msg: Pick<Packet, 'roster' | 'tracks'>) {
     for (const id of this.current.keys())
       if (!msg.roster.includes(id)) {
         this.current.delete(id)

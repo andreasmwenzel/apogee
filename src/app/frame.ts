@@ -49,8 +49,9 @@ export function createFrame({
       requestAnimationFrame(frame)
       return
     }
+    runtime.shared?.frame(performance.now())
     const running = !s.pause && !modal.open && s.f && !s.f.end
-    if (running) {
+    if (running && !runtime.shared) {
       if (s.f?.eva && s.f.walk) s.f.walk.bearing = view ? s.camera.azimuth : 0
       if (s.f?.eva) eva.tick(s.f)
       runtime.credit += dt * 60
@@ -70,7 +71,7 @@ export function createFrame({
     } else if (!s.f?.eva) runtime.credit = 0
     // Before launch the pad and the map share the system clock. Like a
     // flight, count at most a quarter second of a delayed frame.
-    if (!s.f && s.view !== 'build' && !modal.open && !document.hidden) {
+    if (!runtime.shared && !s.f && s.view !== 'build' && !modal.open && !document.hidden) {
       if (vessels.advanceClock(dt * s.warp)) s.owned = vessels.objects(s.bodies, runtime.session.state.epoch)
       if (s.warp > 1) runtime.dirty = true
       if (now - lastHUD > (s.warp > 1 ? 100 : 1000)) {
@@ -85,7 +86,7 @@ export function createFrame({
       if (s.breakup >= 2.25) finish()
     }
     runtime.sound?.mix(running ? s.f : null)
-    if (tickFleet(!!running)) {
+    if (!runtime.shared && tickFleet(!!running)) {
       roomStatus()
       const formation = fleetMilestone(s.fleet, s.f)
       if (s.career && formation === 4) science({ type: 'sync' })

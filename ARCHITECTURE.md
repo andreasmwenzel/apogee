@@ -18,7 +18,15 @@ On **Play**, [Convex](convex/systems.ts) checks ownership and selection and gran
 
 ## Cooperative flight design
 
-The current fleet relay shares orbital tracks and scores. The first multiplayer experiment runs separately with disposable flights. Production admission and recovery still depend on the [hosted plan](docs/solar-systems.md).
+The Multiplayer dialog offers orbit sharing through the fleet relay and temporary shared flights through [FlightRoom](server/cooperative.ts). Shared simulation runs on the development and preview servers. The hosted account server rejects shared flight upgrades. A random invite link admits up to eight pilots with server access. Each connection owns one disposable Sandbox session. The first pilot hosts and the oldest remaining pilot takes over on disconnect. Disconnect removes that pilot's vehicle. Empty rooms disappear. The host starts with a copy of the active local Career or Sandbox draft and guests use their own Sandbox drafts, but shared flights never save to a solo fleet or award Career progress.
+
+The room ticks at 60 Hz. Launch records the current room time as the mission epoch. Pilots start on Terra at 50 m intervals. The host can repeat fixed steps at 1–4× or request guarded 10×. The server checks orbital boundaries, thrust, atmospheric clearance and proximity before each accelerated 10× tick. A pilot can request a one-time return to 1× at a maneuver. The room never executes that burn for them.
+
+The [browser](src/cooperative/client.ts) predicts its own session and replays unacknowledged commands after a checkpoint. The server sends owner checkpoints on input, rate and vehicle changes and once a second. Other ships use short motion estimates from 10 Hz tracks, dropping to 5 Hz for distant ships at real time and increasing to 30 Hz during 10×. Roster and vehicle changes refresh geometry. The browser uses these estimates for the cockpit and map only. There is no ship-to-ship contact or recovery on reconnect.
+
+### Durable hosted target
+
+Production admission and recovery still depend on the [hosted plan](docs/solar-systems.md).
 
 One dedicated process owns each active system's clock and authoritative flight outcomes. Convex coordinates access and durable records. Pilots send sequenced inputs. The server verifies control, advances the same deterministic TypeScript engine used offline and acknowledges applied inputs by tick. The controlling browser predicts its own flight immediately, reconciles to authoritative checkpoints and replays outstanding inputs. Restore a fresh checkpoint after reconnecting.
 

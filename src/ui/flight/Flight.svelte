@@ -43,6 +43,11 @@
 
 {#if f.landed}<Surface {s} />{:else}
   <Clock {s} />
+  {#if s.shared && (s.shared.pilots.length || s.shared.reason || f.end)}
+    <ActionButton class="crewTrack group" a="room">
+      {f.end || s.shared.pilots[0] || s.shared.reason}
+    </ActionButton>
+  {/if}
   {#if partner}
     <span class="shipTag" id="ownTag">
       {s.name}
@@ -129,3 +134,15 @@
   </div>
   <FlightDeck {s} {moveStage} {m} />
 {/if}
+
+<style>
+  :global(.crewTrack) {
+    position: absolute;
+    top: 14%;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 60vw;
+    pointer-events: auto;
+    color: var(--ap-ready);
+  }
+</style>

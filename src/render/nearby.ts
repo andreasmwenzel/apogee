@@ -1,3 +1,4 @@
+import type { Companion } from '../cooperative/client.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
 import type { RenderState } from './scene.ts'
 import type { Measurement } from '../flight/sim.ts'
@@ -9,14 +10,14 @@ import { fixedPosition } from '../flight/rotation.ts'
 // Parked vessels share the active craft's local east, up and south frame.
 // Cache by registry object, since taking control creates a fresh orbital seed.
 export function nearbyVessels(scene: T.Scene, scale: number, discard: (root: T.Object3D) => void) {
-  const models = new Map<OwnedTraffic, ReturnType<typeof rocket>>()
+  const models = new Map<OwnedTraffic | Companion, ReturnType<typeof rocket>>()
   return function update(s: RenderState, m: Measurement | undefined, height: number) {
-    if (!s.owned?.length && !models.size) return
+    if (!s.owned?.length && !s.companions?.length && !models.size) return
     const f = s.f
     const world = f?.b ?? s.bodies[s.site]
     const close = []
     if (s.view !== 'build')
-      for (const object of s.owned ?? []) {
+      for (const object of s.companions?.length ? [...(s.owned ?? []), ...s.companions] : (s.owned ?? [])) {
         if (object.b !== world || ['impact', 'suspended'].includes(object.mode)) continue
         if (!f && object.mode !== 'surface') continue
         const flight = object.at(f?.t ?? 0)
@@ -71,6 +72,7 @@ export function nearbyVessels(scene: T.Scene, scale: number, discard: (root: T.O
         models.set(object, craft)
         scene.add(craft.root)
       }
+      if (object.mode === 'shared') for (const flame of craft.flames) flame.visible = !!flight.thrust
       craft.root.position.copy(offset).multiplyScalar(scale)
       if (flight.landed) craft.root.position.y += (craft.height - height) / 2
       craft.root.rotation.set(0, flight.yaw || 0, -(flight.pitch || 0), 'YZX')

@@ -1,3 +1,4 @@
+import { serveCooperative } from './cooperative.ts'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { isOrbit, type Orbit, type Pilot, type RelayMessage } from '../src/fleet/protocol.ts'
@@ -23,7 +24,7 @@ function send(socket: WebSocket, data: RelayMessage) {
   else socket.send(JSON.stringify(data))
 }
 
-interface UpgradeServer {
+export interface UpgradeServer {
   on(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown
   once(event: 'close', listener: () => void): unknown
 }
@@ -32,6 +33,11 @@ export function serveFleet(
   authorize: 'local' | ((request: IncomingMessage) => AbortSignal | undefined),
   failed?: (error: Error) => void,
 ) {
+  if (authorize === 'local') serveCooperative(server, authorize, failed)
+  else
+    server.on('upgrade', (req, socket) => {
+      if (req.url?.startsWith('/cooperative?')) socket.destroy()
+    })
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 512 })
   const rooms = new Map<string, Room>()
   const alive = new WeakSet<WebSocket>()

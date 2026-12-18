@@ -1,3 +1,5 @@
+import { connectMission } from './cooperative/client.ts'
+import { roomKey } from './cooperative/protocol.ts'
 import type { Runtime, Send } from './app/controllers.ts'
 import { createSession } from './flight/session.ts'
 import { required } from './required.ts'
@@ -62,6 +64,9 @@ try {
 } catch {}
 const params = new URLSearchParams(location.search)
 const hosted = location.pathname === '/play'
+const missionKey = !hosted && location.protocol !== 'file:' ? (params.get('mission') ?? '') : ''
+const shared = roomKey.test(missionKey)
+if (shared) params.set('mode', 'sandbox')
 const play = hosted ? await openPlay(params.get('system') ?? '').catch(() => null) : null
 if (hosted && !play) {
   // Never fall through to the browser's standalone saves after a failed handoff.
@@ -74,11 +79,26 @@ const models = systemModels(play?.system.primaryColor)
 initScene(models)
 const profile = loadProfile(storage, params, play?.system)
 const { state: s, loadWorkshop } = profile
-const save = () => profile.save(runtime.workshop)
+if (shared) {
+  if (location.hash === '#career') {
+    const draft = loadWorkshop(true)
+    Object.assign(s, draft, { view: draft.workshopView })
+    history.replaceState(null, '', location.pathname + location.search)
+  }
+  s.offset = 0
+  s.site = 2
+  s.selected = 2
+}
+const save = () => {
+  if (!shared) profile.save(runtime.workshop)
+}
 Object.defineProperty(s, 'following', { get: () => chart.following })
 for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
-  Object.defineProperty(s, k, { get: () => runtime.session.state[k] })
-const send: Send = (...[type, value]) => runtime.session.dispatch({ type, value })
+  Object.defineProperty(s, k, {
+    get: () => (k === 'warp' && s.shared ? s.shared.rate : runtime.session.state[k]),
+  })
+const send: Send = (...args) =>
+  runtime.shared ? runtime.shared.send(...args) : runtime.session.dispatch({ type: args[0], value: args[1] })
 // Null cycles through the rates.
 const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 1 | null> = {
   warp: null,
@@ -88,10 +108,16 @@ const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 
   physicsUp: 'physicsUp',
   physicsDown: 'physicsDown',
 }
-const vessels = registry(storage, () => notify('Storage unavailable · Fleet stays in this tab'), play?.system)
-Object.defineProperty(s, 'groundTime', { get: () => vessels.clock - runtime.session.state.epoch })
+const vessels = registry(
+  shared ? undefined : storage,
+  () => !shared && notify('Storage unavailable · Fleet stays in this tab'),
+  play?.system,
+)
+Object.defineProperty(s, 'groundTime', {
+  get: () => (runtime.shared?.time() ?? vessels.clock) - runtime.session.state.epoch,
+})
 Object.defineProperty(s, 'clock', {
-  get: () => (s.f ? runtime.session.state.epoch + s.f.t : vessels.clock),
+  get: () => runtime.shared?.time() ?? (s.f ? runtime.session.state.epoch + s.f.t : vessels.clock),
 })
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 function audio() {
@@ -133,6 +159,7 @@ const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = crea
   resetCamera,
 })
 newSession()
+if (shared) runtime.shared = connectMission(missionKey, s, runtime, render, notify)
 const expedition = campaign(s, models, {
   onFlight: (state) => {
     runtime.sortie = state
@@ -255,6 +282,29 @@ async function updatePilot(change: PilotChange) {
 function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
   audio()
+  if (runtime.shared) {
+    if (a === 'crewStop') {
+      runtime.shared.stop()
+      return
+    }
+    if (a === 'crewRetire') {
+      modal.close()
+      runtime.shared.retire()
+      return
+    }
+    if (['pause', 'restart', 'revert', 'recover', 'program', 'tracking', 'afterCrash'].includes(a))
+      return flightRoom()
+    if (
+      a === 'site' ||
+      a.startsWith('epoch-') ||
+      a === 'missions' ||
+      a === 'publicRoom' ||
+      a === 'newRoom' ||
+      a in programActions ||
+      isFleetAction(a)
+    )
+      return notify('Unavailable in shared flight')
+  }
   if (!s.f && (a === 'flightPlan' || (modal.open && modal.dataset.kind === 'plan' && a !== 'close')))
     return planAction(a)
   if (a === 'stageList') {
@@ -300,7 +350,7 @@ function action(a: string): void {
   if (changeSetting(a, { s, save, render })) return
   navigate(a)
   // The system clock only turns at the pad and on the map.
-  if (s.view === 'build' && !s.f && s.warp !== 1) send('warp', 1)
+  if (!shared && s.view === 'build' && !s.f && s.warp !== 1) send('warp', 1)
   if (a === 'in' || a === 'out') return zoom(a === 'in' ? 1.35 : 1 / 1.35)
   if (a === 'full') {
     if (!document.fullscreenEnabled) return notify('Fullscreen unavailable in this window')
@@ -318,7 +368,7 @@ function action(a: string): void {
     const warning = problem(s.config)
     if (warning) return notify(warning)
     // Start the mission clock at the current system time.
-    if (vessels.clock !== runtime.session.state.epoch) newSession()
+    if (!shared && vessels.clock !== runtime.session.state.epoch) newSession()
     if (!send('launch', { site: s.site, config: s.config, tier: tier(s) }))
       notify('Check ignition and liftoff thrust in Assembly')
     return
@@ -357,7 +407,7 @@ function action(a: string): void {
 }
 bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: invalidate })
 modal.addEventListener('close', () => {
-  if (s.f?.end) action('restart')
+  if (!shared && s.f?.end) action('restart')
 })
 modal.addEventListener('click', (e) => {
   if (e.target === modal && e.clientX < modal.getBoundingClientRect().left) modal.close()
@@ -365,6 +415,7 @@ modal.addEventListener('click', (e) => {
 window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
+  if (shared) return
   checkpointFlight()
   vessels.saveClock()
   if (s.f) {
@@ -373,7 +424,7 @@ window.addEventListener('pagehide', () => {
   }
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && s.f) {
+  if (!shared && document.hidden && s.f) {
     send('pause', true)
     render()
   }
