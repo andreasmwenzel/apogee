@@ -1,4 +1,4 @@
-import { encounter } from './encounter.ts'
+import { encounter } from '../flight/encounter.ts'
 import type { RoomDebris } from './debris.ts'
 import type { Design } from '../vehicle/parts.ts'
 import { measure, start, type Flight } from '../flight/sim.ts'
@@ -89,7 +89,7 @@ export function blocker(pilots: Pilot[], tick: number, debris?: RoomDebris, rate
     if (f.throttle || f.thrust) return 'P' + id + ' · thrust'
     if (railsLimit(f) < rate) return 'P' + id + ' · atmosphere or low orbit'
   }
-  const risk = encounter(pilots, debris)
+  const risk = encounter(pilots, debris?.obstacles())
   if (risk) return risk
   for (const p of pilots)
     if (p.pauseAt !== undefined && p.pauseAt <= (tick + 1) * dt + 1e-8) return 'P' + p.id + ' · maneuver'

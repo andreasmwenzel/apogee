@@ -41,7 +41,12 @@ export interface Checkpoint extends Omit<SessionData, ExtraAxes>, Partial<Pick<S
         })
     | null
 }
+export type Traffic = (
+  state: SessionState,
+  seconds: number,
+) => { warning: string; resolve: (dt: number) => string | undefined } | undefined
 export interface SessionOptions {
+  traffic?: Traffic
   mode?: FlightMode
   record?: (segment: Segment) => void
   externalClock?: boolean

@@ -1,3 +1,4 @@
+import { coastPose, fleetTraffic } from './encounters.ts'
 import { coastPumps } from '../flight/pump.ts'
 import { cloneSupply, plumbed } from '../flight/pipe-flow.ts'
 import { localKey } from '../app/storage.ts'
@@ -7,7 +8,7 @@ import type { Body } from '../world/system.ts'
 import type { OwnedTraffic } from '../map/sandbox.ts'
 import { required } from '../required.ts'
 import { canExchange, pump } from './rendezvous.ts'
-import { coast, orbitGeometry, period } from '../flight/maneuvers.ts'
+import { orbitGeometry, period } from '../flight/maneuvers.ts'
 import { measure, stableOrbit, step, tau } from '../flight/sim.ts'
 import { rotate, rotateLanded } from '../flight/rotation.ts'
 import { dockedTick } from '../flight/docking.ts'
@@ -139,7 +140,7 @@ function propagate(f: Flight, mode: VesselMode, elapsed: number) {
     if (mode === 'coast') {
       coastPumps(f.stages, elapsed)
       const lap = period(f)
-      Object.assign(f, coast(f, elapsed % lap))
+      Object.assign(f, coastPose(f, elapsed, lap))
       if (f.node && f.node.at <= f.t + elapsed) {
         const laps = 1 + Math.floor((f.t + elapsed - f.node.at) / lap)
         f.node = { ...f.node, at: f.node.at + laps * lap }
@@ -248,6 +249,7 @@ function eventText(e: LogEvent, flight: Flight) {
       return 'Touchdown at ' + required(e.speed).toFixed(1) + ' m/s'
     case 'liftoff':
       return 'Surface departure'
+    case 'contact':
     case 'sample':
     case 'refueled':
     case 'burn':
@@ -389,6 +391,30 @@ export function registry(
     }
     return changed
   }
+  let trafficChanged = false
+  const traffic = fleetTraffic({
+    entries: () => entries.values(),
+    active: () => active,
+    epoch: () => base,
+    restore: (entry, now) => createSession({ checkpoint: vesselSnapshot(entry, now) }),
+    commit(entry, session, now, speed) {
+      const f = required(session.state.f)
+      entry.mode = vesselMode(f)
+      entry.savedAt = now
+      entry.updated = Date.now()
+      entry.checkpoint = flightSnapshot(session)
+      if (session.state.mode === 'debug')
+        for (const mark of entry.history) if (mark.checkpoint) mark.checkpoint.mode = 'debug'
+      record(
+        { type: 'contact', message: active?.name + ' · contact at ' + speed.toFixed(1) + ' m/s' },
+        session,
+        entry,
+      )
+      pilots.delete(entry)
+      dirty.add(entry)
+      trafficChanged = true
+    },
+  })
   advance(clock)
   function store(session: Session, terminal?: ArchiveMode) {
     if (!active || !session.state.f) return true
@@ -484,6 +510,7 @@ export function registry(
     return checkpoint
   }
   return {
+    traffic,
     begin,
     park,
     take,
@@ -491,7 +518,9 @@ export function registry(
     store,
     transfer,
     tick(f: Flight, announce?: (message: string) => void) {
-      return advance(base + f.t, announce)
+      const changed = trafficChanged
+      trafficChanged = false
+      return advance(base + f.t, announce) || changed
     },
     get active() {
       return active

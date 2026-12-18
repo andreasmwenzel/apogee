@@ -33,6 +33,7 @@ export interface Segment {
 // frozen but released vehicles still move. Same-step inputs keep their order.
 export class FlightHistory {
   private start?: Checkpoint
+  private external = false
   private steps = 0
   private inputs: Segment['inputs'] = []
   private events: FlightEvent[] = []
@@ -48,6 +49,7 @@ export class FlightHistory {
   }
   restart(state: SessionState) {
     this.start = state.f ? snapshot(state) : undefined
+    this.external = false
     this.steps = 0
     this.inputs = []
     this.events = []
@@ -68,6 +70,9 @@ export class FlightHistory {
     this.inputs.push({ step: this.steps, command: structuredClone(command) })
     if (command.type === 'impacts') this.boundary = 'physics'
     this.check(state)
+  }
+  interaction() {
+    this.external = true
   }
   advanced(state: SessionState) {
     if (!this.start) return
@@ -98,9 +103,10 @@ export class FlightHistory {
       steps: this.steps,
       inputs: this.inputs,
       events: this.events,
-      boundary,
+      boundary: this.external ? 'traffic' : boundary,
     }
     this.start = end
+    this.external = false
     this.steps = 0
     this.inputs = []
     this.events = []
