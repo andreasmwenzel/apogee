@@ -150,23 +150,26 @@ export class FlightRoom {
   }
   private moving: Sweep[] = []
   private lastTouch = new Map<string, number>()
-  private resolveContacts = () => {
+  private resolveContacts = (pilots: Pilot[]) => {
     resolveContacts(
       this.moving,
       dt,
-      (a, b, speed) => {
+      (a, b, speed, release) => {
         this.rate = 1
         // A sustained push still resolves every tick. Only the first touch
         // interrupts the normal publication cadence and announces speed.
-        const pair = a + '-' + b
+        const pair = a + '-' + b + (release ? '-stage' : '')
         const last = this.lastTouch.get(pair)
         this.lastTouch.set(pair, this.tick)
-        const first = last === undefined || this.tick - last >= 30
+        const first = release === 'hit' || last === undefined || this.tick - last >= 30
         this.onContact?.(a, b, first)
         if (!first) return
-        this.reason = 'P' + a + ' and P' + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
+        if (release) this.refresh()
+        this.reason =
+          'P' + a + (release ? ' stage and P' : ' and P') + b + ' · contact at ' + speed.toFixed(1) + ' m/s'
       },
       {
+        owners: pilots,
         refresh: (id, f) => {
           this.onEvent?.(id, { type: f.end ? 'ended' : 'notice', message: f.event })
           this.refresh()
@@ -236,7 +239,7 @@ export class FlightRoom {
         }
       }
       this.tick++
-      this.resolveContacts()
+      this.resolveContacts(pilots)
       afterTick?.()
     }
   }

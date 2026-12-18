@@ -68,7 +68,7 @@ export function createFrame({
       }
       if (s.f && now > runtime.autosave) checkpointFlight()
       runtime.dirty = true
-    } else if (!s.f?.eva) runtime.credit = 0
+    } else if (!s.f?.eva && !(s.f?.end && s.f.released)) runtime.credit = 0
     // Before launch the pad and the map share the system clock. Like a
     // flight, count at most a quarter second of a delayed frame.
     if (!runtime.shared && !s.f && s.view !== 'build' && !modal.open && !document.hidden) {
@@ -79,6 +79,14 @@ export function createFrame({
         lastHUD = now
         runtime.dirty = true
       }
+    }
+    if (!runtime.shared && s.f?.end && s.f.released && !s.pause && !modal.open) {
+      runtime.credit += dt * 60
+      while (runtime.credit >= 1) {
+        runtime.session.tick()
+        runtime.credit--
+      }
+      runtime.dirty = true
     }
     if (s.breakup != null && s.breakup < 2.25) {
       s.breakup += dt

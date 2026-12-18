@@ -119,12 +119,13 @@ function candidate(a: Sweep, b: Sweep, left: Core, right: Core) {
 export function resolveContacts(
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number) => void,
-  damage?: { refresh: (id: number, f: Flight) => void },
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
+  damage?: { refresh: (id: number, f: Flight) => void; owners?: Pick<Sweep, 'id' | 'f'>[] },
 ) {
-  if (ships.length < 2) return
+  if (!ships.length) return
   ships.sort((a, b) => a.id - b.id)
-  if (damage) releasedContacts(ships, dt, report, damage.refresh)
+  if (damage) releasedContacts(damage.owners ?? ships, ships, dt, report, damage.refresh)
+  if (ships.length < 2) return
   const cores = ships.map((s) => core(s.f))
   // Bound work for pathological piles of overlapping vehicles.
   for (let pass = 0; pass < ships.length * 2; pass++) {
@@ -216,12 +217,13 @@ function lever(f: Flight, n: Vector, along: number) {
 // A free stage has no pilot or controls. Sweep its centerline against the
 // other live hulls, using the same normal convention as a ship pair.
 function releasedContacts(
+  owners: Pick<Sweep, 'id' | 'f'>[],
   ships: Sweep[],
   dt: number,
-  report: (a: number, b: number, speed: number) => void,
+  report: (a: number, b: number, speed: number, release?: 'hit' | 'bounce') => void,
   refresh: (id: number, f: Flight) => void,
 ) {
-  for (const owner of ships)
+  for (const owner of owners)
     for (const p of owner.f.released ?? []) {
       if (p.hit != null) continue
       const axis = noseDirection({ ...p, b: owner.f.b })
@@ -237,7 +239,7 @@ function releasedContacts(
       const start = shift(p, { x: p.vx, y: p.vy, z: p.vz }, -dt)
       let first
       for (const target of ships) {
-        if (target === owner || target.f.end || target.f.b.id !== owner.f.b.id) continue
+        if (target.id === owner.id || target.f.end || target.f.b.id !== owner.f.b.id) continue
         const delta = sub(target.start, start)
         const travel = sub(sub(target.f, p), delta)
         const reach =
@@ -306,7 +308,6 @@ function releasedContacts(
         target.start = shift(target.start, sub(f, old), 1)
         refresh(target.id, f)
       }
-      refresh(owner.id, owner.f)
-      report(owner.id, target.id, closing)
+      report(owner.id, target.id, closing, p.hit != null ? 'hit' : 'bounce')
     }
 }

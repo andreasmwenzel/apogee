@@ -64,7 +64,17 @@ export function createSession(options: SessionOptions = {}) {
     if (state.f) delete state.f.jets
   }
   function tick(limit = Infinity, experiment?: FlightExperiment) {
-    if (state.pause || state.f?.end) return
+    if (state.pause) return
+    if (state.f?.end) {
+      // Keep the mission result frozen while detached bodies finish their flight.
+      const f = state.f
+      if (f.released) {
+        const dt = Math.min(limit, 1 / 60)
+        f.t += dt
+        advanceReleased(f, dt)
+      }
+      return
+    }
     state.tick++
     const f = state.f
     if (!f) return

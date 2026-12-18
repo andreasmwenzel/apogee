@@ -102,7 +102,7 @@ function parallelBudget(stages: Stage[], mass: number, requested = Infinity) {
 }
 
 export function stage(f: Flight) {
-  if (f.stages.length === 1 && (!f.podSeparator || f.capsule)) return
+  if (!f.stages.length || (f.stages.length === 1 && (!f.podSeparator || f.capsule))) return
   release(f)
   if (f.stages.length === 1) {
     // The unpowered pod was included in the last stage's dry mass.

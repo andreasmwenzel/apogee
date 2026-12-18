@@ -80,7 +80,7 @@ export function release(f: Flight) {
       rate: f.rate,
       yawRate: f.yawRate ?? 0,
       rollRate: f.rollRate ?? 0,
-      mass: stageMass(stage) / copies,
+      mass: (stageMass(stage) - (rank === 1 ? f.podMass : 0)) / copies,
       fuel: stage.fuel / copies,
       force: lit ? (stage.force * f.throttle) / copies : 0,
       isp: stage.isp,

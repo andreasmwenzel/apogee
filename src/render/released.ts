@@ -33,7 +33,7 @@ function burst(f: Flight, p: Released, pos: { x: number; y: number; z: number })
 
 // Reconstruct once per cut, including when joining after separation.
 function model(f: Flight, p: Released) {
-  const ship = rocket(f.config, p.rank)
+  const ship = rocket(f.hull ?? f.config, p.rank)
   for (const piece of ship.body.children)
     piece.visible =
       piece instanceof RocketPiece && piece.userData.rank === p.rank && piece.userData.side === p.side

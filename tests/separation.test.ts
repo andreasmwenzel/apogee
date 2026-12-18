@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { stage, stageMass } from '../src/flight/propulsion.ts'
 import { crossing } from './harness/launch/crossing.ts'
 import { required } from '../src/required.ts'
 import { ruptureImpulse } from '../src/flight/strike.ts'
@@ -72,4 +73,27 @@ await test('the collapsing stack slows after each axial crush', () => {
   assert.equal(w.pieces[0].destroy, c.time)
   assert.equal(crushDistance(w, b.time), b.distance)
   assert.equal(crushDistance(w, c.time), c.distance)
+})
+await test('the final separation counts the command pod mass only once', () => {
+  const f = required(descent(2, 0).state.f)
+  f.podSeparator = true
+  const before = stageMass(f.stages[0])
+  stage(f)
+  assert.ok(f.capsule)
+  assert.equal(required(f.released)[0].mass + stageMass(f.stages[0]), before)
+})
+await test('released boosters can still strike after the carrier is lost', () => {
+  const { room, a, b, step } = crossing()
+  for (let i = 0; i < 80; i++) step()
+  a.end = 'Impact'
+  const fuel = required(a.released)[0].fuel
+  const notices: string[] = []
+  room.onEvent = (id, e) => {
+    if (id === 1 && e.message) notices.push(e.message)
+  }
+  for (let i = 0; i < 100; i++) step()
+  assert.ok(b.wreck && required(a.released)[0].hit)
+  assert.ok(required(a.released)[1].fuel < fuel)
+  assert.deepEqual(notices, [])
+  assert.match(room.reason, /stage and P2/)
 })
