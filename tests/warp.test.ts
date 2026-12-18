@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createSession } from '../src/flight/session.ts'
 import { measure, start, step, type Flight } from '../src/flight/sim.ts'
 import { coast } from '../src/flight/kepler.ts'
-import { design } from '../src/vehicle/parts.ts'
+import { design, install, parts } from '../src/vehicle/parts.ts'
 import { nextWarp, railsLimit, railsRates, horizon } from '../src/flight/warp.ts'
 import { fixedPosition, relative } from '../src/flight/rotation.ts'
 import { epochs, launchSite, sunlight } from '../src/world/ephemeris.ts'
@@ -16,9 +16,9 @@ const near = (a: number, b: number, tolerance: number) =>
   assert.ok(Math.abs(a - b) <= tolerance, a + ' vs ' + b + ' ± ' + tolerance)
 
 // A coasting ship around Terra at the given altitude and speed ratio.
-function orbiting(altitude: number, speed = 1) {
+function orbiting(altitude: number, speed = 1, config = design()) {
   const session = createSession()
-  const f = start(session.state.bodies, 2, design(), false)
+  const f = start(session.state.bodies, 2, config, false)
   session.state.f = f
   Object.assign(f, { throttle: 0, x: 0, y: f.b.R + altitude, z: 0, vy: 0, vz: 0 })
   f.vx = measure(f).circular * speed
@@ -325,4 +325,29 @@ await test('a hot ship keeps cooling on rails and an overdue node needs no zero-
   // The due node is resolved instead of waiting at its past time.
   assert.ok(!late.f.node || late.f.node.at > late.f.t)
   assert.ok(Number.isFinite(late.f.gLoad) && Number.isFinite(late.f.peakG))
+})
+
+await test('rails charging sees the eclipse that ordinary coasting sees', () => {
+  const solar = required(parts.utility.find((p) => p.id === 'utility-solar-wing'))
+  const config = required(install(design(), solar, { angle: 0.1, at: 0.5 }))
+  // From just before the eclipse to inside it. A single long step that only
+  // sampled its sunlit start would charge as if the ship never left the Sun.
+  const charge = (warp: number) => {
+    const { session, f } = orbiting(2e6, 1, config)
+    const run = (end: number) => {
+      for (let i = 0; i < 1e6 && f.t < end; i++) session.tick(end - f.t)
+    }
+    session.state.warp = 100_000
+    run(11_280)
+    f.wheelCharge = 0
+    session.state.warp = warp
+    run(12_200)
+    return { charge: required(f.wheelCharge), t: f.t, dark: !f.irradiance }
+  }
+  const fine = charge(4),
+    fast = charge(100_000)
+  near(fast.t, fine.t, 1e-6)
+  assert.ok(fine.dark && fast.dark, JSON.stringify({ fine, fast }))
+  assert.ok(fine.charge > 0 && fine.charge < 0.9, 'charge ' + fine.charge)
+  near(fast.charge, fine.charge, 0.05)
 })

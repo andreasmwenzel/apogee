@@ -85,6 +85,7 @@ export function horizon(f: Flight, m: Measurement) {
 // Shortest step the rails integrator takes. Closer to a boundary the
 // ordinary step handles the crossing.
 export const railsMinimum = 0.5
+const chargingStep = 10
 
 // Advance a coasting ship on rails by at most dt. Returns the time used.
 export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void) {
@@ -95,13 +96,15 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
     fallback(used)
     return used
   }
-  const used = Math.min(dt, safe)
   // The elliptic form loses accuracy close to escape speed.
   const b = f.b,
     closed =
       Number.isFinite(m.ap) &&
       (!b.soi || m.ap + b.R < b.soi) &&
       (m.ap - m.pe) / (m.ap + m.pe + 2 * b.R) < 0.99
+  // A battery fills within minutes. While it charges, keep steps short so
+  // sunlight and shadow are sampled as often as in an ordinary coast.
+  const used = Math.min(dt, safe, (f.wheelCharge ?? 1) < 1 ? chargingStep : Infinity)
   if (closed) drift(f, m, used)
   else if (!coast(f, m, used)) {
     const short = Math.min(dt, railsMinimum)
@@ -114,6 +117,7 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
   coastPumps(f.stages, used)
   // Radiate in short pieces, as an ordinary coast would. The first piece
   // samples sunlight at the end of the step.
+  f.solarSample = undefined
   const pieces = Math.ceil(used / 5)
   for (let i = 0; i < pieces && !f.end; i++) {
     loads(f, 0, 0, used / pieces)
