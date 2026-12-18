@@ -1,5 +1,8 @@
 import { contactPoint, restitution, type RigidBody } from './impulse.ts'
 
+// Provisional shear rating per foot. A 12 t reference lander loads a
+// single brace to its limit at seven gravities of lateral acceleration.
+export const shearLimit = 12000 * 7 * 9.80665
 export const stroke = 0.65
 export const legRadius = 2.32
 export const contactStep = 1 / 240
@@ -52,14 +55,14 @@ export function converge(constraints: (() => number)[]) {
 }
 
 export function legReadings() {
-  return { left: 0, right: 0, first: '', peak: 0, absorbed: 0, residual: 0, rest: 0, travel: 0 }
+  return { left: 0, right: 0, first: '', peak: 0, shear: 0, absorbed: 0, residual: 0, rest: 0, travel: 0 }
 }
 export type Readings = ReturnType<typeof legReadings>
 
 // Positive depth compresses the leg along the local normal. Two parallel
 // struts share the full spring and damper. Implicit damping remains stable
 // even when a light stack lands with just one foot in contact.
-export function support(body: Pose, stance: Stance, plane: Plane, dt: number, readings: Readings) {
+function support(body: Pose, stance: Stance, plane: Plane, dt: number, readings: Readings) {
   const { nx, ny, grip } = plane
   const omega = gearFrequency(body.mass)
   const k = (body.mass * omega ** 2) / 2,
@@ -77,14 +80,28 @@ export function support(body: Pose, stance: Stance, plane: Plane, dt: number, re
     const bottom = depth >= stroke
     if (bottom) readings.residual = Math.max(c.closing, readings.residual)
     const target = bottom ? restitution * c.closing : (depth * k) / (damping + dt * k)
-    contacts.push({ x, y, depth, side: foot.side, c, solve: () => c.solve(target, grip, bottom ? 0 : gamma) })
+    contacts.push({
+      x,
+      y,
+      depth,
+      side: foot.side,
+      contact: c,
+      solve: () => c.solve(target, grip, bottom ? 0 : gamma),
+    })
   }
   if (!readings.first && contacts.length) readings.first = contacts.length === 2 ? 'Both' : contacts[0].side
   converge(contacts.map((c) => c.solve))
-  for (const { c, depth } of contacts) {
+  // Coplanar friction constraints are redundant. The iteration can assign
+  // equal and opposite impulses in a vertical drop. Distribute the net
+  // tangential load in proportion to the normal reactions at each foot.
+  const total = contacts.reduce((sum, p) => sum + p.contact.impulse(), 0)
+  const lateral = Math.abs(contacts.reduce((sum, p) => sum + p.contact.frictionImpulse(), 0))
+  for (const { contact: c, depth } of contacts) {
+    if (depth >= stroke) continue
     readings.peak = Math.max(readings.peak, c.impulse() / dt)
+    if (total > 0) readings.shear = Math.max(readings.shear, (lateral * (c.impulse() / total)) / dt)
     // Work in the dashpot only. Spring storage and skidding are separate.
-    if (depth < stroke) readings.absorbed += dt * damping * c.speed() ** 2
+    readings.absorbed += dt * damping * c.speed() ** 2
   }
   readings.travel = body.x
   const still = contacts.length === 2 && Math.hypot(body.vx, body.vy, body.spin * stance.height) < 0.01
@@ -92,9 +109,28 @@ export function support(body: Pose, stance: Stance, plane: Plane, dt: number, re
   return contacts
 }
 
-export function outcome(body: Pose, plane: Plane, readings: Readings) {
+function outcome(body: Pose, plane: Plane, readings: Readings) {
   if (Math.max(readings.left, readings.right) >= stroke) return 'Bottomed out'
+  if (readings.shear > shearLimit) return 'Side load'
   // When the axis crosses the tangent the flank is striking the surface.
   if (Math.cos(body.angle) * plane.ny - Math.sin(body.angle) * plane.nx <= 0) return 'Tipped'
   if (readings.rest >= 0.15) return 'Settled'
+}
+
+// Shared by the flight adapter and chamber. Advance the unconstrained
+// motion exactly once before solving the two unilateral foot constraints.
+export function advanceGear(
+  body: Pose,
+  stance: Stance,
+  plane: Plane,
+  gravity: number,
+  dt: number,
+  legs: Readings,
+) {
+  const vx = body.vx,
+    vy = body.vy
+  drift(body, gravity, dt)
+  const contacts = support(body, stance, plane, dt, legs)
+  const acceleration = Math.hypot(body.vx - vx, body.vy - vy + dt * gravity) / dt
+  return { contacts, acceleration, result: outcome(body, plane, legs) }
 }

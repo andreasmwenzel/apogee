@@ -1,3 +1,4 @@
+import { centerHeight } from './ground-clearance.ts'
 import { resolvedGeometry } from '../vehicle/resolved.ts'
 import { crewOffset } from './crew-offset.ts'
 import type { Companion } from '../cooperative/client.ts'
@@ -93,7 +94,7 @@ export function nearbyVessels(
             shape.children[2].visible = !!flight.thrust
             shape.scale.setScalar(length)
             shape.position.copy(offset).multiplyScalar(scale)
-            shape.position.y += (length - height) / 2
+            shape.position.y += centerHeight(flight, length) - height / 2
             shape.rotation.set(0, flight.yaw, -flight.pitch, 'YZX')
             marks.push({ id: object.id, point: shape.position.clone(), distance, stale: object.stale })
             continue
@@ -169,7 +170,8 @@ export function nearbyVessels(
       const { root, layer } = entry
       const craft = layer.model({ config: flight.config, f: flight }, object.mode === 'shared')
       root.position.copy(offset).multiplyScalar(scale)
-      if (flight.landed || object.mode === 'shared') root.position.y += (craft.height - height) / 2
+      if (flight.landed || object.mode === 'shared')
+        root.position.y += centerHeight(flight, craft.height) - height / 2
       craft.root.rotation.set(0, flight.yaw || 0, -(flight.pitch || 0), 'YZX')
       craft.root.rotateY(flight.bank || 0)
       if (object.mode === 'shared') {

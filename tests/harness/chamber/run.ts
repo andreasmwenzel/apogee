@@ -1,6 +1,7 @@
 import { chamber, step, trials, totals, dt, settled, rad, type Trial } from './model.ts'
 const matrix: Record<string, Trial> = {
   ...trials,
+  'Side load on ice': { ...trials['Side load'], surface: 'Ice' },
   'Wide stance': { ...trials['Tip test'], stance: 2.5 },
   'Empty tank': { ...trials['Hard drop'], descent: 14, fuel: 0 },
   'Full tank': { ...trials['Hard drop'], descent: 14, fuel: 100 },

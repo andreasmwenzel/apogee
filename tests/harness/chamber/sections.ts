@@ -1,7 +1,7 @@
-import { geometry } from '../vehicle/assembly.ts'
-import type { Part } from '../vehicle/catalog.ts'
-import { cylinder } from './mass.ts'
-import { point, type Pose } from './landing.ts'
+import { geometry } from '../../../src/vehicle/assembly.ts'
+import type { Part } from '../../../src/vehicle/catalog.ts'
+import { cylinder } from '../../../src/flight/mass.ts'
+import { point, type Pose } from '../../../src/flight/landing.ts'
 
 type CorePart = Part<'pod' | 'tank' | 'engine'>
 export interface Section {

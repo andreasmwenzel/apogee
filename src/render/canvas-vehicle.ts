@@ -1,3 +1,4 @@
+import { centerHeight } from './ground-clearance.ts'
 import { legRadius } from '../flight/landing.ts'
 import { setProjection } from './part-inspection.ts'
 import { surfaceMotion } from '../flight/rotation.ts'
@@ -41,7 +42,7 @@ export function drawCanvasVehicle(
   const { height: length, rows, sideRank } = geometry(config, count)
   const scale = height / length
   g.save()
-  g.translate(x, y)
+  g.translate(x, y + height / 2 - centerHeight(f, length) * scale)
   g.rotate(f?.pitch || 0)
   g.scale(scale, scale)
   g.translate(0, -length / 2)

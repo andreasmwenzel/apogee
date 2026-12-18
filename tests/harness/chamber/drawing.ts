@@ -1,5 +1,5 @@
 import { feet, point, stroke } from '../../../src/flight/landing.ts'
-import type { Section } from '../../../src/flight/sections.ts'
+import type { Section } from './sections.ts'
 import type { World } from './model.ts'
 
 // Draw in metres with the nose pointing up. The tank cutaway follows its

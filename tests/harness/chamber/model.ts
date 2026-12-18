@@ -6,11 +6,10 @@ import {
   feet,
   legReadings,
   point,
-  support,
+  advanceGear,
   friction as surfaces,
-  outcome,
 } from '../../../src/flight/landing.ts'
-import { separate, stack, type Assembly as Body } from '../../../src/flight/sections.ts'
+import { separate, stack, type Assembly as Body } from './sections.ts'
 import { parts } from '../../../src/vehicle/catalog.ts'
 import { collisions, probes } from './contacts.ts'
 export { stroke, dt, surfaces, point, probes }
@@ -62,6 +61,7 @@ export const trials: Record<string, Trial> = {
   'Ice landing': { ...drop, surface: 'Ice' },
   'Tip test': { ...drop, stance: 1.8, drift: 6 },
   Hillside: { ...drop, slope: 12, angle: -5 },
+  'Side load': { ...drop, drift: 6, descent: 12 },
   'Hard drop': { ...drop, descent: 26, drift: 0 },
   'Direct hit': orbit,
   'Glancing hit': { ...orbit, offset: 4.95 },
@@ -145,24 +145,23 @@ export function step(w: World) {
   w.tick++
   const { t, bodies, legs, stance } = w
   if (bodies.every(settled)) return
-  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, dt)
   if (w.gear) {
     const b = bodies[0]
-    const contacts = support(b, stance, w, dt, legs)
+    const { contacts, result } = advanceGear(b, stance, w, t.gravity, dt, legs)
     for (const c of contacts) {
-      if (c.c.closing < 0.5 || (c.depth > dt * c.c.closing * 1.1 && c.depth < stroke)) continue
+      if (c.contact.closing < 0.5 || (c.depth > dt * c.contact.closing * 1.1 && c.depth < stroke)) continue
       w.hits.push({
         x: c.x,
         y: c.y,
         time: w.tick * dt,
         name: c.side + ' foot × ' + t.surface,
-        speed: c.c.closing,
-        energy: (c.c.effectiveMass * c.c.closing ** 2) / 2,
+        speed: c.contact.closing,
+        energy: (c.contact.effectiveMass * c.contact.closing ** 2) / 2,
         cut: false,
       })
     }
     w.compression = Math.max(legs.left, legs.right)
-    w.result = outcome(b, w, legs) ?? ''
+    w.result = result ?? ''
     if (!w.result) return
     if (w.result === 'Settled') {
       b.rest = 120
@@ -170,8 +169,8 @@ export function step(w: World) {
       return
     }
     w.gear = false
-    if (t.breakable && w.result === 'Bottomed out') {
-      const line = crushLine(Math.hypot(legs.residual, b.vx))
+    if (t.breakable && (w.result === 'Side load' || w.result === 'Bottomed out')) {
+      const line = crushLine(Math.hypot(w.result === 'Side load' ? b.vy : legs.residual, b.vx))
       const cuts = new Set<(typeof b.pieces)[number]>()
       for (const piece of b.pieces.slice(0, -1)) {
         if (!line.fails(piece.part.impact)) break
@@ -190,6 +189,7 @@ export function step(w: World) {
     }
     return
   }
+  for (const b of bodies) if (!settled(b)) drift(b, t.gravity, dt)
   const cuts = collisions(w)
   if (cuts.size) w.bodies = bodies.flatMap((b) => separate(b, cuts))
 }

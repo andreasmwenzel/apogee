@@ -182,8 +182,10 @@ function render() {
       ? (w.result || (legs.first ? 'Contact' : 'Approach')) +
         '   /   First foot ' +
         (legs.first || '–') +
-        '   /   Peak ' +
+        '   /   Strut ' +
         (legs.peak / 1000).toFixed(1) +
+        ' kN   /   Shear ' +
+        (legs.shear / 1000).toFixed(1) +
         ' kN   /   Damped ' +
         (legs.absorbed / 1000).toFixed(1) +
         ' kJ'

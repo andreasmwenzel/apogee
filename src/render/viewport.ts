@@ -1,3 +1,4 @@
+import { centerHeight } from './ground-clearance.ts'
 import { plumeLayer } from './plumes.ts'
 import { pads } from '../cooperative/pads.ts'
 import type { Paint, Models } from './palette.ts'
@@ -312,7 +313,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     const range = Math.max(5.5, h / (2 * units * Math.tan((camera.fov * Math.PI) / 360)))
     const deckHeight =
-      (build ? required(s.bay).frameHeight : ship.height) / 2 +
+      (build ? required(s.bay).frameHeight / 2 : centerHeight(f, ship.height)) +
       (home ? padHeight : 0.12) +
       (m?.alt ?? alt) * localScale +
       (!f && stand ? stand.y : 0)
@@ -402,7 +403,7 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
     }
     const aim = new T.Vector3()
     for (const canopy of canopyPool) canopy.visible = false
-    const companion = updateNearby.update(s, m, ship.height)
+    const companion = updateNearby.update(s, m, 2 * centerHeight(f, ship.height))
     if (group) {
       aim.set(group.x, group.y, group.z)
       camera.position.add(aim)

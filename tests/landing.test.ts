@@ -72,3 +72,73 @@ await test('compiled upper tank intercepts the old six metre near miss, while te
     assert.equal(w.hits.length > 0, offset === 6)
   }
 })
+
+await test('a powered lander can lift out of a skid, while an empty one cannot bypass contact', () => {
+  for (const fill of [0, 20]) {
+    const s = descent(5, 3, 2, fill)
+    const f = required(s.state.f)
+    for (let i = 0; i < 120; i++) s.tick()
+    assert.ok(f.landing)
+    const before = f.stages[0].fuel
+    assert.equal(s.dispatch({ type: 'throttle', value: 1 }), !!fill)
+    s.tick()
+    if (fill) assert.ok(!f.landing && f.stages[0].fuel < before && f.thrust)
+    else assert.ok(f.landing && !f.thrust)
+  }
+})
+
+await test('increasing the same side strike overloads successive joints', () => {
+  for (const [drift, breaks] of [
+    [8, 0],
+    [10, 1],
+    [12, 2],
+    [35, 3],
+  ] as const) {
+    const w = chamber({ ...trials.Rupture, drift })
+    for (let i = 0; i < 420; i++) step(w)
+    assert.equal(w.hits.filter((h) => h.cut).length, breaks)
+    assert.equal(w.bodies.length, 2 + breaks)
+    assert.equal(w.peak.ratio > 1, breaks > 0)
+    assert.ok(w.peak.shear > w.peak.axial)
+  }
+})
+
+await test('per-foot shear responds to traction and never to opposed internal friction alone', () => {
+  function drop(name: string) {
+    const w = chamber(trials[name])
+    while (w.tick < 2880 && !w.result) step(w)
+    return w
+  }
+  const pad = drop('Side load'),
+    ice = chamber({ ...trials['Side load'], surface: 'Ice' })
+  for (let i = 0; i < 2880; i++) step(ice)
+  assert.equal(pad.result, 'Side load')
+  assert.ok(pad.compression < 0.65)
+  assert.ok(ice.gear && ice.legs.shear < pad.legs.shear / 10)
+  assert.ok(drop('Hard drop').legs.shear < 0.1)
+})
+await test('physical warp on a skid agrees with the same number of real time steps', () => {
+  const s = descent(5, 3)
+  for (let i = 0; i < 60; i++) s.tick()
+  const other = createSession({ checkpoint: s.snapshot() })
+  assert.ok(s.dispatch({ type: 'warp', value: 4 }))
+  assert.equal(s.state.warp, 4)
+  for (let i = 0; i < 60; i++) s.tick()
+  for (let i = 0; i < 240; i++) other.tick()
+  assert.deepEqual(s.snapshot().flight, other.snapshot().flight)
+  assert.ok(s.dispatch({ type: 'warp', value: 1000 }))
+  assert.equal(s.state.warp, 1)
+})
+await test('a low foot touches before the base and a large cross-plane tilt uses hull contact', () => {
+  const s = descent(6, 0)
+  const f = required(s.state.f)
+  f.pitch = 0.2
+  while (!f.landing && !f.landed && f.t < 2) s.tick()
+  assert.ok(f.landing && Math.hypot(f.x, f.y, f.z) > f.b.R + 0.1)
+  const cross = descent(6, 1)
+  const c = required(cross.state.f)
+  c.pitch = 0.5
+  c.yaw = Math.PI / 2
+  finish(cross)
+  assert.ok(c.gearBroken && !c.touchdown?.legs)
+})

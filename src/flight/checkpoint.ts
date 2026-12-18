@@ -130,6 +130,7 @@ const walk = v.object({
   ),
 })
 const legs = v.object({
+  shear: nonnegative,
   left: number,
   right: number,
   first: text,
@@ -308,6 +309,8 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
   if (!v.is(checkpoint, input)) return false
   const f = input.flight
   if (!f) return true
+  if (f.landing && (!f.gear || f.gearBroken || f.landed || f.end || f.capsule || f.docked || f.eva))
+    return false
   if (
     f.stages.some(
       (s) =>

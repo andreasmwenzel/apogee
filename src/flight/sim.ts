@@ -398,10 +398,7 @@ function integrate(
   recharge(f, dt)
   if (f.end) return
   const ground = terrainAt(b, n, f.t)
-  if (n.alt <= ground && n.vr < 0 && ![0, 4].includes(b.id)) {
-    firstContact(f, n, ground)
-    return
-  }
+  if (n.vr < 0 && ![0, 4].includes(b.id) && firstContact(f, n, ground)) return
   if (n.alt < ground - 0.01) {
     f.end = [0, 4].includes(b.id) ? 'Lost in atmosphere' : 'Impact'
     f.throttle = 0

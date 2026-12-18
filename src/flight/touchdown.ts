@@ -5,26 +5,19 @@ import { massProperties } from './mass.ts'
 import { loads } from './loads.ts'
 import { recharge } from './wheels.ts'
 import { impact } from './impact.ts'
-import {
-  contactStep,
-  drift,
-  feet,
-  friction,
-  legRadius,
-  legReadings,
-  outcome,
-  stroke,
-  support,
-} from './landing.ts'
+import { contactStep, advanceGear, feet, friction, legRadius, legReadings, stroke } from './landing.ts'
 import { rotate, surfaceMotion, wind } from './rotation.ts'
 import { G0, measure, wrap, type Flight, type Measurement } from './sim.ts'
 
 // Resolve in the vertical plane of motion. Keep the horizontal basis in
 // rotating coordinates, so a long skid tracks the ground through a save.
-function approach(f: Flight, m: Measurement) {
-  const motion = surfaceMotion(f, m)
-  const speed = Math.hypot(motion.vt, motion.vn)
-  const heading = speed > 0.01 ? Math.atan2(motion.vn, motion.vt) : f.yaw
+function approach(
+  f: Flight,
+  m: Measurement,
+  motion: ReturnType<typeof surfaceMotion>,
+  speed: number,
+  heading: number,
+) {
   const east = Math.cos(heading),
     north = Math.sin(heading)
   const axis = rotate(
@@ -51,7 +44,7 @@ function approach(f: Flight, m: Measurement) {
     mass: mass.mass,
     inertia: mass.pitch * c * c + mass.yaw * s * s,
   }
-  const grip = [5, 8, 11].includes(f.b.id) ? friction.Ice : friction.Pad
+  const grip = friction[f.b.surface]
   const state = {
     axis,
     body,
@@ -64,9 +57,6 @@ function approach(f: Flight, m: Measurement) {
   }
   const { nx, ny } = patch(f, state)
   body.y = Math.max(...feet(body, stance).map((p) => -p.y - (p.x * nx) / ny))
-  f.bank = wrap(f.bank + f.yaw - heading)
-  f.yaw = heading
-  f.yawRate = f.rollRate = 0
   return state
 }
 export type Landing = ReturnType<typeof approach>
@@ -115,24 +105,38 @@ function park(f: Flight, m: Measurement, ground: number) {
 }
 
 export function firstContact(f: Flight, m: Measurement, ground: number) {
+  const clearance = m.alt - ground
+  if (clearance > 0 && (!f.gear || clearance > 2 * legRadius)) return false
   const flow = surfaceMotion(f, m)
-  f.throttle = f.thrust = 0
   // Keep water, broadside arrivals and destructive high-speed crashes
   // on the immediate hull path. No long skid on the ocean.
   if (f.gear && !f.capsule && Math.cos(f.pitch) > 0.7 && flow.v <= 40) {
     const p = groundPoint(f)
-    if (f.b.id !== 2 || valleyFloor(p.x, p.z) >= seaLevel) {
-      f.landing = approach(f, m)
+    const horizontal = Math.hypot(flow.vt, flow.vn)
+    const heading = horizontal > 0.01 ? Math.atan2(flow.vn, flow.vt) : f.yaw
+    const crossTilt = Math.abs(Math.sin(f.pitch) * Math.sin(heading - f.yaw))
+    // A planar model cannot resolve a large out-of-plane tilt.
+    if (crossTilt < 0.1 && (f.b.id !== 2 || valleyFloor(p.x, p.z) >= seaLevel)) {
+      const state = approach(f, m, flow, horizontal, heading)
+      if (clearance > Math.max(0, state.body.y - state.stance.height)) return false
+      f.throttle = f.thrust = 0
+      f.bank = wrap(f.bank + f.yaw - heading)
+      f.yaw = heading
+      f.yawRate = f.rollRate = 0
+      f.landing = state
       f.phase = 'Touchdown'
+      f.align = false
+      f.hold = null
       f.orbit = false
-      delete f.node
-      delete f.manualBurn
       delete f.dock
       delete f.jets
-      return
+      return true
     }
   }
+  if (clearance > 0) return false
+  f.throttle = f.thrust = 0
   if (impact(f, flow.v, m.vr)) park(f, m, ground)
+  return true
 }
 
 export function rollOut(f: Flight, state: Landing, dt: number) {
@@ -141,31 +145,22 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   const speed = Math.hypot(body.vx, body.vy)
   f.q = (f.b.rho * speed ** 2) / 2
   f.drag = 0
-  loads(f, f.b.rho, speed, dt)
-  recharge(f, dt)
-  if (f.end) {
-    delete f.landing
-    return
-  }
+  const oldGround = terrainAt(f.b, measure(f), f.t)
+  f.gLoad = 0
   const steps = Math.ceil(dt / contactStep)
   const h = dt / steps
   const x = body.x
-  let result: ReturnType<typeof outcome>
+  let result: ReturnType<typeof advanceGear>['result']
   // Local origin moves with the ship between ticks. Within a tick the
   // two feet see exactly the same tangent, even across a terrain seam.
   body.x = 0
   for (let i = 0; i < steps; i++) {
-    const vx = body.vx,
-      vy = body.vy
-    drift(body, f.b.gravity, h)
-    support(body, stance, plane, h, legs)
-    f.gLoad = Math.hypot(body.vx - vx, body.vy - vy + h * f.b.gravity) / (h * G0)
-    f.peakG = Math.max(f.peakG, f.gLoad)
-    result = outcome(body, plane, legs)
+    const contact = advanceGear(body, stance, plane, f.b.gravity, h, legs)
+    f.gLoad = Math.max(f.gLoad, contact.acceleration / G0)
+    result = contact.result
     if (result) break
   }
   const dx = body.x
-  body.y += (dx * plane.nx) / plane.ny
   body.x += x
   legs.travel = body.x
   const moved = rotate(f.b, { x: f.x + plane.d.x * dx, y: f.y + plane.d.y * dx, z: f.z + plane.d.z * dx }, dt)
@@ -173,6 +168,7 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   f.t += dt
   const m = measure(f),
     ground = terrainAt(f.b, m, f.t)
+  body.y += oldGround - ground
   const radius = f.b.R + ground + Math.max(0, body.y - stance.height)
   f.x = m.ux * radius
   f.y = m.uy * radius
@@ -184,12 +180,20 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   f.vz = v.z + dir.z * body.vx + m.uz * body.vy
   f.pitch = -body.angle
   f.rate = -body.spin
+  loads(f, f.b.rho, speed, dt)
+  recharge(f, dt)
+  if (f.end) {
+    delete f.landing
+    return
+  }
   if (!result) return
   delete f.landing
   const tipped = result === 'Tipped'
   const residual = tipped
     ? Math.hypot(body.vy, body.spin * (massProperties(f).length - stance.height))
-    : legs.residual
+    : result === 'Side load'
+      ? Math.abs(body.vy)
+      : legs.residual
   const strike = Math.hypot(residual, body.vx)
   const survived = impact(f, strike, -residual, {
     reason: result,

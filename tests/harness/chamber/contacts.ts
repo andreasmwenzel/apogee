@@ -1,6 +1,6 @@
 import { contactPoint, restitution } from '../../../src/flight/impulse.ts'
 import { converge, point, contactStep as dt } from '../../../src/flight/landing.ts'
-import { jointLoads, type Assembly, type Section, type Push } from '../../../src/flight/sections.ts'
+import { jointLoads, type Assembly, type Section, type Push } from './sections.ts'
 import type { World } from './model.ts'
 
 // A row of overlapping probes spans the compiled part. Rounded ends
@@ -26,6 +26,9 @@ export function collisions(w: World) {
     collect: (() => void)[] = []
   const supported = new Set<Assembly>(),
     cuts = new Set<Section>()
+  // Several overlapping probes can represent the same pair of parts.
+  // Report the fastest closing point once, while solving every constraint.
+  const strikes = new Map<Section, Map<Section | undefined, World['hits'][number]>>()
   const before = bodies.map((b) => ({ ...b }))
   const pushes = new Map<Assembly, Push[]>()
   function add(b: Assembly, piece: Section, x: number, y: number) {
@@ -63,7 +66,10 @@ export function collisions(w: World) {
       if (c.closing < 0.5) return
       const name =
         a.label + ' ' + p.piece.part.name + ' × ' + (b && q ? b.label + ' ' + q.piece.part.name : w.t.surface)
-      w.hits.push({
+      const row = strikes.get(p.piece) ?? new Map<Section | undefined, World['hits'][number]>()
+      strikes.set(p.piece, row)
+      if ((row.get(q?.piece)?.speed ?? 0) >= c.closing) return
+      row.set(q?.piece, {
         x,
         y,
         time: w.tick * dt,
@@ -103,6 +109,7 @@ export function collisions(w: World) {
     }
   converge(constraints)
   for (const read of collect) read()
+  for (const row of strikes.values()) w.hits.push(...row.values())
   for (const [i, b] of bodies.entries()) {
     if (b.rest >= 120) continue
     if (supported.has(b) && w.t.gravity > 0 && Math.hypot(b.vx, b.vy, b.spin * 4) < 0.002) {

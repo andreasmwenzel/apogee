@@ -38,7 +38,7 @@
     </p>
   {/if}
   {#if f.touchdown?.damage?.length}<p class="impactLog">
-      Lost · {f.touchdown.damage.map((d) => d.name + ' (' + num(d.speed, 1) + ' m/s)').join(' → ')}
+      Strike speeds · {f.touchdown.damage.map((d) => d.name + ' (' + num(d.speed, 1) + ' m/s)').join(' → ')}
     </p>{/if}
   <div class="choices">
     <ActionButton a="restart" label="Return to launchpad" class="soft">Launchpad</ActionButton>

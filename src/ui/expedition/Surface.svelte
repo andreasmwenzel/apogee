@@ -28,7 +28,7 @@
       {f.b.terrain}
     </p>
     <div class="summaryLine">
-      <small>Landing speed</small>
+      <small>Contact speed</small>
       <b>{num(f.touchdown?.speed ?? 0, 2)} m/s</b>
     </div>
     {#if f.touchdown?.suspension}<div class="summaryLine">
