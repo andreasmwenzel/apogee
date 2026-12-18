@@ -5,7 +5,7 @@ import type { Assembly } from './sections.ts'
 // keep glancing contacts continuous at the joints.
 export function probes(b: Assembly) {
   return b.pieces.flatMap((piece) => {
-    const r = Math.min(1.04, piece.size / 2)
+    const r = Math.min(piece.part.diameter / 2, piece.size / 2)
     const span = piece.size - 2 * r
     const n = 2 * Math.ceil(span / (2 * r))
     return Array.from({ length: n + 1 }, (_, i) => {

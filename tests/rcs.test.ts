@@ -117,7 +117,7 @@ await test('off-axis thrust produces torque about the live centroid and roll use
   const f = orbit(),
     center = massProperties(f)
   const roll = fireRcs(f, center, 1, 0, 0, 0, 1)
-  near(roll.roll, 2 * 1.35 * puff.force)
+  near(roll.roll, 2 * 1.81 * puff.force)
   near(Math.hypot(roll.x, roll.y, roll.z), 0)
   const light = orbit()
   stage(light)

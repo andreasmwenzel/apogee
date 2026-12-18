@@ -134,7 +134,7 @@ export function vehicleLayer(
     const m = sideIndex == null ? undefined : row.n.sides[sideIndex]
     const axis = hit.object.userData.side
     if (axis != null && m && radial(m) && row.p.slot === 'tank' && !branchEngine) {
-      const body = radialBody(row.p.length, row.base, m)
+      const body = radialBody(row.p, row.base, m)
       const x = local.x - body.distance * Math.sin(axis)
       const z = local.z - body.distance * Math.cos(axis)
       return {

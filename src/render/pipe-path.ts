@@ -8,7 +8,7 @@ export function pipePaths(config: Partial<Design>, count: number) {
     const a = points.find((p) => p.id === pipe.from),
       b = points.find((p) => p.id === pipe.to)
     if (!a || !b) return []
-    const path = [a, b].map((p) => ({ x: p.x, y: p.y, z: p.z + (p.j < 0 ? 1.08 : 0.77) }))
+    const path = [a, b].map((p) => ({ x: p.x, y: p.y, z: p.z + p.radius + 0.04 }))
     return [{ a, b, path }]
   })
 }

@@ -32,3 +32,11 @@ await test('Career starts with the system trim and unlocks one paint at each new
     )
   }
 })
+
+await test('Each tank and engine family has counterparts, including the named orbital pairs', () => {
+  assert.deepEqual(new Set(parts.tank.map((p) => p.family)), new Set(parts.engine.map((p) => p.family)))
+  for (const tank of parts.tank.filter((p) => p.name.endsWith(' tank'))) {
+    const engine = parts.engine.find((p) => p.name + ' tank' === tank.name)
+    assert.equal(engine?.family, tank.family, tank.name)
+  }
+})

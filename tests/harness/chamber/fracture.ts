@@ -13,7 +13,7 @@ export interface Push {
 // Equivalent mean loads, not measured peaks. Trial mounts yield over 20 mm.
 export const pulse = 0.012
 const travel = 0.02
-const radius = 1.04
+
 function rating(a: Section, b: Section) {
   const force = Math.min(a.part.dry * a.part.impact, b.part.dry * b.part.impact) / pulse
   return { force, work: (force * travel) / 2 }
@@ -48,6 +48,7 @@ export function jointLoads(body: Assembly, before: Pose, pushes: Push[]) {
       shear = x * c + y * s,
       bend = moment + h * shear
     const { force, work } = rating(lower, upper)
+    const radius = Math.min(lower.part.diameter, upper.part.diameter) / 2
     const components = [Math.abs(axial), 1.4 * Math.abs(shear), Math.abs(bend) / radius]
     const mode = ['Axial', 'Shear', 'Bending'][components.indexOf(Math.max(...components))]
     const ratio = Math.hypot(...components) / (force * pulse)

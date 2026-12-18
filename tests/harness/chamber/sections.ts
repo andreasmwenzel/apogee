@@ -28,7 +28,13 @@ export function stack(parts: CorePart[], label: string, fill: number): Assembly 
     .map(({ base, size }, i) => {
       const part = parts[i]
       const mass = part.dry + (part.slot === 'tank' ? (part.fuel * fill) / 100 : 0)
-      return { part, mass, h: base + size / 2, size, inertia: mass * cylinder(0, 0, 0, size, 1.04).pitch }
+      return {
+        part,
+        mass,
+        h: base + size / 2,
+        size,
+        inertia: mass * cylinder(0, 0, 0, size, part.diameter / 2).pitch,
+      }
     })
   return assemble(
     { label, angle: 0, x: 0, y: 0, vx: 0, vy: 0, spin: 0, mass: 0, inertia: 0, pieces, rest: 0 },

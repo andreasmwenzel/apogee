@@ -2,7 +2,7 @@
 
 Run `npm run chamber` to open the chamber locally. With the dev server already running, open `/tests/harness/chamber/`. This tool has no player profile or save data.
 
-- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.5 m. The lander starts one metre above the plane. Horizontal position includes the approach.
+- Choose **Tip test**, then run it again with half stance increased from 1.8 to 2.8 m. The lander starts one metre above the plane. Horizontal position includes the approach.
 - Compare **Direct hit** and **Glancing hit**. Only the starting height changes. Both objects feel the same gravity when enabled. In vehicle trials there is no surface.
 - Choose **Rupture**, slow playback to 0.1× and select a separation in the log. Advance one tick at a time or scrub through the next contacts. Turn separation off for a control run. A and B identify the original fixtures. Numbers identify their fragments.
 
@@ -18,7 +18,7 @@ Run `npm run chamber` to open the chamber locally. With the dev server already r
 
 The [fixture builder](sections.ts) uses core dimensions, cylinder inertias, catalog masses and live tank fill. The [gear solver](../../../src/flight/landing.ts) advances at 240 Hz in the plane of travel. Stance is half the distance between two projected supports. The chamber can vary it beyond the stock gear span. Grip is 0.8 on a pad, 0.035 on ice and 1.1 on rock. Compare the first foot, peak strokes, strut force and shear. The hard stop impulse is separate from strut force. A blank outcome at the time limit means the trial has no final gear result.
 
-At each joint, subtract external impulses from the change in linear and angular momentum below the joint. Shift the resulting moment to the interface. The combined load uses axial impulse, 1.4 times shear impulse and bending impulse divided by 1.04 m. For each adjacent part multiply dry mass by rated impact speed. The smaller product sets joint capacity. Fuel changes the motion and load. The rating stays fixed.
+At each joint, subtract external impulses from the change in linear and angular momentum below the joint. Shift the resulting moment to the interface. The combined load uses axial impulse, 1.4 times shear impulse and bending impulse divided by the smaller adjoining radius. For each adjacent part multiply dry mass by rated impact speed. The smaller product sets joint capacity. Fuel changes the motion and load. The rating stays fixed.
 
 The chamber estimates mean loads over a 12 ms pulse. Each separation reserves half the rated force times 20 mm of travel from the contact group's kinetic loss. Fragments inherit the parent velocity field. Red edges show which interfaces tore. Turn separation off to compare a rigid control. Never sum individual strike estimates across simultaneous contacts.
 

@@ -34,13 +34,35 @@ type Equipment = Utility &
 interface FuelStorage {
   fuel: number
 }
+export const diameters = [0.75, 1.5, 2, 3, 4.5, 6] as const
+export type Diameter = (typeof diameters)[number]
+export type Family = 'Breeze' | 'Stratus' | 'Thunder' | 'Lumen' | 'Zenith'
 type Specs = {
-  pod: { probe: boolean; torque: number; rollTorque: number; battery: number; length: number }
-  tank: FuelStorage & { length: number }
-  engine: Motor & { r: number; bells: number }
-  boost: Motor & FuelStorage & { r: number; offset: number }
+  pod: {
+    diameter: Diameter
+    probe: boolean
+    torque: number
+    rollTorque: number
+    battery: number
+    length: number
+  }
+  tank: FuelStorage & {
+    diameter: Diameter
+    family: Family
+    model: 'classic' | 'insulated' | 'banded' | 'panelled' | 'blanket'
+    length: number
+  }
+  engine: Motor & {
+    height: number
+    diameter: Diameter
+    family: Family
+    model: 'starter' | 'sustainer' | 'lift' | 'cluster' | 'vacuum' | 'halo'
+    r: number
+    bells: number
+  }
+  boost: Motor & FuelStorage & { r: number; offset: number; height?: number }
   fins: { lift: number; width: number; height: number }
-  separator: { radial?: boolean }
+  separator: { radial?: boolean; tapered?: boolean }
   chute: {
     radial?: boolean
     drogue?: boolean

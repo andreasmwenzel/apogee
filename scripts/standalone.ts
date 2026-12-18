@@ -23,6 +23,7 @@ const licenses = [
   readFileSync('LICENSE', 'utf8'),
   ...[
     'three',
+    'fflate',
     'lucide',
     '@fontsource-variable/inter-tight',
     '@fontsource-variable/orbitron',
