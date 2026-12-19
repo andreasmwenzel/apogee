@@ -1,7 +1,20 @@
+import { allowsSystemMode } from '../src/hosted/access'
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { color } from './schema'
-import { admitted, type Reader, type Writer } from './players'
+import { admitted, type Player, type Reader, type Writer } from './players'
+
+// Keep the directory independent of room heartbeats and checkpoint writes.
+// Accounts without a count read the owner index until their next creation.
+export async function ownedCount(ctx: Reader, pilot: Player) {
+  if (pilot.systemCount !== undefined) return pilot.systemCount
+  return (
+    await ctx.db
+      .query('systems')
+      .withIndex('by_owner', (q) => q.eq('owner', pilot._id))
+      .collect()
+  ).length
+}
 
 export const list = queryGeneric({
   args: {},
@@ -15,7 +28,7 @@ export const list = queryGeneric({
       .collect()
     return {
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true }),
-      ...(player.isDeveloper && { isDeveloper: true }),
+      role: player.role,
       pilot: player.displayName,
       systems: rows.map(
         ({ _id, name, mode, systemTime, primaryColor, shared, allowRequests, developerMode }) => ({
@@ -46,8 +59,9 @@ export const create = mutationGeneric({
     const player = await admitted(ctx)
     const name = args.name.trim()
     if (!player || !name || name.length > 40 || /\p{Cc}/u.test(name)) return false
-    if (args.developerMode && (!player.isDeveloper || args.mode !== 'sandbox')) return false
+    if (!allowsSystemMode(player, args)) return false
     if (args.shared && !process.env.APOGEE_ROOM_KEY) return false
+    const systemCount = (await ownedCount(ctx, player)) + 1
     const id = await ctx.db.insert('systems', {
       owner: player._id,
       ...(args.developerMode && { developerMode: true }),
@@ -58,7 +72,7 @@ export const create = mutationGeneric({
       primaryColor: args.primaryColor,
       revision: 0,
     })
-    await ctx.db.patch(player._id, { selectedSystem: id })
+    await ctx.db.patch(player._id, { selectedSystem: id, systemCount })
     return true
   },
 })
@@ -86,12 +100,7 @@ export const open = mutationGeneric({
     const key = ctx.db.normalizeId('systems', id)
     if (!player || !key || typeof session !== 'string' || player.selectedSystem !== key) return null
     const system = await ctx.db.get(key)
-    if (
-      !system ||
-      system.owner !== player._id ||
-      (system.developerMode && (!player.isDeveloper || system.mode !== 'sandbox'))
-    )
-      return null
+    if (!system || system.owner !== player._id || !allowsSystemMode(player, system)) return null
     const play = player.playing
     const now = Date.now()
     // Check and replace in the same transaction. A stale prompt cannot evict a newer run.
@@ -102,8 +111,7 @@ export const open = mutationGeneric({
     })
     return {
       id: key,
-      // Only the authorized owner reaches this point. Keep both flags for the client permission check.
-      ...(system.developerMode && { developerMode: true, isDeveloper: true }),
+      ...(system.developerMode && { developerMode: true }),
       ...(system.host && { host: true }),
       ...(system.shared && { shared: true }),
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true, allowRequests: system.allowRequests }),

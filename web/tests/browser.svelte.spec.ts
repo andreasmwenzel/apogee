@@ -5,6 +5,7 @@ import { createSessionState } from '../../src/flight/session-state.ts'
 import { positions } from '../../src/world/ephemeris.ts'
 import { layout } from '../src/lib/system-map'
 import { starNames, suggestStar } from '../src/lib/star-names'
+import Admin from '../src/routes/admin/+page.svelte'
 import Picker from '../src/routes/systems/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
@@ -13,6 +14,7 @@ import { select, create, rename, setTheme, friendList, manageFriend } from '../.
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
   mutation: vi.fn(),
+  action: vi.fn(),
   disconnect: vi.fn(),
   connection: vi.fn(),
   auth: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock('convex-svelte', () => ({
     connectionState: () => ({ isWebSocketConnected: true }),
     subscribeToConnectionState: mock.connection,
     mutation: mock.mutation,
+    action: mock.action,
   }),
   setupConvex: vi.fn(),
   useAuth: mock.auth,
@@ -455,4 +458,88 @@ test('Friends previews a code before sending a request and keeps the picker open
   })
   await expect.element(field).not.toBeInTheDocument()
   await expect.element(page.getByText('Private content')).toBeVisible()
+})
+
+test('admin directory displays users, counts and current invitations and handles a retry', async () => {
+  const email = 'ari@example.org'
+  mock.query.mockReturnValue({
+    data: {
+      configured: true,
+      users: [
+        { ...pilot, email: 'jo@example.org', systems: 3 },
+        { id: 'kit', displayName: 'Kit', role: 'player', systems: 0 },
+      ],
+      invitations: [
+        { email: 'pending@example.org', expires: Date.now() + 86400000, sent: true },
+        { email: 'expired@example.org', expires: 1, sent: true },
+      ],
+    },
+  })
+  instance = mount(Admin, { target: document.body })
+  await expect.element(page.getByRole('row', { name: /Jo.*Admin.*3/ })).toBeVisible()
+  await expect.element(page.getByRole('row', { name: /Kit.*Player.*0/ })).toBeVisible()
+  expect(page.getByRole('listitem').element().textContent).toContain('pending@example.org')
+  expect(document.body.textContent).not.toContain('expired@example.org')
+  const field = page.getByLabelText('Email address')
+  const send = page.getByRole('button', { name: 'Send invitation' })
+  await expect.element(send).toBeDisabled()
+  await field.fill(email)
+  mock.action
+    .mockRejectedValueOnce(Error('offline'))
+    .mockResolvedValueOnce('pending')
+    .mockResolvedValueOnce('sent')
+  await send.click()
+  await expect.element(page.getByText(/Could not confirm delivery/)).toBeVisible()
+  await send.click()
+  await expect.element(page.getByText(/already pending/)).toBeVisible()
+  await send.click()
+  await expect.element(page.getByText('Invitation sent to ' + email + '.')).toBeVisible()
+  await expect.element(send).toBeDisabled()
+  expect(mock.action).toHaveBeenCalledWith(expect.anything(), { email })
+})
+
+test.each([
+  [{ data: null }, 'Admin access required.'],
+  [{ error: true }, 'Could not load users.'],
+  [{}, 'Loading users…'],
+  [
+    { data: { users: [], invitations: [], configured: false } },
+    'Email invitations are unavailable in this environment.',
+  ],
+] as const)(
+  'user management handles unavailable access, loading and missing provider',
+  async (query, text) => {
+    mock.query.mockReturnValue(query)
+    instance = mount(Admin, { target: document.body })
+    await expect.element(page.getByText(text)).toBeVisible()
+    expect(mock.action).not.toHaveBeenCalled()
+  },
+)
+
+test('long addresses and invitation errors fit a narrow directory without hiding counts', async () => {
+  const email = 'a.very.long.address.for.a.new.pilot@example.org'
+  mock.query.mockReturnValue({
+    data: {
+      configured: true,
+      users: [{ ...pilot, displayName: 'InterplanetarySpaceflightDivision', email, systems: 123 }],
+      invitations: [{ email, expires: Date.now() + 86400000, sent: true }],
+    },
+  })
+  mock.action.mockResolvedValue('pending')
+  const previous = [innerWidth, innerHeight] as const
+  try {
+    await page.viewport(320, 760)
+    instance = mount(Admin, { target: document.body })
+    await page.getByLabelText('Email address').fill(email)
+    await page.getByRole('button', { name: 'Send invitation' }).click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    for (const section of document.querySelectorAll('.directory section')) {
+      expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth)
+    }
+    expect(
+      page.getByRole('cell', { name: '123' }).element().getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(innerWidth)
+  } finally {
+    await page.viewport(...previous)
+  }
 })

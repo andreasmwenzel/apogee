@@ -1,3 +1,4 @@
+import { allowsSystemMode } from '../src/hosted/access'
 import { mutationGeneric } from 'convex/server'
 import { v, type GenericId } from 'convex/values'
 import { admitted, type Writer } from './players'
@@ -12,6 +13,7 @@ async function access(ctx: Writer, run: string) {
     throw Error('Inactive run')
   const system = await ctx.db.get(play.system)
   if (!system || system.host || system.owner !== player._id) throw Error('System unavailable')
+  if (!allowsSystemMode(player, system)) throw Error('Admin access required')
   return { player, system }
 }
 const operation = (ctx: Writer, system: Awaited<ReturnType<typeof access>>['system']['_id'], id: string) =>
@@ -76,7 +78,6 @@ export const commit = mutationGeneric({
     const file = ctx.db.system.normalizeId('_storage', raw)
     if (!file) throw Error('Invalid storage ID')
     const { player, system } = await access(ctx, run)
-    if (system.developerMode && !player.isDeveloper) throw Error('Developer access required')
     const pending = await ctx.db.get(intent)
     if (!pending || pending.system !== system._id || pending.player !== player._id || pending.run !== run)
       throw Error('Unknown upload')

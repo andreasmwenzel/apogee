@@ -38,7 +38,18 @@ function failure(res: ServerResponse, status: number, message: string) {
 // Name a request without its query, which can carry sign-in codes and flight state.
 function route({ method, url = '/' }: IncomingMessage) {
   const path = url.split('?')[0]
-  const known = ['/', '/login', '/callback', '/logout', '/session', '/token', '/play', '/account', '/systems']
+  const known = [
+    '/',
+    '/login',
+    '/callback',
+    '/logout',
+    '/session',
+    '/token',
+    '/play',
+    '/account',
+    '/systems',
+    '/admin',
+  ]
   return method + ' ' + ([...known, '/system/open', '/system/save', '/pilot'].includes(path) ? path : 'asset')
 }
 
@@ -171,7 +182,11 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       return res.end(session.identity.token)
     } else if (req.method !== 'GET') return res.writeHead(405).end()
     if (pathname === '/login') {
-      const { url: location, state, codeVerifier } = await accounts.begin()
+      const {
+        url: location,
+        state,
+        codeVerifier,
+      } = await accounts.begin(searchParams.get('invitation_token') || undefined)
       res.setHeader('Set-Cookie', setCookie(loginKey, state + '.' + codeVerifier, 300))
       return redirect(res, location)
     }
@@ -209,7 +224,7 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
     if (pathname !== '/' && pathname !== '/mark.svg' && !session)
       return failure(res, 401, 'Sign in to Apogee at /')
     if (pathname === '/account') return redirect(res, '/systems')
-    if (['/', '/systems'].includes(pathname)) {
+    if (['/', '/systems', '/admin'].includes(pathname)) {
       req.url = pathname === '/' ? '/index.html' : '/systems.html'
       return (web ??= sirv('dist/web'))(req, res)
     }

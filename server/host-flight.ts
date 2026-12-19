@@ -11,6 +11,7 @@ import { validFrame, HostFlight, type HostSave } from '../src/cooperative/host.t
 import { record, finite, list } from '../src/validation.ts'
 import type { UpgradeServer } from './fleet.ts'
 import { connection } from './convex.ts'
+import { isAdmin } from '../src/hosted/access.ts'
 import { current } from '../src/hosted/api.ts'
 import type { Identity } from './identity.ts'
 
@@ -307,7 +308,7 @@ export function hostFlights(
     function attach(
       ws: WebSocket,
       room: Room,
-      pilot: { id: string; displayName: string; isDeveloper?: boolean },
+      pilot: { id: string; displayName: string; role: 'admin' | 'player' },
     ) {
       if (!login || login.close.signal.aborted || ws.readyState !== ws.OPEN) return ws.terminate()
       ws.on('error', () => ws.terminate())
@@ -321,7 +322,7 @@ export function hostFlights(
             else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
           },
           () => ws.close(4000, 'Safe to leave'),
-          pilot.isDeveloper,
+          isAdmin(pilot),
         )
         if (owner) room.owner = ws
         members.set(ws, room)

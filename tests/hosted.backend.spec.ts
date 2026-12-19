@@ -35,6 +35,21 @@ test('each Convex call uses the current session token and keeps refresh credenti
   }
 })
 
+test('user invitation links preserve the token and signed-out users cannot open admin', async ({
+  onTestFinished,
+}) => {
+  const begin = vi.fn(async () => ({ url: '/callback', state: 'state', codeVerifier: 'verifier' }))
+  const { server, origin } = await accountFixture(undefined, { begin })
+  onTestFinished(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const login = await fetch(origin + '/login?invitation_token=test%2Btoken', { redirect: 'manual' })
+  expect(login.status).toBe(303)
+  expect(begin).toHaveBeenCalledWith('test+token')
+  expect((await fetch(origin + '/admin')).status).toBe(401)
+})
+
 test('live access ends when refresh returns a different pilot', async ({ onTestFinished }) => {
   const credentials: Identity = {
     subject: 'owner',

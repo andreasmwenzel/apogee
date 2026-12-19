@@ -55,8 +55,8 @@ try {
   convex('env', 'set', 'WORKOS_CLIENT_ID', 'client_apogee_isolated_test')
   convex('env', 'set', 'APOGEE_OWNER_ID', 'user_test_owner')
   convex('dev', '--once', '--typecheck', 'enable')
-  const migrate = () => convex('run', 'smoke:check').trim()
-  const initial = migrate()
+  const provision = () => convex('run', 'smoke:check').trim()
+  const initial = provision()
   assert.ok(initial.length > 2)
   if (!mode || mode === '--hosted') {
     assert.equal(convex('run', 'players:current').trim(), '')
@@ -82,9 +82,9 @@ try {
     assert.equal(invoke('user_visitor', 'rename', { displayName: 'Intruder' }), '')
     const named = invoke('user_test_owner', 'rename', { displayName: 'Jo' })
     assert.ok(named.includes(initial) && named.includes('"Jo"'))
-    assert.equal(migrate(), initial)
+    assert.equal(provision(), initial)
     assert.equal(invoke('user_test_owner', 'current'), named)
-    console.log('Owner migration, concurrent creation, persistence and private access passed.')
+    console.log('Owner provisioning, concurrent creation, persistence and private access passed.')
 
     const foreign = convex('run', 'smoke:foreignSystem').trim().replaceAll('"', '')
     assert.ok(foreign)
@@ -99,9 +99,8 @@ try {
   }
 
   if (mode) {
-    convex('run', 'smoke:developer')
     convex('env', 'set', 'APOGEE_GUEST_IDS', 'user_test_guest')
-    convex('run', 'players:migrateOwner', JSON.stringify({ workosId: 'user_test_guest', verified: true }))
+    convex('run', 'players:provision', JSON.stringify({ workosId: 'user_test_guest', verified: true }))
     const roomKey = crypto.randomUUID()
     convex('env', 'set', 'APOGEE_ROOM_KEY', roomKey)
     writeFileSync(join(cwd, 'room-key'), roomKey, { mode: 0o600 })

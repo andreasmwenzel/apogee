@@ -1,10 +1,11 @@
 <script lang="ts">
   import { useConvexClient, useQuery } from 'convex-svelte'
-  import { ArrowRight, Plus } from 'lucide'
+  import { ArrowRight, Plus, Shield } from 'lucide'
   import Icon from '../../../../src/ui/components/Icon.svelte'
   import SystemMap from '../../lib/SystemMap.svelte'
   import { onMount } from 'svelte'
   import { list, select, type SolarSystem, type SystemColor } from '../../../../src/hosted/api.ts'
+  import { isAdmin } from '../../../../src/hosted/access.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
   import CreateSystem from '../../lib/CreateSystem.svelte'
   import SystemRow from '../../lib/SystemRow.svelte'
@@ -16,6 +17,7 @@
   }
   const client = useConvexClient()
   const catalog = useQuery(list, {})
+  const admin = $derived(isAdmin(catalog.data))
   const selected = $derived(catalog.data?.systems.find((system) => system.selected))
   const selectionTheme = $derived(selected?.primaryColor ? systemThemes[selected.primaryColor] : undefined)
   let creating = $state(false)
@@ -50,7 +52,7 @@
 {:else if creating}
   <CreateSystem
     hosting={catalog.data.hosting}
-    isDeveloper={catalog.data.isDeveloper}
+    isAdmin={admin}
     systems={catalog.data.systems}
     {connected}
     back={() => (creating = false)}
@@ -69,15 +71,20 @@
           <p>Create your first solar system to get started.</p>
         {/each}
       </div>
-      <button
-        class="new"
-        onclick={() => {
-          creating = true
-          error = ''
-        }}
-      >
-        <Icon i={Plus} />New solar system
-      </button>
+      <div class="actions">
+        <button
+          class="new"
+          onclick={() => {
+            creating = true
+            error = ''
+          }}
+        >
+          <Icon i={Plus} />New solar system
+        </button>
+        {#if admin}
+          <a href="/admin"><Icon i={Shield} />Admin</a>
+        {/if}
+      </div>
       {#if error}<p role="alert">{error}</p>{/if}
     </section>
     <section class="selection" aria-label="Selected system">
@@ -90,8 +97,8 @@
               : ''}
           </small>
           <h2 title={selected.name}>{selected.name}</h2>
-          {#if selected.developerMode && !catalog.data.isDeveloper}
-            <p>Developer access required to open this system.</p>
+          {#if selected.developerMode && !admin}
+            <p>Admin access required to open this system.</p>
           {:else if connected}
             <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
               <span>Play {selected.name}</span><Icon i={ArrowRight} />
@@ -129,13 +136,32 @@
     padding: 4px;
     margin: -4px;
   }
+  .actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.85rem;
+  }
+  .actions a {
+    color: var(--muted);
+    text-decoration: none;
+    border-radius: 0.55rem;
+    padding: 0 0.85rem;
+  }
+  .actions a:hover {
+    color: var(--accent);
+    border-color: currentColor;
+  }
   .new {
+    flex: 1;
+    padding-inline: 0.4rem;
+  }
+  .new,
+  .actions a {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0.55rem;
-    margin-top: 0.85rem;
-    width: 100%;
+    min-height: 44px;
     background: #0b1b30cc;
     border: 1px solid var(--line);
   }
@@ -189,7 +215,7 @@
       margin-bottom: 0;
     }
     .selection a,
-    .new {
+    .actions {
       margin-top: 0.65rem;
     }
   }
