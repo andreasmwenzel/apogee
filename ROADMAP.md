@@ -26,7 +26,15 @@ The in-game Multiplayer dialog now opens a temporary shared Sandbox. Two browser
 2. Scale from two to eight connected pilots. Test host-controlled time, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
 3. Measure input response, drift and bandwidth under latency, jitter, stalls and constrained CPU. Compare remote update rates against server truth. Verify formation flight before trusting proximity estimates for docking.
 4. Have two pilots watch each other launch from separate devices, coordinate a rendezvous externally and verify that another system's clock remains independent. See the [cooperative flight design](ARCHITECTURE.md#cooperative-flight-design).
-5. Rejoin after a short disconnect. Reserve the pilot slot and vessel for a bounded grace period, authenticate the returning pilot and reject duplicate controls. Test host succession separately. Today leaving removes the ship.
+5. Rejoin after a short disconnect. Keep the disconnected pilot's ship flying at its last throttle, authenticate the returning pilot and reject duplicate controls. Let the host take it over meanwhile. Test host succession separately. Today leaving removes the ship.
+
+### Leaving flight and play styles
+
+Follow the [play styles](docs/vision/multiplayer.md#play-styles). Build Solo first and Host second. Add a play style setting only when a second style exists.
+
+1. **Solo.** Offer to leave a flight only when the ship is safe to leave. Return to a paused flight after closing the browser. Revert to the start of the mission or segment by restoring a system snapshot.
+2. **Host.** Stop the server when the host disconnects. Keep a guest's ship flying when they disconnect and let the host take it over. Let only the host revert, after a warning that names every affected pilot and ship.
+3. **Shared and Hardcore.** Later. Start with the warp holder and recalculating parked ships on rails when someone returns.
 
 ### Find and approach a friend
 
