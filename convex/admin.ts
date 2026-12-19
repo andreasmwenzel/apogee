@@ -1,29 +1,29 @@
 import { actionGeneric, internalMutationGeneric, makeFunctionReference, queryGeneric } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import { v } from 'convex/values'
-import { record } from '../src/validation'
+import { ownedCount } from './systems'
+import { sendInvitation } from './workos'
+import { isAdmin } from '../src/hosted/access'
 import { admitted, invitationFor, type Reader, type Writer } from './players'
 
 export const users = queryGeneric({
   args: {},
   handler: async (ctx: Reader) => {
     const admin = await admitted(ctx)
-    if (admin?.role !== 'admin') return null
+    if (!isAdmin(admin)) return null
     const players = await ctx.db.query('players').collect()
-    const counts = new Map<string, number>()
-    for await (const system of ctx.db.query('systems')) {
-      counts.set(system.owner, (counts.get(system.owner) ?? 0) + 1)
-    }
     const invites = await ctx.db.query('invitations').order('desc').collect()
     return {
       configured: !!process.env.WORKOS_API_KEY,
-      users: players.map(({ _id, displayName, role, email }) => ({
-        id: _id,
-        displayName,
-        role,
-        email,
-        systems: counts.get(_id) ?? 0,
-      })),
+      users: await Promise.all(
+        players.map(async (pilot) => ({
+          id: pilot._id,
+          displayName: pilot.displayName,
+          role: pilot.role,
+          email: pilot.email,
+          systems: await ownedCount(ctx, pilot),
+        })),
+      ),
       invitations: invites.map(({ email, expires, workosId }) => ({ email, expires, sent: !!workosId })),
     }
   },
@@ -36,7 +36,7 @@ type Reservation = { id: GenericId<'invitations'> } | 'denied' | 'member' | 'pen
 export const reserve = internalMutationGeneric({
   args: { email: v.string() },
   handler: async (ctx: Writer, { email }): Promise<Reservation> => {
-    if ((await admitted(ctx))?.role !== 'admin') return 'denied'
+    if (!isAdmin(await admitted(ctx))) return 'denied'
     if (
       await ctx.db
         .query('players')
@@ -82,29 +82,7 @@ export const invite = actionGeneric({
       { id: GenericId<'invitations'>; workosId?: string; expires?: number },
       boolean
     >('admin:finish')
-    let sent: { workosId: string; expires: number } | undefined
-    try {
-      const response = await fetch('https://api.workos.com/user_management/invitations', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, expires_in_days: 7 }),
-      })
-      if (response.ok) {
-        const body: unknown = await response.json()
-        if (
-          record(body) &&
-          typeof body.id === 'string' &&
-          body.state === 'pending' &&
-          body.email === email &&
-          typeof body.expires_at === 'string' &&
-          Date.parse(body.expires_at) > Date.now()
-        ) {
-          sent = { workosId: body.id, expires: Date.parse(body.expires_at) }
-        }
-      }
-    } catch {
-      // Never expose provider responses or invitation tokens to the browser.
-    }
+    const sent = await sendInvitation(key, email).catch(() => undefined)
     return (await ctx.runMutation(done, { id: result.id, ...sent })) ? 'sent' : 'failed'
   },
 })

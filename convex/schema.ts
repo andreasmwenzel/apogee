@@ -45,6 +45,7 @@ export default defineSchema({
   players: defineTable({
     email: v.optional(v.string()),
     invitationId: v.optional(v.string()),
+    systemCount: v.optional(v.number()),
     friendCode: v.optional(v.string()),
     playing: v.optional(
       v.object({

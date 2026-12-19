@@ -31,9 +31,9 @@ async function setup(host = false) {
   vi.stubEnv('APOGEE_GUEST_IDS', 'user_guest')
   const db = createTest()
   const login = db.withIdentity(owner)
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   expect(
-    (await db.mutation(internal.players.migrateOwner, { workosId: 'user_guest', verified: true }))?.role,
+    (await db.mutation(internal.players.provision, { workosId: 'user_guest', verified: true }))?.role,
   ).toBe('player')
   await login.mutation(api.systems.create, {
     name: 'Sky',

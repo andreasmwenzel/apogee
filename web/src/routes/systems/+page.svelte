@@ -5,6 +5,7 @@
   import SystemMap from '../../lib/SystemMap.svelte'
   import { onMount } from 'svelte'
   import { list, select, type SolarSystem, type SystemColor } from '../../../../src/hosted/api.ts'
+  import { isAdmin } from '../../../../src/hosted/access.ts'
   import { report } from '../../../../src/hosted/browser-reports.ts'
   import CreateSystem from '../../lib/CreateSystem.svelte'
   import SystemRow from '../../lib/SystemRow.svelte'
@@ -16,6 +17,7 @@
   }
   const client = useConvexClient()
   const catalog = useQuery(list, {})
+  const admin = $derived(isAdmin(catalog.data))
   const selected = $derived(catalog.data?.systems.find((system) => system.selected))
   const selectionTheme = $derived(selected?.primaryColor ? systemThemes[selected.primaryColor] : undefined)
   let creating = $state(false)
@@ -50,7 +52,7 @@
 {:else if creating}
   <CreateSystem
     hosting={catalog.data.hosting}
-    isAdmin={catalog.data.role === 'admin'}
+    isAdmin={admin}
     systems={catalog.data.systems}
     {connected}
     back={() => (creating = false)}
@@ -79,7 +81,7 @@
         >
           <Icon i={Plus} />New solar system
         </button>
-        {#if catalog.data.role === 'admin'}
+        {#if admin}
           <a href="/admin"><Icon i={Shield} />Admin</a>
         {/if}
       </div>
@@ -95,7 +97,7 @@
               : ''}
           </small>
           <h2 title={selected.name}>{selected.name}</h2>
-          {#if selected.developerMode && catalog.data.role !== 'admin'}
+          {#if selected.developerMode && !admin}
             <p>Admin access required to open this system.</p>
           {:else if connected}
             <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>

@@ -34,7 +34,7 @@ test('WorkOS must verify the admitted identity before creating a single pilot', 
 
 test('selection keeps both clocks intact and never crosses a player boundary', async () => {
   const db = createTest()
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   const jo = db.withIdentity(owner)
   const hidden = await db.run(async (ctx) => {
     const pilot = await ctx.db.insert('players', { workosId: 'user_kit', displayName: 'Kit', role: 'player' })
@@ -73,7 +73,7 @@ test('selection keeps both clocks intact and never crosses a player boundary', a
 
 test('logout invalidates only the caller’s session, including its existing access token', async () => {
   const db = createTest()
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   const laptop = db.withIdentity(owner)
   const phone = db.withIdentity({ ...owner, sid: 'phone' })
   await laptop.mutation(api.players.signOut)
@@ -94,7 +94,7 @@ test('a system opens at creation time and restores its own confirmed clock and m
   const created = Date.UTC(2026, 10, 1, 6)
   vi.setSystemTime(created)
   const db = createTest()
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   const jo = db.withIdentity(owner)
   const phone = db.withIdentity({ ...owner, sid: 'phone' })
   const other = db.withIdentity({ ...owner, subject: 'user_kit' })
@@ -149,7 +149,7 @@ test('a handoff replaces only the confirmed run and starts at its latest saved t
     vi.useRealTimers()
   })
   const db = createTest()
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   const laptop = db.withIdentity(owner)
   const phone = db.withIdentity({ ...owner, sid: 'phone' })
   await laptop.mutation(api.systems.create, { name: 'A', mode: 'career', primaryColor: 'red' })
@@ -185,7 +185,7 @@ test('a handoff replaces only the confirmed run and starts at its latest saved t
 
 test('theme follows the pilot and leaves system colors alone', async () => {
   const db = createTest()
-  await db.mutation(internal.players.migrateOwner, { workosId: owner.subject, verified: true })
+  await db.mutation(internal.players.provision, { workosId: owner.subject, verified: true })
   const jo = db.withIdentity(owner)
   const phone = db.withIdentity({ ...owner, sid: 'phone' })
   expect((await jo.query(api.players.current))?.theme).toBe('cobalt')

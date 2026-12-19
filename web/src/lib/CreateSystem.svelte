@@ -34,8 +34,9 @@
   let color = $state<SystemColor | null>(null)
   let style = $state<'Personal' | 'Shared'>('Personal')
   let developerMode = $state(false)
+  const canDevelop = $derived(isAdmin && mode === 'Sandbox')
   $effect(() => {
-    if (mode !== 'Sandbox' || !isAdmin) developerMode = false
+    if (!canDevelop) developerMode = false
   })
   let busy = $state(false)
   let error = $state('')
@@ -52,7 +53,7 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
-          ...(mode === 'Sandbox' && isAdmin && developerMode && { developerMode: true }),
+          ...(canDevelop && developerMode && { developerMode: true }),
           ...(hosting && style === 'Shared' && { shared: true }),
         })
       )
@@ -89,7 +90,7 @@
       <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
       <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
-    {#if isAdmin && mode === 'Sandbox'}
+    {#if canDevelop}
       <fieldset disabled={busy}>
         <label class="developer"><input type="checkbox" bind:checked={developerMode} /> Developer mode</label>
         <p>Test physics in this system only. Flights stay off the Atlas.</p>

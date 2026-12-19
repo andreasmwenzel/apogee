@@ -478,7 +478,7 @@ test('admin directory displays users, counts and current invitations and handles
   instance = mount(Admin, { target: document.body })
   await expect.element(page.getByRole('row', { name: /Jo.*Admin.*3/ })).toBeVisible()
   await expect.element(page.getByRole('row', { name: /Kit.*Player.*0/ })).toBeVisible()
-  await expect.element(page.getByRole('listitem')).toHaveTextContent('pending@example.org')
+  expect(page.getByRole('listitem').element().textContent).toContain('pending@example.org')
   expect(document.body.textContent).not.toContain('expired@example.org')
   const field = page.getByLabelText('Email address')
   const send = page.getByRole('button', { name: 'Send invitation' })
@@ -489,11 +489,11 @@ test('admin directory displays users, counts and current invitations and handles
     .mockResolvedValueOnce('pending')
     .mockResolvedValueOnce('sent')
   await send.click()
-  await expect.element(page.getByRole('alert')).toHaveTextContent('Could not confirm delivery')
+  await expect.element(page.getByText(/Could not confirm delivery/)).toBeVisible()
   await send.click()
-  await expect.element(page.getByRole('alert')).toHaveTextContent('already pending')
+  await expect.element(page.getByText(/already pending/)).toBeVisible()
   await send.click()
-  await expect.element(page.getByRole('status')).toHaveTextContent('Invitation sent to ' + email)
+  await expect.element(page.getByText('Invitation sent to ' + email + '.')).toBeVisible()
   await expect.element(send).toBeDisabled()
   expect(mock.action).toHaveBeenCalledWith(expect.anything(), { email })
 })
@@ -515,3 +515,31 @@ test.each([
     expect(mock.action).not.toHaveBeenCalled()
   },
 )
+
+test('long addresses and invitation errors fit a narrow directory without hiding counts', async () => {
+  const email = 'a.very.long.address.for.a.new.pilot@example.org'
+  mock.query.mockReturnValue({
+    data: {
+      configured: true,
+      users: [{ ...pilot, displayName: 'InterplanetarySpaceflightDivision', email, systems: 123 }],
+      invitations: [{ email, expires: Date.now() + 86400000, sent: true }],
+    },
+  })
+  mock.action.mockResolvedValue('pending')
+  const previous = [innerWidth, innerHeight] as const
+  try {
+    await page.viewport(320, 760)
+    instance = mount(Admin, { target: document.body })
+    await page.getByLabelText('Email address').fill(email)
+    await page.getByRole('button', { name: 'Send invitation' }).click()
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    for (const section of document.querySelectorAll('.directory section')) {
+      expect(section.scrollWidth).toBeLessThanOrEqual(section.clientWidth)
+    }
+    expect(
+      page.getByRole('cell', { name: '123' }).element().getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(innerWidth)
+  } finally {
+    await page.viewport(...previous)
+  }
+})

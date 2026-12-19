@@ -11,6 +11,7 @@ import { validFrame, HostFlight, type HostSave } from '../src/cooperative/host.t
 import { record, finite, list } from '../src/validation.ts'
 import type { UpgradeServer } from './fleet.ts'
 import { connection } from './convex.ts'
+import { isAdmin } from '../src/hosted/access.ts'
 import { current } from '../src/hosted/api.ts'
 import type { Identity } from './identity.ts'
 
@@ -321,7 +322,7 @@ export function hostFlights(
             else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
           },
           () => ws.close(4000, 'Safe to leave'),
-          pilot.role === 'admin',
+          isAdmin(pilot),
         )
         if (owner) room.owner = ws
         members.set(ws, room)

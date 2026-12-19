@@ -24,6 +24,7 @@ type Api = ApiFromModules<{
   systems: typeof systems
 }>
 export const users: Api['admin']['users'] = makeFunctionReference('admin:users')
+export type UserDirectory = NonNullable<FunctionReturnType<typeof users>>
 export const invite: Api['admin']['invite'] = makeFunctionReference('admin:invite')
 export const current: Api['players']['current'] = makeFunctionReference('players:current')
 export const rename: Api['players']['rename'] = makeFunctionReference('players:rename')

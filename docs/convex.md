@@ -98,6 +98,8 @@ The Apogee project server runs Node 24 with three arguments, the installed `scri
 
 ## Developer access
 
+Before deploying over a build that used the optional `players.isDeveloper` field, check the player rows. If any contain that field, unset only the obsolete field under the previous schema before deploying. Preserve the rows, roles and systems. The new schema has no separate developer flag.
+
 The existing `admin` role grants access to both user management and the developer option. The initial owner receives this role on first sign-in. Users cannot edit their role in the game.
 
 The creation mutation accepts `developerMode` only for an admin creating a Sandbox. The choice belongs to that system for its lifetime. Removing access prevents the owner from reopening a developer system or uploading developer saves. Keep the system and its files intact. Grant access again to reopen it. The server checks the room owner at acquisition and on heartbeats. Never grant a guest tuning rights based on their seat’s warp controls.

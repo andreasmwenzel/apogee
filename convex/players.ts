@@ -11,14 +11,15 @@ import {
   type GenericMutationCtx,
 } from 'convex/server'
 import { v } from 'convex/values'
-import { record } from '../src/validation'
+import { acceptedBy, verifiedUser } from './workos'
 import { theme, type default as schema } from './schema'
 
 type Model = DataModelFromSchemaDefinition<typeof schema>
+export type Player = Model['players']['document']
 export type Reader = GenericQueryCtx<Model>
 export type Writer = GenericMutationCtx<Model>
 
-function role(id: string) {
+function configuredRole(id: string) {
   if (!id.startsWith('user_')) return
   if (id === process.env.APOGEE_OWNER_ID) return 'admin'
   if (process.env.APOGEE_GUEST_IDS?.split(',').some((v) => v.trim() === id)) return 'player'
@@ -50,7 +51,7 @@ export async function admitted(ctx: Reader) {
     .first()
   if (revoked) return null
   const row = await player(ctx, login.id)
-  return role(login.id) || row?.invitationId ? row : null
+  return configuredRole(login.id) || row?.invitationId ? row : null
 }
 
 export const signOut = mutationGeneric({
@@ -63,7 +64,7 @@ export const signOut = mutationGeneric({
   },
 })
 
-function profile(row: Model['players']['document']) {
+function profile(row: Player) {
   return {
     id: row._id,
     displayName: row.displayName,
@@ -95,9 +96,21 @@ export const pending = internalQueryGeneric({
   },
 })
 
+async function newFriendCode(ctx: Reader) {
+  const friendCode = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+  if (
+    await ctx.db
+      .query('players')
+      .withIndex('by_code', (q) => q.eq('friendCode', friendCode))
+      .first()
+  )
+    throw Error('Try again')
+  return friendCode
+}
+
 // Bind an accepted invitation to one verified WorkOS account in the same
 // transaction as account creation. Later logins use the stable account ID.
-export const migrateOwner = internalMutationGeneric({
+export const provision = internalMutationGeneric({
   args: {
     workosId: v.string(),
     verified: v.boolean(),
@@ -107,7 +120,7 @@ export const migrateOwner = internalMutationGeneric({
   handler: async (ctx: Writer, { workosId, verified, email, invitationId }) => {
     if (!verified) return null
     const existing = await player(ctx, workosId)
-    const access = role(workosId)
+    const access = configuredRole(workosId)
     let accepted = existing?.invitationId
     if (!access && !accepted) {
       if (!email || !invitationId) return null
@@ -116,27 +129,23 @@ export const migrateOwner = internalMutationGeneric({
       await ctx.db.delete(invite._id)
       accepted = invitationId
     }
-    if (existing && email && email !== existing.email) await ctx.db.patch(existing._id, { email })
-    if (existing && accepted && !existing.invitationId)
-      await ctx.db.patch(existing._id, { invitationId: accepted })
-    if (existing?.friendCode || (existing && !process.env.APOGEE_ROOM_KEY)) return profile(existing)
-    const friendCode = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
-    if (
-      await ctx.db
-        .query('players')
-        .withIndex('by_code', (q) => q.eq('friendCode', friendCode))
-        .first()
-    )
-      throw Error('Try again')
     if (existing) {
-      await ctx.db.patch(existing._id, { friendCode })
-      return profile(existing)
+      const changes: Partial<Player> = {}
+      if (email && email !== existing.email) changes.email = email
+      if (accepted && !existing.invitationId) {
+        changes.invitationId = accepted
+        changes.role = 'player'
+      }
+      if (!existing.friendCode && process.env.APOGEE_ROOM_KEY) changes.friendCode = await newFriendCode(ctx)
+      if (Object.keys(changes).length) await ctx.db.patch(existing._id, changes)
+      return profile({ ...existing, ...changes })
     }
     const fields = {
       workosId,
-      friendCode,
+      friendCode: await newFriendCode(ctx),
       email,
       invitationId: accepted,
+      systemCount: 0,
       displayName: 'Pilot',
       role: access ?? 'player',
     } as const
@@ -153,48 +162,23 @@ export const signIn = actionGeneric({
     const { id } = login
     const apiKey = process.env.WORKOS_API_KEY
     if (!apiKey) return null
-    const response = await fetch('https://api.workos.com/user_management/users/' + encodeURIComponent(id), {
-      headers: { Authorization: 'Bearer ' + apiKey },
-    })
-    if (!response.ok) throw new Error('Unable to verify player')
-    const user: unknown = await response.json()
-    if (!record(user) || user.id !== id) return null
-    const verified = user.email_verified === true
-    if (!verified) return null
-    const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : undefined
+    const user = await verifiedUser(apiKey, id)
+    if (!user) return null
     let invitationId: string | undefined
-    if (!role(id) && email) {
+    if (!configuredRole(id) && user.email) {
       const pendingId = await ctx.runQuery(
         makeFunctionReference<'query', { email: string }, string | null>('players:pending'),
-        { email },
+        { email: user.email },
       )
-      if (pendingId) {
-        const check = await fetch(
-          'https://api.workos.com/user_management/invitations/' + encodeURIComponent(pendingId),
-          {
-            headers: { Authorization: 'Bearer ' + apiKey },
-          },
-        )
-        if (check.ok) {
-          const invitation: unknown = await check.json()
-          if (
-            record(invitation) &&
-            invitation.id === pendingId &&
-            invitation.state === 'accepted' &&
-            invitation.accepted_user_id === id &&
-            invitation.email === email
-          )
-            invitationId = pendingId
-        }
-      }
+      if (pendingId && (await acceptedBy(apiKey, pendingId, user.email, id))) invitationId = pendingId
     }
     return ctx.runMutation(
       makeFunctionReference<
         'mutation',
         { workosId: string; verified: boolean; email?: string; invitationId?: string },
         ReturnType<typeof profile> | null
-      >('players:migrateOwner'),
-      { workosId: id, verified, email, invitationId },
+      >('players:provision'),
+      { ...user, invitationId },
     )
   },
 })

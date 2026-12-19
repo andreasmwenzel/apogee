@@ -25,7 +25,7 @@ async function setup() {
   const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
   const kit = db.withIdentity({ ...owner, subject: 'user_kit', sid: 'kit' })
   for (const workosId of [owner.subject, 'user_guest']) {
-    await db.mutation(internal.players.migrateOwner, { workosId, verified: true })
+    await db.mutation(internal.players.provision, { workosId, verified: true })
   }
   const fetch = vi.fn(async () => Response.json(sent))
   vi.stubGlobal('fetch', fetch)
@@ -42,6 +42,12 @@ test('only a signed-in admin sees users, verified email and ownership counts or 
     { displayName: 'Jo', role: 'admin', systems: 2 },
     { displayName: 'Pilot', role: 'player', systems: 0 },
   ])
+  const pilot = await jo.query(api.players.current)
+  if (!pilot) throw Error('Missing owner')
+  await db.run((ctx) => ctx.db.patch(pilot.id, { systemCount: undefined }))
+  expect((await jo.query(api.admin.users))?.users[0].systems).toBe(2)
+  await jo.mutation(api.systems.create, { name: 'Three', mode: 'sandbox', primaryColor: 'green' })
+  expect((await jo.query(api.admin.users))?.users[0].systems).toBe(3)
   await jo.mutation(api.players.signOut)
   for (const client of [db, guest, kit, jo]) {
     expect(await client.query(api.admin.users)).toBeNull()
@@ -92,7 +98,7 @@ test('a verified invitee joins once as a player and can return without a manual 
   expect(await kit.action(api.players.signIn)).toEqual(pilot)
   expect((await jo.query(api.admin.users))?.users.at(-1)?.email).toBe('new@example.org')
   expect(
-    await db.mutation(internal.players.migrateOwner, {
+    await db.mutation(internal.players.provision, {
       workosId: 'user_copy',
       verified: true,
       email,
@@ -113,7 +119,7 @@ test('failed sends release reservations and expired invitations cannot admit use
   if (!row) throw Error('Missing invitation')
   await db.run((ctx) => ctx.db.patch(row._id, { expires: Date.now() - 1 }))
   expect(
-    await db.mutation(internal.players.migrateOwner, {
+    await db.mutation(internal.players.provision, {
       workosId: 'user_late',
       verified: true,
       email,

@@ -1,3 +1,4 @@
+import { allowsSystemMode } from '../src/hosted/access'
 import { mutationGeneric } from 'convex/server'
 import { connection, friends } from './friends'
 import { personalSaves } from './snapshots'
@@ -52,10 +53,7 @@ export const acquire = mutationGeneric({
   },
   handler: async (ctx: Writer, args) => {
     const system = await systemFor(ctx, args, !!args.transition)
-    if (
-      system.developerMode &&
-      (system.mode !== 'sandbox' || (await ctx.db.get(system.owner))?.role !== 'admin')
-    )
+    if (system.developerMode && !allowsSystemMode(await ctx.db.get(system.owner), system))
       throw Error('Developer access required')
     if (args.transition) await pending(ctx, system, args.transition)
     const pilot = await admitted(ctx)
@@ -155,8 +153,7 @@ export const renew = mutationGeneric({
       lease: args.release ? undefined : lease(args.replaceWriter ?? args.writer),
     })
     const owner = await ctx.db.get(system.owner)
-    const current =
-      (!system.developerMode || owner?.role === 'admin') && (!args.run || owner?.playing?.run === args.run)
+    const current = allowsSystemMode(owner, system) && (!args.run || owner?.playing?.run === args.run)
     return args.crew ? { current, removed } : current
   },
 })
