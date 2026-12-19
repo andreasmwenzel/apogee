@@ -37,6 +37,8 @@ Choose **Personal** or **Shared** when creating a solar system. Either works wit
 
 **Allow join requests** is off by default. Turn it on in Friends while playing a Personal system. A friend can then choose **Ask to join** from your actions menu, or you can **Invite** them to join directly. Your browser continues running the system until a visit starts. Turning it off cancels pending invitations and requests without interrupting guests. The owner can turn it back on at any time. Shared systems do not have this setting.
 
+The guest confirms a request inside Friends and can close the panel to keep flying. A brief notice under the flight toolbar signals a new request, an invitation or an approval. The badge remains after the notice fades. Either pilot can cancel an outstanding invitation, and the guest can cancel an unanswered request. After approval, the guest has 45 seconds to choose **Join now**. A missed window leaves the pilot in their current system. They can ask again. Travel checks that the current ship is safe to leave and saves the current Personal system.
+
 ### Leaving a flight
 
 In every play style, a pilot can leave a ship only when it is safe to leave: in a stable orbit, landed or docked, with the engines off. Leaving includes returning to Assembly, opening Fleet and switching to another ship. When the ship is not safe to leave, the controls say why instead of offering to leave. Pilots also cannot leave during an unfinished interaction with another pilot, such as a docking capture or a fuel transfer.

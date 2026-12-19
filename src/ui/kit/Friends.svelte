@@ -8,19 +8,37 @@
   let {
     data,
     manage,
+    ask,
+    focusFriend,
     lookup,
     run,
     beforeVisit,
   }: {
     data?: Friends
+    ask: (system: string) => Promise<boolean>
+    focusFriend?: string
     lookup: (code: string) => Promise<string | null>
     manage: (action: FriendAction) => Promise<boolean>
     run?: string
     beforeVisit?: () => Promise<string | undefined>
   } = $props()
+  let panel: HTMLElement
   let adding = $state(false)
   let code = $state('')
   let menu = $state('')
+  let confirming = $state('')
+  $effect(() => {
+    if (focusFriend) menu = focusFriend
+  })
+  function select(id: string) {
+    menu = id
+    confirming = ''
+    message = ''
+  }
+  function remaining(expires: number) {
+    const seconds = Math.max(0, Math.ceil((expires - now) / 1000))
+    return Math.floor(seconds / 60) + 'm ' + String(seconds % 60).padStart(2, '0') + 's'
+  }
   let now = $state(Date.now())
   let preview = $state('')
   let found = $state(false)
@@ -67,18 +85,24 @@
         adding = false
         message = ''
       }
-      if (action.type === 'invite') message = 'Invitation sent'
-      menu = ''
+      if (action.type === 'remove' || action.type === 'accept') select('')
+      confirming = ''
     } catch {
       message = 'Could not update Friends. Try again.'
     } finally {
       busy = false
     }
   }
-  async function join(id: string) {
+  async function join(id: string, request = false) {
     if (busy) return
     busy = true
     try {
+      message = ''
+      if (request) {
+        if (!(await ask(id))) message = 'This system is no longer available.'
+        confirming = ''
+        return
+      }
       const reason = await beforeVisit?.()
       if (reason) {
         message = reason
@@ -101,7 +125,16 @@
   }
 </script>
 
-<section class="friends" aria-label="Friends list">
+<svelte:window
+  onkeydowncapture={(event) => {
+    if (event.key !== 'Escape' || !menu || !panel.checkVisibility()) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (confirming) confirming = ''
+    else select('')
+  }}
+/>
+<section bind:this={panel} class="friends" aria-label="Friends list">
   <div class="line">
     <strong>Friends · {data?.people.filter((p) => p.accepted).length ?? 0}</strong>
     <button
@@ -109,7 +142,7 @@
       aria-expanded={adding}
       onclick={() => {
         adding = !adding
-        message = ''
+        select('')
       }}
     >
       <Icon i={UserPlus} size={16} />Add friend
@@ -129,7 +162,7 @@
     <form
       onsubmit={(e) => {
         e.preventDefault()
-        void act({ type: 'add', code })
+        if (found) void act({ type: 'add', code })
       }}
     >
       <input
@@ -148,22 +181,37 @@
     <small>Loading friends…</small>
   {:else}
     {#each people as person (person.id)}
+      {@const sent = person.sentInvite}
+      {@const worlds = person.systems.filter((s) => s.shared || (s.until ?? 0) > now)}
+      {@const request = worlds.find((s) => s.request && s.request.expires > now)?.request}
+      {@const invited = worlds.find((s) => (s.invited ?? 0) > now)}
+      {@const selected = worlds.find((s) => s.id === confirming)}
       <div class="person">
         <div class="line">
           <b class="initial">{person.name.slice(0, 1)}</b>
           <div class="who">
             <strong>{person.name}</strong>
-            {#if !person.accepted}<small>
+            <small>
+              {#if !person.accepted}
                 {person.sent ? 'Friend request sent' : 'Wants to be friends'}
-              </small>{/if}
+              {:else if request?.state === 'ready'}Ready to join · {remaining(request.expires)}
+              {:else if request?.state === 'failed'}Could not join
+              {:else if request?.state === 'joining'}Joining…
+              {:else if request?.state === 'waiting'}Waiting · {remaining(request.expires)}
+              {:else if invited}Invited you to {invited.name}
+              {:else if request?.state === 'declined'}Can’t take guests right now
+              {:else if sent?.expires && sent.expires > now}Invited to {sent.name}
+              {:else if (person.playingUntil ?? 0) > now}In game
+              {:else if worlds.length}Shared systems available
+              {:else}Away{/if}
+            </small>
           </div>
           {#if person.accepted}
-            {#if person.systems.some((s) => s.invited && s.invited > now)}<small>Invited you</small>{/if}
             <button
               type="button"
               aria-label={person.name + ' actions'}
               aria-expanded={menu === person.id}
-              onclick={() => (menu = menu === person.id ? '' : person.id)}
+              onclick={() => select(menu === person.id ? '' : person.id)}
             >
               <Icon i={Ellipsis} size={17} />
             </button>
@@ -183,31 +231,124 @@
         </div>
         {#if menu === person.id}
           <div class="actions">
-            {#if run}
-              <button
-                type="button"
-                disabled={busy}
-                onclick={() => run && act({ type: 'invite', id: person.id, run })}
-              >
-                Invite
-              </button>
-            {/if}
-            {#each person.systems.filter((s) => s.shared || (s.until ?? 0) > now) as system (system.id)}
-              {@const invited = system.invited && system.invited > now}
+            {#if confirming === 'remove'}
+              <strong>Remove {person.name}?</strong>
+              <small>You’ll lose access to each other’s Shared systems.</small>
               <div class="line">
-                <div class="who">
-                  <strong>{system.name}</strong><small>
-                    {system.shared ? 'Shared' : 'Personal'}{invited ? ' · Invited you' : ''}
-                  </small>
-                </div>
-                <button type="button" disabled={busy} class="positive" onclick={() => join(system.id)}>
-                  {system.shared || invited ? 'Join' : 'Ask to join'}
+                <button type="button" onclick={() => (confirming = '')}>Back</button>
+                <button
+                  class="remove"
+                  type="button"
+                  disabled={busy}
+                  onclick={() => act({ type: 'remove', id: person.id })}
+                >
+                  Remove friend
                 </button>
               </div>
-            {/each}
-            <button type="button" disabled={busy} onclick={() => act({ type: 'remove', id: person.id })}>
-              Remove friend
-            </button>
+            {:else if selected}
+              {@const ready =
+                selected.shared ||
+                (selected.invited ?? 0) > now ||
+                (selected.request?.state === 'ready' && selected.request.expires > now)}
+              <strong>{ready ? 'Join' : 'Ask to join'} {selected.name}?</strong>
+              <small>
+                {selected.shared
+                  ? 'Shared · Time continues while you’re away. No reverts.'
+                  : 'Personal · ' + person.name + ' controls time warp and reverts.'}
+              </small>
+              {#if !ready}<small>You can keep flying while you wait.</small>
+              {:else if beforeVisit}<small>Your current system will be saved before you leave.</small>{/if}
+              <div class="line">
+                <button type="button" onclick={() => (confirming = '')}>Back</button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  class="positive"
+                  onclick={() => join(selected.id, !ready)}
+                >
+                  {ready ? 'Join now' : 'Send request'}
+                </button>
+              </div>
+            {:else}
+              {#if sent?.expires && sent.expires > now}
+                {@const expires = sent.expires}
+                <div class="line">
+                  <small>Invited · {remaining(expires)}</small>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onclick={() => act({ type: 'withdraw', id: person.id, expires })}
+                  >
+                    Cancel invite
+                  </button>
+                </div>
+              {:else if run}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onclick={() => run && act({ type: 'invite', id: person.id, run })}
+                >
+                  Invite
+                </button>
+              {/if}
+              {#each worlds as system (system.id)}
+                {@const outstanding =
+                  system.request && system.request.expires > now && system.request.state !== 'declined'
+                    ? system.request
+                    : undefined}
+                {@const expires = system.invited}
+                {@const direct = system.shared || (expires ?? 0) > now || outstanding?.state === 'ready'}
+                <div class="line">
+                  <div class="who">
+                    <strong>{system.name}</strong><small>{system.shared ? 'Shared' : 'Personal'}</small>
+                  </div>
+                  {#if outstanding?.state === 'failed'}
+                    <button
+                      type="button"
+                      class="positive"
+                      disabled={busy}
+                      onclick={() => join(system.id, true)}
+                    >
+                      Retry join request
+                    </button>
+                  {:else if !outstanding || direct}
+                    <button
+                      type="button"
+                      class="positive"
+                      disabled={busy}
+                      onclick={() => (confirming = system.id)}
+                    >
+                      {direct ? 'Join' : 'Ask to join'}
+                    </button>
+                  {/if}
+                </div>
+                {#if outstanding}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onclick={() => act({ type: 'cancelVisit', id: person.id, ticket: outstanding.ticket })}
+                  >
+                    Cancel request
+                  </button>
+                {:else if expires && expires > now}
+                  <div class="line">
+                    <small>Invite · {remaining(expires)}</small>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onclick={() => act({ type: 'decline', id: person.id, expires })}
+                    >
+                      Decline invite
+                    </button>
+                  </div>
+                {:else if system.request?.state === 'waiting' && system.request.expires <= now}
+                  <small>No answer from {person.name}.</small>
+                {/if}
+              {/each}
+              <button type="button" class="remove" disabled={busy} onclick={() => (confirming = 'remove')}>
+                Remove friend
+              </button>
+            {/if}
           </div>
         {/if}
       </div>
@@ -265,6 +406,7 @@
     z-index: 1;
   }
   .actions {
+    overflow-wrap: anywhere;
     position: absolute;
     right: 0;
     top: 100%;
@@ -287,7 +429,7 @@
     top: auto;
     margin-left: auto;
   }
-  .actions button:last-child:not(.positive) {
+  .actions button.remove {
     color: #ffc390;
   }
 

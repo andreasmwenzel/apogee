@@ -38,11 +38,11 @@ export async function visit(system: string, show: (text: string, failed?: boolea
     return
   const { url, view } = session
   const connect = () => auth(url, { 'X-Apogee-View': view })
-  const result = await (await connect()).mutation(requestVisit, { system })
+  const result = await (await connect()).mutation(requestVisit, { system, travel: true })
   if (!result) return
   if (result.shared) return result.ticket
   const ticket = result.ticket
-  show('Waiting for the owner to accept your join request…')
+  show('Joining…')
   const live = subscribe(url, { 'X-Apogee-View': view })
   try {
     return await new Promise<string | undefined>((resolve) => {
@@ -108,9 +108,6 @@ export function visits(
       inbox,
       { run },
       (next) => {
-        for (const row of next)
-          if (!row.invited && !requests.some((r) => r.id === row.id))
-            notify(row.name + ' wants to join · Open Friends')
         requests = next
         paint()
         invitedGuest()
@@ -141,6 +138,7 @@ export function visits(
     enabled,
     friends,
     run,
+    ask: async (id: string) => !!(await live.mutation(requestVisit, { system: id })),
     lookup: (code: string) => live.query(findFriend, { code }),
     manage: (action: FriendAction) => live.mutation(manageFriend, { action }),
     requests,

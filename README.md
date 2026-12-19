@@ -93,6 +93,8 @@ For signed-in play, choose **Personal** or **Shared** independently of Career an
 
 Open **Friends** beside the pilot menu in the picker or in flight. Copy your code from the pilot menu or **Add friend**. Enter a friend's code, check their pilot name and send a request. After they accept, use **…** beside their name to fly together.
 
+Choose **Ask to join → Send request** to keep flying while you wait. Open Friends to cancel or check the countdown. When the owner accepts, choose **Join → Join now** once your ship is safe to leave. A direct invitation skips the request. You can decline an invite or cancel one you sent.
+
 - **Personal** pauses when you leave. Open **Friends → Allow join requests**. Invite a friend directly or choose **Accept** or **Decline** when they ask to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
 - **Shared** lets your friends fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Friends. Anyone can return to 1×. Nobody can revert.
 

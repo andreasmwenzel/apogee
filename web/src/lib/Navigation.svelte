@@ -5,9 +5,10 @@
   import Welcome from './Welcome.svelte'
   import { report } from '../../../src/hosted/browser-reports.ts'
   import { Users } from 'lucide'
+  import { friendNotices } from '../../../src/ui/kit/friend-notices.ts'
   import Friends from '../../../src/ui/kit/Friends.svelte'
   import Icon from '../../../src/ui/components/Icon.svelte'
-  import { findFriend, friendList, manageFriend } from '../../../src/hosted/api.ts'
+  import { findFriend, friendList, manageFriend, requestVisit } from '../../../src/hosted/api.ts'
   import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
   import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
   import TopBar from '../../../src/ui/kit/TopBar.svelte'
@@ -18,6 +19,11 @@
   const pilot = useQuery(current, {})
   const roster = useQuery(friendList, {})
   const client = useConvexClient()
+  let now = $state(Date.now())
+  $effect(() => {
+    const timer = setInterval(() => (now = Date.now()), 5000)
+    return () => clearInterval(timer)
+  })
   $effect(() => {
     if (pilot.error) report('convex', 'players:current', pilot.error)
   })
@@ -50,9 +56,7 @@
               aria-label="Friends"
               title="Friends"
               popovertarget="friends-menu"
-              class:pending={roster.data.people.some(
-                (p) => (!p.accepted && !p.sent) || p.systems.some((s) => s.invited),
-              )}
+              class:pending={friendNotices(roster.data, now).length > 0}
             >
               <Icon i={Users} />
             </button>
@@ -68,6 +72,7 @@
         <div id="friends-menu" popover="auto">
           <Friends
             data={roster.data}
+            ask={async (system) => !!(await client.mutation(requestVisit, { system }))}
             lookup={(code) => client.query(findFriend, { code })}
             manage={(action) => client.mutation(manageFriend, { action })}
           />

@@ -1,3 +1,4 @@
+import { friendNotices } from '../ui/kit/friend-notices.ts'
 import type { Visits } from '../hosted/visits.ts'
 import type { Host } from './controllers.ts'
 import Header from '../ui/Header.svelte'
@@ -11,7 +12,9 @@ export function createRooms(
 ) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
+  let focusFriend: string | undefined
   function roomStatus() {
+    const visits = access?.()
     const { status, count } = s.fleet
     const online = status === 'online'
     const label = s.shared
@@ -27,12 +30,13 @@ export function createRooms(
       status,
       label,
       system: s.system,
-      friendCode: access?.().friends?.code,
-      pending:
-        !!access?.().requests.length ||
-        !!access?.().friends?.people.some(
-          (p) => (!p.accepted && !p.sent) || p.systems.some((s) => s.invited),
-        ),
+      visits,
+      paused: !!s.f && !s.shared && s.pause,
+      openFriends: (id?: string) => {
+        focusFriend = id
+        flightRoom()
+      },
+      pending: !!visits?.requests.length || friendNotices(visits?.friends, Date.now()).length > 0,
       shared: !!s.shared,
       tracked: vessels.entries.length,
     })
@@ -62,6 +66,7 @@ export function createRooms(
     const visits = access?.()
     showRoom(visits ? 'Friends' : location.pathname === '/visit' ? 'Crew' : 'Multiplayer', {
       beforeVisit,
+      focusFriend,
       visits,
       paused: !s.shared && !!s.f && s.pause,
       label,
@@ -81,6 +86,7 @@ export function createRooms(
               : '',
       join: joinRoom,
     })
+    focusFriend = undefined
   }
   function joinRoom(room: string) {
     if (!tickFleet.join(room)) return

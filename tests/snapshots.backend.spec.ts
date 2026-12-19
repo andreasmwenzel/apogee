@@ -344,3 +344,75 @@ test('Expired requests are hidden before daily cleanup, which preserves accepted
     clock.mockRestore()
   }
 })
+
+test('Flight invitations can be withdrawn or declined without removing a friend or granting a stale Join', async () => {
+  const game = await setup()
+  const { login, id, db } = game
+  const { guest, edge } = await befriend(game)
+  const invite = { action: { type: 'invite' as const, id: edge.id, run } }
+  const { manage, list } = api.friends
+  const { request, allow } = api.visits
+  await login.mutation(allow, { run, enabled: true })
+  await login.mutation(manage, invite)
+  const sent = async () => required((await login.query(list))?.people[0].sentInvite?.expires)
+  const first = await sent()
+  const withdraw = { action: { type: 'withdraw' as const, id: edge.id, expires: first } }
+  expect(await guest.mutation(manage, withdraw)).toBe(false)
+  expect(await login.mutation(manage, withdraw)).toBe(true)
+  expect(await guest.mutation(request, { system: id, travel: true })).toBeNull()
+  await login.mutation(manage, invite)
+  const expires = await sent()
+  expect(await guest.mutation(manage, { action: { type: 'decline', id: edge.id, expires } })).toBe(true)
+  expect((await login.query(list))?.people[0].sentInvite).toBeUndefined()
+  await login.mutation(manage, invite)
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 601000)
+  try {
+    await db.mutation(internal.friends.cleanup, {})
+    const row = await db.run((ctx) => ctx.db.get(edge.id))
+    expect(row?.accepted).toBe(true)
+    expect(row?.toInvite).toBeUndefined()
+    expect(await login.mutation(manage, invite)).toBe(false)
+  } finally {
+    clock.mockRestore()
+  }
+})
+test('Only the guest can cancel an outgoing request, fencing a pending approval', async () => {
+  const game = await setup()
+  const { login, id } = game
+  const { guest, edge } = await befriend(game)
+  const { request, answer, allow, inbox } = api.visits
+  await login.mutation(allow, { run, enabled: true })
+  const ticket = required((await guest.mutation(request, { system: id }))?.ticket)
+  const status = async () => (await guest.query(api.friends.list))?.people[0].systems[0].request?.state
+  expect(await status()).toBe('waiting')
+  const approval = { run, ticket, attempt: 'first', accept: true }
+  expect(await login.mutation(answer, approval)).toBe(true)
+  expect(await status()).toBe('joining')
+  const cancel = { action: { type: 'cancelVisit' as const, id: edge.id, ticket } }
+  expect(await login.mutation(api.friends.manage, cancel)).toBe(false)
+  expect(await guest.mutation(api.friends.manage, cancel)).toBe(true)
+  expect(await status()).toBeUndefined()
+  expect(await login.query(inbox, { run })).toEqual([])
+  expect(await login.mutation(answer, approval)).toBe(false)
+  const second = required((await guest.mutation(request, { system: id }))?.ticket)
+  await login.mutation(answer, { run, ticket: second, accept: false })
+  expect(await status()).toBe('declined')
+  expect(await login.mutation(answer, { ...approval, ticket: second })).toBe(false)
+  expect(await guest.mutation(request, { system: id, travel: true })).toBeNull()
+})
+
+test('A direct invitation can answer an outstanding request without creating a second seat', async () => {
+  const game = await setup()
+  const { login, id } = game
+  const { guest, edge } = await befriend(game)
+  const { request, allow, inbox } = api.visits
+  await login.mutation(allow, { run, enabled: true })
+  const original = required(await guest.mutation(request, { system: id }))
+  await login.mutation(api.friends.manage, { action: { type: 'invite', id: edge.id, run } })
+  expect(await guest.mutation(request, { system: id, travel: true })).toEqual(original)
+  const pending = await login.query(inbox, { run })
+  expect(pending).toHaveLength(1)
+  expect(pending[0].invited).toBe(true)
+  expect((await login.query(api.friends.list))?.people[0].sentInvite).toBeUndefined()
+})

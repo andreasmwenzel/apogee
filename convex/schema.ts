@@ -15,6 +15,8 @@ export default defineSchema({
     fromInvite: invitation,
     toInvite: invitation,
   })
+    .index('by_from_expiry', ['fromInvite.expires'])
+    .index('by_to_expiry', ['toInvite.expires'])
     .index('by_status', ['accepted'])
     .index('by_pair', ['pair'])
     .index('by_from', ['from'])
@@ -80,10 +82,12 @@ export default defineSchema({
     accepted: v.boolean(),
     attempt: v.optional(v.string()),
     failed: v.optional(v.boolean()),
+    declined: v.optional(v.boolean()),
     invited: v.optional(v.boolean()),
     friendship: v.id('friends'),
   })
     .index('by_system', ['system', 'accepted', 'expires'])
+    .index('by_pilot_system', ['pilot', 'system'])
     .index('by_expiry', ['expires']),
   systems: defineTable({
     shared: v.optional(v.boolean()),

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FriendAlerts from './kit/FriendAlerts.svelte'
+  import type { Visits } from '../hosted/visits.ts'
   import { Users, Satellite, ClipboardList, Rocket, Orbit, Boxes, Settings } from 'lucide'
   import ActionButton from './components/ActionButton.svelte'
   import TopBar from './kit/TopBar.svelte'
@@ -10,7 +12,9 @@
     flying,
     shared = false,
     pending = false,
-    friendCode,
+    visits,
+    paused,
+    openFriends,
     status,
     label,
     system,
@@ -18,7 +22,9 @@
   }: {
     shared?: boolean
     pending?: boolean
-    friendCode?: string
+    visits?: Visits
+    paused?: boolean
+    openFriends?: (id?: string) => void
     system: AppState['system']
     view: AppState['view']
     flying: boolean
@@ -68,12 +74,19 @@
         size={17}
       />
       {#if bar.menu === 'pilot' && system}
-        <PilotMenu {friendCode} pilot={system.pilot} system={system.name} settings leave />
+        <PilotMenu
+          friendCode={visits?.friends?.code}
+          pilot={system.pilot}
+          system={system.name}
+          settings
+          leave
+        />
       {:else}
         <ActionButton a="settings" i={Settings} label="Settings" size={17} />
       {/if}
     </div>
   </TopBar>
+  {#if visits && openFriends}<FriendAlerts {visits} open={openFriends} paused={!!paused} />{/if}
 </div>
 
 <style>

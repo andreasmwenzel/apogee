@@ -25,6 +25,20 @@ export function validInvite(
     invite.expires - tenMinutes >= (system.openedAt ?? 0)
   )
 }
+// A previous friendship between the same pilots must never grant access.
+export async function latestVisit(
+  ctx: Reader,
+  pilot: Player,
+  system: GenericId<'systems'>,
+  friendship: GenericId<'friends'>,
+) {
+  const row = await ctx.db
+    .query('visits')
+    .withIndex('by_pilot_system', (q) => q.eq('pilot', pilot).eq('system', system))
+    .order('desc')
+    .first()
+  return row?.friendship === friendship && row.expires > Date.now() ? row : undefined
+}
 async function find(ctx: Reader, value: string) {
   const code = value.toUpperCase().replace(/[\s-]/g, '')
   if (!/^[A-F0-9]{12}$/.test(code)) return null
@@ -54,6 +68,17 @@ export const cleanup = internalMutationGeneric({
       .withIndex('by_expiry', (q) => q.lte('expires', Date.now()))
       .take(1000)
     for (const row of [...expired, ...tickets]) await ctx.db.delete(row._id)
+    // Invitations live on a friendship. Expire each direction independently.
+    const from = await ctx.db
+      .query('friends')
+      .withIndex('by_from_expiry', (q) => q.gt('fromInvite.expires', 0).lte('fromInvite.expires', Date.now()))
+      .take(1000)
+    const to = await ctx.db
+      .query('friends')
+      .withIndex('by_to_expiry', (q) => q.gt('toInvite.expires', 0).lte('toInvite.expires', Date.now()))
+      .take(1000)
+    for (const row of from) await ctx.db.patch(row._id, { fromInvite: undefined })
+    for (const row of to) await ctx.db.patch(row._id, { toInvite: undefined })
   },
 })
 export const list = queryGeneric({
@@ -76,6 +101,14 @@ export const list = queryGeneric({
       const other = await ctx.db.get(sent ? edge.to : edge.from)
       if (!other) continue
       const invitation = sent ? edge.toInvite : edge.fromInvite
+      const outgoingInvite = sent ? edge.fromInvite : edge.toInvite
+      const destination = outgoingInvite && (await ctx.db.get(outgoingInvite.system))
+      const sentInvite =
+        destination &&
+        (destination.shared || destination.allowRequests) &&
+        validInvite(outgoingInvite, destination)
+          ? { name: destination.name, expires: outgoingInvite?.expires }
+          : undefined
       const systems = []
       if (edge.accepted) {
         const worlds = await ctx.db
@@ -85,7 +118,25 @@ export const list = queryGeneric({
         for (const s of worlds) {
           const active = other.playing?.system === s._id && (other.playing.activeUntil ?? 0) > Date.now()
           if (!s.shared && !(active && s.allowRequests)) continue
+          const row = s.shared ? undefined : await latestVisit(ctx, me._id, s._id, edge._id)
+          const request =
+            row && row._creationTime >= (s.openedAt ?? 0)
+              ? ({
+                  ticket: row._id,
+                  expires: row.expires,
+                  state: row.declined
+                    ? 'declined'
+                    : row.accepted
+                      ? 'ready'
+                      : row.failed
+                        ? 'failed'
+                        : row.attempt
+                          ? 'joining'
+                          : 'waiting',
+                } as const)
+              : undefined
           systems.push({
+            request,
             id: s._id,
             name: s.name,
             until: s.shared ? undefined : other.playing?.activeUntil,
@@ -100,6 +151,8 @@ export const list = queryGeneric({
         expires: edge._creationTime + month,
         accepted: edge.accepted,
         sent,
+        sentInvite,
+        playingUntil: edge.accepted ? other.playing?.activeUntil : undefined,
         systems,
       })
     }
@@ -113,6 +166,12 @@ export const manage = mutationGeneric({
       v.object({ type: v.literal('add'), code: v.string() }),
       v.object({ type: v.union(v.literal('accept'), v.literal('remove')), id: v.id('friends') }),
       v.object({ type: v.literal('invite'), id: v.id('friends'), run: v.string() }),
+      v.object({
+        type: v.union(v.literal('withdraw'), v.literal('decline')),
+        id: v.id('friends'),
+        expires: v.number(),
+      }),
+      v.object({ type: v.literal('cancelVisit'), id: v.id('friends'), ticket: v.id('visits') }),
     ),
   },
   handler: async (ctx: Writer, { action: a }) => {
@@ -136,6 +195,18 @@ export const manage = mutationGeneric({
     }
     const edge = await ctx.db.get(a.id)
     if (!edge || (edge.from !== me._id && edge.to !== me._id)) return false
+    if (a.type === 'cancelVisit') {
+      const row = await ctx.db.get(a.ticket)
+      if (!row || row.friendship !== edge._id || row.pilot !== me._id) return false
+      await ctx.db.delete(row._id)
+      return true
+    }
+    if (a.type === 'withdraw' || a.type === 'decline') {
+      const field = (edge.from === me._id) === (a.type === 'withdraw') ? 'fromInvite' : 'toInvite'
+      if (edge[field]?.expires !== a.expires) return false
+      await ctx.db.patch(edge._id, { [field]: undefined })
+      return true
+    }
     if (a.type === 'remove') {
       await ctx.db.delete(edge._id)
       return true
@@ -149,6 +220,7 @@ export const manage = mutationGeneric({
       a.type !== 'invite' ||
       !edge.accepted ||
       me.playing?.run !== a.run ||
+      (me.playing.activeUntil ?? 0) <= Date.now() ||
       me.playing.session !== (await ctx.auth.getUserIdentity())?.sid
     )
       return false

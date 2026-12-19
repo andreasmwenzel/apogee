@@ -6,6 +6,7 @@
   import ActionButton from '../components/ActionButton.svelte'
   let {
     beforeVisit,
+    focusFriend,
     visits,
     paused,
     career,
@@ -18,6 +19,7 @@
     label,
     join,
   }: {
+    focusFriend?: string
     beforeVisit?: () => Promise<string | undefined>
     visits?: Visits
     paused?: boolean
@@ -77,10 +79,12 @@
 {#if visits}
   <Friends
     data={visits.friends}
+    ask={visits.ask}
     manage={visits.manage}
     lookup={visits.lookup}
     run={visits.shared || visits.enabled ? visits.run : undefined}
     {beforeVisit}
+    {focusFriend}
   />
 {/if}
 {#if shared}
