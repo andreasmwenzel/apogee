@@ -16,10 +16,15 @@ type Model = DataModelFromSchemaDefinition<typeof schema>
 export type Reader = GenericQueryCtx<Model>
 export type Writer = GenericMutationCtx<Model>
 
-async function owner(auth: Auth) {
+function role(id: string) {
+  if (!id.startsWith('user_')) return
+  if (id === process.env.APOGEE_OWNER_ID) return 'admin'
+  if (process.env.APOGEE_GUEST_IDS?.split(',').some((v) => v.trim() === id)) return 'player'
+}
+async function approved(auth: Auth) {
   const identity = await auth.getUserIdentity()
-  const id = process.env.APOGEE_OWNER_ID
-  if (!identity || !id?.startsWith('user_') || identity.subject !== id) return null
+  if (!identity || !role(identity.subject)) return null
+  const id = identity.subject
   if (identity.client_id !== process.env.WORKOS_CLIENT_ID || typeof identity.sid !== 'string') return null
   if (identity.sub_profile !== undefined && identity.sub_profile !== 'user') return null
   if (identity.sub_type !== undefined) return null
@@ -35,7 +40,7 @@ async function player(ctx: Reader, id: string) {
 
 // Depend on this session's revocation record so open queries lose access on logout.
 export async function admitted(ctx: Reader) {
-  const login = await owner(ctx.auth)
+  const login = await approved(ctx.auth)
   if (!login) return null
   const revoked = await ctx.db
     .query('revokedSessions')
@@ -47,7 +52,7 @@ export async function admitted(ctx: Reader) {
 export const signOut = mutationGeneric({
   args: {},
   handler: async (ctx: Writer) => {
-    const login = await owner(ctx.auth)
+    const login = await approved(ctx.auth)
     if (login && (await admitted(ctx))) {
       await ctx.db.insert('revokedSessions', { sessionId: login.sessionId })
     }
@@ -71,10 +76,23 @@ export const current = queryGeneric({
 export const migrateOwner = internalMutationGeneric({
   args: { workosId: v.string(), verified: v.boolean() },
   handler: async (ctx: Writer, { workosId, verified }) => {
-    if (!verified || workosId !== process.env.APOGEE_OWNER_ID || !workosId.startsWith('user_')) return null
+    const access = role(workosId)
+    if (!verified || !access) return null
     const existing = await player(ctx, workosId)
-    if (existing) return profile(existing)
-    const fields = { workosId, displayName: 'Pilot', role: 'admin' as const }
+    if (existing?.friendCode || (existing && !process.env.APOGEE_ROOM_KEY)) return profile(existing)
+    const friendCode = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+    if (
+      await ctx.db
+        .query('players')
+        .withIndex('by_code', (q) => q.eq('friendCode', friendCode))
+        .first()
+    )
+      throw Error('Try again')
+    if (existing) {
+      await ctx.db.patch(existing._id, { friendCode })
+      return profile(existing)
+    }
+    const fields = { workosId, friendCode, displayName: 'Pilot', role: access } as const
     const id = await ctx.db.insert('players', fields)
     return { id, role: fields.role, displayName: fields.displayName, theme: 'cobalt' as const }
   },
@@ -83,7 +101,7 @@ export const migrateOwner = internalMutationGeneric({
 export const signIn = actionGeneric({
   args: {},
   handler: async (ctx) => {
-    const login = await owner(ctx.auth)
+    const login = await approved(ctx.auth)
     if (!login) return null
     const { id } = login
     const apiKey = process.env.WORKOS_API_KEY

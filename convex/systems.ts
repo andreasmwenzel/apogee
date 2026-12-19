@@ -14,9 +14,12 @@ export const list = queryGeneric({
       .order('desc')
       .collect()
     return {
+      ...(process.env.APOGEE_ROOM_KEY && { hosting: true }),
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime, primaryColor }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, shared, allowRequests }) => ({
         id: _id,
+        ...(shared && { shared }),
+        ...(allowRequests && !shared && { allowRequests: true }),
         name,
         mode,
         systemTime,
@@ -32,13 +35,16 @@ export const create = mutationGeneric({
     name: v.string(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),
     primaryColor: color,
+    shared: v.optional(v.boolean()),
   },
   handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
     const name = args.name.trim()
     if (!player || !name || name.length > 40 || /\p{Cc}/u.test(name)) return false
+    if (args.shared && !process.env.APOGEE_ROOM_KEY) return false
     const id = await ctx.db.insert('systems', {
       owner: player._id,
+      ...(args.shared && { shared: true, host: true }),
       name,
       mode: args.mode,
       systemTime: Date.now() / 1000,
@@ -84,6 +90,12 @@ export const open = mutationGeneric({
     })
     return {
       id: key,
+      ...(system.host && { host: true }),
+      ...(system.shared && { shared: true }),
+      ...(process.env.APOGEE_ROOM_KEY && { hosting: true, allowRequests: system.allowRequests }),
+      revision: system.revision,
+      head: system.head,
+      playerId: player._id,
       name: system.name,
       primaryColor: system.primaryColor ?? null,
       theme: player.theme ?? 'cobalt',
@@ -95,8 +107,14 @@ export const open = mutationGeneric({
 })
 
 export const checkpoint = mutationGeneric({
-  args: { run: v.string(), sequence: v.number(), systemTime: v.number(), leaving: v.optional(v.boolean()) },
-  handler: async (ctx: Writer, { run, sequence, systemTime, leaving }) => {
+  args: {
+    run: v.string(),
+    sequence: v.number(),
+    systemTime: v.number(),
+    leaving: v.optional(v.boolean()),
+    presence: v.optional(v.boolean()),
+  },
+  handler: async (ctx: Writer, { run, sequence, systemTime, leaving, presence }) => {
     const player = await admitted(ctx)
     const play = player?.playing
     if (
@@ -112,11 +130,11 @@ export const checkpoint = mutationGeneric({
       !system ||
       system.owner !== player._id ||
       !Number.isFinite(systemTime) ||
-      systemTime < system.systemTime ||
+      (!presence && (system.host || system.head || systemTime < system.systemTime)) ||
       systemTime >= 253402300800
     )
       return false
-    await ctx.db.patch(play.system, { systemTime })
+    if (!presence) await ctx.db.patch(play.system, { systemTime })
     await ctx.db.patch(player._id, {
       playing: leaving ? undefined : { ...play, sequence, activeUntil: Date.now() + activeWindow },
     })

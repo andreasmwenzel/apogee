@@ -68,7 +68,8 @@ try {
       await stage.tap()
       await page.locator('.stageRow').nth(2).waitFor({ state: 'detached' })
       assert.equal(await page.locator('.stageRow').count(), 2)
-      await run('revert', 'restart')
+      await run('revert', 'restoreLaunch')
+      await page.locator('dialog[open]').waitFor({ state: 'hidden' })
     }
     await run('build', 'category-chute', 'fit-chute-parachute', 2)
     assert.ok(await page.locator('[data-do=pad]').last().isEnabled())
@@ -203,7 +204,9 @@ try {
     assert.equal(await page.locator('.stageNext').textContent(), 'Ignite Meridian')
     await run('stage', 1)
     assert.equal(await page.locator('.stageNext').textContent(), 'Separate Capsule')
-    await run('revert', 'restart', 'build')
+    await run('revert', 'restoreLaunch')
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' })
+    await run('build')
     assert.deepEqual((await profile(page)).config, design)
     if (width === 390) {
       await run(

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import sirv from 'sirv'
 import { startPlay } from './clock.ts'
+import { hostFlights } from './host-flight.ts'
 import { serveFleet } from './fleet.ts'
 import type { Accounts, Identity } from './identity.ts'
 import type { ServerReports } from './reports.ts'
@@ -212,7 +213,7 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       req.url = pathname === '/' ? '/index.html' : '/systems.html'
       return (web ??= sirv('dist/web'))(req, res)
     }
-    if (pathname === '/play') req.url = '/index.html'
+    if (pathname === '/play' || pathname === '/visit') req.url = '/index.html'
     // Cache only static game files across the picker → Play navigation.
     if (pathname.startsWith('/assets/'))
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
@@ -228,6 +229,16 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       else res.destroy()
     })
   })
+  const secret = process.env.APOGEE_ROOM_KEY
+  if (secret)
+    hostFlights(server, convexUrl, secret, (req) => {
+      const login = find(cookie(req, sessionKey))
+      if (req.headers.origin === origin && login && login.identity.expires > Date.now()) return login
+    })
+  else
+    server.on('upgrade', (req, socket) => {
+      if (req.url?.startsWith('/host-flight?')) socket.destroy()
+    })
   serveFleet(
     server,
     (req) => {

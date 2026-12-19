@@ -17,6 +17,13 @@ import { createSession } from '../flight/session.ts'
 import { isCheckpoint, isDebrisSave, type DebrisSave } from '../flight/checkpoint.ts'
 import { restoreFlight, type Checkpoint } from '../flight/session-state.ts'
 
+export interface FleetState {
+  clock: number
+  serial: number
+  entries: Vessel[]
+  active?: string
+}
+
 export type Registry = ReturnType<typeof registry>
 const archiveModes = ['lost', 'recovered', 'retired'] as const
 export type ArchiveMode = (typeof archiveModes)[number]
@@ -32,6 +39,9 @@ interface LogEntry {
   checkpoint?: VesselCheckpoint
 }
 export interface Vessel {
+  // An unattended pilot's ship keeps its controls across a return to Personal play.
+  unattended?: boolean
+  visitor?: { pilot: string; name: string }
   debris?: DebrisSave
   parent?: { id: string; at: number }
   id: string
@@ -82,10 +92,18 @@ function isMode(value: unknown): value is VesselMode {
       value === 'impact')
   )
 }
-function isVessel(value: unknown): value is Vessel {
+export function isVessel(value: unknown): value is Vessel {
   return (
     typeof value === 'object' &&
     value !== null &&
+    (!('visitor' in value) ||
+      (typeof value.visitor === 'object' &&
+        value.visitor !== null &&
+        'pilot' in value.visitor &&
+        typeof value.visitor.pilot === 'string' &&
+        'name' in value.visitor &&
+        typeof value.visitor.name === 'string')) &&
+    (!('unattended' in value) || typeof value.unattended === 'boolean') &&
     'id' in value &&
     typeof value.id === 'string' &&
     'name' in value &&
@@ -138,7 +156,7 @@ export function vesselMode(f: Flight) {
   return 'suspended'
 }
 
-function propagate(f: Flight, mode: VesselMode, elapsed: number) {
+export function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   if (!elapsed) return f
   if (mode === 'docked') dockedTick(f, elapsed)
   else {
@@ -268,6 +286,7 @@ export function registry(
   storage: Store | undefined,
   onFailure = () => {},
   system?: { id: string; systemTime: number },
+  initial?: FleetState,
 ) {
   const prefix = localKey('apogee-vessel-v1-', system)
   // Offline, the system clock also moves before launch. Keep it across reloads.
@@ -297,9 +316,9 @@ export function registry(
       onFailure()
     }
   }
-  read()
+  if (!initial) read()
   const debris = new FleetDebris()
-  for (const entry of entries.values()) debris.restore(entry)
+  if (!initial) for (const entry of entries.values()) debris.restore(entry)
   let written = 0
   function keepClock(force = false) {
     if (!clockKey || !storage || (!force && Date.now() - written < 1000)) return
@@ -357,7 +376,32 @@ export function registry(
     debris.advance(now)
     let changed = false
     for (const entry of entries.values()) {
-      if (entry === active || entry.mode !== 'ballistic' || entry.savedAt >= now) continue
+      if (entry === active || entry.savedAt >= now) continue
+      if (entry.unattended) {
+        let pilot = pilots.get(entry)
+        if (!pilot) {
+          pilot = createSession({ checkpoint: entry.checkpoint, externalClock: true })
+          pilot.state.pause = false
+          pilots.set(entry, pilot)
+        }
+        const f = required(pilot.state.f)
+        while (now - entry.savedAt >= 1 / 60 - 1e-6 && !f.end) {
+          pilot.tick()
+          entry.savedAt += 1 / 60
+          const mode = vesselMode(f)
+          if (!f.throttle && !f.thrust && !f.jets && moving.has(mode)) break
+        }
+        entry.mode = vesselMode(f)
+        entry.checkpoint = flightSnapshot(pilot)
+        dirty.add(entry)
+        if (f.end || (!f.throttle && !f.thrust && !f.jets && moving.has(entry.mode))) {
+          delete entry.unattended
+          pilots.delete(entry)
+          changed = true
+        }
+        continue
+      }
+      if (entry.mode !== 'ballistic') continue
       let pilot = pilots.get(entry)
       if (!pilot) {
         pilot = createSession({ checkpoint: entry.checkpoint })
@@ -425,7 +469,44 @@ export function registry(
       trafficChanged = true
     },
   })
-  advance(clock)
+  if (initial) restore(initial)
+  else advance(clock)
+  function restore(saved: FleetState) {
+    const snapshot = structuredClone(saved)
+    const current = snapshot.entries.find((e) => e.id === snapshot.active)
+    if (snapshot.active && !current) throw Error('Missing active vessel')
+    pilots.clear()
+    dirty.clear()
+    trafficChanged = false
+    entries.clear()
+    debris.clear()
+    clock = snapshot.clock
+    serial = snapshot.serial
+    active = current ?? null
+    base = current?.checkpoint.epoch ?? clock
+    for (const entry of snapshot.entries) {
+      entries.set(entry.id, entry)
+      debris.restore(entry, entry === active)
+    }
+    return current
+  }
+  function capture(session: Session): FleetState {
+    const f = session.state.f
+    const now = active && f ? base + f.t : clock
+    if (active && f) {
+      advance(now)
+      entries.set(
+        active.id,
+        Object.assign(active, {
+          mode: vesselMode(f),
+          savedAt: now,
+          updated: Date.now(),
+          checkpoint: flightSnapshot(session),
+        }),
+      )
+    }
+    return structuredClone({ clock: now, serial, entries: [...entries.values()], active: active?.id })
+  }
   function flushBackground(db: Store) {
     // Include the field when the pre-launch clock is saved. Replaying
     // a long catch-up as one step can differ from several short burns.
@@ -525,6 +606,8 @@ export function registry(
     const entry = entries.get(id)
     if (!entry || active || isArchived(entry.mode)) return
     pilots.delete(entry)
+    delete entry.unattended
+    delete entry.visitor
     const checkpoint = vesselSnapshot(entry, clock)
     active = entry
     base = clock - checkpoint.flight.t
@@ -533,6 +616,8 @@ export function registry(
   return {
     traffic,
     debris,
+    capture,
+    restore,
     begin,
     park,
     take,

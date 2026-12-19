@@ -27,7 +27,8 @@ function confirmTransfer() {
 
 export async function openPlay(id: string) {
   const session: unknown = await (await fetch('/session')).json()
-  if (!record(session) || typeof session.view !== 'string' || !id) return null
+  if (!record(session) || typeof session.view !== 'string' || typeof session.url !== 'string' || !id)
+    return null
   startReports(session.reports)
   const headers = { 'X-Apogee-View': session.view }
   const url = '/system/open?' + new URLSearchParams({ id })
@@ -50,6 +51,13 @@ export async function openPlay(id: string) {
       run: v.string(),
       system: v.object({
         id: v.literal(id),
+        host: v.optional(v.boolean()),
+        shared: v.optional(v.boolean()),
+        hosting: v.optional(v.boolean()),
+        allowRequests: v.optional(v.boolean()),
+        playerId: v.string(),
+        revision: v.number(),
+        head: v.optional(v.string()),
         name: v.string(),
         pilot: v.string(),
         primaryColor: v.nullable(v.picklist(['red', 'blue', 'green'])),
@@ -75,7 +83,7 @@ export async function openPlay(id: string) {
     })
     return response.ok
   }
-  return { system, headers: runHeaders, updatePilot }
+  return { system, headers: runHeaders, updatePilot, run, url: session.url }
 }
 
 export function followSystem(
@@ -83,8 +91,10 @@ export function followSystem(
   s: AppState,
   runtime: Runtime,
   vessels: Registry,
-  refresh: () => void,
+
   notify: (text: string) => void,
+  save: () => Promise<boolean>,
+  markLeaving: () => void,
 ) {
   let sequence = 0
   let failed = false
@@ -100,6 +110,7 @@ export function followSystem(
     const ground = !f && !runtime.sortie && s.view === 'build'
     const params = new URLSearchParams({
       sequence: String(step),
+      presence: 'true',
       ground: String(ground),
       away: String(away || leaving),
       leaving: String(leaving),
@@ -123,7 +134,6 @@ export function followSystem(
       if (!finite(clock)) throw Error()
       if (failed) notify('Solar system reconnected')
       failed = false
-      if (step === sequence && !s.f && vessels.syncClock(clock)) refresh()
     } catch {
       if (!closed && !failed && step === sequence) notify('Connection lost · Retrying solar system sync')
       failed = true
@@ -135,6 +145,8 @@ export function followSystem(
     if (!(form instanceof HTMLFormElement) || form.getAttribute('action') !== '/logout') return
     event.preventDefault()
     if (closed) return
+    await save()
+    markLeaving()
     await sync(true)
     // Switching views while the save was pending can unmount the pilot menu.
     if (!form.isConnected) {
@@ -142,6 +154,15 @@ export function followSystem(
       document.body.append(form)
     }
     form.submit()
+  })
+  document.addEventListener('click', async (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('dialog a[href="/systems"]')) return
+    event.preventDefault()
+    if (closed) return
+    if (!(await save()) && !confirm('Your changes have not synced. Leave with only the local copy?')) return
+    markLeaving()
+    await sync(true)
+    location.assign('/systems')
   })
   const pulse = () => void sync()
   window.setInterval(() => {

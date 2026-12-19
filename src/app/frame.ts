@@ -51,7 +51,8 @@ export function createFrame({
       return
     }
     runtime.shared?.frame(performance.now())
-    const running = !s.pause && !modal.open && s.f && !s.f.end
+    const multiplayer = s.system && modal.dataset.kind === 'room'
+    const running = !s.pause && (!modal.open || multiplayer) && s.f && !s.f.end
     if (running && !runtime.shared) {
       if (s.f?.eva && s.f.walk) {
         const value = view ? s.camera.azimuth : 0
@@ -61,6 +62,7 @@ export function createFrame({
       runtime.credit += dt * 60
       while (runtime.credit >= 1) {
         runtime.session.tick()
+        runtime.transfer?.step()
         if (s.f?.eva) eva.tick(s.f)
         runtime.credit--
       }
@@ -75,7 +77,12 @@ export function createFrame({
     } else if (!s.f?.eva && !(s.f?.end && s.f.released)) runtime.credit = 0
     // Before launch the pad and the map share the system clock. Like a
     // flight, count at most a quarter second of a delayed frame.
-    if (!runtime.shared && !s.f && s.view !== 'build' && !modal.open && !document.hidden) {
+    if (
+      !runtime.shared &&
+      !s.f &&
+      ((s.system && s.view === 'build') || (s.view !== 'build' && !modal.open)) &&
+      !document.hidden
+    ) {
       if (vessels.advanceClock(dt * s.warp)) s.owned = vessels.objects(s.bodies, runtime.session.state.epoch)
       if (s.warp > 1) runtime.dirty = true
       if (now - lastHUD > (s.warp > 1 ? 100 : 1000)) {

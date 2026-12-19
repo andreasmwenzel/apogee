@@ -61,11 +61,13 @@ export async function installFlightDriver(
     { timing, frameMs, first },
   )
 
-  return (...steps: Step[]) =>
-    page.evaluate((steps) => {
+  return async (...steps: Step[]) => {
+    await page.locator('body[data-view]').waitFor({ state: 'attached' })
+    return page.evaluate((steps) => {
       if (!window.flightDriver) throw Error('Test clock missing')
       window.flightDriver.run(steps)
     }, steps)
+  }
 }
 
 // Pass the clock explicitly to callbacks that must perform actions and

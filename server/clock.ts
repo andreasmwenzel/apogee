@@ -58,6 +58,7 @@ export async function startPlay(url: string, identity: Identity, id: string, tra
       const saved = connection(url, identity).mutation(checkpoint, {
         ...next,
         run,
+        ...(params.get('presence') === 'true' && { presence: true }),
         leaving: params.get('leaving') === 'true',
       })
       if (!(await named(checkpoint, saved))) return null

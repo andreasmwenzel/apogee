@@ -19,7 +19,9 @@
     Debug · F3
   </ActionButton>
 </div>
-<ActionButton a="room" class="soft wide">Multiplayer</ActionButton>
+<ActionButton a="room" class="soft wide">
+  {s.system?.hosting ? 'Friends' : location.pathname === '/visit' ? 'Crew' : 'Multiplayer'}
+</ActionButton>
 {#if location.pathname === '/index.html'}<p>
     <a href="/systems" style="color:inherit">Solar systems & pilot menu</a>
   </p>{/if}

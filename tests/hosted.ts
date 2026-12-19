@@ -35,7 +35,7 @@ async function leave(page: Page) {
 async function create(page: Page, name: string, sandbox = false) {
   await page.getByRole('button', { name: 'New solar system' }).click()
   if (sandbox) await page.getByRole('radio', { name: 'Sandbox' }).check()
-  await page.getByRole('radio', { name: sandbox ? 'Green' : 'Red' }).check()
+  await page.getByRole('radio', { name: sandbox ? 'green' : 'red', exact: true }).check()
   await page.getByLabel('Solar system name').fill(name)
   await page.getByRole('button', { name: 'Create solar system' }).click()
   await selected(page, name)
@@ -210,7 +210,7 @@ try {
   assert.ok(target && target.width >= 44 && target.height >= 44)
   await phone.getByLabel('Solar system name').fill('Untitled')
   assert.ok(await phone.getByRole('button', { name: 'Create solar system' }).isDisabled())
-  await phone.getByRole('radio', { name: 'Red' }).check()
+  await phone.getByRole('radio', { name: 'red', exact: true }).check()
   // Read the Canvas fallback directly so keyboard focus rings and scrolling don't affect the pixels.
   const rocket = () => phone.evaluate(() => document.querySelector('canvas')?.toDataURL())
   const red = await rocket()

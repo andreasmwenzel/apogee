@@ -110,6 +110,8 @@ for (const mobile of [true, false]) {
     assert.equal(await meter.getAttribute('aria-label'), remaining)
     await page.keyboard.press('r')
     assert.equal(await page.locator('.translatePad').count(), 0)
+    await run('revert', 'restoreLaunch')
+    await page.locator('dialog[open]').waitFor({ state: 'hidden' })
     const checkpoint = handoff(
       2,
       { score: 90, touchdown: { x: 2, vx: 0, vy: -1, remaining: 0.9, time: 12 } },

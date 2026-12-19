@@ -63,7 +63,7 @@ try {
   await p.setViewportSize({ width: 390, height: 844 })
   await shot('phoneFlight')
   await click('revert')
-  await click('restart')
+  await click('restoreLaunch')
   await click('build')
   await click('defaults')
   assert.equal(await p.locator('.emptyBay').count(), 1)

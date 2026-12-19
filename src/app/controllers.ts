@@ -1,3 +1,4 @@
+import type { Command } from '../flight/commands.ts'
 import type { ImpactSettings } from '../flight/impact-settings.ts'
 import type { connectMission } from '../cooperative/client.ts'
 import type { AscentView } from '../ascent/flight.ts'
@@ -17,6 +18,9 @@ import type { createSound } from './sound.ts'
 import type { createWorkshop } from './workshop.ts'
 
 export interface Runtime {
+  transfer?: { step: () => void; input: (command: Command) => void }
+  snapshot?: () => void
+  boarded?: () => void
   shared?: ReturnType<typeof connectMission>
   session: Session
   workshop: Workshop | null

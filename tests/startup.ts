@@ -38,6 +38,7 @@ try {
   assert.ok(await page.locator('[data-do=stage]').isVisible())
   await page.locator('[data-do=build]:visible').first().click()
   assert.equal(await splash.count(), 0)
+  await page.locator('.buildBottom [data-do=pad]').click()
   // The hangar can open without textures. A saved pad can also continue
   // if its sky never arrives.
   scenery = Promise.withResolvers<void>()

@@ -1,9 +1,16 @@
 <script lang="ts">
+  import type { Visits } from '../../hosted/visits.ts'
+  import Friends from '../kit/Friends.svelte'
+  import Research from '../research/Research.svelte'
   import type { SharedStatus } from '../../cooperative/protocol.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
+    beforeVisit,
+    focusFriend,
+    visits,
+    paused,
     career,
-    local,
+    local = true,
     invite,
     shared,
     flying,
@@ -12,8 +19,12 @@
     label,
     join,
   }: {
+    focusFriend?: string
+    beforeVisit?: () => Promise<string | undefined>
+    visits?: Visits
+    paused?: boolean
     career: boolean
-    local: boolean
+    local?: boolean
     shared?: SharedStatus
     flying?: boolean
     node?: boolean
@@ -47,27 +58,123 @@
   }
 </script>
 
-<p id="roomStatus">{label}</p>
+<p id="roomStatus">{visits && !shared ? 'Personal' : label}</p>
+{#if visits && !visits.shared}
+  <label class="requests">
+    <input type="checkbox" checked={!!visits.enabled} disabled={visits.busy} onchange={visits.toggle} />Allow
+    join requests
+  </label>
+  <p>Friends can ask to join while you’re here. Turning this off keeps current guests connected.</p>
+  {#each visits.requests as row (row.id)}
+    <p>{row.name} wants to join.</p>
+    <div class="choices">
+      <ActionButton class="primary" disabled={visits.busy} onclick={() => visits.respond(row, true)}>
+        {paused ? 'Resume and accept' : row.failed ? 'Retry' : 'Accept'}
+      </ActionButton>
+      <ActionButton disabled={visits.busy} onclick={() => visits.respond(row, false)}>Decline</ActionButton>
+    </div>
+  {/each}
+  {#if visits.busy}<p role="status">Updating your system…</p>{/if}
+{/if}
+{#if visits}
+  <Friends
+    data={visits.friends}
+    ask={visits.ask}
+    manage={visits.manage}
+    lookup={visits.lookup}
+    run={visits.shared || visits.enabled ? visits.run : undefined}
+    {beforeVisit}
+    {focusFriend}
+  />
+{/if}
 {#if shared}
-  <p>Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason || 'Host controls time'}</p>
-  <p>Leaving removes your ship.</p>
-  {#if !flying && shared.connected}
-    <p>Join to let the host launch your rocket with the group. You can still launch alone from the pad.</p>
-    <ActionButton a="crewReady" class="soft wide">
-      {shared.ready ? 'Leave group launch' : 'Ready for group launch'}
-    </ActionButton>
+  <p>
+    Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason ||
+      (shared.authority?.holder ? 'Shared' : 'Host controls time')}
+  </p>
+  {#if shared.authority}
+    {@const a = shared.authority}
+    <p>{a.frozen ? 'All ships paused' : a.saved ? 'Server connected' : 'Saving on server…'}</p>
+    <p>
+      {shared.host
+        ? 'If you disconnect, all ships pause and the server saves.'
+        : 'If you disconnect, your ship continues at its last throttle.'}
+    </p>
+    {#if a.holder}<p>
+        System time continues while everyone is offline. Only the warp holder can speed up time. Anyone can
+        return to 1×. No reverts.
+      </p>{/if}
+    {#if a.lab && !a.warning}
+      {#if shared.host || a.holder}<Research crew s={{ lab: a.lab, f: null }} />
+      {:else}<p>Career · Level {a.lab.level} · {a.lab.balance} science</p>{/if}
+    {/if}
+    {#if a.warning}
+      <p role="alert">{a.warning.message}</p>
+      <ActionButton a="crewConfirm" class="primary wide">Revert all ships</ActionButton>
+      <ActionButton a="crewCancel" class="soft wide">Cancel</ActionButton>
+    {:else}
+      {#each a.ships as ship}
+        <p>
+          {ship.pilot} · {ship.name || 'On pad'}{a.online.includes(ship.seat)
+            ? ''
+            : ' · Offline'}{a.holder === ship.seat
+            ? ' · Warp holder'
+            : a.controlled === ship.seat
+              ? ' · Host controls'
+              : ''}
+        </p>
+        {#if a.holder === a.own && ship.seat !== a.own && a.online.includes(ship.seat)}
+          <ActionButton a={'crewCede-' + ship.seat} class="soft wide">
+            Pass time warp to {ship.pilot}
+          </ActionButton>
+        {/if}
+        {#if shared.host && ship.seat !== 1 && ship.name && ship.seat !== a.controlled}
+          <ActionButton a={'crewControl-' + ship.seat} class="soft wide">
+            Take control of {ship.name}
+          </ActionButton>
+        {/if}
+      {/each}
+      {#if shared.host}
+        {#if a.controlled !== 1}<ActionButton a="crewControl-1" class="soft wide">
+            Hand back control
+          </ActionButton>{/if}
+        {#if a.launch}<ActionButton a="crewLaunchRestore" class="soft wide">
+            Revert to launch
+          </ActionButton>{/if}
+        {#if a.segment}<ActionButton a="crewSegment" class="soft wide">
+            Revert to segment start
+          </ActionButton>{/if}
+      {/if}
+      {#if flying && (shared.host ? a.controlled === 1 : a.controlled !== a.own)}
+        <ActionButton a="crewRetire" class="soft wide">Retire my ship and return to pad</ActionButton>
+      {/if}
+    {/if}
+    <ActionButton a="leaveCrew" class="soft wide">Leave system</ActionButton>
+  {:else if location.pathname === '/visit' || visits}
+    <p>{shared.connected ? 'Joining…' : shared.name}</p>
+    <a href="/systems">Return to solar systems</a>
+  {:else}
+    <p>Leaving removes your ship.</p>
+    {#if !flying && shared.connected}
+      <p>Join to let the host launch your rocket with the group. You can still launch alone from the pad.</p>
+      <ActionButton a="crewReady" class="soft wide">
+        {shared.ready ? 'Leave group launch' : 'Ready for group launch'}
+      </ActionButton>
+    {/if}
+    {#if shared.host && shared.readyCount >= 2}
+      <ActionButton a="crewLaunch" class="primary wide">
+        Launch {shared.readyCount} ready rockets
+      </ActionButton>
+    {/if}
+    {#each shared.pilots as pilot}<p class="crewPilot">{pilot}</p>{/each}
+    {#if node}<ActionButton a="crewStop" class="soft wide">
+        {shared.stop ? 'Cancel warp stop' : 'Stop warp at maneuver'}
+      </ActionButton>{/if}
+    {#if flying}<ActionButton a="crewRetire" class="soft wide">
+        Retire my ship and return to pad
+      </ActionButton>{/if}
   {/if}
-  {#if shared.host && shared.readyCount >= 2}
-    <ActionButton a="crewLaunch" class="primary wide">Launch {shared.readyCount} ready rockets</ActionButton>
-  {/if}
-  {#each shared.pilots as pilot}<p class="crewPilot">{pilot}</p>{/each}
-  {#if node}<ActionButton a="crewStop" class="soft wide">
-      {shared.stop ? 'Cancel warp stop' : 'Stop warp at maneuver'}
-    </ActionButton>{/if}
-  {#if flying}<ActionButton a="crewRetire" class="soft wide">
-      Retire my ship and return to pad
-    </ActionButton>{/if}
-{:else}
+{:else if !visits}
   {#if local && location.protocol !== 'file:'}<ActionButton onclick={createMission} class="primary wide">
       Start shared flight
     </ActionButton>
@@ -80,7 +187,7 @@
   <p>Earn 15 science together. Match orbital periods within 1% around the same world.</p>{/if}
 {#if location.protocol === 'file:'}
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
-{:else}
+{:else if !visits && !shared?.authority && location.pathname !== '/visit' && local}
   <h3>Invite a pilot</h3>
   <p>
     {shared
@@ -91,11 +198,11 @@
   <ActionButton onclick={copyInvite} label="Copy invite link" class="primary wide" disabled={!invite}>
     {copied?.url === invite ? copied.message : 'Copy invite link'}
   </ActionButton>
-  {#if shared}
+  {#if shared && !shared.authority && !visits}
     <ActionButton class="soft wide" onclick={() => location.assign('/index.html')}>
       Leave shared flight
     </ActionButton>
-  {:else}
+  {:else if !shared && !visits}
     <h3>Switch rooms</h3>
     <form
       onsubmit={(e) => {
@@ -124,3 +231,32 @@
       </ActionButton>
     </div>{/if}
 {/if}
+
+<style>
+  :global(dialog[data-kind='room']:has(.requests)),
+  :global(dialog[data-kind='room']:has(.friends)) {
+    position: fixed;
+    inset: calc(var(--gutter) + 46px) var(--gutter) auto auto;
+    margin: 0;
+    width: min(390px, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--gutter) - 46px);
+    padding: 16px;
+  }
+  :global(dialog[data-kind='room']:has(.friends)::backdrop) {
+    background: transparent;
+    backdrop-filter: none;
+  }
+  .requests {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .requests input[type='checkbox'] {
+    width: 1.15em;
+    height: 1.15em;
+    margin: 0;
+    accent-color: var(--ap-accent);
+  }
+</style>

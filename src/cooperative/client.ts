@@ -1,3 +1,5 @@
+import { integer, record } from '../validation.ts'
+import { trial, type ReturnFlight } from './return-trial.ts'
 import { DebrisView } from './debris-view.ts'
 import { advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
@@ -27,6 +29,10 @@ export function connectMission(
   runtime: Runtime,
   render: () => void,
   notify: (message: string) => void,
+  durable = '',
+  socket?: WebSocket,
+  resume?: (flight: ReturnFlight) => void,
+  workshop?: (draft: string, flying: boolean) => void,
 ) {
   const status: SharedStatus = {
     pad: 1,
@@ -43,28 +49,56 @@ export function connectMission(
   }
   s.shared = status
   s.showTraffic = true
-  const url = new URL('/cooperative?' + key, location.href)
+  const url = new URL(durable ? '/host-flight?' + durable : '/cooperative?' + key, location.href)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const ws = new WebSocket(url)
+  const ws = socket ?? new WebSocket(url)
+  const compare = trial(ws)
+  let returning: ReturnFlight | undefined
+  let unconfirmed: { seq: number; command: Command; tick: number }[] = []
+  const early: Command[] = []
   const samples = new Samples()
   const shapes = new Map<number, Companion>()
   let seq = 0,
     at = 0,
     received = 0,
     latest: Update | undefined
-  const prediction = new Prediction()
-  const debris = new DebrisView()
+  let prediction = new Prediction()
+  let debris = new DebrisView()
   function sendCommand(command: Command) {
+    if (returning && ws.readyState !== WebSocket.OPEN && allowed(command)) {
+      returning.inputs.push({ tick: prediction.tick, command })
+      return runtime.session.dispatch(command)
+    }
     if (ws.readyState !== WebSocket.OPEN) {
       notify('Flight room disconnected')
       return false
     }
-    const data = JSON.stringify({ seq: seq + 1, command })
+    if (socket && !status.authority && allowed(command)) {
+      early.push(command)
+      return runtime.session.dispatch(command)
+    }
+    const a = status.authority
+    if (
+      durable &&
+      (!a ||
+        (a.frozen && !['confirmRestore', 'cancelRestore'].includes(command.type)) ||
+        (a.own !== 1 && a.controlled === a.own))
+    )
+      return false
+    const data = JSON.stringify({
+      seq: seq + 1,
+      generation: a?.generation,
+      command: durable && command.type === 'launch' ? { ...command, name: s.name } : command,
+    })
     if (new TextEncoder().encode(data).length > 32768) {
       notify('Vehicle too large for shared flight')
       return false
     }
     if (allowed(command) && command.type !== 'launch' && !prediction.apply(seq + 1, command)) return false
+    if (durable && allowed(command)) {
+      unconfirmed.push({ seq: seq + 1, command, tick: prediction.tick })
+      returning?.inputs.push({ tick: prediction.tick, command })
+    }
     ws.send(data)
     seq++
     return true
@@ -78,8 +112,8 @@ export function connectMission(
   const send: Send = (...[type, value]) => {
     if (type === 'impacts') return status.host && sendCommand({ type, value })
     if (type === 'warp') {
-      if (!available(status, 'warp')) {
-        notify('The host controls time')
+      if (!available(status, 'warp') && !(status.authority?.holder && value === 1)) {
+        notify(status.authority?.holder ? 'Only the warp holder can speed up time' : 'The host controls time')
         return false
       }
       const i = rates.indexOf(status.rate)
@@ -102,25 +136,45 @@ export function connectMission(
       notify('Unavailable in shared flight')
       return false
     }
-    return status.connected && sendCommand(command)
+    return (status.connected || !!socket) && sendCommand(command)
   }
   function receive(msg: Update) {
     const before = s.f
+    if (msg.authority && msg.authority.generation !== status.authority?.generation) {
+      prediction = new Prediction()
+      debris = new DebrisView()
+      samples.current.clear()
+      samples.previous.clear()
+      shapes.clear()
+      seq = 0
+      unconfirmed = []
+    }
+    if (msg.authority?.frozen && !status.authority?.frozen && !msg.authority.warning)
+      notify('All ships paused')
+    if (msg.authority && !msg.authority.frozen && status.authority?.frozen) notify('Crew flight resumed')
+    if (msg.authority) {
+      if (msg.authority.workshop) workshop?.(msg.authority.workshop, !!msg.state?.flight)
+      s.career = !!msg.authority.lab
+      if (msg.authority.lab) Object.assign(s.lab, msg.authority.lab)
+    }
+    unconfirmed = unconfirmed.filter((item) => item.seq > msg.ack)
+    status.authority = msg.authority
     prediction.receive(msg)
     debris.receive(msg)
-    const replaced = prediction.vessel !== status.vessel
+    const continuing = !!socket && !latest && !!before && !!prediction.session.state.f
+    const replaced = !continuing && prediction.vessel !== status.vessel
     status.vessel = prediction.vessel
     latest = msg
     at = msg.tick
     received = performance.now()
-    if (!status.connected && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
+    if (!status.connected && !continuing && s.view === 'pad') s.camera.zoom = s.zoom = 0.42
     Object.assign(status, {
       scenario: msg.scenario,
       pad: msg.id,
       ready: msg.ready?.includes(msg.id) ?? false,
       readyCount: msg.ready?.length ?? 0,
       connected: true,
-      host: msg.host === msg.id,
+      host: msg.authority ? !msg.authority.holder && msg.authority.own === 1 : msg.host === msg.id,
       name: 'P' + msg.id,
       reason: msg.reason,
       stop: msg.stop,
@@ -146,7 +200,7 @@ export function connectMission(
         s.clean = s.details = s.conditions = false
         s.editingNode = false
         s.objectId = null
-        if (s.f && modal.open) modal.close()
+        if (s.f && modal.open && !msg.authority?.warning) modal.close()
         if (shot?.tags != null) status.tags = shot.tags
         s.zoom = shot?.zoom ?? (airborne ? 0.82 : s.f ? 0.32 : 0.42)
         Object.assign(s.camera, {
@@ -188,6 +242,7 @@ export function connectMission(
         })
       }
     }
+    for (const command of early.splice(0)) sendCommand(command)
     samples.receive(msg)
     frame(received)
     if (
@@ -201,11 +256,24 @@ export function connectMission(
     render()
   }
   let lastReason = ''
+  let predictedUntil = performance.now()
   function frame(now: number) {
+    if (socket && !latest && ws.readyState === WebSocket.OPEN && s.f) {
+      // Keep the existing flight live until the first server update.
+      while (predictedUntil + 1000 / 60 <= now && now - predictedUntil < 500) {
+        runtime.session.tick()
+        predictedUntil += 1000 / 60
+      }
+      return
+    }
     if (!latest || !status.connected) return
     if (readyDraft && readyDraft !== s.config) ready(false)
-    const elapsed = Math.max(0, now - received)
-    prediction.advance(prediction.target(at, elapsed, status.rate))
+    const elapsed = status.authority?.frozen ? 0 : Math.max(0, now - received)
+    prediction.advance(
+      returning
+        ? returning.tick + Math.floor((now - returning.started) * 0.06)
+        : prediction.target(at, elapsed, status.rate),
+    )
     const tick = prediction.tick
 
     status.wreckAge =
@@ -217,7 +285,8 @@ export function connectMission(
       if (id === latest.id) continue
       const obj = shapes.get(id),
         t = samples.current.get(id)
-      const name = 'P' + id + (id === latest.host ? ' · Host' : '')
+      const name =
+        'P' + id + (id === latest.host ? (status.authority?.holder ? ' · Warp holder' : ' · Host') : '')
       if (obj?.pad) {
         obj.b = obj.at().b = s.bodies[2]
         s.companions.push(obj)
@@ -283,8 +352,21 @@ export function connectMission(
   ws.onmessage = (event: MessageEvent<string>) => {
     const data: unknown = JSON.parse(event.data)
     if (isUpdate(data)) receive(data)
+    else if (record(data) && integer(data.commit) && integer(data.ack)) {
+      const ack = data.ack
+      returning = {
+        tick: data.commit,
+        started: performance.now(),
+        inputs: unconfirmed.filter((item) => item.seq > ack),
+      }
+    } else if (record(data) && data.cancelReturn) returning = undefined
+    else compare(data)
   }
-  ws.onclose = () => {
+  ws.onclose = (event) => {
+    window.removeEventListener('pagehide', close)
+    if (durable && returning && resume) return resume(returning)
+    if (socket && !latest) return location.reload()
+    if (durable && event.code === 4000) return location.assign('/systems')
     readyDraft = undefined
     status.camera = undefined
     status.ready = false
@@ -300,11 +382,13 @@ export function connectMission(
     s.companions = []
     render()
   }
-  window.addEventListener('pagehide', () => ws.close())
+  const close = () => ws.close()
+  window.addEventListener('pagehide', close)
   return {
     frame,
+    manage: (type: string, value?: unknown) => sendCommand({ type, value }),
     send,
-    time: () => prediction.tick / 60,
+    time: () => (latest ? prediction.tick / 60 : runtime.session.state.epoch + (s.f?.t ?? 0)),
     ready,
     triggerScenario: () => status.host && status.scenario?.armed && sendCommand({ type: 'triggerScenario' }),
     launchTogether: () => sendCommand({ type: 'launchTogether' }),

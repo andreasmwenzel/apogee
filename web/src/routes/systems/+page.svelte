@@ -48,7 +48,12 @@
 {:else if !catalog.data}
   <p role="status">Loading…</p>
 {:else if creating}
-  <CreateSystem systems={catalog.data.systems} {connected} back={() => (creating = false)} />
+  <CreateSystem
+    hosting={catalog.data.hosting}
+    systems={catalog.data.systems}
+    {connected}
+    back={() => (creating = false)}
+  />
 {:else}
   <div class="workspace picker">
     <section class="catalog" aria-label="Your solar systems">
@@ -78,7 +83,7 @@
       <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
         <div class="details" data-theme={selectionTheme}>
-          <small>{selected.mode} / Private</small>
+          <small>{selected.mode} / {selected.shared ? 'Shared' : 'Personal'}</small>
           <h2 title={selected.name}>{selected.name}</h2>
           {#if connected}
             <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>

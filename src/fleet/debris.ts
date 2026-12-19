@@ -50,9 +50,13 @@ export class FleetDebris {
     this.attach(source, save)
     this.dirty.add(source)
   }
-  restore(entry: Vessel) {
+  clear() {
+    this.groups.length = 0
+    this.dirty.clear()
+  }
+  restore(entry: Vessel, active = false) {
     for (const group of entry.debris?.groups ?? []) this.attach(entry, group)
-    this.park(entry)
+    if (!active) this.park(entry)
   }
   park(entry: Vessel) {
     const f = entry.checkpoint.flight

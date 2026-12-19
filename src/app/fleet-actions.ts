@@ -138,6 +138,7 @@ export function createFleetActions({
       runtime.session.state.warp = 1
     }
     checkpointFlight()
+    runtime.boarded?.()
     resetCamera()
     render()
     if (interrupted) {
@@ -192,6 +193,7 @@ export function createFleetActions({
         transfer(direction: 'send' | 'receive', amount: number) {
           const kg = vessels.transfer(runtime.session, id, direction === 'send', amount)
           if (!kg) return notify('No spare fuel or tank space.')
+          runtime.snapshot?.()
           modal.close()
           if (!science({ type: 'exchange' })) notify(num(kg) + ' kg transferred · ' + other.name)
           render()

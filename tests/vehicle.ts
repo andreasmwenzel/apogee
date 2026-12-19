@@ -31,6 +31,7 @@ export const referenceStack = [
   'fit-separator-radial-separator',
 ]
 export async function assemble(page: Page) {
+  await page.locator('body[data-view]').waitFor()
   await page.evaluate(
     (actions) => {
       for (const action of actions) {

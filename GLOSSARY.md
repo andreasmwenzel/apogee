@@ -14,9 +14,17 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Solar system** — Each player gets a persistent solar system with its own clock, fleet, crew and history. Terra and Selene are bodies within it.
 
-**Hosted session** — A visit by other players to the owner's solar system. The owner is the **host** and the visitors are **guests**.
+**Play style** — A solar system is either **Personal** or **Shared**. This choice is independent of the game mode, Career or Sandbox. See [play styles](docs/vision/multiplayer.md#play-styles).
 
-**Play style** — The rules a solar system runs under: Solo, Host, Shared or a future Hardcore. It decides who controls warp, who can revert and what happens while nobody is connected. It is separate from Career and Sandbox. See [play styles](docs/vision/multiplayer.md#play-styles).
+**Personal** — The owner controls time warp and reverts. The system pauses when the owner leaves, even with guests present.
+
+**Friends** — Two signed-in pilots become friends when one sends a request using a friend code and the other accepts. Only friends can request a visit, receive a flight invitation or enter the creator's Shared systems.
+
+**Allow join requests** — A Personal setting the owner can change in Friends at any time. Friends can request a visit while the owner plays. The owner accepts or declines each request. Turning this off closes pending requests and keeps current guests connected.
+
+**Hosted session** — A visit to a Personal system. The owner is the **host** and the visitors are **guests**. Hosting is temporary and does not change the play style.
+
+**Shared** — Friends can fly independently of the creator. The system clock continues while everyone is away. Nobody can revert.
 
 **Warp holder** — The pilot who can raise time warp in a Shared system. The first pilot to connect holds it until they cede it or leave.
 
@@ -58,7 +66,7 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Segment** — Part of a flight that begins when a pilot takes control of a ship: at launch, on switching ships or on resuming from Fleet.
 
-**Revert** — Restoring the system snapshot from the start of a mission or segment. The clock and every ship go back with it.
+**Revert** — Restoring the whole system to the pad before launch or to the start of the current segment. A reload keeps both available targets. Taking control from Fleet or switching ships replaces the segment target and clears the launch target.
 
 **Safe to leave** — A ship in a stable orbit, landed or docked, with its engines off. Pilots can only leave a flight from this state.
 

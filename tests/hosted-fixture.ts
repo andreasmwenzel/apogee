@@ -8,8 +8,8 @@ export const issued: Identity[] = []
 export let renewed = 0
 const lifetime = import.meta.main ? 600 : 12
 export const { server, origin } = await accountFixture(url, {
-  finish: async () => {
-    const identity = issue(randomUUID(), undefined, lifetime)
+  finish: async (code) => {
+    const identity = issue(randomUUID(), code === 'guest' ? 'user_test_guest' : undefined, lifetime)
     issued.push(identity)
     return identity
   },

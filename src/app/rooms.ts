@@ -1,12 +1,20 @@
+import { friendNotices } from '../ui/kit/friend-notices.ts'
+import type { Visits } from '../hosted/visits.ts'
 import type { Host } from './controllers.ts'
 import Header from '../ui/Header.svelte'
 import Room from '../ui/dialogs/Room.svelte'
 import { surface } from '../ui/surface.svelte.ts'
 import { $, modal, dialog } from './markup.ts'
-export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>) {
+export function createRooms(
+  { s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>,
+  access?: () => Visits,
+  beforeVisit?: () => Promise<string | undefined>,
+) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
+  let focusFriend: string | undefined
   function roomStatus() {
+    const visits = access?.()
     const { status, count } = s.fleet
     const online = status === 'online'
     const label = s.shared
@@ -22,6 +30,13 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
       status,
       label,
       system: s.system,
+      visits,
+      paused: !!s.f && !s.shared && s.pause,
+      openFriends: (id?: string) => {
+        focusFriend = id
+        flightRoom()
+      },
+      pending: !!visits?.requests.length || friendNotices(visits?.friends, Date.now()).length > 0,
       shared: !!s.shared,
       tracked: vessels.entries.length,
     })
@@ -38,13 +53,22 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
   function flightRoom() {
     const { status, count, callsign, room } = s.fleet
     const label = s.shared
-      ? s.shared.name + (s.shared.host ? ' · Host' : '') + ' · ' + count + ' online'
+      ? s.shared.name +
+        (s.shared.host ? ' · Host' : '') +
+        ' · ' +
+        (s.shared.authority?.online.length ?? count) +
+        ' online'
       : status === 'online'
         ? callsign + ' · ' + count + ' online · ' + room
         : status === 'offline'
           ? 'Offline'
           : 'Connecting'
-    showRoom('Multiplayer', {
+    const visits = access?.()
+    showRoom(visits ? 'Friends' : location.pathname === '/visit' ? 'Crew' : 'Multiplayer', {
+      beforeVisit,
+      focusFriend,
+      visits,
+      paused: !s.shared && !!s.f && s.pause,
       label,
       career: s.career,
       local: !s.system,
@@ -52,9 +76,17 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
       shared: s.shared && { ...s.shared },
       flying: !!s.f,
       node: !!s.f?.node,
-      invite: s.shared ? location.href : room ? inviteURL(room) : '',
+      invite:
+        s.system || location.pathname === '/visit'
+          ? ''
+          : s.shared
+            ? location.href
+            : room
+              ? inviteURL(room)
+              : '',
       join: joinRoom,
     })
+    focusFriend = undefined
   }
   function joinRoom(room: string) {
     if (!tickFleet.join(room)) return

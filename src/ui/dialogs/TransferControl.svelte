@@ -5,7 +5,7 @@
 <h2 id="transfer-title">Transfer control to this device?</h2>
 <p>
   You’re already playing on another device. Transferring control will return that device to the solar system
-  picker. Ships and designs stay in their original browser.
+  picker. You’ll resume the last synced save. Unsynced changes stay on the other device.
 </p>
 <form method="dialog" class="choices">
   <ActionButton type="submit" variant="secondary" value="cancel">Cancel</ActionButton>

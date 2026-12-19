@@ -1,3 +1,9 @@
+import { promote } from './hosted/changeover.ts'
+import type { ReturnFlight } from './cooperative/return-trial.ts'
+import { journal } from './app/journal.ts'
+import { snapshots } from './app/snapshots.ts'
+import { parseSave, leaveBlocker } from './fleet/snapshot.ts'
+import { unlocked } from './progress/program.ts'
 import { recordMode } from './flight/history.ts'
 import type { ImpactSettings } from './flight/impact-settings.ts'
 import { connectMission } from './cooperative/client.ts'
@@ -13,6 +19,8 @@ import { changeSetting } from './app/settings.ts'
 import { connectFleet } from './fleet/client.ts'
 import { createSound } from './app/sound.ts'
 import { surfaceMotion } from './flight/rotation.ts'
+import { mount } from 'svelte'
+import Chat from './ui/kit/Chat.svelte'
 import Notice from './ui/Notice.svelte'
 import Hud from './ui/Hud.svelte'
 import Diagnostics from './ui/flight/Diagnostics.svelte'
@@ -67,9 +75,37 @@ try {
 const params = new URLSearchParams(location.search)
 const hosted = location.pathname === '/play'
 const missionKey = !hosted && location.protocol !== 'file:' ? (params.get('mission') ?? '') : ''
-const shared = roomKey.test(missionKey)
-if (shared) params.set('mode', 'sandbox')
 const play = hosted ? await openPlay(params.get('system') ?? '').catch(() => null) : null
+const visiting = location.pathname === '/visit'
+const invitation = visiting ? sessionStorage.getItem('apogee-visit') : null
+const invite = invitation
+  ? await (
+      await import('./hosted/visits.ts')
+    )
+      .visit(invitation, (text, failed) => {
+        $('#startup-step').textContent = text
+        const retry = $<HTMLAnchorElement>('#startup a')
+        retry.hidden = !failed
+        retry.href = location.href
+        retry.textContent = 'Retry join request'
+      })
+      .catch(() => undefined)
+  : undefined
+if (visiting && !invite) {
+  $('#startup-step').textContent = 'Join request declined, expired or unavailable'
+  const link = $<HTMLAnchorElement>('#startup a')
+  link.href = '/systems'
+  link.textContent = 'Return to solar systems'
+  link.hidden = false
+  await new Promise(() => {})
+}
+let durable = play?.system.host
+  ? 'system=' + encodeURIComponent(play.system.id)
+  : invite
+    ? 'ticket=' + encodeURIComponent(invite.ticket)
+    : ''
+let shared = roomKey.test(missionKey) || !!durable
+if (shared) params.set('mode', 'sandbox')
 if (hosted && !play) {
   // Never fall through to the browser's standalone saves after a failed handoff.
   location.replace('/systems')
@@ -79,7 +115,25 @@ if (hosted) watchErrors()
 if (play) document.documentElement.dataset.theme = play.system.theme
 const models = systemModels(play?.system.primaryColor)
 initScene(models)
-const profile = loadProfile(storage, params, play?.system)
+const localProfile = loadProfile(storage, params, play?.system)
+const mode = localProfile.state.career ? 'career' : 'sandbox'
+const systemId = play?.system.id ?? mode
+const remote = play && !shared ? (await import('./hosted/cloud.ts')).cloud(play) : undefined
+const db =
+  shared || params.get('mode') === 'campaign'
+    ? undefined
+    : await journal(systemId, mode, remote, notify).catch(() => {
+        if (play) {
+          alert('Unable to open the saved system. Your saves have been kept.')
+          location.replace('/systems')
+          throw Error('System unavailable')
+        }
+        notify('System snapshots unavailable in this browser')
+        return undefined
+      })
+const profile =
+  play && db?.initial ? loadProfile(storage, params, play?.system, db.initial.workshop) : localProfile
+let saves: ReturnType<typeof snapshots> | undefined
 const { state: s, loadWorkshop } = profile
 if (shared) {
   if (location.hash === '#career') {
@@ -92,15 +146,26 @@ if (shared) {
   s.selected = 2
 }
 const save = () => {
-  if (!shared) profile.save(runtime.workshop)
+  if (shared && play && !play.system.shared && s.shared?.host && !s.f) {
+    profile.save()
+    runtime.shared?.manage('workshop', profile.serialize())
+  } else if (!shared) {
+    profile.save(runtime.workshop)
+    saves?.dirty()
+  }
 }
 Object.defineProperty(s, 'following', { get: () => chart.following })
 for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
   Object.defineProperty(s, k, {
     get: () => (k === 'warp' && s.shared ? s.shared.rate : runtime.session.state[k]),
   })
-const send: Send = (...args) =>
-  runtime.shared ? runtime.shared.send(...args) : runtime.session.dispatch({ type: args[0], value: args[1] })
+const send: Send = (...args) => {
+  if (runtime.shared) return runtime.shared.send(...args)
+  const command = { type: args[0], value: args[1] }
+  const accepted = runtime.session.dispatch(command)
+  if (accepted) runtime.transfer?.input(command)
+  return accepted
+}
 // Null cycles through the rates.
 const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 1 | null> = {
   warp: null,
@@ -111,9 +176,10 @@ const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 
   physicsDown: 'physicsDown',
 }
 const vessels = registry(
-  shared ? undefined : storage,
+  shared && !play ? undefined : storage,
   () => !shared && notify('Storage unavailable · Fleet stays in this tab'),
   play?.system,
+  db?.initial?.world.fleet,
 )
 Object.defineProperty(s, 'groundTime', {
   get: () => (runtime.shared?.time() ?? vessels.clock) - runtime.session.state.epoch,
@@ -129,8 +195,32 @@ function audio() {
 // Services shared by browser controllers. Only runtime holds the replaceable session.
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
-const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels })
-const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels })
+const access = play?.system.hosting
+  ? (await import('./hosted/visits.ts')).visits(
+      play,
+      (ticket, attempt) => {
+        if (modal.open) modal.close()
+        if (s.warp !== 1) send('warp', 1)
+        if (s.f && s.pause) send('pause', false)
+        return promote(systemId, ticket, attempt, runtime, required(saves).prepare)
+      },
+      activate,
+      () => saves?.cancel(),
+      () => roomStatus(),
+      notify,
+    )
+  : undefined
+const messaging = invite?.messaging ?? access?.().messaging
+if (messaging) mount(Chat, { target: document.body, props: messaging })
+const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels }, access, async () => {
+  if (runtime.shared) return 'Leave this crew before visiting another system.'
+  const reason = leaveBlocker(s.f)
+  if (reason) return reason
+  if (!(await saves?.saveNow())) return 'Save your system before visiting a friend.'
+})
+const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels }, () =>
+  saves?.status(),
+)
 const { updateView, resetCamera, editNode, openMap, selectTarget, focus, zoom, navigate } = createNavigation({
   s,
   send,
@@ -161,7 +251,79 @@ const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = crea
   resetCamera,
 })
 newSession()
-if (shared) runtime.shared = connectMission(missionKey, s, runtime, render, notify)
+function local(storage: Awaited<ReturnType<typeof journal>>, live = false) {
+  saves = snapshots({ ...host, vessels, newSession, resetCamera }, profile, storage, systemId, live)
+  runtime.snapshot = saves.dirty
+  runtime.boarded = () => saves?.begin()
+}
+function activate(ws?: WebSocket) {
+  if (!play) return
+  play.system.host = true
+  saves?.stop()
+  saves = undefined
+  runtime.snapshot = runtime.boarded = undefined
+  shared = true
+  durable = 'system=' + encodeURIComponent(systemId)
+  runtime.shared = connectMission('', s, runtime, render, notify, durable, ws, resume)
+  render()
+}
+function resume(flight: ReturnFlight) {
+  if (!play) return
+  const owner = play
+  async function recover() {
+    const remote = (await import('./hosted/cloud.ts')).cloud(owner)
+    const current = required(await remote.read())
+    const saved = parseSave(current.json, systemId, mode)
+    remote.revision = current.revision
+    remote.head = saved.operation
+    const next = await journal(systemId, mode, remote, notify)
+    owner.system.host = false
+    runtime.shared = undefined
+    s.shared = undefined
+    s.companions = []
+    shared = false
+    durable = ''
+    if (modal.open) modal.close()
+    local(next, true)
+    let tick = flight.tick
+    const advance = (target: number) => {
+      while (tick < target) {
+        if (s.f) runtime.session.tick()
+        else vessels.advanceClock(1 / 60)
+        tick++
+      }
+    }
+    for (const item of flight.inputs) {
+      advance(item.tick)
+      runtime.session.dispatch(item.command)
+    }
+    advance(flight.tick + Math.floor((performance.now() - flight.started) * 0.06))
+    if (s.f) vessels.tick(s.f, notify)
+    saves?.checkpoint()
+    render()
+    notify('Personal flight · Back on this device')
+  }
+  void recover().catch(() => location.reload())
+}
+if (db) local(db)
+if (shared)
+  runtime.shared = connectMission(
+    missionKey,
+    s,
+    runtime,
+    render,
+    notify,
+    durable,
+    undefined,
+    resume,
+    (draft, flying) => {
+      if (!play || play.system.shared) return
+      const restored = loadProfile(storage, params, play.system, draft)
+      const workshop = restored.loadWorkshop(s.career)
+      Object.assign(s, workshop, { blueprints: restored.state.blueprints })
+      if (flying) runtime.workshop = { ...workshop, offset: s.offset }
+    },
+  )
 const expedition = campaign(s, models, {
   onFlight: (state) => {
     runtime.sortie = state
@@ -204,11 +366,9 @@ if (play)
     s,
     runtime,
     vessels,
-    () => {
-      newSession()
-      runtime.dirty = true
-    },
     notify,
+    () => saves?.saveNow() ?? Promise.resolve(true),
+    () => saves?.leaving(),
   )
 
 const programActions = createProgramActions({
@@ -294,8 +454,66 @@ async function updatePilot(change: PilotChange) {
 
 function action(a: string): void {
   if (s.breakup != null && s.breakup < 2.25) return
+  if (saves?.busy) return
+  if (saves) {
+    if (a === 'revert') return saves.offer()
+    if (a === 'restoreLaunch' || a === 'restoreSegment')
+      return void saves.restore(a === 'restoreLaunch' ? 'launch' : 'segment')
+    if (a === 'exportSystem') return saves.export()
+    if (a === 'syncSystem')
+      return void saves.saveNow().then((ok) => {
+        if (ok) {
+          program()
+          notify('System saved')
+        }
+      })
+  }
+  if (
+    !shared &&
+    s.f &&
+    ([
+      'tracking',
+      'spaceCenter',
+      'newCraft',
+      'nextShip',
+      'previousShip',
+      'loadFlight',
+      'restoreFlight',
+      'leaveSystem',
+      'build',
+    ].includes(a) ||
+      /^(take|revisit|repeat)-/.test(a))
+  ) {
+    const reason = leaveBlocker(s.f)
+    if (reason) {
+      checkpointFlight()
+      return notify(reason)
+    }
+  }
   audio()
   if (runtime.shared) {
+    if (durable) {
+      const authority = s.shared?.authority
+      if (a === 'leaveSystem' || a === 'crewRetire' || a === 'leaveCrew') {
+        const reason = leaveBlocker(s.f)
+        if (reason) return notify(reason)
+        if (a !== 'crewRetire') {
+          if (!s.shared?.connected || authority?.frozen) return location.assign('/systems')
+          return void runtime.shared.manage('leave')
+        }
+      }
+      const manage = runtime.shared.manage
+      if (a === 'unlock') return void manage('unlock')
+      if (a.startsWith('crewCede-')) return void manage('cede', Number(a.split('-')[1]))
+      if (a.startsWith('crewControl-')) return void manage('control', Number(a.split('-')[1]))
+      if (a === 'crewLaunchRestore' || a === 'crewSegment')
+        return void manage('revert', a === 'crewLaunchRestore' ? 'launch' : 'segment')
+      if (a === 'crewConfirm' || a === 'crewCancel')
+        return void manage(
+          a === 'crewConfirm' ? 'confirmRestore' : 'cancelRestore',
+          authority?.warning?.token,
+        )
+    }
     if (a === 'triggerScenario') {
       runtime.shared.triggerScenario()
       return
@@ -411,8 +629,21 @@ function action(a: string): void {
     if (warning) return notify(warning)
     // Start the mission clock at the current system time.
     if (!shared && vessels.clock !== runtime.session.state.epoch) newSession()
+    if (!unlocked(s.config, tier(s))) return notify('Research the required parts before launch.')
+    const before = saves?.capture()
     if (!send('launch', { site: s.site, config: s.config, tier: tier(s) }))
       notify('Check ignition and liftoff thrust in Assembly')
+    else {
+      runtime.workshop ??= {
+        config: s.config,
+        name: s.name,
+        site: s.site,
+        offset: s.offset,
+        past: s.past,
+        future: s.future,
+      }
+      saves?.begin(before)
+    }
     return
   }
   if (a === 'afterCrash') {
@@ -448,6 +679,10 @@ function action(a: string): void {
   render()
 }
 bindControls({ s, action, send, fit, paint, zoom, notify, editNode, dirty: invalidate })
+modal.addEventListener('cancel', () => {
+  const warning = s.shared?.authority?.warning
+  if (warning && modal.dataset.kind === 'room') runtime.shared?.manage('cancelRestore', warning.token)
+})
 modal.addEventListener('close', () => {
   if (!shared && s.f?.end) action('restart')
 })
@@ -458,6 +693,7 @@ window.addEventListener('resize', layout)
 document.addEventListener('fullscreenchange', render)
 window.addEventListener('pagehide', () => {
   if (shared) return
+  saves?.checkpoint()
   runtime.session.flushHistory('pagehide')
   checkpointFlight()
   vessels.saveClock()
@@ -471,11 +707,13 @@ document.addEventListener('visibilitychange', () => {
     send('pause', true)
     render()
   }
+  if (document.hidden) saves?.checkpoint()
 })
 window.addEventListener('load', layout)
 document.fonts.ready.then(layout).catch(reportError)
 layout()
 render()
+if (s.f?.end) finish()
 if (!play && params.get('mode') === 'campaign') expedition.open()
 
 async function start() {

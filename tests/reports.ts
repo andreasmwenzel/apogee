@@ -15,6 +15,8 @@ import { reportSink, summarize, type SinkMode } from './report-sink.ts'
 const live = process.argv.includes('--live')
 const system = {
   id: 'system-private',
+  playerId: 'test-pilot',
+  revision: 0,
   name: 'Private system',
   mode: 'sandbox',
   systemTime: 1800000000,

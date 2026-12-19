@@ -9,8 +9,12 @@
   import RocketPreview from './RocketPreview.svelte'
   import { suggestStar } from './star-names'
 
-  let { systems, connected, back }: { systems: Catalog['systems']; connected: boolean; back: () => void } =
-    $props()
+  let {
+    systems,
+    connected,
+    back,
+    hosting,
+  }: { hosting?: boolean; systems: Catalog['systems']; connected: boolean; back: () => void } = $props()
   const suggestion = untrack(() => suggestStar(systems))
   const client = useConvexClient()
   const colors: SystemColor[] = ['red', 'blue', 'green']
@@ -21,6 +25,7 @@
   let name = $state('')
   let mode = $state<'Career' | 'Sandbox'>('Career')
   let color = $state<SystemColor | null>(null)
+  let style = $state<'Personal' | 'Shared'>('Personal')
   let busy = $state(false)
   let error = $state('')
   const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
@@ -36,6 +41,7 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
+          ...(hosting && style === 'Shared' && { shared: true }),
         })
       )
         back()
@@ -71,6 +77,21 @@
       <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
       <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
+    {#if hosting}
+      <fieldset disabled={busy}>
+        <legend>Play style</legend>
+        <Choice label="Play style" choices={['Personal', 'Shared']} bind:value={style} disabled={busy} />
+        {#if style === 'Personal'}
+          <p>You control time warp and reverts. All flights pause when you leave.</p>
+          <p>Allow join requests anytime in Friends.</p>
+        {:else}
+          <p>
+            Friends can fly without you. Time keeps passing while everyone is offline. Pilots pass control of
+            time warp. Nobody can revert.
+          </p>
+        {/if}
+      </fieldset>
+    {/if}
     <fieldset disabled={busy}>
       <legend>System color</legend>
       <div class="swatches">
@@ -118,6 +139,9 @@
   p {
     font-size: 0.88rem;
     margin-top: 0.5rem;
+  }
+  .fields fieldset {
+    margin-bottom: 1rem;
   }
   .swatches {
     display: flex;

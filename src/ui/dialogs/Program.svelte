@@ -5,8 +5,12 @@
   import Research from '../research/Research.svelte'
   import ActionButton from '../components/ActionButton.svelte'
   import { time } from '../components/model.ts'
-  let { s, count, checkpoint }: { s: AppState; count: number; checkpoint: ReturnType<typeof savedFlight> } =
-    $props()
+  let {
+    s,
+    count,
+    checkpoint,
+    status,
+  }: { status?: string; s: AppState; count: number; checkpoint: ReturnType<typeof savedFlight> } = $props()
   const flight = $derived(checkpoint?.checkpoint.flight)
 </script>
 
@@ -36,6 +40,14 @@
 <ActionButton a="tracking" label="Fleet · F · Switch ships with [ and ]" class="soft wide">
   Tracking station · {count} flights
 </ActionButton>
+{#if status}
+  <h3>System save</h3>
+  <p>{status}</p>
+  <div class="choices">
+    <ActionButton a="syncSystem">{s.system ? 'Sync now' : 'Save system'}</ActionButton>
+    <ActionButton a="exportSystem">Export copy</ActionButton>
+  </div>
+{/if}
 <h3>Flight checkpoint</h3>
 <p>
   {#if flight && checkpoint}{checkpoint.name} · {s.bodies[flight.body].name} · T+ {time(flight.t)}{:else}No

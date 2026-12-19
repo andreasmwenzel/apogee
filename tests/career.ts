@@ -134,8 +134,8 @@ try {
     'program',
     'unlock',
     'close',
-    'tracking',
-    'spaceCenter',
+    800,
+    'restart',
     'build',
     ...twoStages('wisp', 't-6', 'kite'),
     'pad',
@@ -170,7 +170,8 @@ try {
     125,
   )
   assert.ok((await lab()).earned.includes('space'))
-  await run('program', 'unlock', 'close', 'tracking', 'spaceCenter')
+  await run('program', 'unlock', 'close', 1600, 'restart', 'program', 'syncSystem')
+  await page.getByText('System saved', { exact: true }).waitFor({ state: 'attached' })
   await page.reload()
   // Initialize the animation clock before the first timed steering input.
   await run(1)
@@ -240,7 +241,7 @@ try {
   await loadFlight(page, descent)
   // Let the landing gear settle before starting the surface mission.
   for (let i = 0; i < 40 && !(await page.locator('[data-do=eva]').count()); i++) await run(1)
-  await run('eva', 'sample', 1, 'eva', 'relaunch')
+  await run('eva', 'sample', 1, 'eva')
   assert.ok((await lab()).earned.includes('sample'))
   const home = parkingOrbit(config)
   const f = required(home.state.f)

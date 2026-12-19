@@ -85,7 +85,7 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
-  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor' | 'theme'>
+  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor' | 'theme' | 'hosting'>
   showStages?: boolean
   clean?: boolean
   details?: boolean
@@ -139,9 +139,15 @@ export function loadProfile(
   storage: StorageAccess | undefined,
   params = new URLSearchParams(),
   system?: SolarSystem,
+  synced?: string,
 ) {
   const key = localKey('apogee-v1', system)
   const saved = readProfile(storage, key)
+  if (synced) {
+    const work = readProfile({ getItem: () => synced }, key)
+    saved.workshops = work.workshops
+    saved.blueprints = work.blueprints
+  }
   const mode = system?.mode ?? params.get('mode')
   const career =
     mode === 'career' || (mode !== 'sandbox' && mode !== 'campaign' && (!saved.lab || saved.career === true))
@@ -164,7 +170,9 @@ export function loadProfile(
     )
       config = null
     const vehicle =
-      config && (!career || unlocked(config, lab.level)) ? config : emptyDesign(system?.primaryColor)
+      config && (synced || !career || unlocked(config, lab.level))
+        ? config
+        : emptyDesign(system?.primaryColor)
     const workshopView: WorkshopView =
       draft.location === 'build' || draft.location === 'pad'
         ? draft.location
@@ -183,7 +191,7 @@ export function loadProfile(
               z: finite(frame.z) && Math.abs(frame.z) < 400 ? frame.z : 0,
             }
           : null,
-      loose: restoreLoose(draft.loose, career ? lab.level : Infinity),
+      loose: restoreLoose(draft.loose, career && !synced ? lab.level : Infinity),
       site: integer(draft.site) && planets[draft.site] ? draft.site : 2,
       name: (config && typeof draft.name === 'string' && draft.name) || 'Untitled',
     }
@@ -235,8 +243,8 @@ export function loadProfile(
     owned: [],
     hangarFlights: [],
   }
-  const save = (workshop?: Workshop | null) => {
-    const { sound, best, orbits, medals, science, career } = s
+  const update = (workshop?: Workshop | null) => {
+    const { career } = s
     const { config, name, site, offset } = workshop ?? s
     workshops[career ? 'career' : 'sandbox'] = {
       config,
@@ -247,6 +255,15 @@ export function loadProfile(
       site,
       manual: true,
     }
+    return { config, name, site, offset }
+  }
+  function serialize(workshop?: Workshop | null) {
+    update(workshop)
+    return JSON.stringify({ workshops, blueprints: s.blueprints })
+  }
+  const save = (workshop?: Workshop | null) => {
+    const { sound, best, orbits, medals, science, career } = s
+    const { config, name, site, offset } = update(workshop)
     try {
       storage?.setItem?.(
         key,
@@ -269,5 +286,5 @@ export function loadProfile(
       )
     } catch {}
   }
-  return { state: s, loadWorkshop, save }
+  return { state: s, loadWorkshop, save, serialize }
 }

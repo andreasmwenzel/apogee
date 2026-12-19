@@ -8,7 +8,7 @@ import { starNames, suggestStar } from '../src/lib/star-names'
 import Picker from '../src/routes/systems/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
-import { select, create, rename, setTheme } from '../../src/hosted/api.ts'
+import { select, create, rename, setTheme, friendList, manageFriend } from '../../src/hosted/api.ts'
 
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
@@ -23,6 +23,8 @@ vi.mock('../../src/hosted/browser-reports.ts', () => ({ report: mock.report }))
 vi.mock('convex-svelte', () => ({
   useQuery: mock.query,
   useConvexClient: () => ({
+    onUpdate: () => () => {},
+    query: async () => 'Ari',
     connectionState: () => ({ isWebSocketConnected: true }),
     subscribeToConnectionState: mock.connection,
     mutation: mock.mutation,
@@ -180,7 +182,7 @@ test('switching systems matches the selected outline, mode and Play button to th
     const play = page.getByRole('link', { name: 'Play ' + systems[index].name }).element()
     const accent = getComputedStyle(play).backgroundColor
     expect(play.closest('[data-theme]')?.getAttribute('data-theme') ?? null).toBe(theme)
-    expect(getComputedStyle(page.getByText('career / Private').element()).color).toBe(accent)
+    expect(getComputedStyle(page.getByText('career / Personal').element()).color).toBe(accent)
     expect(getComputedStyle(rows[index]).boxShadow).toContain(accent)
     rows.forEach((row, i) => {
       expect(row.getAttribute('data-theme')).toBe(i === index ? theme : null)
@@ -410,4 +412,47 @@ test('a public page makes no Convex connection', async () => {
   await expect.element(page.getByText('Welcome')).toBeVisible()
   expect(mock.setup).not.toHaveBeenCalled()
   expect(mock.query).not.toHaveBeenCalled()
+})
+
+test('Personal requests never leak into a Shared system or change the selected game mode', async () => {
+  mock.query.mockReturnValue({ data: { pilot: 'Jo', systems: [], hosting: true } })
+  mock.mutation.mockResolvedValue(true)
+  instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  await expect.element(page.getByLabelText('Career')).toBeChecked()
+  await expect.element(page.getByLabelText('Personal')).toBeChecked()
+  const allow = page.getByLabelText('Allow join requests')
+  await expect.element(allow).not.toBeInTheDocument()
+  await expect.element(page.getByText(/Allow join requests anytime in Friends/)).toBeVisible()
+  await page.getByLabelText('Shared').click()
+  await expect.element(allow).not.toBeInTheDocument()
+  await page.getByLabelText('Solar system name').fill('Vega')
+  await page.getByRole('radio', { name: 'blue' }).click()
+  await page.getByRole('button', { name: 'Create solar system' }).click()
+  expect(mock.mutation).toHaveBeenCalledWith(create, {
+    name: 'Vega',
+    mode: 'career',
+    shared: true,
+    primaryColor: 'blue',
+  })
+})
+test('Friends previews a code before sending a request and keeps the picker open', async () => {
+  mock.query.mockImplementation((fn: unknown) => ({
+    data: fn === friendList ? { code: '12345678ABCD', people: [] } : pilot,
+  }))
+  mock.mutation.mockResolvedValue(true)
+  openSession()
+  await page.getByRole('button', { name: 'Friends', exact: true }).click()
+  await page.getByRole('button', { name: 'Add friend' }).click()
+  const field = page.getByLabelText('Friend code', { exact: true })
+  const send = page.getByRole('button', { name: 'Send request' })
+  await expect.element(send).toBeDisabled()
+  await field.fill('ABCD-1234-5678')
+  await expect.element(page.getByText('Ari', { exact: true })).toBeVisible()
+  await send.click()
+  expect(mock.mutation).toHaveBeenCalledWith(manageFriend, {
+    action: { type: 'add', code: 'ABCD-1234-5678' },
+  })
+  await expect.element(field).not.toBeInTheDocument()
+  await expect.element(page.getByText('Private content')).toBeVisible()
 })

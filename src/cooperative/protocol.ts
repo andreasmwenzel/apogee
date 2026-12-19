@@ -1,3 +1,4 @@
+import type { Laboratory } from '../progress/career.ts'
 import type { ImpactSettings } from '../flight/impact-settings.ts'
 import type { DebrisDelta } from './debris-feed.ts'
 import type { Wreck } from '../flight/wreck.ts'
@@ -19,7 +20,23 @@ export interface ScenarioAction {
   remaining: number
   armed: boolean
 }
+export interface HostStatus {
+  workshop?: string
+  lab?: Laboratory
+  generation: number
+  frozen: boolean
+  own: number
+  controlled: number
+  online: number[]
+  ships: { seat: number; pilot: string; name: string }[]
+  holder?: number
+  warning?: { token: string; message: string }
+  launch: boolean
+  segment: boolean
+  saved: boolean
+}
 export interface Update {
+  authority?: HostStatus
   scenario?: ScenarioAction
   id: number
   host: number
@@ -41,6 +58,7 @@ export interface Update {
   stop: boolean
 }
 export interface SharedStatus {
+  authority?: HostStatus
   scenario?: ScenarioAction
   wreckAge?: number
   impacts?: ImpactSettings
@@ -90,9 +108,10 @@ export function allowed(value: unknown): value is Command {
   ].includes(value.type)
 }
 // Mode permission only. The session still checks the current flight and payload.
-export function available(shared: { host: boolean } | undefined, type: string) {
+export function available(shared: { host: boolean; authority?: HostStatus } | undefined, type: string) {
   if (!shared) return true
-  if (type === 'warp') return shared.host
+  if (type === 'warp')
+    return shared.host || (!!shared.authority?.holder && shared.authority.holder === shared.authority.own)
   return allowed({ type })
 }
 export function isUpdate(data: unknown): data is Update {
