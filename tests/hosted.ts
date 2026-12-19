@@ -324,10 +324,14 @@ try {
   await laptop.keyboard.press('Escape')
   await selected(laptop, 'Terra')
   await playTerra.click()
-  const refused = phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409)
-  await prompt.getByRole('button', { name: 'Transfer control' }).click()
+  await prompt.waitFor()
+  // A successful heartbeat can race the confirmation. Observe the next one
+  // without starting the deadline while the transfer dialog is still loading.
+  await Promise.all([
+    phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409, { timeout: 15000 }),
+    prompt.getByRole('button', { name: 'Transfer control' }).click(),
+  ])
   await showSettings(laptop, 'Terra')
-  await refused
   await selected(phone, 'Terra')
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(laptop)
