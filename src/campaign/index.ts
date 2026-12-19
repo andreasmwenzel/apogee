@@ -173,6 +173,7 @@ export function campaign(s: AppState, models: Models, host: CampaignHost) {
     }
   }
   document.addEventListener('keydown', (e) => {
+    if (e.target instanceof Element && e.target.closest('[data-chat]')) return
     if (
       shell.hidden ||
       cleanup ||

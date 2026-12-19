@@ -7,6 +7,7 @@ import * as systems from '../convex/systems.ts'
 import * as snapshots from '../convex/snapshots.ts'
 import * as rooms from '../convex/rooms.ts'
 import * as friends from '../convex/friends.ts'
+import * as chat from '../convex/chat.ts'
 import * as visits from '../convex/visits.ts'
 import { model } from '../src/flight/history.ts'
 import { required } from '../src/required.ts'
@@ -18,6 +19,7 @@ const { api, internal, createTest } = defineTestApp({ schema }).defineModules({
   rooms,
   friends,
   visits,
+  chat,
 })
 const owner = { subject: 'user_one', client_id: 'client_test', sid: 'one' }
 const run = 'first'
@@ -415,4 +417,87 @@ test('A direct invitation can answer an outstanding request without creating a s
   expect(pending).toHaveLength(1)
   expect(pending[0].invited).toBe(true)
   expect((await login.query(api.friends.list))?.people[0].sentInvite).toBeUndefined()
+})
+
+test('DM delivery is private, rate limited, retry safe and tied to one friendship', async () => {
+  const game = await setup()
+  const { login, db } = game
+  const { guest, edge } = await befriend(game)
+  const { channels, send, history, mark } = api.chat
+  const id = edge.id
+  const msg = { id, nonce: '1', text: '  <b>Ready?</b>  ' }
+  expect(await db.query(channels, {})).toEqual([])
+  expect(await db.query(history, { id })).toBeNull()
+  expect(await db.mutation(send, msg)).toBeTruthy()
+  for (const text of [' ', 'x'.repeat(501), 'a\u202eb'])
+    expect(await login.mutation(send, { ...msg, text })).toBeTruthy()
+  expect(await login.mutation(send, msg)).toBeNull()
+  expect(await login.mutation(send, msg)).toBeNull()
+  expect(await login.mutation(send, { ...msg, text: 'changed' })).toBeTruthy()
+  const messages = required(await guest.query(history, { id })).messages
+  expect(messages).toMatchObject([{ body: '<b>Ready?</b>', mine: false }])
+  expect((await guest.query(channels, {}))[0].unread).toBe(true)
+  await guest.mutation(mark, { id, seen: messages[0].at })
+  await guest.mutation(mark, { id, muted: true })
+  expect((await guest.query(channels, {}))[0]).toMatchObject({ unread: false, muted: true })
+  for (let i = 2; i < 7; i++) expect(await login.mutation(send, { ...msg, nonce: String(i) })).toBeNull()
+  expect(await login.mutation(send, { ...msg, nonce: '7' })).toMatch(/quickly/)
+  await login.mutation(api.friends.manage, { action: { type: 'remove', id } })
+  expect(await guest.query(history, { id })).toBeNull()
+  expect(await login.query(channels, {})).toEqual([])
+  expect(await guest.mutation(send, msg)).toBeTruthy()
+  const renewed = await befriend(game)
+  expect((await login.query(history, { id: renewed.edge.id }))?.messages).toEqual([])
+})
+
+test('system chat follows connected sessions and rejects out-of-order presence updates', async () => {
+  const game = await setup(true)
+  const { login, db, id } = game
+  const { guest } = await befriend(game)
+  const { channels, send, history } = api.chat
+  const credentials = { id, secret, writer: 'server' }
+  const { generation } = await login.mutation(api.rooms.acquire, { ...credentials, run })
+  const auth = { ...credentials, generation }
+  const presence = (sequence: number, ...sessions: string[]) =>
+    db.mutation(api.rooms.renew, { ...auth, crew: { sequence, sessions } })
+  expect(await login.query(history, { id })).toBeNull()
+  await presence(1, 'one')
+  expect((await login.query(channels, { system: id }))[0]).toMatchObject({ id, system: true, name: 'Sky' })
+  const msg = { id, text: 'Ready', nonce: 'flight' }
+  expect(await login.mutation(send, msg)).toBeNull()
+  expect(await db.withIdentity({ ...owner, sid: 'other' }).query(history, { id })).toBeNull()
+  expect(await guest.mutation(send, msg)).toBeTruthy()
+  await presence(2, 'one', 'guest')
+  expect((await guest.query(history, { id }))?.messages).toMatchObject([{ body: 'Ready' }])
+  await presence(4, 'one')
+  await presence(3, 'one', 'guest')
+  expect(await guest.query(history, { id })).toBeNull()
+  await db.mutation(api.rooms.renew, { ...auth, release: true })
+  expect(await login.query(history, { id })).toBeNull()
+})
+
+test('chat pages backwards and expires after 30 days even before cleanup', async () => {
+  const game = await setup()
+  const { login, db } = game
+  const { edge } = await befriend(game)
+  const id = edge.id
+  const clock = vi.spyOn(Date, 'now')
+  const start = Date.now()
+  try {
+    for (let i = 0; i < 33; i++) {
+      clock.mockReturnValue(start + i * 6000)
+      expect(await login.mutation(api.chat.send, { id, nonce: String(i), text: String(i) })).toBeNull()
+    }
+    const page = required(await login.query(api.chat.history, { id }))
+    expect(page.more).toBe(true)
+    expect(page.messages).toHaveLength(30)
+    const earlier = required(await login.query(api.chat.history, { id, before: page.messages[0].at }))
+    expect(earlier.messages.map((m) => m.body)).toEqual(['0', '1', '2'])
+    clock.mockReturnValue(start + 30 * 86400000 + 32000)
+    expect((await login.query(api.chat.history, { id }))?.messages).toHaveLength(27)
+    await db.mutation(internal.chat.cleanup, {})
+    expect(await db.run(async (ctx) => (await ctx.db.query('chatMessages').collect()).length)).toBe(27)
+  } finally {
+    clock.mockRestore()
+  }
 })

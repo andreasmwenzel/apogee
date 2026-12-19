@@ -6,4 +6,9 @@ crons.daily(
   { hourUTC: 4, minuteUTC: 0 },
   makeFunctionReference<'mutation'>('friends:cleanup'),
 )
+crons.hourly(
+  'Remove expired chat messages',
+  { minuteUTC: 15 },
+  makeFunctionReference<'mutation'>('chat:cleanup'),
+)
 export default crons

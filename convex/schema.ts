@@ -7,6 +7,22 @@ export const color = v.union(v.literal('red'), v.literal('blue'), v.literal('gre
 const invitation = v.optional(v.object({ system: v.id('systems'), expires: v.number() }))
 export default defineSchema({
   revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
+  chatMessages: defineTable({
+    channel: v.union(v.id('friends'), v.id('systems')),
+    author: v.id('players'),
+    name: v.string(),
+    body: v.string(),
+    nonce: v.string(),
+  })
+    .index('by_channel', ['channel'])
+    .index('by_author', ['author'])
+    .index('by_nonce', ['author', 'nonce']),
+  chatReads: defineTable({
+    channel: v.union(v.id('friends'), v.id('systems')),
+    pilot: v.id('players'),
+    seen: v.number(),
+    muted: v.boolean(),
+  }).index('by_pilot_channel', ['pilot', 'channel']),
   friends: defineTable({
     pair: v.string(),
     from: v.id('players'),
@@ -97,6 +113,9 @@ export default defineSchema({
 
     host: v.optional(v.boolean()),
     generation: v.optional(v.number()),
+    crew: v.optional(
+      v.object({ generation: v.number(), sequence: v.number(), sessions: v.array(v.string()) }),
+    ),
     lease: v.optional(v.object({ writer: v.string(), expires: v.number() })),
     head: v.optional(v.string()),
     owner: v.id('players'),

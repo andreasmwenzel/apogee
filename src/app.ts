@@ -19,6 +19,8 @@ import { changeSetting } from './app/settings.ts'
 import { connectFleet } from './fleet/client.ts'
 import { createSound } from './app/sound.ts'
 import { surfaceMotion } from './flight/rotation.ts'
+import { mount } from 'svelte'
+import Chat from './ui/kit/Chat.svelte'
 import Notice from './ui/Notice.svelte'
 import Hud from './ui/Hud.svelte'
 import Diagnostics from './ui/flight/Diagnostics.svelte'
@@ -100,7 +102,7 @@ if (visiting && !invite) {
 let durable = play?.system.host
   ? 'system=' + encodeURIComponent(play.system.id)
   : invite
-    ? 'ticket=' + encodeURIComponent(invite)
+    ? 'ticket=' + encodeURIComponent(invite.ticket)
     : ''
 let shared = roomKey.test(missionKey) || !!durable
 if (shared) params.set('mode', 'sandbox')
@@ -208,6 +210,8 @@ const access = play?.system.hosting
       notify,
     )
   : undefined
+const messaging = invite?.messaging ?? access?.().messaging
+if (messaging) mount(Chat, { target: document.body, props: messaging })
 const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels }, access, async () => {
   if (runtime.shared) return 'Leave this crew before visiting another system.'
   const reason = leaveBlocker(s.f)

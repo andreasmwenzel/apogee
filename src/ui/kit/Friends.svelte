@@ -270,6 +270,16 @@
                 </button>
               </div>
             {:else}
+              <button
+                type="button"
+                onclick={() => {
+                  panel.closest('dialog')?.close()
+                  panel.closest<HTMLElement>(':popover-open')?.hidePopover()
+                  window.dispatchEvent(new CustomEvent('apogee-chat', { detail: person.id }))
+                }}
+              >
+                Message
+              </button>
               {#if sent?.expires && sent.expires > now}
                 {@const expires = sent.expires}
                 <div class="line">

@@ -23,6 +23,52 @@ async function create(page: Page, name: string, style: 'Personal' | 'Shared' = '
   await page.getByRole('button', { name: 'Create solar system' }).click()
   await selected(page, name)
 }
+async function openChat(page: Page, kind: string) {
+  await page.getByRole('button', { name: 'Chat', exact: true }).click()
+  await page
+    .locator('#chat')
+    .getByRole('button', { name: new RegExp(kind) })
+    .click()
+  await page.locator('#chat').getByText('No messages yet.').waitFor()
+}
+async function exchange(sender: Page, recipient: Page, kind: string, body: string) {
+  await openChat(sender, kind)
+  const field = sender.locator('#chat textarea')
+  await field.fill(body)
+  await field.press('Enter')
+  await recipient.locator('[aria-label="Chat"].unread').waitFor()
+  await recipient.getByRole('button', { name: 'Chat', exact: true }).click()
+  await recipient
+    .locator('#chat')
+    .getByRole('button', { name: new RegExp(kind) })
+    .click()
+  await recipient.getByRole('log').getByText(body, { exact: true }).waitFor()
+  await recipient.locator('#chat textarea').pressSequentially('m x hello')
+  await recipient.locator('#chat textarea').press('Shift+Enter')
+  await recipient.locator('#chat textarea').press('Enter')
+  await sender.getByRole('log').getByText('m x hello', { exact: true }).waitFor()
+  if (kind === 'Direct message') {
+    const log = recipient.getByRole('log')
+    await field.fill('Mission log\n'.repeat(20))
+    await field.press('Enter')
+    await recipient.waitForFunction(() => {
+      const el = document.querySelector('#chat [role="log"]')
+      return el && el.scrollTop > 0 && el.scrollHeight - el.scrollTop <= el.clientHeight + 1
+    })
+    await log.evaluate((el) => (el.scrollTop = 0))
+    const latest = recipient.getByRole('button', { name: /Latest messages/ })
+    await latest.waitFor()
+    await field.fill('On the pad')
+    await field.press('Enter')
+    await log.getByText('On the pad').waitFor()
+    assert.equal(await log.evaluate((el) => el.scrollTop), 0)
+    await latest.click()
+    await recipient.getByRole('button', { name: 'Mute chat' }).click()
+    await recipient.getByRole('button', { name: 'Unmute chat' }).click()
+    await recipient.getByRole('button', { name: 'Mute chat' }).waitFor()
+  }
+  for (const page of [sender, recipient]) await page.getByRole('button', { name: 'Close chat' }).click()
+}
 try {
   const laptop = await browser.newPage()
   const phone = await browser.newPage()
@@ -41,6 +87,8 @@ try {
   await guest.getByRole('button', { name: 'Send request' }).click()
   await laptop.getByRole('button', { name: 'Accept', exact: true }).click()
   await laptop.getByRole('button', { name: 'Friends', exact: true }).click()
+  await exchange(laptop, guest, 'Direct message', '<b>Ready?</b>')
+  await guest.getByRole('button', { name: 'Friends', exact: true }).click()
   await laptop.getByRole('link', { name: 'Play Horizon' }).click()
   const room = laptop.locator('header [data-do=room]')
   await assemble(laptop)
@@ -130,6 +178,10 @@ try {
   await laptop.getByLabel('Allow join requests').uncheck()
   await laptop.getByRole('button', { name: 'Invite', exact: true }).waitFor({ state: 'detached' })
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
+  await guest.getByRole('button', { name: 'Close', exact: true }).click()
+  await exchange(guest, laptop, 'System chat.*Horizon', 'Ready for launch?')
+  await laptop.locator('body.flying').waitFor()
+  await guest.locator('header [data-do=room]').click()
   await laptop.goto(origin + '/systems')
   await guest.locator('dialog').getByText('All ships paused').waitFor()
   await laptop.addInitScript(() => {
@@ -201,6 +253,10 @@ try {
   const crew = visitor.locator('header [data-do=room]')
   await crew.click()
   await visitor.getByText('Server connected', { exact: true }).waitFor()
+  for (const page of [laptop, visitor]) await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await exchange(laptop, visitor, 'System chat.*Solstice', 'Starting warp')
+  await room.click()
+  await crew.click()
   await laptop.getByRole('button', { name: /Pass time warp to/ }).click()
   await visitor.getByRole('button', { name: /Pass time warp to/ }).waitFor()
   await laptop.goto(origin + '/systems')

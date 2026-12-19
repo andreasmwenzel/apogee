@@ -12,7 +12,9 @@ import type * as systems from '../../convex/systems.ts'
 import type * as snapshots from '../../convex/snapshots.ts'
 import type * as friends from '../../convex/friends.ts'
 import type * as visits from '../../convex/visits.ts'
+import type * as chatApi from '../../convex/chat.ts'
 type Api = ApiFromModules<{
+  chat: typeof chatApi
   friends: typeof friends
   visits: typeof visits
   snapshots: typeof snapshots
@@ -51,3 +53,12 @@ export const friendList: Api['friends']['list'] = makeFunctionReference('friends
 export const manageFriend: Api['friends']['manage'] = makeFunctionReference('friends:manage')
 export type Friends = NonNullable<FunctionReturnType<typeof friendList>>
 export type FriendAction = FunctionArgs<typeof manageFriend>['action']
+
+export const channels: Api['chat']['channels'] = makeFunctionReference('chat:channels')
+export const history: Api['chat']['history'] = makeFunctionReference('chat:history')
+export const send: Api['chat']['send'] = makeFunctionReference('chat:send')
+export const mark: Api['chat']['mark'] = makeFunctionReference('chat:mark')
+export const chat = { channels, history, mark, send }
+export type ChatApi = typeof chat
+export type Channel = FunctionReturnType<typeof channels>[number]
+export type Message = NonNullable<FunctionReturnType<typeof history>>['messages'][number]

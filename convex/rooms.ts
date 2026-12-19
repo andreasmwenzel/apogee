@@ -116,6 +116,7 @@ async function leased(ctx: Writer, args: { secret: string; id: string; writer: s
 export const renew = mutationGeneric({
   args: {
     ...authority,
+    crew: v.optional(v.object({ sequence: v.number(), sessions: v.array(v.string()) })),
     release: v.optional(v.boolean()),
     replaceWriter: v.optional(v.string()),
     run: v.optional(v.string()),
@@ -123,6 +124,12 @@ export const renew = mutationGeneric({
   handler: async (ctx: Writer, args) => {
     const system = await leased(ctx, args)
     await ctx.db.patch(system._id, {
+      crew: args.release
+        ? undefined
+        : args.crew &&
+            (system.crew?.generation !== args.generation || args.crew.sequence > system.crew.sequence)
+          ? { ...args.crew, generation: args.generation }
+          : system.crew,
       lease: args.release ? undefined : lease(args.replaceWriter ?? args.writer),
     })
     return !args.run || (await ctx.db.get(system.owner))?.playing?.run === args.run
@@ -249,7 +256,14 @@ export const finish = mutationGeneric({
       })
     }
     if (time < system.systemTime) throw Error('Stale handoff')
-    await ctx.db.patch(system._id, { revision, head, systemTime: time, host: undefined, lease: undefined })
+    await ctx.db.patch(system._id, {
+      revision,
+      head,
+      systemTime: time,
+      host: undefined,
+      lease: undefined,
+      crew: undefined,
+    })
     return true
   },
 })

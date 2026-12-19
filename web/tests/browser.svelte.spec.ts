@@ -23,6 +23,7 @@ vi.mock('../../src/hosted/browser-reports.ts', () => ({ report: mock.report }))
 vi.mock('convex-svelte', () => ({
   useQuery: mock.query,
   useConvexClient: () => ({
+    onUpdate: () => () => {},
     query: async () => 'Ari',
     connectionState: () => ({ isWebSocketConnected: true }),
     subscribeToConnectionState: mock.connection,

@@ -60,6 +60,16 @@ async function open(
     transition,
   })
   const auth = { ...credentials, generation: opened.generation }
+  // Publish only authenticated, connected sessions. A heartbeat repairs a missed update.
+  const sessions = new Map<WebSocket, string>()
+  let sequence = 0
+  const renewRoom = (release = false, activeRun = run) =>
+    c.mutation(renew, {
+      ...auth,
+      run: activeRun,
+      release,
+      crew: { sequence: ++sequence, sessions: [...sessions.values()] },
+    })
   let revision = opened.revision
   const initial: unknown = opened.personal
     ? beginVisit(id, opened.owner, opened.ownerName, opened.personal)
@@ -151,7 +161,12 @@ async function open(
       flight.returning = false
       return false
     },
-    renew: (release = false, activeRun = run) => c.mutation(renew, { ...auth, run: activeRun, release }),
+    renew: renewRoom,
+    presence(ws: WebSocket, session?: string) {
+      if (session) sessions.set(ws, session)
+      else sessions.delete(ws)
+      void renewRoom().catch(() => {})
+    },
     deadline: performance.now() + 25000,
     ...connectionState,
   }
@@ -292,12 +307,14 @@ export function hostFlights(
         )
         if (owner) room.owner = ws
         members.set(ws, room)
+        room.presence(ws, login.identity.sessionId)
         alive.add(ws)
         const end = () => ws.terminate()
         login.close.signal.addEventListener('abort', end, { once: true })
         ws.on('pong', () => alive.add(ws))
         ws.on('close', () => {
           members.delete(ws)
+          if (active.get(room.flight.system) === room) room.presence(ws)
           if (room.owner === ws) room.owner = undefined
           login.close.signal.removeEventListener('abort', end)
           void peer.disconnect()

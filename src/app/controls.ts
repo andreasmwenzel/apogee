@@ -146,6 +146,7 @@ export function bindControls({
   })
   document.addEventListener('keydown', (e) => {
     if (!(e.target instanceof Element)) return
+    if (e.target.closest('[data-chat]')) return
     if (e.ctrlKey && e.key !== 'Control') release('ControlLeft')
     if (e.shiftKey && ['h', '+', '=', 'm'].includes(e.key.toLowerCase())) release('ShiftLeft')
     if (document.querySelector('dialog[open][data-kind="end"]') && e.key.toLowerCase() === 'f')

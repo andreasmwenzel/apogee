@@ -98,6 +98,12 @@ Choose **Ask to join → Send request** to keep flying while you wait. Open Frie
 - **Personal** pauses when you leave. Open **Friends → Allow join requests**. Invite a friend directly or choose **Accept** or **Decline** when they ask to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
 - **Shared** lets your friends fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Friends. Anyone can return to 1×. Nobody can revert.
 
+### Chat
+
+Open the small chat bubble at the bottom right, or choose **Message** from a friend’s actions. Direct messages are private to two accepted friends. **System chat** is available during a Personal visit and in a Shared system. Anyone who joins that system can read its last 30 days of conversation.
+
+Press **Enter** to send, **Shift+Enter** for a new line and **Esc** to close. Scroll up for earlier messages. The dot indicates unread messages. Mute a conversation with the bell to hide its dot. All messages expire after 30 days.
+
 ### Local orbit sharing
 
 1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. You can also join by room code. A room code selects a room among pilots who already have access to that server. Each room holds up to 32 connections.

@@ -1,6 +1,7 @@
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import type { FunctionReturnType } from 'convex/server'
 import {
+  chat,
   type Friends,
   type FriendAction,
   findFriend,
@@ -40,30 +41,36 @@ export async function visit(system: string, show: (text: string, failed?: boolea
   const connect = () => auth(url, { 'X-Apogee-View': view })
   const result = await (await connect()).mutation(requestVisit, { system, travel: true })
   if (!result) return
-  if (result.shared) return result.ticket
   const ticket = result.ticket
-  show('Joining…')
   const live = subscribe(url, { 'X-Apogee-View': view })
-  try {
-    return await new Promise<string | undefined>((resolve) => {
-      const timer = setTimeout(() => resolve(undefined), 600000)
-      live.onUpdate(
+  if (!result.shared) {
+    show('Joining…')
+    const accepted = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => finish(false), 600000)
+      function finish(ok: boolean) {
+        clearTimeout(timer)
+        stop()
+        resolve(ok)
+      }
+      const stop = live.onUpdate(
         decision,
         { ticket },
         (status) => {
           if (status === 'joining') show('Joining…')
           if (status === 'failed') show('Could not join. The owner can retry, or you can ask again.', true)
           if (status === 'closed' || status === 'accepted') {
-            clearTimeout(timer)
-            resolve(status === 'accepted' ? ticket : undefined)
+            finish(status === 'accepted')
           }
         },
         () => show('Reconnecting…'),
       )
     })
-  } finally {
-    void live.close()
+    if (!accepted) {
+      void live.close()
+      return
+    }
   }
+  return { ticket, messaging: { client: live, chat, system } }
 }
 
 function subscribe(url: string, headers: Record<string, string>) {
@@ -133,6 +140,7 @@ export function visits(
     }
   }
   const controls = () => ({
+    messaging: { client: live, chat, system: system.id },
     busy,
     shared: !!system.shared,
     enabled,

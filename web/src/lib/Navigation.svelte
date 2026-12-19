@@ -6,9 +6,10 @@
   import { report } from '../../../src/hosted/browser-reports.ts'
   import { Users } from 'lucide'
   import { friendNotices } from '../../../src/ui/kit/friend-notices.ts'
+  import Chat from '../../../src/ui/kit/Chat.svelte'
   import Friends from '../../../src/ui/kit/Friends.svelte'
   import Icon from '../../../src/ui/components/Icon.svelte'
-  import { findFriend, friendList, manageFriend, requestVisit } from '../../../src/hosted/api.ts'
+  import { chat, findFriend, friendList, manageFriend, requestVisit } from '../../../src/hosted/api.ts'
   import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
   import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
   import TopBar from '../../../src/ui/kit/TopBar.svelte'
@@ -80,6 +81,7 @@
       {/if}
     </header>
     <main>{@render children()}</main>
+    {#if roster.data?.people}<Chat {chat} {client} />{/if}
   </div>
 {:else if pilot.isLoading}
   <Horizon><p role="status">Loading pilot…</p></Horizon>

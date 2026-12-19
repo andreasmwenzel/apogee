@@ -6,7 +6,7 @@ Ships keep moving when the pilot switches vehicles. Equipment stays where a crew
 
 A player can run a whole space program alone. We also want friends to be able to visit each other's solar systems and fly separate spacecraft on the same mission. One player might design a station, another deliver a module and a third pilot the tug that puts it in place.
 
-Design for one cooperative mission. Friends coordinate over their own voice or text tools. Make the shared flight plan, current rate and reason for a warp stop visible to everyone.
+Design for one cooperative mission. Pilots can coordinate privately with a friend or use system chat to reach the whole crew. Keep notifications quiet so messages never steal flight controls. Make the shared flight plan, current rate and reason for a warp stop visible to everyone.
 
 Everyone visiting a solar system shares its clock. The system's [play style](#play-styles) decides who controls time warp. A long coast advances time for every ship and pilot in that system.
 
