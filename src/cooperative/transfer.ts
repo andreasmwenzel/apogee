@@ -1,5 +1,6 @@
 import type { Command } from '../flight/commands.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
+import { validImpactSettings } from '../flight/impact-settings.ts'
 import { integer, record } from '../validation.ts'
 import { required } from '../required.ts'
 import { allowed } from './protocol.ts'
@@ -16,7 +17,12 @@ export function sample(value: unknown): value is Sample {
     value.inputs.length <= 256 &&
     value.inputs.every(
       (item: unknown) =>
-        record(item) && integer(item.tick) && allowed(item.command) && item.command.type !== 'launch',
+        record(item) &&
+        integer(item.tick) &&
+        ((allowed(item.command) && item.command.type !== 'launch') ||
+          (record(item.command) &&
+            item.command.type === 'impacts' &&
+            validImpactSettings(item.command.value))),
     )
   )
 }
@@ -64,6 +70,7 @@ export function catchUp(
   for (const { tick, command } of packet.inputs) {
     if (tick < room.tick || tick > packet.tick) throw Error('Unordered controls')
     while (room.tick < tick) room.step()
+    if (command.type === 'impacts' && !room.impacts) throw Error('Developer settings unavailable')
     room.apply(required(room.members.get(controlled)), command)
   }
   while (room.tick < packet.tick) room.step()

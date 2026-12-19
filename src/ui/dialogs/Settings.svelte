@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AppState } from '../../app/profile.ts'
+  import { canDevelop, type AppState } from '../../app/profile.ts'
   import { Volume2, VolumeX, CircleHelp, Gauge } from 'lucide'
   import ActionButton from '../components/ActionButton.svelte'
   let { s }: { s: AppState } = $props()
@@ -15,9 +15,15 @@
   <ActionButton a="sound" label="Toggle sound" i={s.sound ? Volume2 : VolumeX} size={16}>
     {s.sound ? 'Sound on' : 'Sound off'}
   </ActionButton>
-  <ActionButton a="debug" label="Toggle debug panel" i={Gauge} size={16} class={s.debug ? 'on' : ''}>
-    Debug · F3
-  </ActionButton>
+  {#if canDevelop(s)}<ActionButton
+      a="debug"
+      label="Toggle developer tools"
+      i={Gauge}
+      size={16}
+      class={s.debug ? 'on' : ''}
+    >
+      Developer tools · F3
+    </ActionButton>{/if}
 </div>
 <ActionButton a="room" class="soft wide">
   {s.system?.hosting ? 'Friends' : location.pathname === '/visit' ? 'Crew' : 'Multiplayer'}

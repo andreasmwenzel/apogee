@@ -1,8 +1,7 @@
 <script lang="ts">
-  import type { FlightMode } from '../../flight/history.ts'
   import ImpactControls from './ImpactControls.svelte'
   import type { ImpactSettings } from '../../flight/impact-settings.ts'
-  import type { AppState } from '../../app/profile.ts'
+  import { canDevelop, type AppState } from '../../app/profile.ts'
   import { X, ArrowUpRight, Orbit, MoveUp, Wind, Gauge, Navigation2 } from 'lucide'
   import LoadPanel from '../expedition/LoadPanel.svelte'
   import { relative } from '../../flight/rotation.ts'
@@ -14,11 +13,9 @@
     s,
     span,
     impacts,
-    mode,
     downloadHistory,
     tune,
   }: {
-    mode: FlightMode
     downloadHistory: () => void
     s: AppState
     span: number
@@ -32,30 +29,29 @@
 
 <div class="debugPanel panel">
   <div class="title">
-    <strong>Debug · {b.name}</strong>
-    <ActionButton a="debug" label="Close debug panel" i={X} />
+    <strong>{canDevelop(s) ? 'Developer tools' : 'Telemetry'} · {b.name}</strong>
+    <ActionButton a="telemetry" label="Close telemetry" i={X} />
   </div>
-  <ImpactControls
-    {mode}
-    {downloadHistory}
-    shared={!!s.shared}
-    value={impacts}
-    {tune}
-    locked={!!s.shared && !s.shared.host}
-    count={f?.released?.filter((p) => p.hit == null).length ?? 0}
-  />
+  {#if canDevelop(s)}<ImpactControls
+      {downloadHistory}
+      shared={!!s.shared}
+      value={impacts}
+      {tune}
+      count={f?.released?.filter((p) => p.hit == null).length ?? 0}
+    />{/if}
   <Row i={Gauge} label="Gravity at surface">
     {num(b.gravity, 2)} m/s²
   </Row>
-  {#if s.view === 'map'}<Row i={Orbit} label="Map span">
-      {dist(span)}
-    </Row>{:else}
-    <Row i={Gauge} label="Camera zoom">
-      {num(s.camera.zoom, 2)}×
-    </Row>
-    <Row i={Navigation2} label="Azimuth / tilt">
-      {num(s.camera.azimuth / rad)}° / {num(s.camera.tilt / rad)}°
-    </Row>
+  {#if canDevelop(s)}{#if s.view === 'map'}<Row i={Orbit} label="Map span">
+        {dist(span)}
+      </Row>{:else}
+      <Row i={Gauge} label="Camera zoom">
+        {num(s.camera.zoom, 2)}×
+      </Row>
+      <Row i={Navigation2} label="Azimuth / tilt">
+        {num(s.camera.azimuth / rad)}° / {num(s.camera.tilt / rad)}°
+      </Row>
+    {/if}
   {/if}
   {#if f && m}
     {' '}

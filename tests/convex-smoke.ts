@@ -1,3 +1,4 @@
+import type { Writer } from '../convex/players'
 import { internalMutationGeneric, internalActionGeneric, makeFunctionReference } from 'convex/server'
 
 // This test action exists only in the disposable backend.
@@ -19,6 +20,19 @@ export const check = internalActionGeneric({
     if (!a || a.role !== 'admin' || a.id !== b?.id || a.id !== (await first())?.id)
       throw Error('Owner migration failed')
     return a.id
+  },
+})
+
+// Only this disposable project grants the synthetic owner developer tools.
+export const developer = internalMutationGeneric({
+  args: {},
+  handler: async (ctx: Writer) => {
+    const pilot = await ctx.db
+      .query('players')
+      .withIndex('by_workos_id', (q) => q.eq('workosId', 'user_test_owner'))
+      .unique()
+    if (!pilot) throw Error('Missing test pilot')
+    await ctx.db.patch(pilot._id, { isDeveloper: true })
   },
 })
 

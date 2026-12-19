@@ -18,6 +18,7 @@ export function cloud(play: NonNullable<Awaited<ReturnType<typeof openPlay>>>) {
     return c
   }
   return {
+    ...(system.developerMode && { developerMode: true }),
     namespace: url + '/' + system.playerId + '/' + system.id,
     revision: system.revision,
     head: system.head,

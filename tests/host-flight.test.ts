@@ -1,3 +1,4 @@
+import { impactDefaults } from '../src/flight/impact-settings.ts'
 import { advanceEmpty } from '../src/cooperative/away.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,13 +10,20 @@ import { required } from '../src/required.ts'
 function step(flight: HostFlight) {
   for (let i = 0; i < 6; i++) flight.step()
 }
-function connect(flight: HostFlight, pilot: string) {
+function connect(flight: HostFlight, pilot: string, developer = false) {
   let status: HostStatus | undefined
   let sequence = 0
-  const peer = flight.connect(pilot, pilot, pilot === 'Jo', (msg) => {
-    if (status?.generation !== msg.authority?.generation) sequence = 0
-    status = msg.authority
-  })
+  const peer = flight.connect(
+    pilot,
+    pilot,
+    pilot === 'Jo',
+    (msg) => {
+      if (status?.generation !== msg.authority?.generation) sequence = 0
+      status = msg.authority
+    },
+    undefined,
+    developer,
+  )
   step(flight)
   function command(type: string, value?: unknown) {
     const packet = { seq: ++sequence, generation: required(status).generation, command: { type, value } }
@@ -193,4 +201,37 @@ await test('Shared systems reuse disconnected empty seats without replacing pilo
   assert.equal(f.snapshot().current.seats.length, 8)
   assert.equal(f.snapshot().current.seats[1].pilot, 'visitor')
   assert.ok(f.snapshot().current.seats[1].checkpoint.flight)
+})
+
+await test('developer physics follows the system owner, never the warp holder, and survives a server restart', async () => {
+  for (const shared of [true, false]) {
+    const f = new HostFlight('lab', 0, async () => {}, undefined, false, shared, true)
+    const owner = connect(f, 'Jo', true)
+    const guest = connect(f, 'visitor', true)
+    step(f)
+    owner.launch()
+    if (shared) owner.command('cede', 2)
+    step(f)
+    const settings = { ...impactDefaults, kick: 9 }
+    guest.command('impacts', settings)
+    assert.deepEqual(f.room.impacts, impactDefaults)
+    owner.command('impacts', { ...settings, kick: 100 })
+    assert.deepEqual(f.room.impacts, impactDefaults)
+    owner.command('impacts', settings)
+    guest.launch()
+    for (const m of f.room.members.values()) {
+      assert.deepEqual(m.session.state.f?.impacts, settings)
+      assert.equal(m.session.state.mode, 'debug')
+    }
+    const saved = f.snapshot()
+    assert.throws(() => new HostFlight('lab', 0, async () => {}, saved, false, shared))
+    const restarted = new HostFlight('lab', 0, async () => {}, saved, false, shared, true)
+    assert.deepEqual(restarted.room.impacts, settings)
+    const revoked = connect(restarted, 'Jo')
+    revoked.command('impacts', impactDefaults)
+    assert.deepEqual(restarted.room.impacts, settings)
+    const ordinary = new HostFlight('other', 0, async () => {}, undefined, false, shared)
+    connect(ordinary, 'Jo', true).command('impacts', settings)
+    assert.equal(ordinary.room.impacts, undefined)
+  }
 })

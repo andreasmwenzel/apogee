@@ -53,6 +53,11 @@ await test('impact settings are bounded, local to a room and inherited by late l
   command(room, host, 'impacts', { ...settings, drag: -1 })
   assert.equal(f.impacts, undefined)
   command(room, host, 'impacts', settings)
+  assert.equal(f.impacts, undefined)
+  room.tune(impactDefaults)
+  command(room, guest, 'impacts', settings)
+  assert.deepEqual(f.impacts, impactDefaults)
+  command(room, host, 'impacts', settings)
   assert.deepEqual(f.impacts, settings)
   assert.deepEqual(launch(room, guest).impacts, settings)
   assert.equal(new FlightRoom().impacts, undefined)
@@ -105,7 +110,7 @@ await test('a terminal ground strike keeps the camera and secondary burst over t
 await test('recoil changes the separation after a strike without moving first contact', () => {
   const distances = [0, 0.05, 0.2].map((recoil) => {
     const { room, b, step } = crossing()
-    command(room, required(room.members.get(1)), 'impacts', { ...impactDefaults, recoil })
+    room.tune({ ...impactDefaults, recoil })
     let hit: number | undefined
     room.onContact = () => {
       hit ??= room.tick

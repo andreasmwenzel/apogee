@@ -60,7 +60,13 @@ export const signOut = mutationGeneric({
 })
 
 function profile(row: Model['players']['document']) {
-  return { id: row._id, displayName: row.displayName, role: row.role, theme: row.theme ?? 'cobalt' }
+  return {
+    ...(row.isDeveloper && { isDeveloper: true }),
+    id: row._id,
+    displayName: row.displayName,
+    role: row.role,
+    theme: row.theme ?? 'cobalt',
+  }
 }
 
 export const current = queryGeneric({

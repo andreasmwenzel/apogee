@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { AppState } from '../../app/profile.ts'
+  import { canDevelop, type AppState } from '../../app/profile.ts'
   import ActionButton from '../components/ActionButton.svelte'
   import { dist } from '../components/model.ts'
   let { s }: { s: AppState } = $props()
@@ -16,7 +16,7 @@
     ['+ −', 'Zoom in / out'],
     ['0', 'Reset camera'],
     ['H', 'Hide instruments · Shift H with RCS'],
-    ['F3', 'Toggle debug panel'],
+    ['F3', 'Toggle developer tools'],
     ['V', 'Flight telemetry'],
     ['X Z', 'Cut / full thrust'],
     ['M', 'System map'],
@@ -107,7 +107,9 @@
   point (periapsis) also clears the atmosphere. Cut thrust again.
 </p>
 <div class="keys">
-  {#each keys as [key, label]}<div><kbd>{key}</kbd>{label}</div>{/each}
+  {#each keys as [key, label]}{#if key !== 'F3' || canDevelop(s)}<div>
+        <kbd>{key}</kbd>{label}
+      </div>{/if}{/each}
 </div>
 <h3>Sunlight and rotation</h3>
 <p>

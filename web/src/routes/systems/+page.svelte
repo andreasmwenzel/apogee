@@ -50,6 +50,7 @@
 {:else if creating}
   <CreateSystem
     hosting={catalog.data.hosting}
+    isDeveloper={catalog.data.isDeveloper}
     systems={catalog.data.systems}
     {connected}
     back={() => (creating = false)}
@@ -83,9 +84,15 @@
       <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
         <div class="details" data-theme={selectionTheme}>
-          <small>{selected.mode} / {selected.shared ? 'Shared' : 'Personal'}</small>
+          <small>
+            {selected.mode} / {selected.shared ? 'Shared' : 'Personal'}{selected.developerMode
+              ? ' · Developer'
+              : ''}
+          </small>
           <h2 title={selected.name}>{selected.name}</h2>
-          {#if connected}
+          {#if selected.developerMode && !catalog.data.isDeveloper}
+            <p>Developer access required to open this system.</p>
+          {:else if connected}
             <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>
               <span>Play {selected.name}</span><Icon i={ArrowRight} />
             </a>

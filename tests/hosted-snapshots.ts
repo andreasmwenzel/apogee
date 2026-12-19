@@ -1,5 +1,6 @@
 import { launchChrome, collectErrors } from './browser-helpers.ts'
 import { origin, server } from './hosted-fixture.ts'
+import { verifyReplays } from './history.ts'
 import { assemble } from './vehicle.ts'
 import type { Page } from 'playwright'
 import assert from 'node:assert/strict'
@@ -13,9 +14,18 @@ async function login(page: Page, code = 'owner') {
 }
 const selected = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
-async function create(page: Page, name: string, style: 'Personal' | 'Shared' = 'Personal') {
+async function create(
+  page: Page,
+  name: string,
+  style: 'Personal' | 'Shared' = 'Personal',
+  developer = false,
+) {
   await page.getByRole('button', { name: 'New solar system' }).click()
+  const tools = page.getByRole('checkbox', { name: 'Developer mode' })
+  assert.equal(await tools.count(), 0)
   await page.getByRole('radio', { name: 'Sandbox' }).check()
+  assert.equal(await tools.isChecked(), false)
+  if (developer) await tools.check()
   assert.ok(await page.getByRole('radio', { name: 'Personal' }).isChecked())
   if (style === 'Shared') await page.getByRole('radio', { name: 'Shared' }).check()
   await page.getByRole('radio', { name: 'Green' }).check()
@@ -75,9 +85,13 @@ try {
   const errors = [collectErrors(laptop, 'page'), collectErrors(phone, 'page')]
   await login(laptop)
   await login(phone)
-  await create(laptop, 'Horizon')
+  await create(laptop, 'Horizon', 'Personal', true)
   const guest = await browser.newPage()
   await login(guest, 'guest')
+  await guest.getByRole('button', { name: 'New solar system' }).click()
+  await guest.getByRole('radio', { name: 'Sandbox' }).check()
+  assert.equal(await guest.getByRole('checkbox', { name: 'Developer mode' }).count(), 0)
+  await guest.getByRole('button', { name: 'Solar systems', exact: true }).click()
   for (const page of [laptop, guest]) {
     await page.getByRole('button', { name: 'Friends', exact: true }).click()
     await page.getByRole('button', { name: 'Add friend' }).click()
@@ -91,9 +105,22 @@ try {
   await guest.getByRole('button', { name: 'Friends', exact: true }).click()
   await laptop.getByRole('link', { name: 'Play Horizon' }).click()
   const room = laptop.locator('header [data-do=room]')
+  const toggleTools = async () => {
+    await laptop.keyboard.press('F3')
+    await laptop.locator('.debugPanel summary').click()
+  }
+  const kick = laptop.getByRole('slider', { name: /Ejection/ })
+  await room.waitFor()
+  await toggleTools()
+  await kick.fill('9')
+  await laptop.keyboard.press('F3')
   await assemble(laptop)
   await laptop.locator('#hud [data-do=stage]').first().click()
   await laptop.locator('body.flying').waitFor()
+  await toggleTools()
+  assert.equal(await kick.inputValue(), '9')
+  await verifyReplays(laptop)
+  await laptop.keyboard.press('F3')
   const flightStart = await laptop.evaluate(() => performance.timeOrigin)
   await room.click()
   await laptop.getByLabel('Allow join requests').check()
@@ -180,6 +207,13 @@ try {
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await guest.getByRole('button', { name: 'Close', exact: true }).click()
   await exchange(guest, laptop, 'System chat.*Horizon', 'Ready for launch?')
+  await guest.keyboard.press('F3')
+  assert.equal(await guest.locator('.debugPanel').count(), 0)
+  await toggleTools()
+  assert.equal(await kick.inputValue(), '9')
+  await kick.fill('8')
+  await laptop.locator('.debugPanel').getByText('8.00', { exact: true }).waitFor()
+  await laptop.keyboard.press('F3')
   await laptop.locator('body.flying').waitFor()
   await guest.locator('header [data-do=room]').click()
   await laptop.goto(origin + '/systems')
@@ -232,7 +266,7 @@ try {
   console.log('Authenticated room froze and restored all ships on host return.')
   await laptop.goto(origin + '/systems')
   await selected(laptop, 'Horizon')
-  await create(laptop, 'Solstice', 'Shared')
+  await create(laptop, 'Solstice', 'Shared', true)
   await laptop.getByRole('link', { name: 'Play Solstice' }).click()
   await room.click()
   await laptop.getByText('Server connected', { exact: true }).waitFor()
@@ -255,6 +289,11 @@ try {
   await visitor.getByText('Server connected', { exact: true }).waitFor()
   for (const page of [laptop, visitor]) await page.getByRole('button', { name: 'Close', exact: true }).click()
   await exchange(laptop, visitor, 'System chat.*Solstice', 'Starting warp')
+  await toggleTools()
+  assert.equal(await kick.inputValue(), '5')
+  await kick.fill('12')
+  await laptop.locator('.debugPanel').getByText('12.00', { exact: true }).waitFor()
+  await laptop.keyboard.press('F3')
   await room.click()
   await crew.click()
   await laptop.getByRole('button', { name: /Pass time warp to/ }).click()
@@ -270,6 +309,9 @@ try {
   console.log('Shared guest took warp and launched after the creator left.')
   await create(laptop, 'Gemini')
   await laptop.getByRole('link', { name: 'Play Gemini' }).click()
+  await room.waitFor()
+  await laptop.keyboard.press('F3')
+  assert.equal(await laptop.locator('.debugPanel').count(), 0)
   await assemble(laptop)
   await laptop.locator('#hud [data-do=stage]').first().click()
   await laptop.locator('body.flying').waitFor()

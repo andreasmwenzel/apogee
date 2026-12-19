@@ -77,7 +77,7 @@ async function open(
   }
   let revision = opened.revision
   const initial: unknown = opened.personal
-    ? beginVisit(id, opened.owner, opened.ownerName, opened.personal)
+    ? beginVisit(id, opened.owner, opened.ownerName, opened.personal, opened.developerMode)
     : opened.json
       ? JSON.parse(opened.json)
       : undefined
@@ -117,6 +117,7 @@ async function open(
     initial,
     opened.career,
     opened.shared,
+    opened.developerMode,
   )
   if (opened.shared) {
     flight.reserveOwner(opened.owner, opened.ownerName)
@@ -303,7 +304,11 @@ export function hostFlights(
     const id = params.get('system')
     const ticket = params.get('ticket')
     const owner = !!id
-    function attach(ws: WebSocket, room: Room, pilot: { id: string; displayName: string }) {
+    function attach(
+      ws: WebSocket,
+      room: Room,
+      pilot: { id: string; displayName: string; isDeveloper?: boolean },
+    ) {
       if (!login || login.close.signal.aborted || ws.readyState !== ws.OPEN) return ws.terminate()
       ws.on('error', () => ws.terminate())
       try {
@@ -316,6 +321,7 @@ export function hostFlights(
             else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
           },
           () => ws.close(4000, 'Safe to leave'),
+          pilot.isDeveloper,
         )
         if (owner) room.owner = ws
         members.set(ws, room)

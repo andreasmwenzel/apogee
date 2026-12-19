@@ -87,3 +87,11 @@ npm ci --ignore-scripts --prefix "$target"
 ```
 
 The Apogee project server runs Node 24 with three arguments, the installed `scripts/convex.ts` path, `mcp` and the absolute path to the main checkout's `.env.local`. Update the project command if the Node installation moves. Start a new session and check `status` after changes.
+
+## Developer access
+
+Set `isDeveloper` to `true` on the intended pilot’s `players` row in the Convex dashboard. An absent field means no access. An admin role alone grants no developer tools. The pilot cannot edit this field through the game. The disposable test deployment sets it only on the synthetic owner.
+
+The creation mutation accepts `developerMode` only for an authorized pilot creating a Sandbox. The choice belongs to that system for its lifetime. Removing access prevents the owner from reopening a developer system or uploading developer saves. Keep the system and its files intact. Grant access again to reopen it. The server checks the room owner at acquisition and on heartbeats. Never grant a guest tuning rights based on their seat’s warp controls.
+
+Pre-launch saves made with debug physics before developer Sandboxes existed may fail validation in ordinary systems, including local saves. Leave those records intact. The loader does not convert them or grant access based on saved settings.

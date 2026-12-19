@@ -67,6 +67,13 @@ export class FlightRoom {
     this.refresh()
   }
   impacts?: ImpactSettings
+  tune(value: ImpactSettings) {
+    this.impacts = { ...value }
+    for (const { f } of this.debris.detached) f.impacts = this.impacts
+    for (const pilot of this.members.values())
+      pilot.session.dispatch({ type: 'impacts', value: this.impacts })
+    this.refresh()
+  }
   input(m: Member, data: unknown) {
     if (this.members.get(m.id) !== m || !record(data) || !integer(data.seq) || data.seq !== m.ack + 1) return
     m.ack = data.seq
@@ -82,12 +89,7 @@ export class FlightRoom {
       return
     }
     if (c.type === 'impacts') {
-      if (this.host !== m.id || !validImpactSettings(c.value)) return
-      this.impacts = { ...c.value }
-      for (const { f } of this.debris.detached) f.impacts = this.impacts
-      for (const pilot of this.members.values())
-        pilot.session.dispatch({ type: 'impacts', value: this.impacts })
-      this.refresh()
+      if (this.impacts && this.host === m.id && validImpactSettings(c.value)) this.tune(c.value)
       return
     }
     if (c.type === 'rate') {

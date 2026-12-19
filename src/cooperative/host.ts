@@ -5,13 +5,15 @@ import { Replication } from './replication.ts'
 import { required } from '../required.ts'
 import { integer, record, list } from '../validation.ts'
 import { vesselSnapshot, isArchived } from '../fleet/registry.ts'
-import { leaveBlocker, type World } from '../fleet/snapshot.ts'
+import { impactDefaults, validImpactSettings } from '../flight/impact-settings.ts'
+import { leaveBlocker, tuned, tunedWorld, type World } from '../fleet/snapshot.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
 import { model } from '../flight/history.ts'
 import type { HostStatus, Update } from './protocol.ts'
 
 type Seat = { pilot: string; name: string; ship: string }
 type Peer = {
+  developer?: boolean
   initialized?: boolean
   leave: () => void
   seat: number
@@ -51,6 +53,7 @@ export interface HostSave {
 export function validFrame(frame: unknown): frame is Frame {
   return (
     record(frame) &&
+    (frame.impacts === undefined || validImpactSettings(frame.impacts)) &&
     integer(frame.tick) &&
     integer(frame.next) &&
     integer(frame.controlled) &&
@@ -96,6 +99,7 @@ export function restore(snapshot: Frame) {
     m.vessel = seat.vessel
   }
   room.debris.restore(snapshot.debris)
+  if (snapshot.impacts) room.tune(snapshot.impacts)
   return room
 }
 
@@ -125,6 +129,7 @@ export class HostFlight {
   private background?: World
   private workshop?: string
   readonly shared: boolean
+  readonly developerMode: boolean
   private holder?: number
   returning = false
   get ownerSequence() {
@@ -149,7 +154,10 @@ export class HostFlight {
     saved?: HostSave,
     career = false,
     shared = false,
+    developerMode = false,
   ) {
+    this.developerMode = developerMode && !career
+    if (this.developerMode) this.room.tune(impactDefaults)
     this.shared = shared
     this.system = system
     this.epoch = epoch
@@ -165,6 +173,17 @@ export class HostFlight {
         saved.system !== system
       )
         throw Error('Unsupported room')
+      for (const frame of [saved.current, ...saved.targets.map((t) => t.frame)]) {
+        if (
+          this.developerMode
+            ? !validImpactSettings(frame.impacts)
+            : frame.impacts ||
+              frame.seats.some((s) => tuned(s.checkpoint)) ||
+              frame.debris.some((d) => d.impacts) ||
+              (frame.background && tunedWorld(frame.background))
+        )
+          throw Error('Unexpected developer settings')
+      }
       this.epoch = saved.epoch
       this.background = saved.current.background
       this.workshop = saved.workshop
@@ -283,7 +302,14 @@ export class HostFlight {
     if (seat) return seat !== 1 && !this.peers.has(seat)
     return !this.warning && !this.frozen && (this.seats.length < 8 || !!this.emptySeat())
   }
-  connect(pilot: string, name: string, owner: boolean, send: Peer['send'], leave: () => void = () => {}) {
+  connect(
+    pilot: string,
+    name: string,
+    owner: boolean,
+    send: Peer['send'],
+    leave: () => void = () => {},
+    developer = false,
+  ) {
     let seat = this.seats.findIndex((p) => p.pilot === pilot) + 1
     if (!seat) {
       if (owner !== !this.seats.length || !this.canSeat(pilot)) throw Error('Seat unavailable')
@@ -303,7 +329,9 @@ export class HostFlight {
       }
     }
     if (owner !== (seat === 1) || this.peers.has(seat)) throw Error('Pilot already connected')
-    const peer = { seat, send, leave, seq: 0 }
+    if (this.room.impacts)
+      this.room.members.get(seat)?.session.dispatch({ type: 'impacts', value: this.room.impacts })
+    const peer = { seat, send, leave, seq: 0, developer: this.developerMode && owner && developer }
     this.peers.set(seat, peer)
     if (this.shared) this.holder ??= seat
     this.seats[seat - 1].name = name
@@ -424,13 +452,14 @@ export class HostFlight {
       void this.save()
       return
     }
-    if (
-      c.type === 'impacts' ||
-      c.type === 'triggerScenario' ||
-      c.type === 'launchTogether' ||
-      c.type === 'ready'
-    )
+    if (c.type === 'impacts') {
+      if (peer.developer && validImpactSettings(c.value)) {
+        this.room.tune(c.value)
+        void this.save()
+      }
       return
+    }
+    if (c.type === 'triggerScenario' || c.type === 'launchTogether' || c.type === 'ready') return
     if (c.type === 'launch' && (!host || this.controlled === 1) && !member.session.state.f) {
       const before = frame(this.room, this.seats, this.controlled, this.background)
       this.room.apply(member, c)

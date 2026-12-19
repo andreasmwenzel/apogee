@@ -64,7 +64,8 @@ export async function journal(
   const db = await open(remote?.namespace ?? system)
   const writer = crypto.randomUUID()
   let index = decode(await get(db, 'index'))
-  const decodeSave = (json: string) => parseSave(json, system, remote ? mode : undefined)
+  const decodeSave = (json: string) =>
+    parseSave(json, system, remote ? mode : undefined, remote?.developerMode)
   async function read(id: string) {
     const json = await get(db, id)
     if (typeof json === 'string') {

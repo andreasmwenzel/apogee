@@ -5,9 +5,10 @@ import assert from 'node:assert/strict'
 const browser = await launchChrome('webgl')
 try {
   const { page, errors, play, shot } = await openFlightView(browser, 'reduce', process.argv[2])
-  await play(0, 'settings', 'debug', 100)
-  assert.equal(await page.locator('.debugPanel:visible').count(), 1)
+  await play(0, 'settings', 100)
+  assert.equal(await page.locator('[data-do=debug]').count(), 0)
   await page.keyboard.press('Escape')
+  await page.keyboard.press('F3')
   assert.equal(await page.locator('.debugPanel').count(), 0)
   await play('map', 100, 'inspector', 100)
   assert.ok(await page.locator('#world').isHidden())
@@ -107,10 +108,11 @@ try {
       alt: alt.textContent,
     }
   })
-  await page.keyboard.press('F3')
+  await page.keyboard.press('v')
   assert.match(await page.locator('.debugPanel').innerText(), /Dynamic q/)
-  await shot('debug')
-  await page.keyboard.press('F3')
+  assert.equal(await page.locator('.debugPanel summary').count(), 0)
+  await shot('telemetry')
+  await page.keyboard.press('v')
   await page.keyboard.press('h')
   assert.ok(await page.locator('#hud').isHidden())
   await page.keyboard.press('h')

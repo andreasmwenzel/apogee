@@ -5,7 +5,7 @@ import { advanceWreckOrigin } from '../flight/separation.ts'
 import { modal } from '../app/markup.ts'
 import { createTraffic } from '../map/sandbox.ts'
 import type { Runtime, Send } from '../app/controllers.ts'
-import type { AppState } from '../app/profile.ts'
+import { canDevelop, type AppState } from '../app/profile.ts'
 import type { Command } from '../flight/commands.ts'
 import { Prediction } from './prediction.ts'
 import type { Flight } from '../flight/sim.ts'
@@ -110,7 +110,8 @@ export function connectMission(
       readyDraft = enabled ? s.config : undefined
   }
   const send: Send = (...[type, value]) => {
-    if (type === 'impacts') return status.host && sendCommand({ type, value })
+    if (type === 'impacts')
+      return canDevelop(s) && status.authority?.own === 1 && !returning && sendCommand({ type, value })
     if (type === 'warp') {
       if (!available(status, 'warp') && !(status.authority?.holder && value === 1)) {
         notify(status.authority?.holder ? 'Only the warp holder can speed up time' : 'The host controls time')

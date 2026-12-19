@@ -38,6 +38,7 @@ export default defineSchema({
     .index('by_from', ['from'])
     .index('by_to', ['to']),
   players: defineTable({
+    isDeveloper: v.optional(v.boolean()),
     friendCode: v.optional(v.string()),
     playing: v.optional(
       v.object({
@@ -106,6 +107,7 @@ export default defineSchema({
     .index('by_pilot_system', ['pilot', 'system'])
     .index('by_expiry', ['expires']),
   systems: defineTable({
+    developerMode: v.optional(v.boolean()),
     shared: v.optional(v.boolean()),
     allowRequests: v.optional(v.boolean()),
     openedAt: v.optional(v.number()),

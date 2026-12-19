@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createSession } from '../src/flight/session.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { impactDefaults } from '../src/flight/impact-settings.ts'
 import { packCapacity } from '../src/flight/eva.ts'
 import { partOf } from '../src/vehicle/assembly.ts'
 import { defaults, type Slot } from '../src/vehicle/catalog.ts'
@@ -12,6 +13,15 @@ await test('extra save fields cannot replace runtime bodies or inject a live fli
   const { state } = createSession({ checkpoint })
   assert.equal(state.f, null)
   assert.equal(state.bodies[2].name, 'Terra')
+})
+
+await test('a field survey inherits pad physics and keeps them on restore', () => {
+  const s = createSession()
+  const value = { ...impactDefaults, kick: 9 }
+  assert.ok(s.dispatch({ type: 'impacts', value }))
+  assert.ok(s.dispatch({ type: 'fieldTrip', value: { config: defaults } }))
+  assert.deepEqual(s.state.f?.impacts, value)
+  assert.deepEqual(createSession({ checkpoint: s.snapshot() }).state.f?.impacts, value)
 })
 
 await test('a field trip from before translation controls and powered EVA restores safely', () => {

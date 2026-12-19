@@ -515,3 +515,31 @@ test('chat pages backwards and expires after 30 days even before cleanup', async
     clock.mockRestore()
   }
 })
+
+test('developer access is opt-in per pilot and per Sandbox, independent of administrator access', async () => {
+  const { db, login, id } = await setup()
+  const { create, list, open } = api.systems
+  const args = {
+    name: 'Test range',
+    mode: 'sandbox' as const,
+    primaryColor: 'blue' as const,
+    developerMode: true,
+  }
+  expect(await login.mutation(create, args)).toBe(false)
+  const pilot = required(await login.query(api.players.current))
+  await db.run((ctx) => ctx.db.patch(pilot.id, { isDeveloper: true }))
+  expect((await login.query(list))?.isDeveloper).toBe(true)
+  expect(await login.mutation(create, { ...args, mode: 'career' })).toBe(false)
+  expect(await login.mutation(create, args)).toBe(true)
+  const lab = required((await login.query(list))?.systems[0])
+  expect(lab.developerMode).toBe(true)
+  expect(await login.mutation(open, { id: lab.id, run: 'lab' })).toMatchObject({
+    developerMode: true,
+    isDeveloper: true,
+  })
+  await login.mutation(api.systems.select, { id })
+  expect(await login.mutation(open, { id, run: 'regular' })).not.toHaveProperty('developerMode')
+  await login.mutation(api.systems.select, { id: lab.id })
+  await db.run((ctx) => ctx.db.patch(pilot.id, { isDeveloper: false }))
+  expect(await login.mutation(open, { id: lab.id, run: 'revoked' })).toBeNull()
+})

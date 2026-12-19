@@ -1,5 +1,6 @@
 import { flightArchive } from './flight-archive.ts'
-import { impactKeys, impactDefaults } from '../flight/impact-settings.ts'
+import { canDevelop } from './profile.ts'
+import { impactDefaults } from '../flight/impact-settings.ts'
 import type { Host, Navigation } from './controllers.ts'
 import { required } from '../required.ts'
 import type { Checkpoint } from '../flight/session-state.ts'
@@ -26,6 +27,7 @@ export function createFlightEvents({
   Pick<Navigation, 'focus'>) {
   const archive = flightArchive(s.system, () => notify('Local replay storage unavailable'))
   function downloadHistory() {
+    if (!canDevelop(s)) return
     runtime.session.flushHistory('export')
     void archive.download()
   }
@@ -75,22 +77,22 @@ export function createFlightEvents({
   function newSession(checkpoint?: Checkpoint) {
     // Keep warping at the pad when the system clock moves under the session.
     const warp = !checkpoint && !s.f && s.view !== 'build' ? s.warp : 1
-    const previous = runtime.session?.state
-    const impacts = previous?.impacts
+    const impacts = s.system?.developerMode ? (runtime.session?.state.impacts ?? impactDefaults) : undefined
     runtime.session = createSession({
       traffic: runtime.shared ? undefined : vessels.traffic,
       mode: s.career ? 'standard' : 'sandbox',
-      record(segment) {
-        const id = vessels.active?.id
-        if (id && !runtime.shared) void archive.append(id, segment)
-      },
+      record: canDevelop(s)
+        ? (segment) => {
+            const id = vessels.active?.id
+            if (id && !runtime.shared) void archive.append(id, segment)
+          }
+        : undefined,
       canAutoExecute: () => tier(s) >= autoExecuteTier,
       offset: s.offset,
       epoch: vessels.clock,
       checkpoint,
     })
-    if (!checkpoint && impacts && (!previous.f || impactKeys.some((k) => impacts[k] !== impactDefaults[k])))
-      runtime.session.dispatch({ type: 'impacts', value: impacts })
+    if (impacts) runtime.session.dispatch({ type: 'impacts', value: impacts })
     if (!s.f) runtime.session.state.warp = warp
     s.hangarFlights = vessels.fleet
     s.traffic = createTraffic(s.bodies)
