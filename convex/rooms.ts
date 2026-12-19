@@ -1,4 +1,5 @@
 import { mutationGeneric } from 'convex/server'
+import { connection, friends } from './friends'
 import { personalSaves } from './snapshots'
 import { parseSave } from '../src/fleet/snapshot'
 import { v } from 'convex/values'
@@ -34,7 +35,9 @@ async function pending(
     system.host ||
     system.lease ||
     system.head !== change.head ||
-    !system.invite
+    !system.allowRequests ||
+    row._creationTime < (system.openedAt ?? 0) ||
+    (await connection(ctx, system.owner, row.pilot))?._id !== row.friendship
   )
     throw Error('Stale transfer')
   return row
@@ -44,14 +47,14 @@ export const acquire = mutationGeneric({
   args: {
     ...credentials,
     run: v.string(),
-    invite: v.optional(v.string()),
+    guest: v.optional(v.boolean()),
     transition: v.optional(transition),
   },
   handler: async (ctx: Writer, args) => {
     const system = await systemFor(ctx, args, !!args.transition)
     if (args.transition) await pending(ctx, system, args.transition)
     const pilot = await admitted(ctx)
-    const guest = pilot && system.shared && system.invite && system.invite === args.invite
+    const guest = pilot && args.guest && system.shared && (await friends(ctx, system.owner, pilot._id))
     if (
       !guest &&
       (pilot?._id !== system.owner ||

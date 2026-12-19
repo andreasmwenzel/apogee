@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { ChevronDown, LogOut, Orbit, Settings, Settings2, X } from 'lucide'
+  import { Copy, ChevronDown, LogOut, Orbit, Settings, Settings2, X } from 'lucide'
   import Icon from '../components/Icon.svelte'
   let {
     pilot,
+    friendCode,
     system,
     named = false,
     settings = false,
@@ -11,6 +12,7 @@
     preferences,
   }: {
     pilot: string
+    friendCode?: string
     // The open solar system, shown under the pilot's name.
     system?: string
     // Show the name beside the initial where the bar has room.
@@ -21,6 +23,15 @@
     // Edit preferences in place. Without it the game opens its own dialog.
     preferences?: Snippet
   } = $props()
+  let copyStatus = $state('')
+  async function copyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code)
+      copyStatus = 'Copied'
+    } catch {
+      copyStatus = 'Select to copy'
+    }
+  }
   let panel: HTMLElement
   let editing = $state(false)
   const hide = () => panel.hidePopover()
@@ -42,7 +53,10 @@
   class:editing
   bind:this={panel}
   ontoggle={(event) => {
-    if (event.newState === 'closed') editing = false
+    if (event.newState === 'closed') {
+      editing = false
+      copyStatus = ''
+    }
   }}
 >
   {#if editing && preferences}
@@ -61,6 +75,13 @@
   {:else}
     <strong>{pilot}</strong>
     {#if system}<small>{system}</small>{/if}
+    {#if friendCode}
+      <button class="copy" aria-label="Copy friend code" onclick={() => friendCode && copyCode(friendCode)}>
+        <Icon i={Copy} /><span>
+          {copyStatus || 'Friend code'}<code>{friendCode.match(/.{4}/g)?.join('-')}</code>
+        </span>
+      </button>
+    {/if}
     {#if settings}<button data-do="settings" onclick={hide}><Icon i={Settings} />Settings</button>{/if}
     {#if preferences}
       <button onclick={() => (editing = true)}><Icon i={Settings2} />Account & preferences</button>
@@ -161,6 +182,12 @@
   }
   #pilot-menu button:hover {
     background: var(--ap-selected);
+  }
+  .copy code {
+    display: block;
+    user-select: all;
+    font-size: 13px;
+    color: var(--ap-accent);
   }
   .heading {
     display: flex;

@@ -74,7 +74,8 @@ const params = new URLSearchParams(location.search)
 const hosted = location.pathname === '/play'
 const missionKey = !hosted && location.protocol !== 'file:' ? (params.get('mission') ?? '') : ''
 const play = hosted ? await openPlay(params.get('system') ?? '').catch(() => null) : null
-const invitation = !hosted && location.protocol !== 'file:' ? params.get('invite') : null
+const visiting = location.pathname === '/visit'
+const invitation = visiting ? sessionStorage.getItem('apogee-visit') : null
 const invite = invitation
   ? await (
       await import('./hosted/visits.ts')
@@ -88,7 +89,7 @@ const invite = invitation
       })
       .catch(() => undefined)
   : undefined
-if (invitation && !invite) {
+if (visiting && !invite) {
   $('#startup-step').textContent = 'Join request declined, expired or unavailable'
   const link = $<HTMLAnchorElement>('#startup a')
   link.href = '/systems'
@@ -99,7 +100,7 @@ if (invitation && !invite) {
 let durable = play?.system.host
   ? 'system=' + encodeURIComponent(play.system.id)
   : invite
-    ? 'invite=' + encodeURIComponent(invite)
+    ? 'ticket=' + encodeURIComponent(invite)
     : ''
 let shared = roomKey.test(missionKey) || !!durable
 if (shared) params.set('mode', 'sandbox')
@@ -207,7 +208,12 @@ const access = play?.system.hosting
       notify,
     )
   : undefined
-const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels }, access)
+const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels }, access, async () => {
+  if (runtime.shared) return 'Leave this crew before visiting another system.'
+  const reason = leaveBlocker(s.f)
+  if (reason) return reason
+  if (!(await saves?.saveNow())) return 'Save your system before visiting a friend.'
+})
 const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels }, () =>
   saves?.status(),
 )

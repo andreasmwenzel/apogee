@@ -4,9 +4,23 @@ import { v } from 'convex/values'
 export const theme = v.union(v.literal('cobalt'), v.literal('mint'), v.literal('coral'), v.literal('violet'))
 export const color = v.union(v.literal('red'), v.literal('blue'), v.literal('green'))
 
+const invitation = v.optional(v.object({ system: v.id('systems'), expires: v.number() }))
 export default defineSchema({
   revokedSessions: defineTable({ sessionId: v.string() }).index('by_session', ['sessionId']),
+  friends: defineTable({
+    pair: v.string(),
+    from: v.id('players'),
+    to: v.id('players'),
+    accepted: v.boolean(),
+    fromInvite: invitation,
+    toInvite: invitation,
+  })
+    .index('by_status', ['accepted'])
+    .index('by_pair', ['pair'])
+    .index('by_from', ['from'])
+    .index('by_to', ['to']),
   players: defineTable({
+    friendCode: v.optional(v.string()),
     playing: v.optional(
       v.object({
         system: v.id('systems'),
@@ -21,7 +35,9 @@ export default defineSchema({
     workosId: v.string(),
     displayName: v.string(),
     role: v.union(v.literal('admin'), v.literal('player')),
-  }).index('by_workos_id', ['workosId']),
+  })
+    .index('by_workos_id', ['workosId'])
+    .index('by_code', ['friendCode']),
   uploads: defineTable({
     system: v.id('systems'),
     player: v.id('players'),
@@ -64,10 +80,15 @@ export default defineSchema({
     accepted: v.boolean(),
     attempt: v.optional(v.string()),
     failed: v.optional(v.boolean()),
-  }).index('by_system', ['system', 'accepted', 'expires']),
+    invited: v.optional(v.boolean()),
+    friendship: v.id('friends'),
+  })
+    .index('by_system', ['system', 'accepted', 'expires'])
+    .index('by_expiry', ['expires']),
   systems: defineTable({
     shared: v.optional(v.boolean()),
-    invite: v.optional(v.string()),
+    allowRequests: v.optional(v.boolean()),
+    openedAt: v.optional(v.number()),
     // A Personal system is server-owned only during a visit.
 
     host: v.optional(v.boolean()),
@@ -81,7 +102,5 @@ export default defineSchema({
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),
-  })
-    .index('by_owner', ['owner'])
-    .index('by_invite', ['invite']),
+  }).index('by_owner', ['owner']),
 })

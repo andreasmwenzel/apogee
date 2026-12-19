@@ -4,6 +4,10 @@
   import Horizon from './Horizon.svelte'
   import Welcome from './Welcome.svelte'
   import { report } from '../../../src/hosted/browser-reports.ts'
+  import { Users } from 'lucide'
+  import Friends from '../../../src/ui/kit/Friends.svelte'
+  import Icon from '../../../src/ui/components/Icon.svelte'
+  import { findFriend, friendList, manageFriend } from '../../../src/hosted/api.ts'
   import PilotPreferences from '../../../src/ui/kit/PilotPreferences.svelte'
   import { current, rename, setTheme, type PilotChange } from '../../../src/hosted/api.ts'
   import TopBar from '../../../src/ui/kit/TopBar.svelte'
@@ -12,6 +16,7 @@
   let { view, children }: { view: string; children: Snippet } = $props()
   let ready = $state(false)
   const pilot = useQuery(current, {})
+  const roster = useQuery(friendList, {})
   const client = useConvexClient()
   $effect(() => {
     if (pilot.error) report('convex', 'players:current', pilot.error)
@@ -39,13 +44,35 @@
       </a>
       <TopBar>
         <div class="segment">
-          <PilotMenu pilot={displayName} named>
+          {#if roster.data?.people}
+            <button
+              type="button"
+              aria-label="Friends"
+              title="Friends"
+              popovertarget="friends-menu"
+              class:pending={roster.data.people.some(
+                (p) => (!p.accepted && !p.sent) || p.systems.some((s) => s.invited),
+              )}
+            >
+              <Icon i={Users} />
+            </button>
+          {/if}
+          <PilotMenu pilot={displayName} friendCode={roster.data?.code} named>
             {#snippet preferences()}
               <PilotPreferences {displayName} {theme} {save} />
             {/snippet}
           </PilotMenu>
         </div>
       </TopBar>
+      {#if roster.data?.people}
+        <div id="friends-menu" popover="auto">
+          <Friends
+            data={roster.data}
+            lookup={(code) => client.query(findFriend, { code })}
+            manage={(action) => client.mutation(manageFriend, { action })}
+          />
+        </div>
+      {/if}
     </header>
     <main>{@render children()}</main>
   </div>
@@ -59,6 +86,23 @@
 {/if}
 
 <style>
+  #friends-menu {
+    position: fixed;
+    inset: var(--pilot-menu-top) var(--pilot-menu-right) auto auto;
+    margin: 0;
+    width: min(390px, calc(100vw - 2rem));
+    box-sizing: border-box;
+    padding: 16px;
+    max-height: calc(100dvh - var(--pilot-menu-top) - 12px);
+    overflow: auto;
+    background: linear-gradient(155deg, #192d46, #0a1625);
+    border: 1px solid #506984;
+    border-radius: 12px;
+    box-shadow: 0 18px 52px #0008;
+  }
+  .pending {
+    box-shadow: inset 0 -3px var(--ap-accent);
+  }
   .hosted {
     position: relative;
     isolation: isolate;

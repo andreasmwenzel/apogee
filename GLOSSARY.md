@@ -18,11 +18,13 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Personal** — The owner controls time warp and reverts. The system pauses when the owner leaves, even with guests present.
 
-**Allow join requests** — A Personal setting the owner can change at any time. A signed-in pilot with the current link can request a visit. The owner accepts or declines each request. Turning this off closes pending requests and keeps current guests connected.
+**Friends** — Two signed-in pilots become friends when one sends a request using a friend code and the other accepts. Only friends can request a visit, receive a flight invitation or enter the creator's Shared systems.
+
+**Allow join requests** — A Personal setting the owner can change in Friends at any time. Friends can request a visit while the owner plays. The owner accepts or declines each request. Turning this off closes pending requests and keeps current guests connected.
 
 **Hosted session** — A visit to a Personal system. The owner is the **host** and the visitors are **guests**. Hosting is temporary and does not change the play style.
 
-**Shared** — Pilots with access can fly independently of the creator. The system clock continues while everyone is away. Nobody can revert.
+**Shared** — Friends can fly independently of the creator. The system clock continues while everyone is away. Nobody can revert.
 
 **Warp holder** — The pilot who can raise time warp in a Shared system. The first pilot to connect holds it until they cede it or leave.
 

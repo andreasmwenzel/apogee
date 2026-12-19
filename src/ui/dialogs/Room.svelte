@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { Visits } from '../../hosted/visits.ts'
+  import Friends from '../kit/Friends.svelte'
   import Research from '../research/Research.svelte'
   import type { SharedStatus } from '../../cooperative/protocol.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
+    beforeVisit,
     visits,
     paused,
     career,
-    local,
+    local = true,
     invite,
     shared,
     flying,
@@ -16,10 +18,11 @@
     label,
     join,
   }: {
+    beforeVisit?: () => Promise<string | undefined>
     visits?: Visits
     paused?: boolean
     career: boolean
-    local: boolean
+    local?: boolean
     shared?: SharedStatus
     flying?: boolean
     node?: boolean
@@ -56,10 +59,10 @@
 <p id="roomStatus">{visits && !shared ? 'Personal' : label}</p>
 {#if visits && !visits.shared}
   <label class="requests">
-    <input type="checkbox" checked={!!visits.invite} disabled={visits.busy} onchange={visits.toggle} />Allow
+    <input type="checkbox" checked={!!visits.enabled} disabled={visits.busy} onchange={visits.toggle} />Allow
     join requests
   </label>
-  <p>Guests can fly while you’re here. Turning off requests keeps current guests connected.</p>
+  <p>Friends can ask to join while you’re here. Turning this off keeps current guests connected.</p>
   {#each visits.requests as row (row.id)}
     <p>{row.name} wants to join.</p>
     <div class="choices">
@@ -70,6 +73,15 @@
     </div>
   {/each}
   {#if visits.busy}<p role="status">Updating your system…</p>{/if}
+{/if}
+{#if visits}
+  <Friends
+    data={visits.friends}
+    manage={visits.manage}
+    lookup={visits.lookup}
+    run={visits.shared || visits.enabled ? visits.run : undefined}
+    {beforeVisit}
+  />
 {/if}
 {#if shared}
   <p>
@@ -134,7 +146,7 @@
       {/if}
     {/if}
     <ActionButton a="leaveCrew" class="soft wide">Leave system</ActionButton>
-  {:else if new URLSearchParams(location.search).has('invite') || visits}
+  {:else if location.pathname === '/visit' || visits}
     <p>{shared.connected ? 'Joining…' : shared.name}</p>
     <a href="/systems">Return to solar systems</a>
   {:else}
@@ -171,16 +183,12 @@
   <p>Earn 15 science together. Match orbital periods within 1% around the same world.</p>{/if}
 {#if location.protocol === 'file:'}
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
-{:else if visits ? visits.invite : !shared?.authority && !new URLSearchParams(location.search).has('invite')}
+{:else if !visits && !shared?.authority && location.pathname !== '/visit' && local}
   <h3>Invite a pilot</h3>
   <p>
-    {visits
-      ? visits.shared
-        ? 'Signed-in pilots with this link can fly even when you’re away.'
-        : 'Signed-in pilots with this link can ask to join. You approve each visit.'
-      : shared
-        ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
-        : 'Anyone with this link can join your room.'}
+    {shared
+      ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
+      : 'Anyone with this link can join your room.'}
   </p>
   <input bind:this={link} readonly aria-label="Invite link" value={invite} />
   <ActionButton onclick={copyInvite} label="Copy invite link" class="primary wide" disabled={!invite}>
@@ -221,6 +229,19 @@
 {/if}
 
 <style>
+  :global(dialog[data-kind='room']:has(.requests)),
+  :global(dialog[data-kind='room']:has(.friends)) {
+    position: fixed;
+    inset: calc(var(--gutter) + 46px) var(--gutter) auto auto;
+    margin: 0;
+    width: min(390px, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--gutter) - 46px);
+    padding: 16px;
+  }
+  :global(dialog[data-kind='room']:has(.friends)::backdrop) {
+    background: transparent;
+    backdrop-filter: none;
+  }
   .requests {
     display: flex;
     align-items: center;

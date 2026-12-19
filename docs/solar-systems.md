@@ -32,7 +32,7 @@ The [cooperative launch experiment](../ROADMAP.md#next--fly-a-cooperative-launch
 
 ## After Phase 1
 
-In Personal systems the owner approves guests and controls warp. In Shared systems pilots can join without the creator and pass control of time warp. A pilot keeps grants on individual control units when ships dock. Docking can succeed even if the pilot cannot control the combined ship. Unless the host locks the port, the pilot can undock their own ship and fly it again.
+In Personal systems the owner approves visits in Friends and controls warp. In Shared systems friends can join without the creator and pass control of time warp. A pilot keeps grants on individual control units when ships dock. Docking can succeed even if the pilot cannot control the combined ship. Unless the host locks the port, the pilot can undock their own ship and fly it again.
 
 A future flight atlas could show anonymous trajectories grouped by simulated date. Public attribution and read-only replays are separate choices.
 

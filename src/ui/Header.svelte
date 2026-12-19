@@ -9,12 +9,16 @@
     view,
     flying,
     shared = false,
+    pending = false,
+    friendCode,
     status,
     label,
     system,
     tracked,
   }: {
     shared?: boolean
+    pending?: boolean
+    friendCode?: string
     system: AppState['system']
     view: AppState['view']
     flying: boolean
@@ -51,13 +55,20 @@
       <ActionButton
         a="room"
         i={Users}
-        label={'Multiplayer · ' + label}
+        label={system?.hosting
+          ? pending
+            ? 'Friends · New requests'
+            : 'Friends'
+          : location.pathname === '/visit'
+            ? 'Crew'
+            : 'Multiplayer · ' + label}
+        data-pending={pending || undefined}
         class={flying && !shared && !system ? 'room solo' : 'room'}
         data-status={status}
         size={17}
       />
       {#if bar.menu === 'pilot' && system}
-        <PilotMenu pilot={system.pilot} system={system.name} settings leave />
+        <PilotMenu {friendCode} pilot={system.pilot} system={system.name} settings leave />
       {:else}
         <ActionButton a="settings" i={Settings} label="Settings" size={17} />
       {/if}
@@ -67,6 +78,10 @@
 
 <style>
   /* Every game view docks the bar in the top-right corner. */
+  .dock :global([data-pending]) {
+    box-shadow: inset 0 -3px var(--ap-accent);
+    color: var(--ap-accent);
+  }
   .dock {
     position: absolute;
     top: var(--gutter);

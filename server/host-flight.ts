@@ -46,17 +46,17 @@ async function open(
   login: Login,
   id: string,
   secret: string,
-  invite?: string,
+  guest = false,
   transition?: Transition,
 ) {
-  const run = invite ? '' : (login.play?.run ?? '')
-  if (!invite && (!run || login.play?.system.id !== id)) throw Error('No host session')
+  const run = guest ? '' : (login.play?.run ?? '')
+  if (!guest && (!run || login.play?.system.id !== id)) throw Error('No host session')
   const credentials = { id, secret, writer: crypto.randomUUID() }
   const c = new ConvexHttpClient(url)
   const opened = await connection(url, login.identity).mutation(acquire, {
     ...credentials,
     run,
-    invite,
+    guest,
     transition,
   })
   const auth = { ...credentials, generation: opened.generation }
@@ -274,7 +274,7 @@ export function hostFlights(
     if (!login || sockets.clients.size >= 64) return socket.destroy()
     const params = new URLSearchParams(req.url.slice('/host-flight?'.length))
     const id = params.get('system')
-    const invite = params.get('invite')
+    const ticket = params.get('ticket')
     const owner = !!id
     function attach(ws: WebSocket, room: Room, pilot: { id: string; displayName: string }) {
       if (!login || login.close.signal.aborted || ws.readyState !== ws.OPEN) return ws.terminate()
@@ -356,8 +356,8 @@ export function hostFlights(
         return
       }
       const visit =
-        !owner && invite
-          ? await connection(url, login.identity).mutation(destination, { secret, invite })
+        !owner && ticket
+          ? await connection(url, login.identity).mutation(destination, { secret, ticket })
           : null
       const key = id || visit?.id
       if (!key) throw Error('No invitation')
@@ -376,7 +376,7 @@ export function hostFlights(
         if (opening.has(key)) throw Error('Opening room')
         opening.add(key)
         try {
-          channel = await open(url, login, key, secret, visit?.shared && invite ? invite : undefined)
+          channel = await open(url, login, key, secret, !!visit?.shared)
           active.set(key, channel)
         } finally {
           opening.delete(key)

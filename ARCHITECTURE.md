@@ -18,7 +18,9 @@ For Personal systems running in the browser, [capture](src/app/snapshots.ts) inc
 
 A successful launch pins the pre-launch pad and the first controlled tick. The only optional target IDs are `launchSnapshot` and `segmentSnapshot`. A ship switch or Fleet boarding clears the first and replaces the second. Reload restores the active checkpoint paused without boarding. Revert preserves the outgoing state and publishes a new revision at the target time. Normal ticks keep moving forward. A competing writer must reopen and resolve any local divergence.
 
-[Join requests](convex/visits.ts) belong to a Personal system and a signed-in pilot. The owner approves a short-lived, single-use ticket. Approval starts a transfer attempt. Admission waits for its commit. Turning requests off revokes the link and pending requests. It leaves connected pilots alone.
+[Friends](convex/friends.ts) uses one indexed row per pair of pilots. A code identifies a pilot and conveys no flying rights. The recipient must accept the request. The picker and game subscribe to the same roster. The browser keeps the selected destination in tab storage, opens `/visit` and requests admission as the signed-in pilot. The server exchanges the one-use ticket for a seat. Removing a friend invalidates their pending requests and unconsumed tickets, even if the same pair reconnects later.
+
+[Join requests](convex/visits.ts) belong to a Personal system and an accepted friendship. The owner approves a short-lived, single-use ticket. Approval starts a transfer attempt. Admission waits for its commit. Turning requests off cancels outstanding invitations and pending requests. It leaves connected pilots alone.
 
 The [game server](server/host-flight.ts) runs visits and Shared systems with a renewable [lease](convex/rooms.ts). It saves the room tick, sessions, debris, contact history, control assignments and revert targets. In a Personal system the owner leaving freezes the room. A guest's ship continues at its last throttle. Handoff and revert invalidate prior commands and client predictions. See [multiplayer configuration](docs/convex.md#personal-visits-and-shared-systems).
 
@@ -33,7 +35,7 @@ The [game server](server/host-flight.ts) runs visits and Shared systems with a r
 
 The [hosted browser test](tests/hosted-snapshots.ts) exercises real Chrome and Node simulations, injected disagreement, throttle changes, owner disconnect and a failed return trial.
 
-Shared systems always use the server. A persistent invitation lets an admitted pilot start the room without the creator. The first online pilot holds warp, and succession follows connection order. The [offline simulation](src/cooperative/away.ts) accounts for elapsed wall time on reentry without requiring an idle server process.
+Shared systems always use the server. An accepted friend can start the room without the creator. The first online pilot holds warp, and succession follows connection order. The [offline simulation](src/cooperative/away.ts) accounts for elapsed wall time on reentry without requiring an idle server process.
 
 [Failure reports](docs/failure-reports.md) exist only in hosted play. The server passes their configuration to signed-in pages. One [shared module](src/hosted/report.ts) decides what a report may contain and how many leave each day. Report a failure where the app handles it. Never call the reporter from the simulation.
 

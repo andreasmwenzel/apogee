@@ -91,8 +91,10 @@ For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-a
 
 For signed-in play, choose **Personal** or **Shared** independently of Career and Sandbox.
 
-- **Personal** pauses when you leave. Open **Multiplayer → Allow join requests**, copy the link and choose **Accept** or **Decline** when a signed-in pilot asks to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
-- **Shared** lets signed-in pilots with the link fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Multiplayer. Anyone can return to 1×. Nobody can revert.
+Open **Friends** beside the pilot menu in the picker or in flight. Copy your code from the pilot menu or **Add friend**. Enter a friend's code, check their pilot name and send a request. After they accept, use **…** beside their name to fly together.
+
+- **Personal** pauses when you leave. Open **Friends → Allow join requests**. Invite a friend directly or choose **Accept** or **Decline** when they ask to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
+- **Shared** lets your friends fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Friends. Anyone can return to 1×. Nobody can revert.
 
 ### Local orbit sharing
 

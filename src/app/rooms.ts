@@ -7,6 +7,7 @@ import { $, modal, dialog } from './markup.ts'
 export function createRooms(
   { s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>,
   access?: () => Visits,
+  beforeVisit?: () => Promise<string | undefined>,
 ) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
@@ -26,6 +27,12 @@ export function createRooms(
       status,
       label,
       system: s.system,
+      friendCode: access?.().friends?.code,
+      pending:
+        !!access?.().requests.length ||
+        !!access?.().friends?.people.some(
+          (p) => (!p.accepted && !p.sent) || p.systems.some((s) => s.invited),
+        ),
       shared: !!s.shared,
       tracked: vessels.entries.length,
     })
@@ -53,7 +60,8 @@ export function createRooms(
           ? 'Offline'
           : 'Connecting'
     const visits = access?.()
-    showRoom('Multiplayer', {
+    showRoom(visits ? 'Friends' : location.pathname === '/visit' ? 'Crew' : 'Multiplayer', {
+      beforeVisit,
       visits,
       paused: !s.shared && !!s.f && s.pause,
       label,
@@ -63,13 +71,14 @@ export function createRooms(
       shared: s.shared && { ...s.shared },
       flying: !!s.f,
       node: !!s.f?.node,
-      invite: visits?.invite
-        ? location.origin + '/index.html?invite=' + visits.invite
-        : s.shared
-          ? location.href
-          : room
-            ? inviteURL(room)
-            : '',
+      invite:
+        s.system || location.pathname === '/visit'
+          ? ''
+          : s.shared
+            ? location.href
+            : room
+              ? inviteURL(room)
+              : '',
       join: joinRoom,
     })
   }

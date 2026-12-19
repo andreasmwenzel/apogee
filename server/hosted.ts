@@ -213,7 +213,7 @@ export function hostedServer(origin: string, accounts: Accounts, convexUrl: stri
       req.url = pathname === '/' ? '/index.html' : '/systems.html'
       return (web ??= sirv('dist/web'))(req, res)
     }
-    if (pathname === '/play') req.url = '/index.html'
+    if (pathname === '/play' || pathname === '/visit') req.url = '/index.html'
     // Cache only static game files across the picker → Play navigation.
     if (pathname.startsWith('/assets/'))
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')

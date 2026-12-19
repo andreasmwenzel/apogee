@@ -26,7 +26,6 @@
   let mode = $state<'Career' | 'Sandbox'>('Career')
   let color = $state<SystemColor | null>(null)
   let style = $state<'Personal' | 'Shared'>('Personal')
-  let allowRequests = $state(false)
   let busy = $state(false)
   let error = $state('')
   const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
@@ -43,7 +42,6 @@
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
           ...(hosting && style === 'Shared' && { shared: true }),
-          ...(hosting && style === 'Personal' && allowRequests && { allowRequests: true }),
         })
       )
         back()
@@ -85,14 +83,11 @@
         <Choice label="Play style" choices={['Personal', 'Shared']} bind:value={style} disabled={busy} />
         {#if style === 'Personal'}
           <p>You control time warp and reverts. All flights pause when you leave.</p>
-          <label class="requests">
-            <input type="checkbox" bind:checked={allowRequests} />Allow join requests
-          </label>
-          <p class="hint">You decide who joins. Change this anytime in Multiplayer.</p>
+          <p>Allow join requests anytime in Friends.</p>
         {:else}
           <p>
-            Pilots with the link can fly without you. Time keeps passing while everyone is offline. Pilots
-            pass control of time warp. Nobody can revert.
+            Friends can fly without you. Time keeps passing while everyone is offline. Pilots pass control of
+            time warp. Nobody can revert.
           </p>
         {/if}
       </fieldset>
@@ -144,20 +139,6 @@
   p {
     font-size: 0.88rem;
     margin-top: 0.5rem;
-  }
-  .requests {
-    cursor: pointer;
-    min-height: 44px;
-    gap: 0.6rem;
-  }
-  .requests input {
-    margin: 0;
-    width: 1.08rem;
-    height: 1.08rem;
-    accent-color: var(--accent);
-  }
-  .hint {
-    margin: 0;
   }
   .fields fieldset {
     margin-bottom: 1rem;

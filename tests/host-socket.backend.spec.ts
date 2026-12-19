@@ -59,7 +59,7 @@ test('the server owns the final save even after the host login is revoked', asyn
   const origin = localServerURL(server).replace('http', 'ws') + '/host-flight?'
   await expect(once(new WebSocket(origin + 'system=sky'), 'open')).rejects.toThrow()
   const options = { headers: { cookie: 'session' } }
-  await expect(once(new WebSocket(origin + 'invite=bad', options), 'open')).rejects.toThrow()
+  await expect(once(new WebSocket(origin + 'ticket=bad', options), 'open')).rejects.toThrow()
   const ws = new WebSocket(origin + 'system=sky', options)
   const packet = async () => {
     const data: unknown = (await once(ws, 'message'))[0]

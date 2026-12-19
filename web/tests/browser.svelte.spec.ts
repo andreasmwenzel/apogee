@@ -8,7 +8,7 @@ import { starNames, suggestStar } from '../src/lib/star-names'
 import Picker from '../src/routes/systems/+page.svelte'
 import Landing from '../src/routes/+page.svelte'
 import Layout from '../src/routes/+layout.svelte'
-import { select, create, rename, setTheme } from '../../src/hosted/api.ts'
+import { select, create, rename, setTheme, friendList, manageFriend } from '../../src/hosted/api.ts'
 
 const mock = vi.hoisted(() => ({
   query: vi.fn(),
@@ -23,6 +23,7 @@ vi.mock('../../src/hosted/browser-reports.ts', () => ({ report: mock.report }))
 vi.mock('convex-svelte', () => ({
   useQuery: mock.query,
   useConvexClient: () => ({
+    query: async () => 'Ari',
     connectionState: () => ({ isWebSocketConnected: true }),
     subscribeToConnectionState: mock.connection,
     mutation: mock.mutation,
@@ -420,8 +421,8 @@ test('Personal requests never leak into a Shared system or change the selected g
   await expect.element(page.getByLabelText('Career')).toBeChecked()
   await expect.element(page.getByLabelText('Personal')).toBeChecked()
   const allow = page.getByLabelText('Allow join requests')
-  await expect.element(allow).not.toBeChecked()
-  await allow.click()
+  await expect.element(allow).not.toBeInTheDocument()
+  await expect.element(page.getByText(/Allow join requests anytime in Friends/)).toBeVisible()
   await page.getByLabelText('Shared').click()
   await expect.element(allow).not.toBeInTheDocument()
   await page.getByLabelText('Solar system name').fill('Vega')
@@ -433,4 +434,24 @@ test('Personal requests never leak into a Shared system or change the selected g
     shared: true,
     primaryColor: 'blue',
   })
+})
+test('Friends previews a code before sending a request and keeps the picker open', async () => {
+  mock.query.mockImplementation((fn: unknown) => ({
+    data: fn === friendList ? { code: '12345678ABCD', people: [] } : pilot,
+  }))
+  mock.mutation.mockResolvedValue(true)
+  openSession()
+  await page.getByRole('button', { name: 'Friends', exact: true }).click()
+  await page.getByRole('button', { name: 'Add friend' }).click()
+  const field = page.getByLabelText('Friend code', { exact: true })
+  const send = page.getByRole('button', { name: 'Send request' })
+  await expect.element(send).toBeDisabled()
+  await field.fill('ABCD-1234-5678')
+  await expect.element(page.getByText('Ari', { exact: true })).toBeVisible()
+  await send.click()
+  expect(mock.mutation).toHaveBeenCalledWith(manageFriend, {
+    action: { type: 'add', code: 'ABCD-1234-5678' },
+  })
+  await expect.element(field).not.toBeInTheDocument()
+  await expect.element(page.getByText('Private content')).toBeVisible()
 })

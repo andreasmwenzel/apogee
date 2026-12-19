@@ -1,6 +1,18 @@
-import { ConvexHttpClient } from 'convex/browser'
+import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import type { FunctionReturnType } from 'convex/server'
-import { allowRequests, inbox, answer, resolveVisit, decision, requestVisit } from './api.ts'
+import {
+  type Friends,
+  type FriendAction,
+  findFriend,
+  friendList,
+  manageFriend,
+  allowRequests,
+  inbox,
+  answer,
+  resolveVisit,
+  decision,
+  requestVisit,
+} from './api.ts'
 import type { openPlay } from './play.ts'
 
 type Play = NonNullable<Awaited<ReturnType<typeof openPlay>>>
@@ -13,7 +25,7 @@ async function auth(url: string, headers: Record<string, string>) {
   client.setAuth(await response.text())
   return client
 }
-export async function visit(invite: string, show: (text: string, failed?: boolean) => void) {
+export async function visit(system: string, show: (text: string, failed?: boolean) => void) {
   const session: unknown = await (await fetch('/session')).json()
   if (
     !session ||
@@ -26,25 +38,41 @@ export async function visit(invite: string, show: (text: string, failed?: boolea
     return
   const { url, view } = session
   const connect = () => auth(url, { 'X-Apogee-View': view })
-  const result = await (await connect()).mutation(requestVisit, { invite })
+  const result = await (await connect()).mutation(requestVisit, { system })
   if (!result) return
-  if (result.shared) return invite
+  if (result.shared) return result.ticket
   const ticket = result.ticket
   show('Waiting for the owner to accept your join request…')
-  for (let attempt = 0; attempt < 120; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    const status = await connect()
-      .then((c) => c.query(decision, { ticket }))
-      .catch(() => null)
-    if (!status) {
-      show('Reconnecting…')
-      continue
-    }
-    if (status === 'joining') show('Joining…')
-    if (status === 'failed') show('Could not join. The owner can retry, or you can ask again.', true)
-    if (status === 'closed') return
-    if (status === 'accepted') return ticket
+  const live = subscribe(url, { 'X-Apogee-View': view })
+  try {
+    return await new Promise<string | undefined>((resolve) => {
+      const timer = setTimeout(() => resolve(undefined), 600000)
+      live.onUpdate(
+        decision,
+        { ticket },
+        (status) => {
+          if (status === 'joining') show('Joining…')
+          if (status === 'failed') show('Could not join. The owner can retry, or you can ask again.', true)
+          if (status === 'closed' || status === 'accepted') {
+            clearTimeout(timer)
+            resolve(status === 'accepted' ? ticket : undefined)
+          }
+        },
+        () => show('Reconnecting…'),
+      )
+    })
+  } finally {
+    void live.close()
   }
+}
+
+function subscribe(url: string, headers: Record<string, string>) {
+  const client = new ConvexClient(url, { expectAuth: true })
+  client.setAuth(async () => {
+    const response = await fetch('/token', { method: 'POST', headers, signal: AbortSignal.timeout(8000) })
+    return response.ok ? response.text() : null
+  })
+  return client
 }
 export function visits(
   play: Play,
@@ -56,25 +84,44 @@ export function visits(
 ) {
   const { run, system } = play
   const client = () => auth(play.url, play.headers)
-  let invite = system.invite
+  let enabled = !!system.allowRequests
+  let friends: Friends | undefined
+  const live = subscribe(play.url, play.headers)
   let requests: Requests = []
   let busy = false
-  async function poll() {
-    if (!invite || system.shared || document.hidden || busy) return
-    const key = invite
-    const next = await (await client()).query(inbox, { run })
-    if (key !== invite || busy) return
-    for (const row of next)
-      if (!requests.some((r) => r.id === row.id && (!r.failed || row.failed)))
-        notify(row.name + ' wants to join · Open Multiplayer')
-    requests = next
+  live.onUpdate(
+    friendList,
+    {},
+    (roster) => {
+      friends = roster ?? undefined
+      paint()
+    },
+    () => notify('Friends unavailable'),
+  )
+  function invitedGuest() {
+    if (!enabled || busy || document.hidden) return
+    const invitation = requests.find((r) => r.invited && !r.failed && !r.attempt && r.expires > Date.now())
+    if (invitation) void controls().respond(invitation, true)
+  }
+  if (!system.shared)
+    live.onUpdate(
+      inbox,
+      { run },
+      (next) => {
+        for (const row of next)
+          if (!row.invited && !requests.some((r) => r.id === row.id))
+            notify(row.name + ' wants to join · Open Friends')
+        requests = next
+        paint()
+        invitedGuest()
+      },
+      () => notify('Join requests unavailable'),
+    )
+  window.setInterval(() => {
+    requests = requests.filter((r) => r.expires > Date.now())
+    invitedGuest()
     paint()
-  }
-  if (!system.shared) {
-    const refresh = () => void poll().catch(() => {})
-    window.setInterval(refresh, 2500)
-    refresh()
-  }
+  }, 5000)
   async function change(update: () => Promise<void>) {
     if (busy) return
     busy = true
@@ -82,20 +129,24 @@ export function visits(
     try {
       await update()
     } catch {
-      notify('Connection lost · Check Multiplayer and retry')
+      notify('Connection lost · Check Friends and retry')
     } finally {
       busy = false
       paint()
     }
   }
-  return () => ({
+  const controls = () => ({
     busy,
     shared: !!system.shared,
-    invite,
+    enabled,
+    friends,
+    run,
+    lookup: (code: string) => live.query(findFriend, { code }),
+    manage: (action: FriendAction) => live.mutation(manageFriend, { action }),
     requests,
     toggle: () =>
       change(async () => {
-        invite = (await (await client()).mutation(allowRequests, { run, enabled: !invite })) ?? undefined
+        enabled = await (await client()).mutation(allowRequests, { run, enabled: !enabled })
         requests = []
       }),
     respond: ({ id: ticket }: Request, accept: boolean) =>
@@ -134,8 +185,9 @@ export function visits(
           }
         }
         requests = requests.map((r) => (r.id === ticket ? { ...r, failed: true } : r))
-        notify('Could not transfer flight · Retry in Multiplayer')
+        notify('Could not transfer flight · Retry in Friends')
       }),
   })
+  return controls
 }
 export type Visits = ReturnType<ReturnType<typeof visits>>

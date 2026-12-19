@@ -26,14 +26,16 @@ Choose **Personal** or **Shared** when creating a solar system. Either works wit
 
 |                  | Personal                                      | Shared                                         |
 | ---------------- | --------------------------------------------- | ---------------------------------------------- |
-| Who can join     | Guests you approve while playing              | Signed-in pilots with the link                 |
+| Who can join     | Guests you approve while playing              | Friends of the creator                         |
 | When you leave   | All flights pause                             | Other pilots keep flying                       |
 | Nobody connected | Time stops                                    | Time continues with ships on rails             |
 | Time warp        | You                                           | Warp holder raises it, anyone can return to 1× |
 | Revert           | You, for the whole system                     | Nobody                                         |
 | Simulation       | Your browser alone, game server during visits | Game server with offline catch-up              |
 
-**Allow join requests** is off by default. Turning it on makes a link available. It does not start a server simulation. Turning it off retires the link and cancels pending requests without interrupting guests. The owner can turn it back on at any time. Shared systems do not have this setting.
+**Friends** opens beside the pilot menu in the picker and in the game. Use **Add friend** to exchange codes and confirm the pilot name. Accepting a friend request lets that pilot enter your Shared systems. Friend requests expire after 30 days. Invitations and requests to join expire after 10 minutes. The database checks expiry on use and removes expired requests daily.
+
+**Allow join requests** is off by default. Turn it on in Friends while playing a Personal system. A friend can then choose **Ask to join** from your actions menu, or you can **Invite** them to join directly. Your browser continues running the system until a visit starts. Turning it off cancels pending invitations and requests without interrupting guests. The owner can turn it back on at any time. Shared systems do not have this setting.
 
 ### Leaving a flight
 
@@ -57,7 +59,7 @@ Only the host can revert. Revert restores a system snapshot for everyone. Before
 
 ### Shared
 
-Every admitted pilot with the link has flying rights. Nobody owns the clock and nobody can revert.
+Every friend of the creator has flying rights. Nobody owns the clock and nobody can revert.
 
 The first pilot to connect becomes the **warp holder**. When they leave, the longest-connected pilot takes over. The warp holder can pass the role to another connected pilot. Any pilot can drop warp to 1× at any time. Only the warp holder raises it again. The same warp checks as today stop acceleration for maneuvers, thrust, atmospheric flight, close approaches and changes of primary.
 

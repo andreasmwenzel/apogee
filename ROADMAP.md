@@ -20,7 +20,7 @@ Two pilots design their own rockets, launch from neighboring pads, reach orbit, 
 
 ### Next · Playtest shared flight across devices
 
-In signed-in play, Multiplayer manages visits and Shared flights. Local development also supports a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
+In signed-in play, Friends manages visits and Shared flights. Local development also supports a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
 
 1. Run the game server privately for the first cross-device test. Record dated reports, tested commit, settings and limitations in `research/`.
 2. Scale from two to eight connected pilots. Test owner and warp holder controls, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
@@ -99,7 +99,7 @@ After building, run `node tests/harness/render-scene.ts` for a scene comparison.
 
 ## Hosted solar systems
 
-Ships and designs still live in the browser. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks invitations, save import, recovery and monitoring.
+Personal systems checkpoint ships and designs in the browser and sync to Convex File Storage. The [Phase 1 plan](docs/solar-systems.md#phase-1) tracks invitations, save import, recovery and monitoring.
 
 **First milestone.** An invited pilot starts a design on one device, launches it and leaves it in orbit. After a server restart, the pilot boards the same ship on another device with the original fuel, research, blueprints and fleet history intact.
 

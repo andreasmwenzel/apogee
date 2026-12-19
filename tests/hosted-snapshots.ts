@@ -13,11 +13,10 @@ async function login(page: Page, code = 'owner') {
 }
 const selected = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(name), pressed: true }).waitFor()
-async function create(page: Page, name: string, style: 'Personal' | 'Shared' | 'Open' = 'Personal') {
+async function create(page: Page, name: string, style: 'Personal' | 'Shared' = 'Personal') {
   await page.getByRole('button', { name: 'New solar system' }).click()
   await page.getByRole('radio', { name: 'Sandbox' }).check()
   assert.ok(await page.getByRole('radio', { name: 'Personal' }).isChecked())
-  if (style === 'Open') await page.getByLabel('Allow join requests').check()
   if (style === 'Shared') await page.getByRole('radio', { name: 'Shared' }).check()
   await page.getByRole('radio', { name: 'Green' }).check()
   await page.getByLabel('Solar system name').fill(name)
@@ -30,7 +29,18 @@ try {
   const errors = [collectErrors(laptop, 'page'), collectErrors(phone, 'page')]
   await login(laptop)
   await login(phone)
-  await create(laptop, 'Horizon', 'Open')
+  await create(laptop, 'Horizon')
+  const guest = await browser.newPage()
+  await login(guest, 'guest')
+  for (const page of [laptop, guest]) {
+    await page.getByRole('button', { name: 'Friends', exact: true }).click()
+    await page.getByRole('button', { name: 'Add friend' }).click()
+  }
+  const code = await laptop.locator('#friends-menu code').innerText()
+  await guest.getByLabel('Friend code', { exact: true }).fill(code)
+  await guest.getByRole('button', { name: 'Send request' }).click()
+  await laptop.getByRole('button', { name: 'Accept', exact: true }).click()
+  await laptop.getByRole('button', { name: 'Friends', exact: true }).click()
   await laptop.getByRole('link', { name: 'Play Horizon' }).click()
   const room = laptop.locator('header [data-do=room]')
   await assemble(laptop)
@@ -38,11 +48,20 @@ try {
   await laptop.locator('body.flying').waitFor()
   const flightStart = await laptop.evaluate(() => performance.timeOrigin)
   await room.click()
-  const link = laptop.getByLabel('Invite link', { exact: true })
+  await laptop.getByLabel('Allow join requests').check()
+  assert.equal(await laptop.getByLabel('Invite link', { exact: true }).count(), 0)
   await laptop.locator('header [data-do=program]').waitFor()
-  const guest = await browser.newPage()
-  await login(guest, 'guest')
-  await guest.goto(await link.inputValue(), { waitUntil: 'commit' })
+  await guest.getByRole('button', { name: / actions$/ }).click()
+  const ask = guest.getByRole('button', { name: 'Ask to join', exact: true })
+  await ask.waitFor()
+  assert.ok(
+    await ask.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    }),
+  )
+  await ask.click({ noWaitAfter: true })
+  await guest.waitForURL('**/visit', { waitUntil: 'commit' })
   // Exhaust the automatic retries, then retry manually. Send a real control
   // after replay has started, so a snapshot alone cannot pass the test.
   await laptop.evaluate(() => {
@@ -84,7 +103,7 @@ try {
   await room.click()
   await laptop.getByText('Server connected', { exact: true }).waitFor()
   await laptop.getByLabel('Allow join requests').uncheck()
-  await link.waitFor({ state: 'detached' })
+  await laptop.getByRole('button', { name: 'Invite', exact: true }).waitFor({ state: 'detached' })
   await guest.locator('header [data-do=room]').click()
   await guest.getByText('Server connected', { exact: true }).waitFor()
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
@@ -142,10 +161,14 @@ try {
   await laptop.getByRole('link', { name: 'Play Solstice' }).click()
   await room.click()
   await laptop.getByText('Server connected', { exact: true }).waitFor()
-  const sharedLink = await link.inputValue()
+  await laptop.getByRole('button', { name: / actions$/ }).click()
+  await laptop.getByRole('button', { name: 'Invite', exact: true }).click()
   const visitor = await browser.newPage()
   await login(visitor, 'guest')
-  await visitor.goto(sharedLink)
+  await visitor.getByRole('button', { name: 'Friends', exact: true }).click()
+  await visitor.getByText(/Invited you/).waitFor()
+  await visitor.getByRole('button', { name: / actions$/ }).click()
+  await visitor.getByRole('button', { name: 'Join', exact: true }).click()
   const crew = visitor.locator('header [data-do=room]')
   await crew.click()
   await visitor.getByText('Server connected', { exact: true }).waitFor()

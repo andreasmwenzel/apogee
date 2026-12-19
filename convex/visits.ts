@@ -1,8 +1,9 @@
+import { connection, validInvite, tenMinutes } from './friends'
 import { mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { admitted, type Reader, type Writer } from './players'
 
-async function personal(ctx: Reader, run: string) {
+async function activePersonal(ctx: Reader, run: string) {
   const player = await admitted(ctx)
   const play = player?.playing
   if (
@@ -11,62 +12,94 @@ async function personal(ctx: Reader, run: string) {
     play.run !== run ||
     play.session !== (await ctx.auth.getUserIdentity())?.sid
   )
-    throw Error('Inactive run')
+    return null
   const system = await ctx.db.get(play.system)
-  if (!system || system.shared || system.owner !== player?._id) throw Error('Not your Personal system')
+  if (!system || system.shared || system.owner !== player?._id) return null
+  return system
+}
+async function personal(ctx: Reader, run: string) {
+  const system = await activePersonal(ctx, run)
+  if (!system) throw Error('Inactive run')
   return system
 }
 type System = Awaited<ReturnType<typeof personal>>
-const pending = (ctx: Reader, system: System) =>
-  ctx.db
+async function pending(ctx: Reader, system: System) {
+  const rows = await ctx.db
     .query('visits')
     .withIndex('by_system', (q) => q.eq('system', system._id).eq('accepted', false).gt('expires', Date.now()))
-    .take(8)
-
+    .collect()
+  const valid = []
+  for (const row of rows) {
+    if (row._creationTime >= (system.openedAt ?? 0) && (await ctx.db.get(row.friendship))?.accepted)
+      valid.push(row)
+  }
+  return valid
+}
 export const allow = mutationGeneric({
   args: { run: v.string(), enabled: v.boolean() },
   handler: async (ctx: Writer, { run, enabled }) => {
     const system = await personal(ctx, run)
-    const invite = enabled ? (system.invite ?? crypto.randomUUID()) : undefined
+    if (enabled === !!system.allowRequests) return enabled
     if (!enabled) for (const row of await pending(ctx, system)) await ctx.db.delete(row._id)
-    await ctx.db.patch(system._id, { invite })
-    return invite ?? null
+    await ctx.db.patch(system._id, { allowRequests: enabled, openedAt: Date.now() })
+    return enabled
   },
 })
 export const inbox = queryGeneric({
   args: { run: v.string() },
   handler: async (ctx: Reader, { run }) => {
-    const system = await personal(ctx, run)
-    return (await pending(ctx, system)).map((row) => ({ id: row._id, name: row.name, failed: row.failed }))
+    const system = await activePersonal(ctx, run)
+    if (!system?.allowRequests) return []
+    return (await pending(ctx, system)).map((row) => ({
+      id: row._id,
+      expires: row.expires,
+      name: row.name,
+      failed: row.failed,
+      attempt: row.attempt,
+      invited: row.invited,
+    }))
   },
 })
 export const request = mutationGeneric({
-  args: { invite: v.string() },
-  handler: async (ctx: Writer, { invite }) => {
+  args: { system: v.string() },
+  handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
-    const system = await ctx.db
-      .query('systems')
-      .withIndex('by_invite', (q) => q.eq('invite', invite))
-      .unique()
-    if (!player || !system || system.owner === player._id || !process.env.APOGEE_ROOM_KEY) return null
-    if (system.shared) return { shared: true } as const
-    const play = (await ctx.db.get(system.owner))?.playing
-    if (play?.system !== system._id || (play.activeUntil ?? 0) < Date.now()) return null
-    const queue = await pending(ctx, system)
-    const existing = queue.find((v) => v.pilot === player._id)
-    if (existing) {
-      if (existing.failed) await ctx.db.patch(existing._id, { failed: false, expires: Date.now() + 120000 })
-      return { ticket: existing._id }
+    const id = ctx.db.normalizeId('systems', args.system)
+    const system = id && (await ctx.db.get(id))
+    if (!player || !system || !process.env.APOGEE_ROOM_KEY) return null
+    const edge = await connection(ctx, system.owner, player._id)
+    if (!edge?.accepted) return null
+    if (!system.shared) {
+      const play = (await ctx.db.get(system.owner))?.playing
+      if (!system.allowRequests || play?.system !== system._id || (play.activeUntil ?? 0) < Date.now())
+        return null
+      const queue = await pending(ctx, system)
+      const existing = queue.find((v) => v.pilot === player._id)
+      if (existing) {
+        if (existing.failed)
+          await ctx.db.patch(existing._id, {
+            failed: false,
+            expires: Date.now() + tenMinutes,
+            invited: false,
+          })
+        return { ticket: existing._id, shared: false }
+      }
+      if (queue.length >= 8) return null
     }
-    if (queue.length >= 8) return null
+    const sent = edge.from === system.owner
+    const invite = sent ? edge.fromInvite : edge.toInvite
+    const invited = validInvite(invite, system)
+    if (invited) await ctx.db.patch(edge._id, sent ? { fromInvite: undefined } : { toInvite: undefined })
     const ticket = await ctx.db.insert('visits', {
       system: system._id,
       pilot: player._id,
+      friendship: edge._id,
       name: player.displayName,
-      expires: Date.now() + 120000,
-      accepted: false,
+      expires: Date.now() + (system.shared ? 45000 : tenMinutes),
+      accepted: !!system.shared,
+      invited,
     })
-    return { ticket }
+    return { ticket, shared: !!system.shared }
   },
 })
 export const answer = mutationGeneric({
@@ -74,7 +107,14 @@ export const answer = mutationGeneric({
   handler: async (ctx: Writer, { run, ticket, accept, attempt }) => {
     const system = await personal(ctx, run)
     const row = await ctx.db.get(ticket)
-    if (!system.invite || !row || row.system !== system._id || row.accepted || row.expires <= Date.now())
+    if (
+      !system.allowRequests ||
+      !row ||
+      !(await ctx.db.get(row.friendship))?.accepted ||
+      row.system !== system._id ||
+      row.accepted ||
+      row.expires <= Date.now()
+    )
       return false
     if (!accept) {
       await ctx.db.delete(ticket)
@@ -82,7 +122,7 @@ export const answer = mutationGeneric({
     }
     if (!system.host) {
       if (!attempt || system.lease) return false
-      await ctx.db.patch(ticket, { attempt, failed: false, expires: Date.now() + 120000 })
+      await ctx.db.patch(ticket, { attempt, failed: false, expires: Date.now() + tenMinutes })
       return true
     }
     if (attempt) return false
@@ -94,32 +134,31 @@ export const decision = queryGeneric({
   args: { ticket: v.id('visits') },
   handler: async (ctx: Reader, { ticket }) => {
     const row = await ctx.db.get(ticket)
-    if (!row || row.pilot !== (await admitted(ctx))?._id || row.expires <= Date.now()) return 'closed'
+    if (
+      !row ||
+      !(await ctx.db.get(row.friendship))?.accepted ||
+      row.pilot !== (await admitted(ctx))?._id ||
+      row.expires <= Date.now()
+    )
+      return 'closed'
     return row.accepted ? 'accepted' : row.failed ? 'failed' : row.attempt ? 'joining' : 'pending'
   },
 })
 // Only the game server may exchange a one-use approval for a seat.
 export const destination = mutationGeneric({
-  args: { secret: v.string(), invite: v.string() },
-  handler: async (ctx: Writer, { secret, invite }) => {
+  args: { secret: v.string(), ticket: v.string() },
+  handler: async (ctx: Writer, { secret, ticket }) => {
     if (!secret || secret !== process.env.APOGEE_ROOM_KEY) throw Error('Unavailable')
-    const pilot = await admitted(ctx)
-    if (!pilot) return null
-    const id = ctx.db.normalizeId('visits', invite)
-    if (id) {
-      const row = await ctx.db.get(id)
-      if (!row?.accepted || row.pilot !== pilot._id || row.expires <= Date.now()) return null
-      await ctx.db.delete(id)
-      return { id: row.system, shared: false }
-    }
-    const system = await ctx.db
-      .query('systems')
-      .withIndex('by_invite', (q) => q.eq('invite', invite))
-      .unique()
-    return system?.shared && system.owner !== pilot._id ? { id: system._id, shared: true } : null
+    const player = await admitted(ctx)
+    const id = ctx.db.normalizeId('visits', ticket)
+    const row = id && (await ctx.db.get(id))
+    if (!row?.accepted || row.pilot !== player?._id || row.expires <= Date.now()) return null
+    const system = await ctx.db.get(row.system)
+    if (!system || !(await ctx.db.get(row.friendship))?.accepted) return null
+    await ctx.db.delete(row._id)
+    return { id: system._id, shared: !!system.shared }
   },
 })
-
 // Resolve a lost acknowledgement and revoke the old attempt in one transaction.
 // A delayed server commit can no longer win after we report browser ownership.
 export const resolve = mutationGeneric({

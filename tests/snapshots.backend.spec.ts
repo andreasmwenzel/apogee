@@ -6,6 +6,7 @@ import * as players from '../convex/players.ts'
 import * as systems from '../convex/systems.ts'
 import * as snapshots from '../convex/snapshots.ts'
 import * as rooms from '../convex/rooms.ts'
+import * as friends from '../convex/friends.ts'
 import * as visits from '../convex/visits.ts'
 import { model } from '../src/flight/history.ts'
 import { required } from '../src/required.ts'
@@ -15,6 +16,7 @@ const { api, internal, createTest } = defineTestApp({ schema }).defineModules({
   systems,
   snapshots,
   rooms,
+  friends,
   visits,
 })
 const owner = { subject: 'user_one', client_id: 'client_test', sid: 'one' }
@@ -168,25 +170,25 @@ test('only the leased server can save a Shared system, including after the login
 
 test('Personal admission, stale transfers and a lost acknowledgement preserve a single writer', async () => {
   const { db, login, id, systemTime, file } = await setup()
-  const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
+  const { guest } = await befriend({ db, login, id })
   const { allow, request, inbox, decision, answer, destination, resolve } = api.visits
-  const invite = required(await login.mutation(allow, { run, enabled: true }))
-  expect(await login.mutation(request, { invite })).toBeNull()
+  expect(await login.mutation(allow, { run, enabled: true })).toBe(true)
+  expect(await login.mutation(request, { system: id })).toBeNull()
   await expect(guest.mutation(allow, { run, enabled: false })).rejects.toThrow()
-  const first = required((await guest.mutation(request, { invite }))?.ticket)
-  expect((await guest.mutation(request, { invite }))?.ticket).toBe(first)
+  const first = required((await guest.mutation(request, { system: id }))?.ticket)
+  expect((await guest.mutation(request, { system: id }))?.ticket).toBe(first)
   expect(await guest.query(decision, { ticket: first })).toBe('pending')
   expect(await login.query(decision, { ticket: first })).toBe('closed')
   expect((await login.query(inbox, { run }))[0].id).toBe(first)
   expect(await login.mutation(answer, { run, ticket: first, accept: false })).toBe(true)
   expect(await guest.query(decision, { ticket: first })).toBe('closed')
-  const second = required((await guest.mutation(request, { invite }))?.ticket)
+  const second = required((await guest.mutation(request, { system: id }))?.ticket)
   await login.mutation(allow, { run, enabled: false })
   expect(await guest.query(decision, { ticket: second })).toBe('closed')
-  expect(await guest.mutation(request, { invite })).toBeNull()
+  expect(await guest.mutation(request, { system: id })).toBeNull()
   const fresh = required(await login.mutation(allow, { run, enabled: true }))
-  expect(fresh).not.toBe(invite)
-  const ticket = required((await guest.mutation(request, { invite: fresh }))?.ticket)
+  expect(fresh).toBe(true)
+  const ticket = required((await guest.mutation(request, { system: id }))?.ticket)
   const world = {
     fleet: { entries: [], serial: 0, clock: systemTime },
     offset: 0,
@@ -239,7 +241,7 @@ test('Personal admission, stale transfers and a lost acknowledgement preserve a 
   }
   expect((await login.mutation(resolve, { run, ticket, attempt: 'old', failed: true })).server).toBe(false)
   expect(await guest.query(decision, { ticket })).toBe('failed')
-  expect((await guest.mutation(request, { invite: fresh }))?.ticket).toBe(ticket)
+  expect((await guest.mutation(request, { system: id }))?.ticket).toBe(ticket)
   expect(await guest.query(decision, { ticket })).toBe('pending')
   await expect(db.mutation(api.rooms.save, save)).rejects.toThrow()
   expect(await login.mutation(answer, { ...args, attempt: 'new' })).toBe(true)
@@ -248,10 +250,10 @@ test('Personal admission, stale transfers and a lost acknowledgement preserve a 
   expect((await login.mutation(resolve, { run, ticket, attempt: 'new' })).server).toBe(true)
   await expect(login.mutation(api.snapshots.read, { run })).rejects.toThrow()
   expect(await guest.query(decision, { ticket })).toBe('accepted')
-  await expect(guest.mutation(destination, { secret: 'bad', invite: ticket })).rejects.toThrow()
-  expect(await login.mutation(destination, { secret, invite: ticket })).toBeNull()
-  expect(await guest.mutation(destination, { secret, invite: ticket })).toEqual({ id, shared: false })
-  expect(await guest.mutation(destination, { secret, invite: ticket })).toBeNull()
+  await expect(guest.mutation(destination, { secret: 'bad', ticket })).rejects.toThrow()
+  expect(await login.mutation(destination, { secret, ticket })).toBeNull()
+  expect(await guest.mutation(destination, { secret, ticket })).toEqual({ id, shared: false })
+  expect(await guest.mutation(destination, { secret, ticket })).toBeNull()
   const returned = json.replace('"pad"', '"home"')
   const finish = { ...auth, base: 2, files: [await file(returned)] }
   await expect(db.mutation(api.rooms.finish, { ...finish, base: 1 })).rejects.toThrow()
@@ -265,14 +267,11 @@ test('Personal admission, stale transfers and a lost acknowledgement preserve a 
 
 test('Shared can be opened by a signed-in invitee without the owner, never rewound', async () => {
   const { db, login, id, systemTime, file } = await setup(true)
-  const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
-  const system = required(await login.mutation(api.systems.open, { id, run }))
-  if (!('invite' in system)) throw Error('Missing invite')
-  const invite = required(system.invite)
-  expect(await guest.mutation(api.visits.request, { invite })).toEqual({ shared: true })
-  expect(await guest.mutation(api.visits.destination, { secret, invite })).toEqual({ id, shared: true })
+  const { guest } = await befriend({ db, login, id })
+  const ticket = required((await guest.mutation(api.visits.request, { system: id }))?.ticket)
+  expect(await guest.mutation(api.visits.destination, { secret, ticket })).toEqual({ id, shared: true })
   const writer = { id, secret, writer: 'server' }
-  const { generation } = await guest.mutation(api.rooms.acquire, { ...writer, run: '', invite })
+  const { generation } = await guest.mutation(api.rooms.acquire, { ...writer, run: '', guest: true })
   await expect(
     db.mutation(api.rooms.save, {
       ...writer,
@@ -284,4 +283,64 @@ test('Shared can be opened by a signed-in invitee without the owner, never rewou
       rewind: true,
     }),
   ).rejects.toThrow()
+})
+
+async function befriend({ db, login, id }: Pick<Awaited<ReturnType<typeof setup>>, 'db' | 'login' | 'id'>) {
+  const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
+  const { manage, list } = api.friends
+  expect(await guest.mutation(api.visits.request, { system: id })).toBeNull()
+  const code = required((await login.query(list))?.code)
+  expect(await guest.query(api.friends.lookup, { code })).toBe('Pilot')
+  expect(await guest.query(api.friends.lookup, { code: 'invalid' })).toBeNull()
+  const add = { action: { type: 'add' as const, code } }
+  expect(await login.mutation(manage, add)).toBe(false)
+  expect(await guest.mutation(manage, add)).toBe(true)
+  expect(await guest.mutation(manage, add)).toBe(false)
+  const edge = required((await login.query(list))?.people[0])
+  expect((await guest.query(list))?.people[0].systems).toEqual([])
+  const accept = { action: { type: 'accept' as const, id: edge.id } }
+  expect(await guest.mutation(manage, accept)).toBe(false)
+  expect(await login.mutation(manage, accept)).toBe(true)
+  return { guest, edge }
+}
+test('Only a current friend can use a personal invitation and removal closes the request', async () => {
+  const game = await setup()
+  const { login, id } = game
+  const { guest, edge } = await befriend(game)
+  const { manage, list } = api.friends
+  const invite = { action: { type: 'invite' as const, id: edge.id, run } }
+  expect(await login.mutation(manage, invite)).toBe(false)
+  expect((await guest.query(list))?.people[0].systems).toEqual([])
+  await login.mutation(api.visits.allow, { run, enabled: true })
+  expect(await login.mutation(manage, invite)).toBe(true)
+  const invited = async () => (await guest.query(list))?.people[0].systems[0]?.invited
+  expect(await invited()).toBeGreaterThan(Date.now())
+  const ticket = required((await guest.mutation(api.visits.request, { system: id }))?.ticket)
+  expect(await invited()).toBeUndefined()
+  expect((await login.query(api.visits.inbox, { run }))[0].invited).toBe(true)
+  expect(await guest.mutation(manage, { action: { type: 'remove', id: edge.id } })).toBe(true)
+  expect(await guest.query(api.visits.decision, { ticket })).toBe('closed')
+  expect(await login.query(api.visits.inbox, { run })).toEqual([])
+  expect(await guest.mutation(api.visits.request, { system: id })).toBeNull()
+})
+test('Expired requests are hidden before daily cleanup, which preserves accepted friends', async () => {
+  const game = await setup()
+  const { login, db, id } = game
+  const { guest, edge } = await befriend(game)
+  await login.mutation(api.visits.allow, { run, enabled: true })
+  const ticket = required((await guest.mutation(api.visits.request, { system: id }))?.ticket)
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 31 * 86400000)
+  try {
+    expect(await guest.query(api.visits.decision, { ticket })).toBe('closed')
+    await db.mutation(internal.friends.cleanup, {})
+    expect(await db.run((ctx) => ctx.db.get(ticket))).toBeNull()
+    expect((await login.query(api.friends.list))?.people).toHaveLength(1)
+    await db.run((ctx) => ctx.db.patch(edge.id, { accepted: false }))
+    expect((await login.query(api.friends.list))?.people).toHaveLength(0)
+    await db.mutation(internal.friends.cleanup, {})
+    expect(await db.run((ctx) => ctx.db.get(edge.id))).toBeNull()
+  } finally {
+    clock.mockRestore()
+  }
 })

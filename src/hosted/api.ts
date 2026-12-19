@@ -10,8 +10,10 @@ import type * as systems from '../../convex/systems.ts'
 // Both clients use the same public references. Type-only imports keep the
 // handlers out of the browser and let clean builds run without a deployment.
 import type * as snapshots from '../../convex/snapshots.ts'
+import type * as friends from '../../convex/friends.ts'
 import type * as visits from '../../convex/visits.ts'
 type Api = ApiFromModules<{
+  friends: typeof friends
   visits: typeof visits
   snapshots: typeof snapshots
   players: typeof players
@@ -43,3 +45,9 @@ export const answer: Api['visits']['answer'] = makeFunctionReference('visits:ans
 export const requestVisit: Api['visits']['request'] = makeFunctionReference('visits:request')
 export const decision: Api['visits']['decision'] = makeFunctionReference('visits:decision')
 export const resolveVisit: Api['visits']['resolve'] = makeFunctionReference('visits:resolve')
+
+export const findFriend: Api['friends']['lookup'] = makeFunctionReference('friends:lookup')
+export const friendList: Api['friends']['list'] = makeFunctionReference('friends:list')
+export const manageFriend: Api['friends']['manage'] = makeFunctionReference('friends:manage')
+export type Friends = NonNullable<FunctionReturnType<typeof friendList>>
+export type FriendAction = FunctionArgs<typeof manageFriend>['action']

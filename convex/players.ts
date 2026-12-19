@@ -79,8 +79,20 @@ export const migrateOwner = internalMutationGeneric({
     const access = role(workosId)
     if (!verified || !access) return null
     const existing = await player(ctx, workosId)
-    if (existing) return profile(existing)
-    const fields = { workosId, displayName: 'Pilot', role: access } as const
+    if (existing?.friendCode || (existing && !process.env.APOGEE_ROOM_KEY)) return profile(existing)
+    const friendCode = crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
+    if (
+      await ctx.db
+        .query('players')
+        .withIndex('by_code', (q) => q.eq('friendCode', friendCode))
+        .first()
+    )
+      throw Error('Try again')
+    if (existing) {
+      await ctx.db.patch(existing._id, { friendCode })
+      return profile(existing)
+    }
+    const fields = { workosId, friendCode, displayName: 'Pilot', role: access } as const
     const id = await ctx.db.insert('players', fields)
     return { id, role: fields.role, displayName: fields.displayName, theme: 'cobalt' as const }
   },
