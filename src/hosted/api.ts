@@ -4,6 +4,7 @@ import {
   type FunctionArgs,
   type FunctionReturnType,
 } from 'convex/server'
+import type * as admin from '../../convex/admin.ts'
 import type * as players from '../../convex/players.ts'
 import type * as systems from '../../convex/systems.ts'
 
@@ -14,6 +15,7 @@ import type * as friends from '../../convex/friends.ts'
 import type * as visits from '../../convex/visits.ts'
 import type * as chatApi from '../../convex/chat.ts'
 type Api = ApiFromModules<{
+  admin: typeof admin
   chat: typeof chatApi
   friends: typeof friends
   visits: typeof visits
@@ -21,6 +23,8 @@ type Api = ApiFromModules<{
   players: typeof players
   systems: typeof systems
 }>
+export const users: Api['admin']['users'] = makeFunctionReference('admin:users')
+export const invite: Api['admin']['invite'] = makeFunctionReference('admin:invite')
 export const current: Api['players']['current'] = makeFunctionReference('players:current')
 export const rename: Api['players']['rename'] = makeFunctionReference('players:rename')
 export const signIn: Api['players']['signIn'] = makeFunctionReference('players:signIn')

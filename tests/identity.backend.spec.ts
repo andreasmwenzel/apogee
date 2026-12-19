@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { accounts } from '../server/identity.ts'
 
 const auth = vi.hoisted(() => ({
+  getAuthorizationUrlWithPKCE: vi.fn(),
   authenticateWithCode: vi.fn(),
   authenticateWithRefreshToken: vi.fn(),
   verifyAccessToken: vi.fn(),
@@ -47,4 +48,14 @@ test('both the callback and refresh require a matching, verified WorkOS identity
     expect(await provider.refresh(identity)).toBeNull()
   }
   expect(await provider.refresh(identity)).toEqual({ ...identity, token: 'rotated' })
+})
+
+test('the invitation token travels to hosted AuthKit with the normal PKCE challenge', async () => {
+  const provider = accounts('http://localhost:3000', 'client_test', 'https://example.convex.cloud')
+  await provider.begin('invite')
+  expect(auth.getAuthorizationUrlWithPKCE).toHaveBeenCalledWith({
+    provider: 'authkit',
+    invitationToken: 'invite',
+    redirectUri: 'http://localhost:3000/callback',
+  })
 })

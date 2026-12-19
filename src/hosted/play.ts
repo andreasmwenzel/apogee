@@ -53,7 +53,6 @@ export async function openPlay(id: string) {
         id: v.literal(id),
         host: v.optional(v.boolean()),
         developerMode: v.optional(v.boolean()),
-        isDeveloper: v.optional(v.boolean()),
         shared: v.optional(v.boolean()),
         hosting: v.optional(v.boolean()),
         allowRequests: v.optional(v.boolean()),

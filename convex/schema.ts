@@ -37,8 +37,14 @@ export default defineSchema({
     .index('by_pair', ['pair'])
     .index('by_from', ['from'])
     .index('by_to', ['to']),
+  invitations: defineTable({
+    email: v.string(),
+    expires: v.number(),
+    workosId: v.optional(v.string()),
+  }).index('by_email', ['email']),
   players: defineTable({
-    isDeveloper: v.optional(v.boolean()),
+    email: v.optional(v.string()),
+    invitationId: v.optional(v.string()),
     friendCode: v.optional(v.string()),
     playing: v.optional(
       v.object({
@@ -55,6 +61,7 @@ export default defineSchema({
     displayName: v.string(),
     role: v.union(v.literal('admin'), v.literal('player')),
   })
+    .index('by_email', ['email'])
     .index('by_workos_id', ['workosId'])
     .index('by_code', ['friendCode']),
   uploads: defineTable({

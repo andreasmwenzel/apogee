@@ -307,7 +307,7 @@ export function hostFlights(
     function attach(
       ws: WebSocket,
       room: Room,
-      pilot: { id: string; displayName: string; isDeveloper?: boolean },
+      pilot: { id: string; displayName: string; role: 'admin' | 'player' },
     ) {
       if (!login || login.close.signal.aborted || ws.readyState !== ws.OPEN) return ws.terminate()
       ws.on('error', () => ws.terminate())
@@ -321,7 +321,7 @@ export function hostFlights(
             else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
           },
           () => ws.close(4000, 'Safe to leave'),
-          pilot.isDeveloper,
+          pilot.role === 'admin',
         )
         if (owner) room.owner = ws
         members.set(ws, room)

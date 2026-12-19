@@ -52,7 +52,10 @@ export const acquire = mutationGeneric({
   },
   handler: async (ctx: Writer, args) => {
     const system = await systemFor(ctx, args, !!args.transition)
-    if (system.developerMode && (system.mode !== 'sandbox' || !(await ctx.db.get(system.owner))?.isDeveloper))
+    if (
+      system.developerMode &&
+      (system.mode !== 'sandbox' || (await ctx.db.get(system.owner))?.role !== 'admin')
+    )
       throw Error('Developer access required')
     if (args.transition) await pending(ctx, system, args.transition)
     const pilot = await admitted(ctx)
@@ -153,7 +156,7 @@ export const renew = mutationGeneric({
     })
     const owner = await ctx.db.get(system.owner)
     const current =
-      (!system.developerMode || !!owner?.isDeveloper) && (!args.run || owner?.playing?.run === args.run)
+      (!system.developerMode || owner?.role === 'admin') && (!args.run || owner?.playing?.run === args.run)
     return args.crew ? { current, removed } : current
   },
 })

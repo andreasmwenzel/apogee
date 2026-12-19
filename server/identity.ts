@@ -11,7 +11,7 @@ export type Identity = {
 }
 
 export interface Accounts {
-  begin(): Promise<{ url: string; state: string; codeVerifier: string }>
+  begin(invitationToken?: string): Promise<{ url: string; state: string; codeVerifier: string }>
   finish(code: string, verifier: string): Promise<Identity | null>
   refresh(identity: Identity): Promise<Identity | null>
   signIn(identity: Identity): Promise<boolean>
@@ -42,7 +42,12 @@ export function accounts(origin: string, clientId: string, convexUrl: string): A
   }
   const db = (identity: Identity) => connection(convexUrl, identity)
   return {
-    begin: () => auth.getAuthorizationUrlWithPKCE({ provider: 'authkit', redirectUri: origin + '/callback' }),
+    begin: (invitationToken) =>
+      auth.getAuthorizationUrlWithPKCE({
+        provider: 'authkit',
+        redirectUri: origin + '/callback',
+        invitationToken,
+      }),
     finish: async (code, codeVerifier) => verify(await auth.authenticateWithCode({ code, codeVerifier })),
     refresh: async ({ refreshToken }) => verify(await auth.authenticateWithRefreshToken({ refreshToken })),
     signIn: async (identity) => !!(await named(signIn, db(identity).action(signIn, {}))),

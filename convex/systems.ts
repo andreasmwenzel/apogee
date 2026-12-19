@@ -15,7 +15,7 @@ export const list = queryGeneric({
       .collect()
     return {
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true }),
-      ...(player.isDeveloper && { isDeveloper: true }),
+      role: player.role,
       pilot: player.displayName,
       systems: rows.map(
         ({ _id, name, mode, systemTime, primaryColor, shared, allowRequests, developerMode }) => ({
@@ -46,7 +46,7 @@ export const create = mutationGeneric({
     const player = await admitted(ctx)
     const name = args.name.trim()
     if (!player || !name || name.length > 40 || /\p{Cc}/u.test(name)) return false
-    if (args.developerMode && (!player.isDeveloper || args.mode !== 'sandbox')) return false
+    if (args.developerMode && (player.role !== 'admin' || args.mode !== 'sandbox')) return false
     if (args.shared && !process.env.APOGEE_ROOM_KEY) return false
     const id = await ctx.db.insert('systems', {
       owner: player._id,
@@ -89,7 +89,7 @@ export const open = mutationGeneric({
     if (
       !system ||
       system.owner !== player._id ||
-      (system.developerMode && (!player.isDeveloper || system.mode !== 'sandbox'))
+      (system.developerMode && (player.role !== 'admin' || system.mode !== 'sandbox'))
     )
       return null
     const play = player.playing
@@ -102,8 +102,7 @@ export const open = mutationGeneric({
     })
     return {
       id: key,
-      // Only the authorized owner reaches this point. Keep both flags for the client permission check.
-      ...(system.developerMode && { developerMode: true, isDeveloper: true }),
+      ...(system.developerMode && { developerMode: true }),
       ...(system.host && { host: true }),
       ...(system.shared && { shared: true }),
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true, allowRequests: system.allowRequests }),

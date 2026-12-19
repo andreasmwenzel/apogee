@@ -13,7 +13,7 @@ Use Node 24 and `npm ci`. Claude and Codex use the same commands from the checko
 
 ## Work in parallel
 
-Use `npm run test:convex` after changing Convex code. Each run copies the functions to a temporary project, runs a fresh local backend and removes the project. It checks that only the designated verified owner can be provisioned, concurrent migrations agree and a renamed pilot survives a restart. The first run downloads the backend version pinned in [the test runner](../scripts/test-convex.ts). Later runs reuse the cached binary. No account or deploy key is required. Keep the smoke query in `tests/` so it stays out of hosted builds.
+Use `npm run test:convex` after changing Convex code. Each run copies the functions to a temporary project, runs a fresh local backend and removes the project. It checks that a verified owner can be provisioned, uninvited visitors are denied, concurrent sign-ins agree and a renamed pilot survives a restart. The first run downloads the backend version pinned in [the test runner](../scripts/test-convex.ts). Later runs reuse the cached binary. No account or deploy key is required. Keep the smoke query in `tests/` so it stays out of hosted builds.
 
 Keep `npm run check` independent of hosted services. Use synthetic players, a fake identity provider and temporary storage for automated tests. Keep the standalone game playable offline.
 
@@ -62,9 +62,17 @@ Run `npm run build` then `npm run dev:hosted` to test a coordinated deployment. 
 4. Sign in, create a system and open **Pilot menu → Account & preferences**. Change the display name and interface theme, close the panel and play the selected system. Use the pilot menu to change the theme in place. Leave the system, sign out and confirm the private page and fleet connection no longer work in that session.
 5. Restart the Node server. Sign in from a separate browser profile or device and compare the display name and Convex player ID. Expect one matching row. Sync a Personal flight in Mission control and check that the other device opens it paused.
 
+### Manage users
+
+After the first admin signs in, open **Solar systems → Admin** (`/admin`). The directory lists each user’s display name, verified email when available, role and count of owned solar systems. Joining another pilot’s system leaves that count unchanged. Existing accounts get their email on the next verified sign-in. Only admins can query this data or send invitations.
+
+Keep public signup disabled. Configure the [WorkOS invitation flow](https://workos.com/docs/authkit/invitations) to use the hosted app’s `/login` endpoint for user invitations. It forwards the invitation token to AuthKit. Convex uses the existing `WORKOS_API_KEY` to send an application invitation valid for seven days. The disposable demo has no key and disables email delivery.
+
+Use **Invite a user** to send a real email. The recipient must use that same address. Convex verifies the WorkOS account, email and accepted invitation before admitting a new player. A single transaction consumes the invitation and binds access to the WorkOS user ID. Ordinary sign-ins then use that ID, even if the verified email changes. Invitations grant the player role. Pending invitations show their expiry date and can be sent again after expiry.
+
 ### Personal visits and Shared systems
 
-Use the same randomly generated secret for `APOGEE_ROOM_KEY` in Convex and the Node process. Keep it out of browser configuration. With the key configured, the picker offers Personal and Shared in both Career and Sandbox. Without it, new systems are Personal with join requests off. Route `/host-flight` WebSocket upgrades to the process serving the login. To admit additional verified pilots, set `APOGEE_GUEST_IDS` in Convex to a comma-separated list of approved WorkOS user IDs. Each gets a player account. The default remains owner-only. Each pilot can copy their friend code from the pilot menu. The other pilot uses **Friends → Add friend**. Verify the name and accept the request before flying together.
+Use the same randomly generated secret for `APOGEE_ROOM_KEY` in Convex and the Node process. Keep it out of browser configuration. With the key configured, the picker offers Personal and Shared in both Career and Sandbox. Without it, new systems are Personal with join requests off. Route `/host-flight` WebSocket upgrades to the process serving the login. For manually provisioned guests, Convex also accepts a comma-separated list of approved WorkOS user IDs in `APOGEE_GUEST_IDS`. Players who joined by invitation have independent access. Each pilot can copy their friend code from the pilot menu. The other pilot uses **Friends → Add friend**. Verify the name and accept the request before flying together.
 
 The disposable hosted test uses generated credentials and two synthetic accounts. In Personal, check that approval moves the active run to the server, disabling requests leaves the guest connected and the browser can take back both ships after a guest disconnects mid-burn. The [browser test](../tests/hosted-snapshots.ts) deliberately breaks a comparison in each direction. Verify that the current simulation continues and that the next attempt succeeds without reloading. In Shared, use **Friends → … → Join** while the creator is offline. Check that removing a friend prevents a new connection.
 
@@ -90,8 +98,8 @@ The Apogee project server runs Node 24 with three arguments, the installed `scri
 
 ## Developer access
 
-Set `isDeveloper` to `true` on the intended pilot’s `players` row in the Convex dashboard. An absent field means no access. An admin role alone grants no developer tools. The pilot cannot edit this field through the game. The disposable test deployment sets it only on the synthetic owner.
+The existing `admin` role grants access to both user management and the developer option. The initial owner receives this role on first sign-in. Users cannot edit their role in the game.
 
-The creation mutation accepts `developerMode` only for an authorized pilot creating a Sandbox. The choice belongs to that system for its lifetime. Removing access prevents the owner from reopening a developer system or uploading developer saves. Keep the system and its files intact. Grant access again to reopen it. The server checks the room owner at acquisition and on heartbeats. Never grant a guest tuning rights based on their seat’s warp controls.
+The creation mutation accepts `developerMode` only for an admin creating a Sandbox. The choice belongs to that system for its lifetime. Removing access prevents the owner from reopening a developer system or uploading developer saves. Keep the system and its files intact. Grant access again to reopen it. The server checks the room owner at acquisition and on heartbeats. Never grant a guest tuning rights based on their seat’s warp controls.
 
 Pre-launch saves made with debug physics before developer Sandboxes existed may fail validation in ordinary systems, including local saves. Leave those records intact. The loader does not convert them or grant access based on saved settings.

@@ -99,7 +99,6 @@ try {
   }
 
   if (mode) {
-    convex('run', 'smoke:developer')
     convex('env', 'set', 'APOGEE_GUEST_IDS', 'user_test_guest')
     convex('run', 'players:migrateOwner', JSON.stringify({ workosId: 'user_test_guest', verified: true }))
     const roomKey = crypto.randomUUID()

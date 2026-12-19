@@ -76,7 +76,7 @@ export const commit = mutationGeneric({
     const file = ctx.db.system.normalizeId('_storage', raw)
     if (!file) throw Error('Invalid storage ID')
     const { player, system } = await access(ctx, run)
-    if (system.developerMode && !player.isDeveloper) throw Error('Developer access required')
+    if (system.developerMode && player.role !== 'admin') throw Error('Developer access required')
     const pending = await ctx.db.get(intent)
     if (!pending || pending.system !== system._id || pending.player !== player._id || pending.run !== run)
       throw Error('Unknown upload')

@@ -100,7 +100,9 @@ Choose **Ask to join → Send request** to keep flying while you wait. Open Frie
 
 ### Developer mode
 
-Pilots with developer access can check **Developer mode** when creating a Sandbox. It starts off in every new system. Open **Settings → Developer tools** or press **F3** to adjust impact physics. The settings follow that solar system between devices, Personal visits and the Shared server. Only the owner can change them. Everyone flying there experiences the same physics. Developer flights stay off the Atlas, including after you reset the sliders. Press **V** for ordinary flight telemetry in any system.
+Administrators can open **Solar systems → Admin** to see users, their roles and the number of systems each owns. Choose **Send invitation** to invite a player by email. Use the invited address to sign in within seven days.
+
+Administrators can check **Developer mode** when creating a Sandbox. It starts off in every new system. Open **Settings → Developer tools** or press **F3** to adjust impact physics. The settings follow that solar system between devices, Personal visits and the Shared server. Only the owner can change them. Everyone flying there experiences the same physics. Developer flights stay off the Atlas, including after you reset the sliders. Press **V** for ordinary flight telemetry in any system.
 
 ### Chat
 

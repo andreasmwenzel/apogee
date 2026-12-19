@@ -14,9 +14,9 @@
     connected,
     back,
     hosting,
-    isDeveloper,
+    isAdmin,
   }: {
-    isDeveloper?: boolean
+    isAdmin?: boolean
     hosting?: boolean
     systems: Catalog['systems']
     connected: boolean
@@ -35,7 +35,7 @@
   let style = $state<'Personal' | 'Shared'>('Personal')
   let developerMode = $state(false)
   $effect(() => {
-    if (mode !== 'Sandbox' || !isDeveloper) developerMode = false
+    if (mode !== 'Sandbox' || !isAdmin) developerMode = false
   })
   let busy = $state(false)
   let error = $state('')
@@ -52,7 +52,7 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
-          ...(mode === 'Sandbox' && isDeveloper && developerMode && { developerMode: true }),
+          ...(mode === 'Sandbox' && isAdmin && developerMode && { developerMode: true }),
           ...(hosting && style === 'Shared' && { shared: true }),
         })
       )
@@ -89,7 +89,7 @@
       <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
       <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
-    {#if isDeveloper && mode === 'Sandbox'}
+    {#if isAdmin && mode === 'Sandbox'}
       <fieldset disabled={busy}>
         <label class="developer"><input type="checkbox" bind:checked={developerMode} /> Developer mode</label>
         <p>Test physics in this system only. Flights stay off the Atlas.</p>
