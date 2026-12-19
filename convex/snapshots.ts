@@ -1,5 +1,5 @@
 import { mutationGeneric } from 'convex/server'
-import { v } from 'convex/values'
+import { v, type GenericId } from 'convex/values'
 import { admitted, type Writer } from './players'
 import { parseSave } from '../src/fleet/snapshot'
 
@@ -52,14 +52,14 @@ export const begin = mutationGeneric({
   },
 })
 
-async function contents(
-  ctx: Writer,
-  id: Parameters<typeof ctx.storage.get>[0],
-  intent: string,
-  digest: string,
-) {
+async function contents(ctx: Writer, id: GenericId<'_storage'>, intent: string | undefined, digest: string) {
   const blob = await ctx.storage.get(id)
   if (!blob || blob.size > limit + 256) throw Error('Missing snapshot')
+  // Server handoffs are written under a lease and have no browser upload envelope.
+  if (!intent) {
+    if ((await ctx.db.system.get('_storage', id))?.sha256 !== digest) throw Error('Damaged handoff')
+    return blob.text()
+  }
   const bytes = new Uint8Array(await blob.arrayBuffer())
   const prefix = new TextEncoder().encode('apogee-1 ' + intent + '\n')
   if (!prefix.every((byte, i) => byte === bytes[i])) throw Error('Unrelated file')
@@ -146,3 +146,25 @@ export const read = mutationGeneric({
     return { json: await contents(ctx, row.file, row.intent, row.digest), revision: row.revision }
   },
 })
+
+export async function personalSaves(
+  ctx: Writer,
+  id: Awaited<ReturnType<typeof access>>['system']['_id'],
+  mode: 'career' | 'sandbox',
+  head: string,
+) {
+  async function read(idOfSave: string) {
+    const row = await operation(ctx, id, idOfSave)
+    if (!row) throw Error('Missing Personal save')
+    const json = await contents(ctx, row.file, row.intent, row.digest)
+    const data = parseSave(json, id, mode)
+    if (data.operation !== idOfSave) throw Error('Wrong save')
+    return { json, world: data.world }
+  }
+  const current = await read(head)
+  const targets: string[] = []
+  for (const key of [current.world.launchSnapshot, current.world.segmentSnapshot]) {
+    if (key) targets.push(key === head ? current.json : (await read(key)).json)
+  }
+  return { json: current.json, targets }
+}

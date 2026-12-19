@@ -1,9 +1,13 @@
+import type { Visits } from '../hosted/visits.ts'
 import type { Host } from './controllers.ts'
 import Header from '../ui/Header.svelte'
 import Room from '../ui/dialogs/Room.svelte'
 import { surface } from '../ui/surface.svelte.ts'
 import { $, modal, dialog } from './markup.ts'
-export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>) {
+export function createRooms(
+  { s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 'vessels'>,
+  access?: () => Visits,
+) {
   const navigation = surface(Header)
   const showRoom = dialog(Room, 'room')
   function roomStatus() {
@@ -48,7 +52,10 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
         : status === 'offline'
           ? 'Offline'
           : 'Connecting'
+    const visits = access?.()
     showRoom('Multiplayer', {
+      visits,
+      paused: !s.shared && !!s.f && s.pause,
       label,
       career: s.career,
       local: !s.system,
@@ -56,8 +63,8 @@ export function createRooms({ s, tickFleet, vessels }: Host<'s' | 'tickFleet' | 
       shared: s.shared && { ...s.shared },
       flying: !!s.f,
       node: !!s.f?.node,
-      invite: s.shared?.authority?.invite
-        ? location.origin + '/index.html?invite=' + s.shared.authority.invite
+      invite: visits?.invite
+        ? location.origin + '/index.html?invite=' + visits.invite
         : s.shared
           ? location.href
           : room

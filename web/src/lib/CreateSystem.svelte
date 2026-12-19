@@ -25,7 +25,8 @@
   let name = $state('')
   let mode = $state<'Career' | 'Sandbox'>('Career')
   let color = $state<SystemColor | null>(null)
-  let host = $state(false)
+  let style = $state<'Personal' | 'Shared'>('Personal')
+  let allowRequests = $state(false)
   let busy = $state(false)
   let error = $state('')
   const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
@@ -41,7 +42,8 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
-          ...(hosting && host && { host: true }),
+          ...(hosting && style === 'Shared' && { shared: true }),
+          ...(hosting && style === 'Personal' && allowRequests && { allowRequests: true }),
         })
       )
         back()
@@ -77,6 +79,24 @@
       <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
       <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
+    {#if hosting}
+      <fieldset disabled={busy}>
+        <legend>Play style</legend>
+        <Choice label="Play style" choices={['Personal', 'Shared']} bind:value={style} disabled={busy} />
+        {#if style === 'Personal'}
+          <p>You control time warp and reverts. All flights pause when you leave.</p>
+          <label class="requests">
+            <input type="checkbox" bind:checked={allowRequests} />Allow join requests
+          </label>
+          <p class="hint">You decide who joins. Change this anytime in Multiplayer.</p>
+        {:else}
+          <p>
+            Pilots with the link can fly without you. Time keeps passing while everyone is offline. Pilots
+            pass control of time warp. Nobody can revert.
+          </p>
+        {/if}
+      </fieldset>
+    {/if}
     <fieldset disabled={busy}>
       <legend>System color</legend>
       <div class="swatches">
@@ -88,9 +108,6 @@
         {/each}
       </div>
     </fieldset>
-    {#if hosting}<label>
-        <input type="checkbox" bind:checked={host} /> Host multiplayer flights
-      </label>{/if}
     <button class="primary" disabled={!canSubmit}>Create solar system <Icon i={ArrowRight} /></button>
     {#if !connected}<p role="status">Reconnecting…</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
@@ -127,6 +144,23 @@
   p {
     font-size: 0.88rem;
     margin-top: 0.5rem;
+  }
+  .requests {
+    cursor: pointer;
+    min-height: 44px;
+    gap: 0.6rem;
+  }
+  .requests input {
+    margin: 0;
+    width: 1.08rem;
+    height: 1.08rem;
+    accent-color: var(--accent);
+  }
+  .hint {
+    margin: 0;
+  }
+  .fields fieldset {
+    margin-bottom: 1rem;
   }
   .swatches {
     display: flex;

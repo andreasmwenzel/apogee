@@ -52,6 +52,9 @@ export async function openPlay(id: string) {
       system: v.object({
         id: v.literal(id),
         host: v.optional(v.boolean()),
+        shared: v.optional(v.boolean()),
+        hosting: v.optional(v.boolean()),
+        invite: v.optional(v.string()),
         playerId: v.string(),
         revision: v.number(),
         head: v.optional(v.string()),

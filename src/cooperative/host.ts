@@ -3,17 +3,24 @@ import { FlightRoom, type Member } from './room.ts'
 import { roomSession } from './session.ts'
 import { Replication } from './replication.ts'
 import { required } from '../required.ts'
-import { integer, record } from '../validation.ts'
-import { leaveBlocker } from '../fleet/snapshot.ts'
+import { integer, record, list } from '../validation.ts'
+import { leaveBlocker, type World } from '../fleet/snapshot.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
 import { model } from '../flight/history.ts'
 import type { HostStatus, Update } from './protocol.ts'
 
 type Seat = { pilot: string; name: string; ship: string }
-type Peer = { leave: () => void; seat: number; seq: number; send: (msg: Update) => void }
-function frame(room: FlightRoom, seats: Seat[], controlled: number) {
+type Peer = {
+  initialized?: boolean
+  leave: () => void
+  seat: number
+  seq: number
+  send: (msg: Update) => void
+}
+function frame(room: FlightRoom, seats: Seat[], controlled: number, background?: World) {
   return {
     lab: room.lab && structuredClone(room.lab),
+    background,
     tick: room.tick,
     rate: room.rate,
     next: room.nextVessel,
@@ -27,8 +34,9 @@ function frame(room: FlightRoom, seats: Seat[], controlled: number) {
     }),
   }
 }
-type Frame = ReturnType<typeof frame>
+export type Frame = ReturnType<typeof frame>
 export interface HostSave {
+  workshop?: string
   format: 1
   model: typeof model
   system: string
@@ -39,7 +47,27 @@ export interface HostSave {
   targets: { id: string; frame: Frame }[]
   history: string[]
 }
-function restore(snapshot: Frame) {
+export function validFrame(frame: unknown): frame is Frame {
+  return (
+    record(frame) &&
+    integer(frame.tick) &&
+    integer(frame.next) &&
+    integer(frame.controlled) &&
+    list(frame.contacts) &&
+    list(frame.debris) &&
+    list(frame.seats) &&
+    frame.seats.every(
+      (s) =>
+        record(s) &&
+        typeof s.pilot === 'string' &&
+        typeof s.name === 'string' &&
+        typeof s.ship === 'string' &&
+        integer(s.vessel) &&
+        isCheckpoint(s.checkpoint),
+    )
+  )
+}
+export function restore(snapshot: Frame) {
   const room = new FlightRoom()
   if (
     !Number.isSafeInteger(snapshot.tick) ||
@@ -62,7 +90,7 @@ function restore(snapshot: Frame) {
     if (!isCheckpoint(seat.checkpoint)) throw Error('Invalid crew checkpoint')
     m.session = roomSession({ checkpoint: seat.checkpoint, lab: room.lab })
     room.watch(m, m.session)
-    m.session.dispatch({ type: 'pause', value: false })
+    m.session.state.pause = false
     m.stop = seat.stop
     m.vessel = seat.vessel
   }
@@ -93,14 +121,35 @@ export class HostFlight {
   private writing?: Promise<void>
   private dirty = false
   private rewindPending = false
-  invite = crypto.randomUUID()
+  private background?: World
+  private workshop?: string
+  readonly shared: boolean
+  private holder?: number
+  returning = false
+  get ownerSequence() {
+    return this.peers.get(1)?.seq ?? 0
+  }
+  get canReturn() {
+    return (
+      !!this.background &&
+      !this.shared &&
+      this.peers.size === 1 &&
+      this.peers.has(1) &&
+      !this.paused &&
+      !this.writing &&
+      !this.dirty &&
+      this.room.rate === 1
+    )
+  }
   constructor(
     system: string,
     epoch: number,
     persist: HostFlight['persist'],
     saved?: HostSave,
     career = false,
+    shared = false,
   ) {
+    this.shared = shared
     this.system = system
     this.epoch = epoch
     this.persist = persist
@@ -116,6 +165,8 @@ export class HostFlight {
       )
         throw Error('Unsupported room')
       this.epoch = saved.epoch
+      this.background = saved.current.background
+      this.workshop = saved.workshop
       this.room = restore(saved.current)
       this.replication = new Replication(this.room)
       this.seats = saved.current.seats.map(({ pilot, name, ship }) => ({ pilot, name, ship }))
@@ -128,8 +179,19 @@ export class HostFlight {
         if (id && !this.targets.has(id)) throw Error('Missing target')
     }
   }
+  reserveOwner(pilot: string, name: string) {
+    if (!this.shared || this.seats.length) return
+    this.room.join()
+    this.seats.push({ pilot, name, ship: '' })
+  }
   get paused() {
-    return !this.peers.has(1) || !!this.warning || this.frozen || this.disconnectPending
+    return (
+      this.returning ||
+      (this.shared ? !this.peers.size : !this.peers.has(1)) ||
+      !!this.warning ||
+      this.frozen ||
+      this.disconnectPending
+    )
   }
   get size() {
     return this.peers.size
@@ -140,10 +202,11 @@ export class HostFlight {
   snapshot(): HostSave {
     return {
       format: 1,
+      workshop: this.workshop,
       model,
       system: this.system,
       epoch: this.epoch,
-      current: frame(this.room, this.seats, this.controlled),
+      current: frame(this.room, this.seats, this.controlled, this.background),
       launchSnapshot: this.launchSnapshot,
       segmentSnapshot: this.segmentSnapshot,
       targets: Array.from(this.targets, ([id, frame]) => ({ id, frame })),
@@ -159,7 +222,7 @@ export class HostFlight {
     this.segmentSnapshot = undefined
     if (this.room.members.get(this.controlled)?.session.state.f) {
       this.segmentSnapshot = crypto.randomUUID()
-      this.targets.set(this.segmentSnapshot, frame(this.room, this.seats, this.controlled))
+      this.targets.set(this.segmentSnapshot, frame(this.room, this.seats, this.controlled, this.background))
     }
   }
   save() {
@@ -199,7 +262,7 @@ export class HostFlight {
     for (const peer of this.peers.values()) peer.seq = 0
     for (const member of this.room.members.values()) {
       member.ack = 0
-      member.session.dispatch({ type: 'pause', value: false })
+      member.session.state.pause = false
     }
   }
   connect(pilot: string, name: string, owner: boolean, send: Peer['send'], leave: () => void = () => {}) {
@@ -213,6 +276,7 @@ export class HostFlight {
     if (owner !== (seat === 1) || this.peers.has(seat)) throw Error('Pilot already connected')
     const peer = { seat, send, leave, seq: 0 }
     this.peers.set(seat, peer)
+    if (this.shared) this.holder ??= seat
     this.seats[seat - 1].name = name
     this.warning = undefined
     this.reset()
@@ -223,11 +287,15 @@ export class HostFlight {
         this.peers.delete(seat)
         this.warning = undefined
         this.reset()
-        if (seat === 1) {
+        if (this.shared && seat === this.holder) {
+          this.holder = this.peers.keys().next().value
+          this.room.rate = 1
+        }
+        if (!this.shared && seat === 1) {
           this.room.rate = 1
           this.disconnectPending = true
         }
-        return this.save()
+        if (!this.returning) return this.save()
       },
     }
   }
@@ -238,13 +306,14 @@ export class HostFlight {
       data.generation !== this.generation ||
       data.seq !== peer.seq + 1 ||
       !record(data.command) ||
-      !this.peers.has(1) ||
+      (!this.shared && !this.peers.has(1)) ||
+      this.returning ||
       this.frozen ||
       this.disconnectPending
     )
       return
     const c = data.command
-    const host = peer.seat === 1
+    const host = !this.shared && peer.seat === 1
     peer.seq++
     const member = required(this.room.members.get(host ? this.controlled : peer.seat))
     if (this.warning) {
@@ -261,8 +330,17 @@ export class HostFlight {
       else peer.leave()
       return
     }
+    if (host && c.type === 'workshop' && typeof c.value === 'string') {
+      try {
+        const draft: unknown = JSON.parse(c.value)
+        if (record(draft) && record(draft.workshops) && list(draft.blueprints)) this.workshop = c.value
+      } catch {
+        // A malformed draft must not invalidate the next fleet checkpoint.
+      }
+      return
+    }
     if (c.type === 'unlock') {
-      if (host && this.room.lab && unlock(this.room.lab)) void this.save()
+      if ((host || this.shared) && this.room.lab && unlock(this.room.lab)) void this.save()
       return
     }
     if (host && c.type === 'revert') {
@@ -290,9 +368,22 @@ export class HostFlight {
       void this.save()
       return
     }
-    if (!host && peer.seat === this.controlled) return
+    if (
+      this.shared &&
+      c.type === 'cede' &&
+      peer.seat === this.holder &&
+      integer(c.value) &&
+      this.peers.has(c.value)
+    ) {
+      this.holder = c.value
+      this.room.rate = 1
+      this.reset()
+      return
+    }
+    if (!this.shared && !host && peer.seat === this.controlled) return
     if (c.type === 'rate') {
-      if (host) this.room.apply(required(this.room.members.get(1)), c)
+      if (host || (this.shared && (peer.seat === this.holder || c.value === 1)))
+        this.room.apply(required(this.room.members.get(1)), c)
       return
     }
     if (c.type === 'retire') {
@@ -312,7 +403,7 @@ export class HostFlight {
     )
       return
     if (c.type === 'launch' && (!host || this.controlled === 1) && !member.session.state.f) {
-      const before = frame(this.room, this.seats, this.controlled)
+      const before = frame(this.room, this.seats, this.controlled, this.background)
       this.room.apply(member, c)
       if (member.vessel) {
         const seat = this.seats[member.id - 1]
@@ -336,6 +427,9 @@ export class HostFlight {
     }
     const next = restore(target)
     while (next.members.size < this.seats.length) next.join()
+    this.background = target.background
+    if (this.background)
+      this.epoch = this.background.fleet.clock - Math.floor(this.background.fleet.clock * 60) / 60
     this.room = next
     for (const [i, seat] of this.seats.entries()) seat.ship = target.seats[i]?.ship ?? ''
     this.controlled = target.controlled
@@ -346,18 +440,21 @@ export class HostFlight {
     await this.save()
   }
   step() {
+    if (this.returning) return
     if (!this.paused) this.room.step()
     const online = [...this.peers.keys()]
     this.replication.publish(
       () => true,
       (m: Member, msg) => {
         for (const peer of this.peers.values()) {
-          const host = peer.seat === 1
+          const host = !this.shared && peer.seat === 1
           if ((host ? this.controlled : peer.seat) !== m.id) continue
           const authority: HostStatus = {
+            workshop: host && !peer.initialized ? this.workshop : undefined,
             lab: this.room.lab,
             own: peer.seat,
-            controlled: this.controlled,
+            controlled: this.shared ? 0 : this.controlled,
+            holder: this.holder,
             online,
             generation: this.generation,
             frozen: this.paused,
@@ -365,11 +462,12 @@ export class HostFlight {
             launch: !!this.launchSnapshot,
             segment: !!this.segmentSnapshot,
             saved: this.saved,
-            invite: host ? this.invite : undefined,
+
             warning:
               host && this.warning ? { token: this.warning.token, message: this.warning.message } : undefined,
           }
-          peer.send({ ...msg, authority, ack: peer.seq, host: host ? m.id : 1 })
+          peer.initialized = true
+          peer.send({ ...msg, authority, ack: peer.seq, host: this.holder ?? (host ? m.id : 1) })
         }
       },
       10,

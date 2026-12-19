@@ -1,4 +1,6 @@
 import { mutationGeneric } from 'convex/server'
+import { personalSaves } from './snapshots'
+import { parseSave } from '../src/fleet/snapshot'
 import { v } from 'convex/values'
 import { admitted, type Writer } from './players'
 
@@ -6,24 +8,56 @@ import { admitted, type Writer } from './players'
 // remains possible after logout revokes the host's access token.
 const credentials = { secret: v.string(), id: v.string(), writer: v.string() }
 const authority = { ...credentials, generation: v.number() }
-async function systemFor(ctx: Writer, args: { secret: string; id: string }) {
+async function systemFor(ctx: Writer, args: { secret: string; id: string }, preparing = false) {
   if (!process.env.APOGEE_ROOM_KEY || args.secret !== process.env.APOGEE_ROOM_KEY) throw Error('Unavailable')
   const id = ctx.db.normalizeId('systems', args.id)
   const system = id && (await ctx.db.get(id))
-  if (!system?.host) throw Error('No Host system')
+  if (!system || (!system.host && !preparing)) throw Error('No server session')
   return system
+}
+const transition = v.object({ head: v.string(), ticket: v.string(), attempt: v.string() })
+async function pending(
+  ctx: Writer,
+  system: Awaited<ReturnType<typeof systemFor>>,
+  change: { head: string; ticket: string; attempt: string },
+) {
+  const id = ctx.db.normalizeId('visits', change.ticket)
+  const row = id && (await ctx.db.get(id))
+  if (
+    !row ||
+    row.accepted ||
+    row.system !== system._id ||
+    !row.attempt ||
+    row.attempt !== change.attempt ||
+    row.expires <= Date.now() ||
+    system.shared ||
+    system.host ||
+    system.lease ||
+    system.head !== change.head ||
+    !system.invite
+  )
+    throw Error('Stale transfer')
+  return row
 }
 const lease = (writer: string) => ({ writer, expires: Date.now() + 30000 })
 export const acquire = mutationGeneric({
-  args: { ...credentials, run: v.string() },
+  args: {
+    ...credentials,
+    run: v.string(),
+    invite: v.optional(v.string()),
+    transition: v.optional(transition),
+  },
   handler: async (ctx: Writer, args) => {
-    const system = await systemFor(ctx, args)
+    const system = await systemFor(ctx, args, !!args.transition)
+    if (args.transition) await pending(ctx, system, args.transition)
     const pilot = await admitted(ctx)
+    const guest = pilot && system.shared && system.invite && system.invite === args.invite
     if (
-      pilot?._id !== system.owner ||
-      pilot.playing?.run !== args.run ||
-      pilot.playing.system !== system._id ||
-      pilot.playing.session !== (await ctx.auth.getUserIdentity())?.sid
+      !guest &&
+      (pilot?._id !== system.owner ||
+        pilot.playing?.run !== args.run ||
+        pilot.playing.system !== system._id ||
+        pilot.playing.session !== (await ctx.auth.getUserIdentity())?.sid)
     )
       throw Error('Inactive host')
     if (system.lease && system.lease.expires > Date.now() && system.lease.writer !== args.writer)
@@ -32,7 +66,11 @@ export const acquire = mutationGeneric({
       .query('roomFiles')
       .withIndex('by_revision', (q) => q.eq('system', system._id).eq('revision', system.revision))
       .unique()
-    if (system.revision && !row) throw Error('Missing room')
+    const personal =
+      !row && !system.shared && system.head
+        ? await personalSaves(ctx, system._id, system.mode, system.head)
+        : undefined
+    if (system.revision && !row && !personal) throw Error('Missing room')
     let json: string | undefined
     if (row) {
       if ((await ctx.db.system.get('_storage', row.file))?.sha256 !== row.sha256) throw Error('Missing file')
@@ -44,10 +82,18 @@ export const acquire = mutationGeneric({
       system.lease?.writer === args.writer && system.lease.expires > Date.now()
         ? (system.generation ?? 1)
         : (system.generation ?? 0) + 1
-    await ctx.db.patch(system._id, { generation, lease: lease(args.writer) })
+    if (!args.transition) await ctx.db.patch(system._id, { generation, lease: lease(args.writer) })
     return {
       generation,
+      upload: args.transition ? await ctx.storage.generateUploadUrl() : undefined,
       json,
+      personal,
+      shared: !!system.shared,
+      owner: system.owner,
+      ownerName: (await ctx.db.get(system.owner))?.displayName ?? 'Pilot',
+      elapsed: system.shared
+        ? Math.max(0, (Date.now() - (row?._creationTime ?? system._creationTime)) / 1000)
+        : 0,
       revision: system.revision,
       epoch: system.systemTime,
       career: system.mode === 'career',
@@ -65,10 +111,17 @@ async function leased(ctx: Writer, args: { secret: string; id: string; writer: s
   return system
 }
 export const renew = mutationGeneric({
-  args: { ...authority, release: v.optional(v.boolean()), run: v.optional(v.string()) },
+  args: {
+    ...authority,
+    release: v.optional(v.boolean()),
+    replaceWriter: v.optional(v.string()),
+    run: v.optional(v.string()),
+  },
   handler: async (ctx: Writer, args) => {
     const system = await leased(ctx, args)
-    await ctx.db.patch(system._id, { lease: args.release ? undefined : lease(args.writer) })
+    await ctx.db.patch(system._id, {
+      lease: args.release ? undefined : lease(args.replaceWriter ?? args.writer),
+    })
     return !args.run || (await ctx.db.get(system.owner))?.playing?.run === args.run
   },
 })
@@ -87,9 +140,22 @@ export const save = mutationGeneric({
     operation: v.string(),
     time: v.number(),
     rewind: v.boolean(),
+    transfer: v.optional(v.object({ change: transition, run: v.string() })),
   },
   handler: async (ctx: Writer, args) => {
-    const system = await leased(ctx, args)
+    const system = args.transfer ? await systemFor(ctx, args, true) : await leased(ctx, args)
+    if (args.transfer) {
+      const ticket = await pending(ctx, system, args.transfer.change)
+      const player = await ctx.db.get(system.owner)
+      if (
+        player?.playing?.run !== args.transfer.run ||
+        player.playing.system !== system._id ||
+        args.generation !== (system.generation ?? 0) + 1
+      )
+        throw Error('Run changed')
+      await ctx.db.patch(system._id, { host: true, generation: args.generation })
+      await ctx.db.patch(ticket._id, { accepted: true, expires: Date.now() + 45000 })
+    }
     const revision = args.base + 1
     const prior = await ctx.db
       .query('roomFiles')
@@ -98,6 +164,7 @@ export const save = mutationGeneric({
     if (prior?.operation === args.operation) return revision
     if (
       system.revision !== args.base ||
+      (system.shared && args.rewind) ||
       !Number.isFinite(args.time) ||
       args.time < 0 ||
       args.time >= 253402300800 ||
@@ -126,5 +193,60 @@ export const save = mutationGeneric({
     })
     await ctx.db.patch(system._id, { revision, systemTime: args.time, lease: lease(args.writer) })
     return revision
+  },
+})
+
+// Publish the room's last playable fleet and both revert targets atomically.
+// The browser never resumes from the older pre-visit head.
+export const finish = mutationGeneric({
+  args: { ...authority, base: v.number(), files: v.array(v.string()) },
+  handler: async (ctx: Writer, args) => {
+    const system = await leased(ctx, args)
+    if (system.shared || system.revision !== args.base || !args.files.length || args.files.length > 3)
+      throw Error('Stale handoff')
+    const arriving = await ctx.db
+      .query('visits')
+      .withIndex('by_system', (q) =>
+        q.eq('system', system._id).eq('accepted', true).gt('expires', Date.now()),
+      )
+      .first()
+    if (arriving) return false
+    let revision = system.revision
+    const operations = new Set<string>()
+    let head: string | undefined
+    let time = system.systemTime
+    for (const raw of args.files) {
+      const file = ctx.db.system.normalizeId('_storage', raw)
+      const meta = file && (await ctx.db.system.get('_storage', file))
+      if (!meta || !file || meta.size > 4 * 1024 * 1024) throw Error('Invalid handoff')
+      const data = await ctx.storage.get(file)
+      if (!data) throw Error('Missing handoff')
+      const save = parseSave(await data.text(), system._id, system.mode)
+      if (
+        await ctx.db
+          .query('snapshots')
+          .withIndex('by_operation', (q) => q.eq('system', system._id).eq('operation', save.operation))
+          .first()
+      )
+        throw Error('Duplicate handoff')
+      head = save.operation
+      operations.add(head)
+      for (const ref of [save.world.launchSnapshot, save.world.segmentSnapshot]) {
+        if (ref && !operations.has(ref)) throw Error('Incomplete handoff')
+      }
+      time = save.world.fleet.clock
+      await ctx.db.insert('snapshots', {
+        system: system._id,
+        operation: head,
+        revision: ++revision,
+        file,
+        time,
+        digest: meta.sha256,
+        sha256: meta.sha256,
+      })
+    }
+    if (time < system.systemTime) throw Error('Stale handoff')
+    await ctx.db.patch(system._id, { revision, head, systemTime: time, host: undefined, lease: undefined })
+    return true
   },
 })

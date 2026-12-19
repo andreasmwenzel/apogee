@@ -51,7 +51,8 @@ export function createFrame({
       return
     }
     runtime.shared?.frame(performance.now())
-    const running = !s.pause && !modal.open && s.f && !s.f.end
+    const multiplayer = s.system && modal.dataset.kind === 'room'
+    const running = !s.pause && (!modal.open || multiplayer) && s.f && !s.f.end
     if (running && !runtime.shared) {
       if (s.f?.eva && s.f.walk) {
         const value = view ? s.camera.azimuth : 0
@@ -61,6 +62,7 @@ export function createFrame({
       runtime.credit += dt * 60
       while (runtime.credit >= 1) {
         runtime.session.tick()
+        runtime.transfer?.step()
         if (s.f?.eva) eva.tick(s.f)
         runtime.credit--
       }

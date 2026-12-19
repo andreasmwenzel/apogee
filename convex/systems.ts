@@ -16,9 +16,10 @@ export const list = queryGeneric({
     return {
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true }),
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, host }) => ({
+      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, shared, invite }) => ({
         id: _id,
-        ...(host && { host }),
+        ...(shared && { shared }),
+        ...(invite && !shared && { allowRequests: true }),
         name,
         mode,
         systemTime,
@@ -34,16 +35,18 @@ export const create = mutationGeneric({
     name: v.string(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),
     primaryColor: color,
-    host: v.optional(v.boolean()),
+    shared: v.optional(v.boolean()),
+    allowRequests: v.optional(v.boolean()),
   },
   handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
     const name = args.name.trim()
     if (!player || !name || name.length > 40 || /\p{Cc}/u.test(name)) return false
-    if (args.host && !process.env.APOGEE_ROOM_KEY) return false
+    if ((args.shared || args.allowRequests) && !process.env.APOGEE_ROOM_KEY) return false
     const id = await ctx.db.insert('systems', {
       owner: player._id,
-      ...(args.host && { host: true }),
+      ...(args.shared && { shared: true, host: true }),
+      ...((args.shared || args.allowRequests) && { invite: crypto.randomUUID() }),
       name,
       mode: args.mode,
       systemTime: Date.now() / 1000,
@@ -90,6 +93,8 @@ export const open = mutationGeneric({
     return {
       id: key,
       ...(system.host && { host: true }),
+      ...(system.shared && { shared: true }),
+      ...(process.env.APOGEE_ROOM_KEY && { hosting: true, invite: system.invite }),
       revision: system.revision,
       head: system.head,
       playerId: player._id,

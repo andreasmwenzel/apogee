@@ -1,6 +1,8 @@
+import { promote } from './hosted/changeover.ts'
+import type { ReturnFlight } from './cooperative/return-trial.ts'
 import { journal } from './app/journal.ts'
 import { snapshots } from './app/snapshots.ts'
-import { leaveBlocker } from './fleet/snapshot.ts'
+import { parseSave, leaveBlocker } from './fleet/snapshot.ts'
 import { unlocked } from './progress/program.ts'
 import { recordMode } from './flight/history.ts'
 import type { ImpactSettings } from './flight/impact-settings.ts'
@@ -72,13 +74,34 @@ const params = new URLSearchParams(location.search)
 const hosted = location.pathname === '/play'
 const missionKey = !hosted && location.protocol !== 'file:' ? (params.get('mission') ?? '') : ''
 const play = hosted ? await openPlay(params.get('system') ?? '').catch(() => null) : null
-const invite = !hosted && location.protocol !== 'file:' ? params.get('invite') : null
-const durable = play?.system.host
+const invitation = !hosted && location.protocol !== 'file:' ? params.get('invite') : null
+const invite = invitation
+  ? await (
+      await import('./hosted/visits.ts')
+    )
+      .visit(invitation, (text, failed) => {
+        $('#startup-step').textContent = text
+        const retry = $<HTMLAnchorElement>('#startup a')
+        retry.hidden = !failed
+        retry.href = location.href
+        retry.textContent = 'Retry join request'
+      })
+      .catch(() => undefined)
+  : undefined
+if (invitation && !invite) {
+  $('#startup-step').textContent = 'Join request declined, expired or unavailable'
+  const link = $<HTMLAnchorElement>('#startup a')
+  link.href = '/systems'
+  link.textContent = 'Return to solar systems'
+  link.hidden = false
+  await new Promise(() => {})
+}
+let durable = play?.system.host
   ? 'system=' + encodeURIComponent(play.system.id)
   : invite
     ? 'invite=' + encodeURIComponent(invite)
     : ''
-const shared = roomKey.test(missionKey) || !!durable
+let shared = roomKey.test(missionKey) || !!durable
 if (shared) params.set('mode', 'sandbox')
 if (hosted && !play) {
   // Never fall through to the browser's standalone saves after a failed handoff.
@@ -120,7 +143,10 @@ if (shared) {
   s.selected = 2
 }
 const save = () => {
-  if (!shared) {
+  if (shared && play && !play.system.shared && s.shared?.host && !s.f) {
+    profile.save()
+    runtime.shared?.manage('workshop', profile.serialize())
+  } else if (!shared) {
     profile.save(runtime.workshop)
     saves?.dirty()
   }
@@ -130,8 +156,13 @@ for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
   Object.defineProperty(s, k, {
     get: () => (k === 'warp' && s.shared ? s.shared.rate : runtime.session.state[k]),
   })
-const send: Send = (...args) =>
-  runtime.shared ? runtime.shared.send(...args) : runtime.session.dispatch({ type: args[0], value: args[1] })
+const send: Send = (...args) => {
+  if (runtime.shared) return runtime.shared.send(...args)
+  const command = { type: args[0], value: args[1] }
+  const accepted = runtime.session.dispatch(command)
+  if (accepted) runtime.transfer?.input(command)
+  return accepted
+}
 // Null cycles through the rates.
 const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 1 | null> = {
   warp: null,
@@ -142,7 +173,7 @@ const warpActions: Record<string, 'up' | 'down' | 'physicsUp' | 'physicsDown' | 
   physicsDown: 'physicsDown',
 }
 const vessels = registry(
-  shared ? undefined : storage,
+  shared && !play ? undefined : storage,
   () => !shared && notify('Storage unavailable · Fleet stays in this tab'),
   play?.system,
   db?.initial?.world.fleet,
@@ -161,7 +192,22 @@ function audio() {
 // Services shared by browser controllers. Only runtime holds the replaceable session.
 const host = { s, runtime, save, send, render, notify, action }
 const tickFleet = connectFleet(s, () => runtime.sortie ?? s)
-const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels })
+const access = play?.system.hosting
+  ? (await import('./hosted/visits.ts')).visits(
+      play,
+      (ticket, attempt) => {
+        if (modal.open) modal.close()
+        if (s.warp !== 1) send('warp', 1)
+        if (s.f && s.pause) send('pause', false)
+        return promote(systemId, ticket, attempt, runtime, required(saves).prepare)
+      },
+      activate,
+      () => saves?.cancel(),
+      () => roomStatus(),
+      notify,
+    )
+  : undefined
+const { roomStatus, flightRoom, joinRoom } = createRooms({ s, tickFleet, vessels }, access)
 const { program, settings, guide, finish, leaveSystem, pilotAccount } = createDialogs({ s, vessels }, () =>
   saves?.status(),
 )
@@ -195,12 +241,79 @@ const { moveStage, stagingAction, planAction, fit, editAssembly, rename } = crea
   resetCamera,
 })
 newSession()
-if (db) {
-  saves = snapshots({ ...host, vessels, newSession, resetCamera }, profile, db, systemId)
+function local(storage: Awaited<ReturnType<typeof journal>>, live = false) {
+  saves = snapshots({ ...host, vessels, newSession, resetCamera }, profile, storage, systemId, live)
   runtime.snapshot = saves.dirty
   runtime.boarded = () => saves?.begin()
 }
-if (shared) runtime.shared = connectMission(missionKey, s, runtime, render, notify, durable)
+function activate(ws?: WebSocket) {
+  if (!play) return
+  play.system.host = true
+  saves?.stop()
+  saves = undefined
+  runtime.snapshot = runtime.boarded = undefined
+  shared = true
+  durable = 'system=' + encodeURIComponent(systemId)
+  runtime.shared = connectMission('', s, runtime, render, notify, durable, ws, resume)
+  render()
+}
+function resume(flight: ReturnFlight) {
+  if (!play) return
+  const owner = play
+  async function recover() {
+    const remote = (await import('./hosted/cloud.ts')).cloud(owner)
+    const current = required(await remote.read())
+    const saved = parseSave(current.json, systemId, mode)
+    remote.revision = current.revision
+    remote.head = saved.operation
+    const next = await journal(systemId, mode, remote, notify)
+    owner.system.host = false
+    runtime.shared = undefined
+    s.shared = undefined
+    s.companions = []
+    shared = false
+    durable = ''
+    if (modal.open) modal.close()
+    local(next, true)
+    let tick = flight.tick
+    const advance = (target: number) => {
+      while (tick < target) {
+        if (s.f) runtime.session.tick()
+        else vessels.advanceClock(1 / 60)
+        tick++
+      }
+    }
+    for (const item of flight.inputs) {
+      advance(item.tick)
+      runtime.session.dispatch(item.command)
+    }
+    advance(flight.tick + Math.floor((performance.now() - flight.started) * 0.06))
+    if (s.f) vessels.tick(s.f, notify)
+    saves?.checkpoint()
+    render()
+    notify('Personal flight · Back on this device')
+  }
+  void recover().catch(() => location.reload())
+}
+if (db) local(db)
+if (shared)
+  runtime.shared = connectMission(
+    missionKey,
+    s,
+    runtime,
+    render,
+    notify,
+    durable,
+    undefined,
+    resume,
+    (draft, flying) => {
+      if (!play || play.system.shared) return
+      const restored = loadProfile(storage, params, play.system, draft)
+      const workshop = restored.loadWorkshop(s.career)
+      Object.assign(s, workshop, { blueprints: restored.state.blueprints })
+      if (flying) runtime.workshop = { ...workshop, offset: s.offset }
+    },
+  )
 const expedition = campaign(s, models, {
   onFlight: (state) => {
     runtime.sortie = state
@@ -375,12 +488,13 @@ function action(a: string): void {
         const reason = leaveBlocker(s.f)
         if (reason) return notify(reason)
         if (a !== 'crewRetire') {
-          if (!s.shared?.connected) return location.assign('/systems')
+          if (!s.shared?.connected || authority?.frozen) return location.assign('/systems')
           return void runtime.shared.manage('leave')
         }
       }
       const manage = runtime.shared.manage
       if (a === 'unlock') return void manage('unlock')
+      if (a.startsWith('crewCede-')) return void manage('cede', Number(a.split('-')[1]))
       if (a.startsWith('crewControl-')) return void manage('control', Number(a.split('-')[1]))
       if (a === 'crewLaunchRestore' || a === 'crewSegment')
         return void manage('revert', a === 'crewLaunchRestore' ? 'launch' : 'segment')

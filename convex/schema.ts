@@ -40,7 +40,7 @@ export default defineSchema({
     file: v.id('_storage'),
     sha256: v.string(),
     digest: v.string(),
-    intent: v.id('uploads'),
+    intent: v.optional(v.id('uploads')),
     restoredFrom: v.optional(v.string()),
   })
     .index('by_operation', ['system', 'operation'])
@@ -56,7 +56,20 @@ export default defineSchema({
   })
     .index('by_revision', ['system', 'revision'])
     .index('by_file', ['file']),
+  visits: defineTable({
+    system: v.id('systems'),
+    pilot: v.id('players'),
+    name: v.string(),
+    expires: v.number(),
+    accepted: v.boolean(),
+    attempt: v.optional(v.string()),
+    failed: v.optional(v.boolean()),
+  }).index('by_system', ['system', 'accepted', 'expires']),
   systems: defineTable({
+    shared: v.optional(v.boolean()),
+    invite: v.optional(v.string()),
+    // A Personal system is server-owned only during a visit.
+
     host: v.optional(v.boolean()),
     generation: v.optional(v.number()),
     lease: v.optional(v.object({ writer: v.string(), expires: v.number() })),
@@ -68,5 +81,7 @@ export default defineSchema({
     systemTime: v.number(),
     revision: v.number(),
     mode: v.union(v.literal('career'), v.literal('sandbox')),
-  }).index('by_owner', ['owner']),
+  })
+    .index('by_owner', ['owner'])
+    .index('by_invite', ['invite']),
 })

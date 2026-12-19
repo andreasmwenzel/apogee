@@ -1,3 +1,6 @@
+import { beginVisit, endVisit } from '../src/cooperative/handoff.ts'
+import { restore } from '../src/cooperative/host.ts'
+import { fingerprint, catchUp, roomProof } from '../src/cooperative/transfer.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { registry } from '../src/fleet/registry.ts'
@@ -79,4 +82,58 @@ await test('reject a corrupted fleet as one unit before replacing any ship', () 
   reject((s) => (s.mode = 'sandbox'))
   reject((s) => (s.world.offset = NaN))
   assert.ok(parseSave(JSON.stringify(burn), 'one', 'career'))
+})
+
+await test('a visit preserves both targets and the next tick of each powered flight, even across another visit', () => {
+  const { session, pad, launch, burn } = sample()
+  burn.world.launchSnapshot = pad.operation
+  burn.world.segmentSnapshot = launch.operation
+  const enter = (head: Save, ...targets: Save[]) =>
+    beginVisit('one', 'owner', 'Jo', {
+      json: JSON.stringify(head),
+      targets: targets.map((save) => JSON.stringify(save)),
+    })
+  const hosted = enter(burn, pad, launch)
+  const room = restore(hosted.current)
+  const tick = room.tick
+  session.tick()
+  session.dispatch({ type: 'throttle', value: 0.7 })
+  session.tick()
+  const packet = {
+    tick: tick + 2,
+    inputs: [{ tick: tick + 1, command: { type: 'throttle', value: 0.7 } }],
+    proof: fingerprint([session.snapshot()]),
+  }
+  catchUp(room, packet, 'pilot')
+  assert.equal(roomProof(room), packet.proof)
+  assert.throws(() => catchUp(room, { ...packet, inputs: [], proof: 'bad' }, 'fleet'), /diverged/)
+  assert.throws(() => catchUp(room, packet, 'pilot'), /Unordered/)
+  const pilot = required(hosted.current.seats[0])
+  pilot.checkpoint = session.snapshot()
+  hosted.current.tick = room.tick
+  hosted.current.seats.push({
+    ...pilot,
+    pilot: 'guest',
+    name: 'Sol',
+    ship: 'Guest ship',
+    vessel: hosted.current.next++,
+  })
+  const [before, segment, head] = endVisit(hosted)
+  assert.equal(head.world.launchSnapshot, before.operation)
+  assert.equal(head.world.segmentSnapshot, segment.operation)
+  assert.equal(head.world.fleet.active, segment.world.fleet.active)
+  assert.equal(head.workshop, burn.workshop)
+  const fleet = registry(undefined, undefined, undefined, head.world.fleet)
+  for (let n = 0; n < 12; n++) session.tick()
+  const local = fleet.capture(session)
+  const visitor = required(local.entries.find((e) => e.visitor?.pilot === 'guest'))
+  assert.equal(visitor.unattended, true)
+  assert.equal(visitor.checkpoint.flight.throttle, 0.7)
+  assert.equal(visitor.checkpoint.flight.t, session.state.f?.t)
+  head.world.fleet = local
+  const next = enter(head, before, segment)
+  assert.equal(next.current.seats[1].pilot, 'guest')
+  assert.equal(next.current.seats[1].checkpoint.flight?.t, session.state.f?.t)
+  const again = required(endVisit(next).at(-1))
+  assert.equal(again.world.fleet.entries[1].id, visitor.id)
 })

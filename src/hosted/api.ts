@@ -10,7 +10,13 @@ import type * as systems from '../../convex/systems.ts'
 // Both clients use the same public references. Type-only imports keep the
 // handlers out of the browser and let clean builds run without a deployment.
 import type * as snapshots from '../../convex/snapshots.ts'
-type Api = ApiFromModules<{ snapshots: typeof snapshots; players: typeof players; systems: typeof systems }>
+import type * as visits from '../../convex/visits.ts'
+type Api = ApiFromModules<{
+  visits: typeof visits
+  snapshots: typeof snapshots
+  players: typeof players
+  systems: typeof systems
+}>
 export const current: Api['players']['current'] = makeFunctionReference('players:current')
 export const rename: Api['players']['rename'] = makeFunctionReference('players:rename')
 export const signIn: Api['players']['signIn'] = makeFunctionReference('players:signIn')
@@ -31,3 +37,9 @@ export type PilotChange = FunctionArgs<typeof rename> | FunctionArgs<typeof setT
 export const beginUpload: Api['snapshots']['begin'] = makeFunctionReference('snapshots:begin')
 export const commitUpload: Api['snapshots']['commit'] = makeFunctionReference('snapshots:commit')
 export const readSnapshot: Api['snapshots']['read'] = makeFunctionReference('snapshots:read')
+export const allowRequests: Api['visits']['allow'] = makeFunctionReference('visits:allow')
+export const inbox: Api['visits']['inbox'] = makeFunctionReference('visits:inbox')
+export const answer: Api['visits']['answer'] = makeFunctionReference('visits:answer')
+export const requestVisit: Api['visits']['request'] = makeFunctionReference('visits:request')
+export const decision: Api['visits']['decision'] = makeFunctionReference('visits:decision')
+export const resolveVisit: Api['visits']['resolve'] = makeFunctionReference('visits:resolve')

@@ -180,7 +180,7 @@ test('switching systems matches the selected outline, mode and Play button to th
     const play = page.getByRole('link', { name: 'Play ' + systems[index].name }).element()
     const accent = getComputedStyle(play).backgroundColor
     expect(play.closest('[data-theme]')?.getAttribute('data-theme') ?? null).toBe(theme)
-    expect(getComputedStyle(page.getByText('career / Private').element()).color).toBe(accent)
+    expect(getComputedStyle(page.getByText('career / Personal').element()).color).toBe(accent)
     expect(getComputedStyle(rows[index]).boxShadow).toContain(accent)
     rows.forEach((row, i) => {
       expect(row.getAttribute('data-theme')).toBe(i === index ? theme : null)
@@ -410,4 +410,27 @@ test('a public page makes no Convex connection', async () => {
   await expect.element(page.getByText('Welcome')).toBeVisible()
   expect(mock.setup).not.toHaveBeenCalled()
   expect(mock.query).not.toHaveBeenCalled()
+})
+
+test('Personal requests never leak into a Shared system or change the selected game mode', async () => {
+  mock.query.mockReturnValue({ data: { pilot: 'Jo', systems: [], hosting: true } })
+  mock.mutation.mockResolvedValue(true)
+  instance = mount(Picker, { target: document.body })
+  await page.getByRole('button', { name: 'New solar system' }).click()
+  await expect.element(page.getByLabelText('Career')).toBeChecked()
+  await expect.element(page.getByLabelText('Personal')).toBeChecked()
+  const allow = page.getByLabelText('Allow join requests')
+  await expect.element(allow).not.toBeChecked()
+  await allow.click()
+  await page.getByLabelText('Shared').click()
+  await expect.element(allow).not.toBeInTheDocument()
+  await page.getByLabelText('Solar system name').fill('Vega')
+  await page.getByRole('radio', { name: 'blue' }).click()
+  await page.getByRole('button', { name: 'Create solar system' }).click()
+  expect(mock.mutation).toHaveBeenCalledWith(create, {
+    name: 'Vega',
+    mode: 'career',
+    shared: true,
+    primaryColor: 'blue',
+  })
 })

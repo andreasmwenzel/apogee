@@ -20,10 +20,12 @@ export function snapshots(
   profile: ReturnType<typeof loadProfile>,
   db: Awaited<ReturnType<typeof journal>>,
   system: string,
+  live = false,
 ) {
   let launchSnapshot: string | undefined
   let segmentSnapshot: string | undefined
   let writing = Promise.resolve(true)
+  let transferring = false
   let busy = false
   let leaving = false
   let scheduled = false
@@ -68,7 +70,7 @@ export function snapshots(
     return ok
   }
   function checkpoint() {
-    if (!busy && !leaving) void store(capture())
+    if (!busy && !leaving && !transferring) void store(capture())
   }
   function dirty() {
     if (scheduled || busy) return
@@ -104,7 +106,7 @@ export function snapshots(
     runtime.workshop = entry ? workshop : null
     Object.assign(s, workshop, {
       offset: world.offset,
-      view: entry || data.restoredFrom ? 'pad' : s.workshopView,
+      view: live ? s.view : entry || data.restoredFrom ? 'pad' : s.workshopView,
       editingNode: false,
       objectId: null,
       breakup: undefined,
@@ -116,9 +118,9 @@ export function snapshots(
     if (entry) {
       const f = entry.checkpoint.flight
       Object.assign(s, { config: f.config, site: f.origin, name: entry.name, past: [], future: [] })
-      runtime.session.dispatch({ type: 'pause', value: true })
+      if (!live) runtime.session.dispatch({ type: 'pause', value: true })
     } else runtime.session.state.warp = 1
-    resetCamera()
+    if (!live) resetCamera()
     profile.save(runtime.workshop)
   }
   function targets() {
@@ -151,17 +153,28 @@ export function snapshots(
       busy = false
     }
   }
+  async function prepare() {
+    if (busy || leaving) throw Error('Already transferring')
+    const snapshot = capture()
+    transferring = true
+    if (!(await store(snapshot, true)) || !(await sync())) throw Error('Sync failed')
+    return snapshot
+  }
   async function saveNow() {
     if (busy) return false
     return (await store(capture())) && (await sync())
   }
-  setInterval(() => {
+  const timer = setInterval(() => {
     if (!document.hidden && !busy) {
       checkpoint()
       if (s.system && Date.now() - synced >= 30000) void writing.then(sync)
     }
   }, 5000)
-  if (db.initial) install(db.initial)
+  if (db.initial) {
+    install(db.initial)
+    if (live) runtime.session.state.pause = false
+    live = false
+  }
   if (s.system) void sync()
   return {
     get busy() {
@@ -174,6 +187,16 @@ export function snapshots(
     restore,
     offer,
     saveNow,
+    prepare,
+    cancel: () => {
+      transferring = false
+      checkpoint()
+    },
+    stop: () => {
+      leaving = true
+      clearInterval(timer)
+      db.close()
+    },
     leaving: () => {
       leaving = true
     },

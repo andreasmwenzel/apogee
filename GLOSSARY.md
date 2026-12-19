@@ -14,9 +14,15 @@ These terms describe the [proposed hosted solar systems and global flight atlas]
 
 **Solar system** — Each player gets a persistent solar system with its own clock, fleet, crew and history. Terra and Selene are bodies within it.
 
-**Hosted session** — A visit by other players to the owner's solar system. The owner is the **host** and the visitors are **guests**.
+**Play style** — A solar system is either **Personal** or **Shared**. This choice is independent of the game mode, Career or Sandbox. See [play styles](docs/vision/multiplayer.md#play-styles).
 
-**Play style** — The rules a solar system runs under: Solo, Host, Shared or a future Hardcore. It decides who controls warp, who can revert and what happens while nobody is connected. It is separate from Career and Sandbox. See [play styles](docs/vision/multiplayer.md#play-styles).
+**Personal** — The owner controls time warp and reverts. The system pauses when the owner leaves, even with guests present.
+
+**Allow join requests** — A Personal setting the owner can change at any time. A signed-in pilot with the current link can request a visit. The owner accepts or declines each request. Turning this off closes pending requests and keeps current guests connected.
+
+**Hosted session** — A visit to a Personal system. The owner is the **host** and the visitors are **guests**. Hosting is temporary and does not change the play style.
+
+**Shared** — Pilots with access can fly independently of the creator. The system clock continues while everyone is away. Nobody can revert.
 
 **Warp holder** — The pilot who can raise time warp in a Shared system. The first pilot to connect holds it until they cede it or leave.
 

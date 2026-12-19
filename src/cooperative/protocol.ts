@@ -21,6 +21,7 @@ export interface ScenarioAction {
   armed: boolean
 }
 export interface HostStatus {
+  workshop?: string
   lab?: Laboratory
   generation: number
   frozen: boolean
@@ -28,7 +29,7 @@ export interface HostStatus {
   controlled: number
   online: number[]
   ships: { seat: number; pilot: string; name: string }[]
-  invite?: string
+  holder?: number
   warning?: { token: string; message: string }
   launch: boolean
   segment: boolean
@@ -107,9 +108,10 @@ export function allowed(value: unknown): value is Command {
   ].includes(value.type)
 }
 // Mode permission only. The session still checks the current flight and payload.
-export function available(shared: { host: boolean } | undefined, type: string) {
+export function available(shared: { host: boolean; authority?: HostStatus } | undefined, type: string) {
   if (!shared) return true
-  if (type === 'warp') return shared.host
+  if (type === 'warp')
+    return shared.host || (!!shared.authority?.holder && shared.authority.holder === shared.authority.own)
   return allowed({ type })
 }
 export function isUpdate(data: unknown): data is Update {

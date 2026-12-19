@@ -243,6 +243,10 @@ export async function journal(
   }
   return {
     initial,
+    close: () => {
+      clearTimeout(timer)
+      db.close()
+    },
     append,
     read,
     flush,

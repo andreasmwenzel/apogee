@@ -11,7 +11,7 @@ const css = (path: string) =>
 const script = (path: string) => {
   const source = read(path)
   // A separate chunk cannot load from a single file.
-  if (/^import\b(?!\()/.test(source)) throw Error('The game entry must not import other chunks')
+  if (/(?:^|;)\s*import\b(?![.(])/.test(source)) throw Error('The game entry must not import other chunks')
   return source
     .replace(/\/(pad|sky|orbit|terrain|terra)\.png/g, (_, file: string) => data(file + '.png', 'image/png'))
     .replace(/<\/script/gi, '<\\/script')

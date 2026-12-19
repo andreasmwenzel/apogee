@@ -39,6 +39,9 @@ try {
   copyFileSync('tests/convex-smoke.ts', join(cwd, 'convex', 'smoke.ts'))
 
   function convex(...args: string[]) {
+    // Use the same backend for setup, schema checks and browser flights.
+    // The CLI otherwise contacts the version service even with a cached binary.
+    if (args[0] === 'dev') args.push('--local-backend-version', 'precompiled-2026-12-17-eff3605')
     return execFileSync(process.execPath, [resolve('node_modules/convex/bin/main.js'), ...args], {
       cwd,
       stdio: ['ignore', 'pipe', 'inherit'],

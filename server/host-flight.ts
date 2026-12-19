@@ -1,17 +1,23 @@
+import { ReturnTrial, verify, type Transition } from './changeover.ts'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { ConvexHttpClient } from 'convex/browser'
 import { makeFunctionReference, type ApiFromModules } from 'convex/server'
+import { beginVisit, endVisit } from '../src/cooperative/handoff.ts'
+import { advanceEmpty } from '../src/cooperative/away.ts'
+import type * as visits from '../convex/visits.ts'
 import type * as rooms from '../convex/rooms.ts'
 import type { IncomingMessage } from 'node:http'
-import { HostFlight, type HostSave } from '../src/cooperative/host.ts'
-import { record, finite, integer, list } from '../src/validation.ts'
-import { isCheckpoint } from '../src/flight/checkpoint.ts'
+import { validFrame, HostFlight, type HostSave } from '../src/cooperative/host.ts'
+import { record, finite, list } from '../src/validation.ts'
 import type { UpgradeServer } from './fleet.ts'
 import { connection } from './convex.ts'
 import { current } from '../src/hosted/api.ts'
 import type { Identity } from './identity.ts'
 
 type Api = ApiFromModules<{ rooms: typeof rooms }>['rooms']
+const destination: ApiFromModules<{ visits: typeof visits }>['visits']['destination'] =
+  makeFunctionReference('visits:destination')
+const finish: Api['finish'] = makeFunctionReference('rooms:finish')
 const acquire: Api['acquire'] = makeFunctionReference('rooms:acquire')
 const renew: Api['renew'] = makeFunctionReference('rooms:renew')
 const upload: Api['upload'] = makeFunctionReference('rooms:upload')
@@ -20,26 +26,6 @@ type Login = {
   identity: Identity
   close: AbortController
   play?: { run: string; system: { id: string; host?: boolean } }
-}
-function validFrame(frame: unknown) {
-  return (
-    record(frame) &&
-    integer(frame.tick) &&
-    integer(frame.next) &&
-    integer(frame.controlled) &&
-    list(frame.contacts) &&
-    list(frame.debris) &&
-    list(frame.seats) &&
-    frame.seats.every(
-      (s) =>
-        record(s) &&
-        typeof s.pilot === 'string' &&
-        typeof s.name === 'string' &&
-        typeof s.ship === 'string' &&
-        integer(s.vessel) &&
-        isCheckpoint(s.checkpoint),
-    )
-  )
 }
 function valid(value: unknown): value is HostSave {
   return (
@@ -55,15 +41,31 @@ function valid(value: unknown): value is HostSave {
   )
 }
 
-async function open(url: string, login: Login, id: string, secret: string) {
-  const run = login.play?.run
-  if (!run || !login.play?.system.host || login.play.system.id !== id) throw Error('No host session')
+async function open(
+  url: string,
+  login: Login,
+  id: string,
+  secret: string,
+  invite?: string,
+  transition?: Transition,
+) {
+  const run = invite ? '' : (login.play?.run ?? '')
+  if (!invite && (!run || login.play?.system.id !== id)) throw Error('No host session')
   const credentials = { id, secret, writer: crypto.randomUUID() }
   const c = new ConvexHttpClient(url)
-  const opened = await connection(url, login.identity).mutation(acquire, { ...credentials, run })
+  const opened = await connection(url, login.identity).mutation(acquire, {
+    ...credentials,
+    run,
+    invite,
+    transition,
+  })
   const auth = { ...credentials, generation: opened.generation }
   let revision = opened.revision
-  const initial: unknown = opened.json ? JSON.parse(opened.json) : undefined
+  const initial: unknown = opened.personal
+    ? beginVisit(id, opened.owner, opened.ownerName, opened.personal)
+    : opened.json
+      ? JSON.parse(opened.json)
+      : undefined
   if (initial !== undefined && !valid(initial)) throw Error('Damaged room')
   let receipt: { file: string; operation: string; time: number; rewind: boolean } | undefined
   async function commit() {
@@ -71,23 +73,26 @@ async function open(url: string, login: Login, id: string, secret: string) {
     revision = await c.mutation(save, { ...auth, ...receipt, base: revision })
     receipt = undefined
   }
+  async function store(data: unknown, initialUrl?: string) {
+    const target = initialUrl ?? (await c.mutation(upload, auth))
+    const response = await fetch(target, {
+      method: 'POST',
+      body: JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!response.ok) throw Error('Room save failed')
+    const result: unknown = await response.json()
+    if (!record(result) || typeof result.storageId !== 'string') throw Error('Invalid receipt')
+    return result.storageId
+  }
   const flight = new HostFlight(
     id,
     opened.epoch,
     async (data, rewind) => {
       await commit()
-      const target = await c.mutation(upload, auth)
-      const response = await fetch(target, {
-        method: 'POST',
-        body: JSON.stringify(data),
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (!response.ok) throw Error('Room save failed')
-      const result: unknown = await response.json()
-      if (!record(result) || typeof result.storageId !== 'string') throw Error('Invalid receipt')
       receipt = {
-        file: result.storageId,
+        file: await store(data),
         operation: crypto.randomUUID(),
         time: data.epoch + data.current.tick / 60,
         rewind,
@@ -96,11 +101,56 @@ async function open(url: string, login: Login, id: string, secret: string) {
     },
     initial,
     opened.career,
+    opened.shared,
   )
-  const connectionState: { owner?: WebSocket } = {}
+  if (opened.shared) {
+    flight.reserveOwner(opened.owner, opened.ownerName)
+    advanceEmpty(flight.room, opened.elapsed)
+  }
+  const connectionState: {
+    owner?: WebSocket
+    emptySince?: number
+    trial?: ReturnTrial
+    deferred?: { at: number; apply: () => void }[]
+  } = {}
   return {
     flight,
     run,
+    aloneSince: performance.now(),
+    get committed() {
+      return revision > opened.revision
+    },
+    async promote(socket: WebSocket) {
+      if (!transition || !opened.upload || login.close.signal.aborted) throw Error('Missing transfer')
+      const data = flight.snapshot()
+      const file = await store(data, opened.upload)
+      if (socket.readyState !== socket.OPEN || login.close.signal.aborted) throw Error('Transfer closed')
+      revision = await c.mutation(save, {
+        ...auth,
+        base: revision,
+        operation: crypto.randomUUID(),
+        file,
+        time: data.epoch + data.current.tick / 60,
+        rewind: false,
+        transfer: { run, change: transition },
+      })
+    },
+    async release() {
+      flight.returning = true
+      try {
+        const files = await Promise.all(endVisit(flight.snapshot()).map((item) => store(item)))
+        if (await c.mutation(finish, { ...auth, base: revision, files })) return true
+      } catch {
+        // A lost finish reply is ambiguous. Fence late commits by replacing
+        // the writer before accepting another authoritative command.
+        const replaceWriter = crypto.randomUUID()
+        await c.mutation(renew, { ...auth, replaceWriter })
+        auth.writer = replaceWriter
+        flight.room.reason = 'Return to browser pending · Retrying'
+      }
+      flight.returning = false
+      return false
+    },
     renew: (release = false, activeRun = run) => c.mutation(renew, { ...auth, run: activeRun, release }),
     deadline: performance.now() + 25000,
     ...connectionState,
@@ -135,6 +185,47 @@ export function hostFlights(
         }
         try {
           room.flight.step()
+          if (!room.trial && room.owner && room.flight.canReturn && now - room.aloneSince > 3000) {
+            room.trial = new ReturnTrial(room.owner, room.flight)
+          }
+          const result = room.trial?.step()
+          if (result) {
+            room.trial = undefined
+            room.aloneSince = now
+            if (result === 'commit') {
+              room.deferred = []
+              const start = performance.now()
+              void room
+                .release()
+                .then((done) => {
+                  if (!done) {
+                    room.owner?.send(JSON.stringify({ cancelReturn: true }))
+                    let tick = 0
+                    const advance = (at: number) => {
+                      while (tick < Math.floor((at - start) * 0.06) && !room.flight.paused) {
+                        room.flight.step()
+                        tick++
+                      }
+                    }
+                    for (const { at, apply } of room.deferred ?? []) {
+                      advance(at)
+                      apply()
+                    }
+                    advance(performance.now())
+                    room.deferred = undefined
+                    if (!room.flight.size) void room.flight.save()
+                    return
+                  }
+                  if (active.get(room.flight.system) === room) active.delete(room.flight.system)
+                  room.owner?.close(4001, 'Resume Personal system')
+                })
+                .catch(() => {
+                  // Ownership cannot be established. Re-open from Convex.
+                  if (active.get(room.flight.system) === room) active.delete(room.flight.system)
+                  close(room)
+                })
+            }
+          }
         } catch {
           close(room)
         }
@@ -143,6 +234,7 @@ export function hostFlights(
   }, 8)
   const heartbeat = setInterval(() => {
     for (const ws of sockets.clients) {
+      if (!members.has(ws)) continue
       if (!alive.has(ws)) ws.terminate()
       else {
         alive.delete(ws)
@@ -150,7 +242,7 @@ export function hostFlights(
       }
     }
     for (const [id, room] of active) {
-      if (!room.flight.size && room.flight.saved) {
+      if (!room.flight.returning && !room.flight.size && room.flight.saved) {
         active.delete(id)
         void room.renew(true).catch(() => {})
         continue
@@ -164,7 +256,7 @@ export function hostFlights(
           if (!current && room.run === run) room.owner?.terminate()
         })
         .catch(() => {
-          if (room.deadline <= performance.now()) {
+          if (active.get(id) === room && room.deadline <= performance.now()) {
             close(room)
             active.delete(id)
           }
@@ -184,78 +276,140 @@ export function hostFlights(
     const id = params.get('system')
     const invite = params.get('invite')
     const owner = !!id
+    function attach(ws: WebSocket, room: Room, pilot: { id: string; displayName: string }) {
+      if (!login || login.close.signal.aborted || ws.readyState !== ws.OPEN) return ws.terminate()
+      ws.on('error', () => ws.terminate())
+      try {
+        const peer = room.flight.connect(
+          pilot.id,
+          pilot.displayName,
+          owner,
+          (msg) => {
+            if (ws.bufferedAmount > 524288) ws.terminate()
+            else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
+          },
+          () => ws.close(4000, 'Safe to leave'),
+        )
+        if (owner) room.owner = ws
+        members.set(ws, room)
+        alive.add(ws)
+        const end = () => ws.terminate()
+        login.close.signal.addEventListener('abort', end, { once: true })
+        ws.on('pong', () => alive.add(ws))
+        ws.on('close', () => {
+          members.delete(ws)
+          if (room.owner === ws) room.owner = undefined
+          login.close.signal.removeEventListener('abort', end)
+          void peer.disconnect()
+          if (room.flight.size === 1) room.aloneSince = performance.now()
+          if (!room.flight.size) room.emptySince = performance.now()
+        })
+        let count = 0,
+          start = performance.now()
+        ws.on('message', (data, binary) => {
+          if (performance.now() - start > 1000) {
+            start = performance.now()
+            count = 0
+          }
+          if (binary || !Buffer.isBuffer(data) || ++count > 240) return ws.terminate()
+          try {
+            const message: unknown = JSON.parse(data.toString())
+            if (owner) room.trial?.message(message)
+            if (room.deferred) {
+              if (room.deferred.length > 512) return ws.terminate()
+              room.deferred.push({ at: performance.now(), apply: () => peer.input(message) })
+            } else peer.input(message)
+          } catch {
+            ws.terminate()
+          }
+        })
+      } catch {
+        ws.terminate()
+      }
+    }
     const accept = async () => {
       const pilot = await connection(url, login.identity).query(current, {})
       if (!pilot || login.close.signal.aborted) throw Error('Access ended')
-      let channel = id ? active.get(id) : [...active.values()].find((r) => r.flight.invite === invite)
-      if (id && !channel) {
-        if (opening.has(id)) throw Error('Opening room')
-        opening.add(id)
+      if (id && params.has('prepare')) {
+        if (login.play?.system.id !== id || !login.play.run || opening.has(id) || active.has(id))
+          throw Error('Busy')
+        sockets.handleUpgrade(req, socket, head, (ws) => {
+          ws.on('error', () => ws.terminate())
+          opening.add(id)
+          let staged: Room | undefined
+          void verify(ws, async (change) => {
+            staged = await open(url, login, id, secret, undefined, change)
+            return staged
+          })
+            .then((room) => {
+              active.set(id, room)
+              attach(ws, room, pilot)
+            })
+            .catch(async () => {
+              // If the commit won but the client missed the reply, allow a
+              // fresh owner connection to recover the confirmed revision.
+              if (staged?.committed) await staged.renew(true).catch(() => {})
+              ws.close(4010, 'Transfer unavailable')
+            })
+            .finally(() => opening.delete(id))
+        })
+        return
+      }
+      const visit =
+        !owner && invite
+          ? await connection(url, login.identity).mutation(destination, { secret, invite })
+          : null
+      const key = id || visit?.id
+      if (!key) throw Error('No invitation')
+      let channel = active.get(key)
+      // A Personal approval is consumed once. The owner may still be opening the saved fleet.
+      for (
+        let n = 0;
+        n < 100 && (opening.has(key) || (visit && !visit.shared && (!channel || channel.flight.paused)));
+        n++
+      ) {
+        if (socket.destroyed || login.close.signal.aborted) throw Error('Login closed')
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        channel = active.get(key)
+      }
+      if (!channel && (owner || visit?.shared)) {
+        if (opening.has(key)) throw Error('Opening room')
+        opening.add(key)
         try {
-          channel = await open(url, login, id, secret)
-          active.set(id, channel)
+          channel = await open(url, login, key, secret, visit?.shared && invite ? invite : undefined)
+          active.set(key, channel)
         } finally {
-          opening.delete(id)
+          opening.delete(key)
         }
       }
       const room = channel
       if (!room || login.close.signal.aborted) throw Error('Closed room')
       if (owner) {
-        if (login.play?.system.id !== id || !login.play.system.host) throw Error('Host unavailable')
+        if (login.play?.system.id !== id) throw Error('Host unavailable')
         const run = login.play.run
-        if (!(await room.renew(false, run))) throw Error('Expired run')
         const previous = room.owner
+        if (
+          !(await room.renew(false, run)) ||
+          room.owner !== previous ||
+          login.play.run !== run ||
+          active.get(key) !== room
+        )
+          throw Error('Expired run')
         if (previous) {
           const closed = new Promise<void>((resolve) => previous.once('close', () => resolve()))
           previous.terminate()
           await closed
         }
-        if (login.close.signal.aborted || login.play.run !== run) throw Error('Login closed')
+        if (login.close.signal.aborted || login.play.run !== run || room.owner || active.get(key) !== room)
+          throw Error('Login closed')
         room.run = run
-      } else if (room.flight.paused) throw Error('Wait for host')
-      sockets.handleUpgrade(req, socket, head, (ws) => {
-        ws.on('error', () => ws.terminate())
-        try {
-          const peer = room.flight.connect(
-            pilot.id,
-            pilot.displayName,
-            owner,
-            (msg) => {
-              if (ws.bufferedAmount > 524288) ws.terminate()
-              else if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg))
-            },
-            () => ws.close(4000, 'Safe to leave'),
-          )
-          if (owner) room.owner = ws
-          members.set(ws, room)
-          alive.add(ws)
-          const end = () => ws.terminate()
-          login.close.signal.addEventListener('abort', end, { once: true })
-          ws.on('pong', () => alive.add(ws))
-          ws.on('close', () => {
-            members.delete(ws)
-            if (room.owner === ws) room.owner = undefined
-            login.close.signal.removeEventListener('abort', end)
-            void peer.disconnect()
-          })
-          let count = 0,
-            start = performance.now()
-          ws.on('message', (data, binary) => {
-            if (performance.now() - start > 1000) {
-              start = performance.now()
-              count = 0
-            }
-            if (binary || !Buffer.isBuffer(data) || ++count > 240) return ws.terminate()
-            try {
-              peer.input(JSON.parse(data.toString()))
-            } catch {
-              ws.terminate()
-            }
-          })
-        } catch {
-          ws.terminate()
-        }
-      })
+      } else if (!room.flight.shared && room.flight.paused) throw Error('Wait for host')
+      if (room.flight.returning || (visit && room.flight.shared !== visit.shared)) throw Error('Closed room')
+      if (room.flight.shared && room.emptySince !== undefined) {
+        advanceEmpty(room.flight.room, (performance.now() - room.emptySince) / 1000)
+        room.emptySince = undefined
+      }
+      sockets.handleUpgrade(req, socket, head, (ws) => attach(ws, room, pilot))
     }
     void accept().catch(() => socket.destroy())
   })

@@ -20,21 +20,21 @@ Two pilots design their own rockets, launch from neighboring pads, reach orbit, 
 
 ### Next · Playtest shared flight across devices
 
-The in-game Multiplayer dialog now opens a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
+In signed-in play, Multiplayer manages visits and Shared flights. Local development also supports a temporary shared Sandbox. Two browser pilots can launch their own rockets and see each other in flight. The room harness exercises eight ships. The separate launch lab retains the physics switches and simulated network conditions.
 
 1. Run the game server privately for the first cross-device test. Record dated reports, tested commit, settings and limitations in `research/`.
-2. Scale from two to eight connected pilots. Test host-controlled time, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
+2. Scale from two to eight connected pilots. Test owner and warp holder controls, shared warp stops and opt-in maneuver pauses. Verify the earliest sphere-of-influence boundary wins across ships.
 3. Measure input response, drift and bandwidth under latency, jitter, stalls and constrained CPU. Compare remote update rates against server truth. Verify formation flight before trusting proximity estimates for docking.
 4. Have two pilots watch each other launch from separate devices, coordinate a rendezvous externally and verify that another system's clock remains independent. See the [cooperative flight design](ARCHITECTURE.md#cooperative-flight-design).
-5. Rejoin after a short disconnect. Keep the disconnected pilot's ship flying at its last throttle, authenticate the returning pilot and reject duplicate controls. Let the host take it over meanwhile. Test host succession separately. Today leaving removes the ship.
+5. Rejoin after a short disconnect. Keep the disconnected pilot's ship flying at its last throttle, authenticate the returning pilot and reject duplicate controls. Let the host take it over meanwhile. Test Shared warp succession separately. Only the temporary Sandbox removes the ship on departure.
 
 ### Leaving flight and play styles
 
-Follow the [play styles](docs/vision/multiplayer.md#play-styles). Build Solo first and Host second. Add a play style setting only when a second style exists.
+Follow the [play styles](docs/vision/multiplayer.md#play-styles). Keep Career and Sandbox independent of the two play styles.
 
-1. **Solo.** Offer to leave a flight only when the ship is safe to leave. Return to a paused flight after closing the browser. Revert to the start of the mission or segment by restoring a system snapshot.
-2. **Host.** Stop the server when the host disconnects. Keep a guest's ship flying when they disconnect and let the host take it over. Let only the host revert, after a warning that names every affected pilot and ship.
-3. **Shared and Hardcore.** Later. Start with the warp holder and recalculating parked ships on rails when someone returns.
+1. **Personal.** Checkpoint locally and sync directly to Convex. Return to an interrupted flight paused. Revert the whole system to launch or segment start.
+2. **Visits.** Let the owner toggle join requests, approve individual pilots and keep flying with existing guests. Test a live transfer mid-burn, a failed comparison, a lost acknowledgment and a return to browser control with a disconnected guest still under thrust.
+3. **Shared.** Test joining before the creator returns, warp succession, an emergency return to 1× and unattended flight. Keep reverts unavailable. Explore longer missions and per-ship permissions next.
 
 ### Find and approach a friend
 
@@ -54,7 +54,7 @@ Pilots can already refuel at Meridian. The next step is to fly a tanker to a shi
 - **Dock.** Align the ports manually. Once they connect, the ships fly as one craft. Use the existing tank transfer controls across the connection when crossfeed is open.
 - **Undock.** Fly each ship independently again. Each keeps its own parts, damage and remaining fuel.
 
-**Solo acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
+**Personal acceptance flight.** Leave a ship in orbit with too little fuel to return. Launch a tanker and dock with it. Verify that closing crossfeed blocks transfer, then open it and transfer enough fuel for the return trip. Save and reload while docked. Undock, check both tank balances and bring the first ship home.
 
 **Two-pilot acceptance flight.** Repeat the rescue with independent clients and no prepared orbit. Recompile the joined craft on capture and both ships on separation. Update mass, center of mass and inertia as fuel moves. Check conservation of fuel and momentum, crossfeed permissions, loss of a connection during transfer and recovery without duplicate vessels. Each pilot must retain a viable return path.
 

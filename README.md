@@ -87,14 +87,21 @@ Open the trophy for personal bests and the room standings. The room keeps scores
 
 For a game on a trusted local network, run `npm ci`, `npm run build`, then `npm run preview -- --host --port 3000`. Open the **Network** URL printed by Vite before copying an invite. Use the same browser, address and port as before to keep access to your local saves. A localhost link works only on the host. Anyone who can reach this preview can play. Keep it off the public internet.
 
-For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-as-the-first-pilot) and use `npm start`. This server checks admission before serving the game or connecting a pilot to a room. Admission currently supports the configured owner. To try the account flow locally with a temporary pilot, run `npm run demo`.
+For a private deployment, [configure WorkOS and Convex](docs/convex.md#sign-in-as-the-first-pilot) and use `npm start`. This server checks admission before serving the game or connecting a pilot to a room. Configure [multiplayer access](docs/convex.md#personal-visits-and-shared-systems) to admit additional pilots. To try the account flow locally with a temporary pilot, run `npm run demo`.
+
+For signed-in play, choose **Personal** or **Shared** independently of Career and Sandbox.
+
+- **Personal** pauses when you leave. Open **Multiplayer → Allow join requests**, copy the link and choose **Accept** or **Decline** when a signed-in pilot asks to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
+- **Shared** lets signed-in pilots with the link fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Multiplayer. Anyone can return to 1×. Nobody can revert.
+
+### Local orbit sharing
 
 1. Open the pilots button on the launchpad. Choose **Create room** and **Copy invite link**. You can also join by room code. A room code selects a room among pilots who already have access to that server. Each room holds up to 32 connections.
 2. Launch and fly to orbit. Other pilots see your path in green when you coast in a stable orbit.
 3. Press **M** and select a callsign to follow that pilot. Inspect altitude, orbital period and time warp. Pause your own clock to watch the other pilot move. A burn withdraws the path until the next stable coast. Disconnecting removes the ship.
 4. For **In sync**, coast around the same world with orbital periods within 1%. Use maneuver nodes to adjust your orbital period. Each pilot earns 15 science once. You can fly at different speeds and still match periods.
 
-Local play joins the public room by default. A private solar system starts solo until you join a room. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
+Local play joins the public room by default. Each browser flies its own vehicle. Other players cannot collide with you, dock with you or take control. Meridian station still supports docking.
 
 ## Fly offline
 
@@ -162,7 +169,7 @@ Apoapsis is the high point of your orbit. Periapsis is the low point. Both must 
 
 ## Plan a maneuver
 
-1. Coast in a stable orbit. Press **M** and click the cyan orbit, or choose **Add maneuver**. In solo flight, press **P** to pause while you plan.
+1. Coast in a stable orbit. Press **M** and click the cyan orbit, or choose **Add maneuver**. In a Personal system without guests, press **P** to pause while you plan.
 2. Drag the gold diamond, move the time slider, or snap to the next **Ap** (highest point) or **Pe** (lowest point). To raise your orbit, try **Pe** and enter **100** for prograde.
 3. The dashed gold path and gold figures predict your new orbit. Use the fit icon beside **Maneuver** to see the entire path. **Normal** tilts the orbit and **Radial out** pushes outward in the orbital plane, perpendicular to velocity. Negative values reverse the direction. Type a precise value or use the buttons for 10 m/s steps.
 4. Select **Add next burn**, set the new marker at **Ap** and choose **Circularize**. The second marker uses time since the preceding burn. Each successive path starts from the previous prediction. Queue up to six burns, or remove the last one to change an earlier leg.
@@ -170,7 +177,7 @@ Apoapsis is the high point of your orbit. Periapsis is the low point. Both must 
 
 The editor shows total cost and final predicted orbit. A plan stays editable until the first thrust or until you reach a node selected for manual flight. Without that selection, an unused node rolls forward each orbit. The preview assumes gravity from the current world alone. Finite burns, drag and encounters can change the outcome.
 
-**Auto** becomes available with Heavy lift, Career tier 7, and is always available in Sandbox. Choose it to arm the sequence. In solo flight the computer warps to each marker. In shared Sandbox flights the computer follows the room clock and only the host can speed up time. Each burn spends fuel for an instantaneous velocity change. **Cancel burn** disarms the queue.
+**Auto** becomes available with Heavy lift, Career tier 7, and is always available in Sandbox. Choose it to arm the sequence. When flying alone the computer warps to each marker. During a visit the host controls time warp. In Shared systems the computer follows the warp holder’s clock. Each burn spends fuel for an instantaneous velocity change. **Cancel burn** disarms the queue.
 
 ## Camera and map
 

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import type { Visits } from '../../hosted/visits.ts'
   import Research from '../research/Research.svelte'
   import type { SharedStatus } from '../../cooperative/protocol.ts'
   import ActionButton from '../components/ActionButton.svelte'
   let {
+    visits,
+    paused,
     career,
     local,
     invite,
@@ -13,6 +16,8 @@
     label,
     join,
   }: {
+    visits?: Visits
+    paused?: boolean
     career: boolean
     local: boolean
     shared?: SharedStatus
@@ -48,9 +53,29 @@
   }
 </script>
 
-<p id="roomStatus">{label}</p>
+<p id="roomStatus">{visits && !shared ? 'Personal' : label}</p>
+{#if visits && !visits.shared}
+  <label class="requests">
+    <input type="checkbox" checked={!!visits.invite} disabled={visits.busy} onchange={visits.toggle} />Allow
+    join requests
+  </label>
+  <p>Guests can fly while you’re here. Turning off requests keeps current guests connected.</p>
+  {#each visits.requests as row (row.id)}
+    <p>{row.name} wants to join.</p>
+    <div class="choices">
+      <ActionButton class="primary" disabled={visits.busy} onclick={() => visits.respond(row, true)}>
+        {paused ? 'Resume and accept' : row.failed ? 'Retry' : 'Accept'}
+      </ActionButton>
+      <ActionButton disabled={visits.busy} onclick={() => visits.respond(row, false)}>Decline</ActionButton>
+    </div>
+  {/each}
+  {#if visits.busy}<p role="status">Updating your system…</p>{/if}
+{/if}
 {#if shared}
-  <p>Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason || 'Host controls time'}</p>
+  <p>
+    Terra · Pad {shared.pad} · {shared.rate}× · {shared.reason ||
+      (shared.authority?.holder ? 'Shared' : 'Host controls time')}
+  </p>
   {#if shared.authority}
     {@const a = shared.authority}
     <p>{a.frozen ? 'All ships paused' : a.saved ? 'Server connected' : 'Saving on server…'}</p>
@@ -59,8 +84,12 @@
         ? 'If you disconnect, all ships pause and the server saves.'
         : 'If you disconnect, your ship continues at its last throttle.'}
     </p>
+    {#if a.holder}<p>
+        System time continues while everyone is offline. Only the warp holder can speed up time. Anyone can
+        return to 1×. No reverts.
+      </p>{/if}
     {#if a.lab && !a.warning}
-      {#if shared.host}<Research crew s={{ lab: a.lab, f: null }} />
+      {#if shared.host || a.holder}<Research crew s={{ lab: a.lab, f: null }} />
       {:else}<p>Career · Level {a.lab.level} · {a.lab.balance} science</p>{/if}
     {/if}
     {#if a.warning}
@@ -72,8 +101,17 @@
         <p>
           {ship.pilot} · {ship.name || 'On pad'}{a.online.includes(ship.seat)
             ? ''
-            : ' · Offline'}{a.controlled === ship.seat ? ' · Host controls' : ''}
+            : ' · Offline'}{a.holder === ship.seat
+            ? ' · Warp holder'
+            : a.controlled === ship.seat
+              ? ' · Host controls'
+              : ''}
         </p>
+        {#if a.holder === a.own && ship.seat !== a.own && a.online.includes(ship.seat)}
+          <ActionButton a={'crewCede-' + ship.seat} class="soft wide">
+            Pass time warp to {ship.pilot}
+          </ActionButton>
+        {/if}
         {#if shared.host && ship.seat !== 1 && ship.name && ship.seat !== a.controlled}
           <ActionButton a={'crewControl-' + ship.seat} class="soft wide">
             Take control of {ship.name}
@@ -96,6 +134,9 @@
       {/if}
     {/if}
     <ActionButton a="leaveCrew" class="soft wide">Leave system</ActionButton>
+  {:else if new URLSearchParams(location.search).has('invite') || visits}
+    <p>{shared.connected ? 'Joining…' : shared.name}</p>
+    <a href="/systems">Return to solar systems</a>
   {:else}
     <p>Leaving removes your ship.</p>
     {#if !flying && shared.connected}
@@ -117,7 +158,7 @@
         Retire my ship and return to pad
       </ActionButton>{/if}
   {/if}
-{:else}
+{:else if !visits}
   {#if local && location.protocol !== 'file:'}<ActionButton onclick={createMission} class="primary wide">
       Start shared flight
     </ActionButton>
@@ -130,11 +171,13 @@
   <p>Earn 15 science together. Match orbital periods within 1% around the same world.</p>{/if}
 {#if location.protocol === 'file:'}
   <p>Open Apogee through the game server to fly with friends. This offline copy works solo.</p>
-{:else if !shared?.authority || shared.host}
+{:else if visits ? visits.invite : !shared?.authority && !new URLSearchParams(location.search).has('invite')}
   <h3>Invite a pilot</h3>
   <p>
-    {shared?.authority
-      ? 'Only signed-in pilots with this link can join your crew.'
+    {visits
+      ? visits.shared
+        ? 'Signed-in pilots with this link can fly even when you’re away.'
+        : 'Signed-in pilots with this link can ask to join. You approve each visit.'
       : shared
         ? 'Anyone with access to this server and link can join. Your ready or launched design is visible to the crew.'
         : 'Anyone with this link can join your room.'}
@@ -143,11 +186,11 @@
   <ActionButton onclick={copyInvite} label="Copy invite link" class="primary wide" disabled={!invite}>
     {copied?.url === invite ? copied.message : 'Copy invite link'}
   </ActionButton>
-  {#if shared && !shared.authority}
+  {#if shared && !shared.authority && !visits}
     <ActionButton class="soft wide" onclick={() => location.assign('/index.html')}>
       Leave shared flight
     </ActionButton>
-  {:else if !shared}
+  {:else if !shared && !visits}
     <h3>Switch rooms</h3>
     <form
       onsubmit={(e) => {
@@ -176,3 +219,19 @@
       </ActionButton>
     </div>{/if}
 {/if}
+
+<style>
+  .requests {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .requests input[type='checkbox'] {
+    width: 1.15em;
+    height: 1.15em;
+    margin: 0;
+    accent-color: var(--ap-accent);
+  }
+</style>

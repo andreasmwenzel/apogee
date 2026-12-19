@@ -6,6 +6,7 @@ import * as players from '../convex/players.ts'
 import * as systems from '../convex/systems.ts'
 import * as snapshots from '../convex/snapshots.ts'
 import * as rooms from '../convex/rooms.ts'
+import * as visits from '../convex/visits.ts'
 import { model } from '../src/flight/history.ts'
 import { required } from '../src/required.ts'
 
@@ -14,6 +15,7 @@ const { api, internal, createTest } = defineTestApp({ schema }).defineModules({
   systems,
   snapshots,
   rooms,
+  visits,
 })
 const owner = { subject: 'user_one', client_id: 'client_test', sid: 'one' }
 const run = 'first'
@@ -29,14 +31,19 @@ async function setup(host = false) {
   expect(
     (await db.mutation(internal.players.migrateOwner, { workosId: 'user_guest', verified: true }))?.role,
   ).toBe('player')
-  await login.mutation(api.systems.create, { name: 'Sky', mode: 'sandbox', host, primaryColor: 'red' })
+  await login.mutation(api.systems.create, {
+    name: 'Sky',
+    mode: 'sandbox',
+    shared: host,
+    primaryColor: 'red',
+  })
   const { id, systemTime } = required((await login.query(api.systems.list))?.systems[0])
   await login.mutation(api.systems.open, { id, run })
   const file = (json: string) => db.run((ctx) => ctx.storage.store(new Blob([json])))
   return { db, login, id, systemTime, file }
 }
 
-test('Solo authenticates both phases, binds bytes to an intent and publishes immutable revisions', async () => {
+test('Personal authenticates both phases, binds bytes to an intent and publishes immutable revisions', async () => {
   const { db, login, id, systemTime, file } = await setup()
   const { begin, commit, read } = api.snapshots
   const world = {
@@ -116,7 +123,7 @@ test('Solo authenticates both phases, binds bytes to an intent and publishes imm
   await expect(login.mutation(commit, d.receipt)).rejects.toThrow()
 })
 
-test('only the leased server can save a Host room, including after the login ends', async () => {
+test('only the leased server can save a Shared system, including after the login ends', async () => {
   const { db, login, id, systemTime, file } = await setup(true)
   const { acquire, renew, upload, save } = api.rooms
   const args = { id, secret, writer: 'server', run }
@@ -157,4 +164,124 @@ test('only the leased server can save a Host room, including after the login end
   ).toBe(2)
   await db.mutation(renew, { ...key, release: true })
   await expect(db.mutation(upload, key)).rejects.toThrow()
+})
+
+test('Personal admission, stale transfers and a lost acknowledgement preserve a single writer', async () => {
+  const { db, login, id, systemTime, file } = await setup()
+  const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
+  const { allow, request, inbox, decision, answer, destination, resolve } = api.visits
+  const invite = required(await login.mutation(allow, { run, enabled: true }))
+  expect(await login.mutation(request, { invite })).toBeNull()
+  await expect(guest.mutation(allow, { run, enabled: false })).rejects.toThrow()
+  const first = required((await guest.mutation(request, { invite }))?.ticket)
+  expect((await guest.mutation(request, { invite }))?.ticket).toBe(first)
+  expect(await guest.query(decision, { ticket: first })).toBe('pending')
+  expect(await login.query(decision, { ticket: first })).toBe('closed')
+  expect((await login.query(inbox, { run }))[0].id).toBe(first)
+  expect(await login.mutation(answer, { run, ticket: first, accept: false })).toBe(true)
+  expect(await guest.query(decision, { ticket: first })).toBe('closed')
+  const second = required((await guest.mutation(request, { invite }))?.ticket)
+  await login.mutation(allow, { run, enabled: false })
+  expect(await guest.query(decision, { ticket: second })).toBe('closed')
+  expect(await guest.mutation(request, { invite })).toBeNull()
+  const fresh = required(await login.mutation(allow, { run, enabled: true }))
+  expect(fresh).not.toBe(invite)
+  const ticket = required((await guest.mutation(request, { invite: fresh }))?.ticket)
+  const world = {
+    fleet: { entries: [], serial: 0, clock: systemTime },
+    offset: 0,
+    progress: {
+      orbits: [],
+      medals: [],
+      best: 0,
+      science: 0,
+      lab: { level: 1, best: 0, earned: [], balance: 0, launches: 0 },
+    },
+  }
+  const json = JSON.stringify({
+    format: 1,
+    model,
+    system: id,
+    mode: 'sandbox',
+    operation: 'pad',
+    world,
+    workshop: '{"workshops":{},"blueprints":[]}',
+  })
+  const start = await login.mutation(api.snapshots.begin, {
+    run,
+    operation: 'pad',
+    base: 0,
+    bytes: Buffer.byteLength(json),
+    digest: createHash('sha256').update(json).digest('hex'),
+  })
+  const intent = required(start.intent)
+  await login.mutation(api.snapshots.commit, {
+    run,
+    intent,
+    file: await file('apogee-1 ' + intent + '\n' + json),
+  })
+  const args = { run, ticket, attempt: 'old', accept: true }
+  expect(await login.mutation(answer, args)).toBe(true)
+  expect(await guest.query(decision, { ticket })).toBe('joining')
+  const change = { attempt: 'old', ticket, head: 'pad' }
+  const writer = { id, secret, writer: 'test' }
+  const staged = await login.mutation(api.rooms.acquire, { ...writer, run, transition: change })
+  expect(staged.personal?.json).toBe(json)
+  const auth = { ...writer, generation: staged.generation }
+  const save = {
+    ...auth,
+    base: 1,
+    operation: 'takeover',
+    time: systemTime,
+    file: await file('room'),
+    rewind: false,
+    transfer: { run, change },
+  }
+  expect((await login.mutation(resolve, { run, ticket, attempt: 'old', failed: true })).server).toBe(false)
+  expect(await guest.query(decision, { ticket })).toBe('failed')
+  expect((await guest.mutation(request, { invite: fresh }))?.ticket).toBe(ticket)
+  expect(await guest.query(decision, { ticket })).toBe('pending')
+  await expect(db.mutation(api.rooms.save, save)).rejects.toThrow()
+  expect(await login.mutation(answer, { ...args, attempt: 'new' })).toBe(true)
+  change.attempt = 'new'
+  expect(await db.mutation(api.rooms.save, save)).toBe(2)
+  expect((await login.mutation(resolve, { run, ticket, attempt: 'new' })).server).toBe(true)
+  await expect(login.mutation(api.snapshots.read, { run })).rejects.toThrow()
+  expect(await guest.query(decision, { ticket })).toBe('accepted')
+  await expect(guest.mutation(destination, { secret: 'bad', invite: ticket })).rejects.toThrow()
+  expect(await login.mutation(destination, { secret, invite: ticket })).toBeNull()
+  expect(await guest.mutation(destination, { secret, invite: ticket })).toEqual({ id, shared: false })
+  expect(await guest.mutation(destination, { secret, invite: ticket })).toBeNull()
+  const returned = json.replace('"pad"', '"home"')
+  const finish = { ...auth, base: 2, files: [await file(returned)] }
+  await expect(db.mutation(api.rooms.finish, { ...finish, base: 1 })).rejects.toThrow()
+  expect(await db.mutation(api.rooms.renew, { ...auth, replaceWriter: 'replacement' })).toBe(true)
+  await expect(db.mutation(api.rooms.finish, finish)).rejects.toThrow()
+  expect(await db.mutation(api.rooms.finish, { ...finish, writer: 'replacement' })).toBe(true)
+  await expect(db.mutation(api.rooms.renew, auth)).rejects.toThrow()
+  expect((await login.mutation(api.snapshots.read, { run }))?.json).toBe(returned)
+  expect((await login.mutation(api.snapshots.read, { run, operation: 'pad' }))?.json).toBe(json)
+})
+
+test('Shared can be opened by a signed-in invitee without the owner, never rewound', async () => {
+  const { db, login, id, systemTime, file } = await setup(true)
+  const guest = db.withIdentity({ ...owner, subject: 'user_guest', sid: 'guest' })
+  const system = required(await login.mutation(api.systems.open, { id, run }))
+  if (!('invite' in system)) throw Error('Missing invite')
+  const invite = required(system.invite)
+  expect(await guest.mutation(api.visits.request, { invite })).toEqual({ shared: true })
+  expect(await guest.mutation(api.visits.destination, { secret, invite })).toEqual({ id, shared: true })
+  const writer = { id, secret, writer: 'server' }
+  const { generation } = await guest.mutation(api.rooms.acquire, { ...writer, run: '', invite })
+  await expect(
+    db.mutation(api.rooms.save, {
+      ...writer,
+      generation,
+      base: 0,
+      time: systemTime,
+      operation: 'wrong',
+      file: await file('room'),
+      rewind: true,
+    }),
+  ).rejects.toThrow()
 })

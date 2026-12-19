@@ -1,3 +1,4 @@
+import { advanceEmpty } from '../src/cooperative/away.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HostFlight, type HostSave } from '../src/cooperative/host.ts'
@@ -135,4 +136,43 @@ await test('the server gates Host launches and restores Career research with the
   const restored = new HostFlight('sky', 1, async () => {}, saved, true)
   assert.deepEqual(restored.room.lab, flight.room.lab)
   assert.equal(saved.targets.find((t) => t.id === saved.launchSnapshot)?.frame.lab?.launches, 0)
+})
+
+await test('Shared follows connection order, permits emergency 1× and keeps flying without its creator', async () => {
+  const flight = new HostFlight('sky', 1, async () => {}, undefined, false, true)
+  flight.reserveOwner('Jo', 'Jo')
+  const first = connect(flight, 'Sol')
+  const second = connect(flight, 'Sky')
+  const owner = connect(flight, 'Jo')
+  assert.equal(owner.status.holder, 2)
+  owner.command('rate', 4)
+  assert.equal(flight.room.rate, 1)
+  first.command('rate', 4)
+  assert.equal(flight.room.rate, 4)
+  second.command('rate', 1)
+  assert.equal(flight.room.rate, 1)
+  first.command('cede', 1)
+  step(flight)
+  assert.equal(second.status.holder, 1)
+  owner.launch()
+  owner.command('revert', 'launch')
+  step(flight)
+  assert.equal(owner.status.launch, false)
+  assert.equal(owner.status.warning, undefined)
+  await owner.disconnect()
+  step(flight)
+  assert.equal(first.status.holder, 2)
+  assert.equal(flight.paused, false)
+  await first.disconnect()
+  step(flight)
+  assert.equal(second.status.holder, 3)
+  await second.disconnect()
+  const tick = flight.room.tick
+  const f = required(flight.room.members.get(1)?.session.state.f)
+  const before = f.t
+  advanceEmpty(flight.room, 1)
+  assert.equal(flight.room.tick, tick + 60)
+  assert.ok(f.t > before)
+  assert.ok(f.throttle)
+  assert.equal(flight.canReturn, false)
 })

@@ -9,7 +9,11 @@
 </script>
 
 <div class="warp" role="group" aria-label="Time warp" data-mode={mode.toLowerCase() || 'real'}>
-  {#if !available(s.shared, 'warp')}<span title="Host controls time">{warpRate(s.warp)}</span>{:else}
+  {#if s.shared?.authority?.holder && !available(s.shared, 'warp')}
+    <ActionButton a="warpStop" label="Return to 1×" disabled={s.warp === 1}>
+      {warpRate(s.warp)} · 1×
+    </ActionButton>
+  {:else if !available(s.shared, 'warp')}<span title="Host controls time">{warpRate(s.warp)}</span>{:else}
     <ActionButton
       a="warpDown"
       i={ChevronsLeft}

@@ -10,7 +10,7 @@ Apogee is a spaceflight sandbox where players design spacecraft, learn to fly th
 - **Make experimentation quick.** Let pilots diagnose a failure, change one part and fly again in seconds.
 - **Progress expands possibilities.** Research and infrastructure open up new missions. Players choose their goals.
 - **Preserve the player's work.** Protect designs, fleets, discoveries and mission history across sessions.
-- **Explore together.** Keep the full game playable solo. Give friends reasons to coordinate separate spacecraft, from timing a launch to bringing a stranded crew home. Each pilot should have meaningful work before, during and after docking.
+- **Explore together.** Keep Personal systems fully playable alone. Let owners host visits and crews build Shared systems that keep going without their creators. Give friends reasons to coordinate separate spacecraft, from timing a launch to bringing a stranded crew home. Each pilot should have meaningful work before, during and after docking.
 - **Give each solar system a lasting identity.** Every creator chooses red, blue or green with no default. Preview the choice immediately. New vehicles inherit that trim. Pilots can repaint a craft in Assembly and choose an independent interface theme in Preferences.
 - **Share a calendar.** Each solar system advances independently. Its pilots share one system clock. Universe time gives every system the same calendar for the Flight Atlas.
 - **Preserve history early.** The future Global Flight Atlas needs to show which ships existed at any simulated instant, where they were and what they were doing.

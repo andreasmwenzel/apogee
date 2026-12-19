@@ -39,6 +39,9 @@ interface LogEntry {
   checkpoint?: VesselCheckpoint
 }
 export interface Vessel {
+  // An unattended pilot's ship keeps its controls across a return to Personal play.
+  unattended?: boolean
+  visitor?: { pilot: string; name: string }
   debris?: DebrisSave
   parent?: { id: string; at: number }
   id: string
@@ -93,6 +96,14 @@ export function isVessel(value: unknown): value is Vessel {
   return (
     typeof value === 'object' &&
     value !== null &&
+    (!('visitor' in value) ||
+      (typeof value.visitor === 'object' &&
+        value.visitor !== null &&
+        'pilot' in value.visitor &&
+        typeof value.visitor.pilot === 'string' &&
+        'name' in value.visitor &&
+        typeof value.visitor.name === 'string')) &&
+    (!('unattended' in value) || typeof value.unattended === 'boolean') &&
     'id' in value &&
     typeof value.id === 'string' &&
     'name' in value &&
@@ -145,7 +156,7 @@ export function vesselMode(f: Flight) {
   return 'suspended'
 }
 
-function propagate(f: Flight, mode: VesselMode, elapsed: number) {
+export function propagate(f: Flight, mode: VesselMode, elapsed: number) {
   if (!elapsed) return f
   if (mode === 'docked') dockedTick(f, elapsed)
   else {
@@ -365,7 +376,32 @@ export function registry(
     debris.advance(now)
     let changed = false
     for (const entry of entries.values()) {
-      if (entry === active || entry.mode !== 'ballistic' || entry.savedAt >= now) continue
+      if (entry === active || entry.savedAt >= now) continue
+      if (entry.unattended) {
+        let pilot = pilots.get(entry)
+        if (!pilot) {
+          pilot = createSession({ checkpoint: entry.checkpoint, externalClock: true })
+          pilot.state.pause = false
+          pilots.set(entry, pilot)
+        }
+        const f = required(pilot.state.f)
+        while (now - entry.savedAt >= 1 / 60 - 1e-6 && !f.end) {
+          pilot.tick()
+          entry.savedAt += 1 / 60
+          const mode = vesselMode(f)
+          if (!f.throttle && !f.thrust && !f.jets && moving.has(mode)) break
+        }
+        entry.mode = vesselMode(f)
+        entry.checkpoint = flightSnapshot(pilot)
+        dirty.add(entry)
+        if (f.end || (!f.throttle && !f.thrust && !f.jets && moving.has(entry.mode))) {
+          delete entry.unattended
+          pilots.delete(entry)
+          changed = true
+        }
+        continue
+      }
+      if (entry.mode !== 'ballistic') continue
       let pilot = pilots.get(entry)
       if (!pilot) {
         pilot = createSession({ checkpoint: entry.checkpoint })
@@ -570,6 +606,8 @@ export function registry(
     const entry = entries.get(id)
     if (!entry || active || isArchived(entry.mode)) return
     pilots.delete(entry)
+    delete entry.unattended
+    delete entry.visitor
     const checkpoint = vesselSnapshot(entry, clock)
     active = entry
     base = clock - checkpoint.flight.t

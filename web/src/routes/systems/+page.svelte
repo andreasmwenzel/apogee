@@ -83,7 +83,7 @@
       <SystemMap time={selected?.systemTime} />
       {#if selected && timestamp}
         <div class="details" data-theme={selectionTheme}>
-          <small>{selected.mode} / Private</small>
+          <small>{selected.mode} / {selected.shared ? 'Shared' : 'Personal'}</small>
           <h2 title={selected.name}>{selected.name}</h2>
           {#if connected}
             <a class="primary" href={'/play?system=' + selected.id} data-sveltekit-reload>

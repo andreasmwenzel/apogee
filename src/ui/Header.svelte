@@ -48,12 +48,11 @@
       </div>
     {/if}
     <div class="segment">
-      <!-- Friends will take this slot for signed-in pilots. -->
       <ActionButton
         a="room"
         i={Users}
         label={'Multiplayer · ' + label}
-        class={flying && !shared ? 'room solo' : 'room'}
+        class={flying && !shared && !system ? 'room solo' : 'room'}
         data-status={status}
         size={17}
       />
