@@ -1,3 +1,4 @@
+import { sunlight, localVector } from '../world/ephemeris.ts'
 import { centerHeight } from './ground-clearance.ts'
 import { legRadius } from '../flight/landing.ts'
 import { bells as bellStyles, bellWidth, tanks, type EngineModel, type TankModel } from './families.ts'
@@ -56,6 +57,10 @@ export function drawCanvasVehicle(
       return { x: point.x / ratio, y: point.y / ratio }
     })
   }
+  // Project the solar direction onto the transverse axis of this profile.
+  const sun = f?.orbit ? sunlight(f.bodies, f.b, f.t, f) : undefined
+  const ray = sun && f ? localVector(sun, measure(f)) : undefined
+  const side = ray && f ? ray.x * Math.cos(f.pitch) - ray.y * Math.sin(f.pitch) : 1
   function shell(cx: number, top: number, bottom: number, r: number, tip = r, color = '#eef2fa') {
     g.beginPath()
     g.moveTo(cx - tip, top)
@@ -65,14 +70,20 @@ export function drawCanvasVehicle(
     g.closePath()
     g.fillStyle = color
     g.fill()
-    const shade = g.createLinearGradient(cx - r, 0, cx + r, 0)
+    const span = side < 0 ? -r : r
+    const shade = g.createLinearGradient(cx - span, 0, cx + span, 0)
     shade.addColorStop(0, '#112447bb')
     shade.addColorStop(0.3, '#33518655')
-    shade.addColorStop(0.72, '#fffad922')
-    shade.addColorStop(0.95, '#ffcc8c55')
+    const shine = sun ? Math.abs(side) * sun.visibility : 1
+    shade.addColorStop(0.72, 'rgba(255,250,217,' + 0.133 * shine + ')')
+    shade.addColorStop(0.95, 'rgba(255,204,140,' + 0.333 * shine + ')')
     shade.addColorStop(1, '#3f293768')
     g.fillStyle = shade
     g.fill()
+    if (sun && sun.visibility < 1) {
+      g.fillStyle = 'rgba(5,12,27,' + 0.72 * (1 - sun.visibility) + ')'
+      g.fill()
+    }
   }
   function engine(
     cx: number,
