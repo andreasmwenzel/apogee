@@ -1,3 +1,4 @@
+import { advanceClock, setClock } from '../flight/clock.ts'
 import type { ImpactSettings } from '../flight/impact-settings.ts'
 import { FleetDebris } from './debris.ts'
 import { coastPose, fleetTraffic } from './encounters.ts'
@@ -171,7 +172,7 @@ export function propagate(f: Flight, mode: VesselMode, elapsed: number) {
       }
     }
     if (mode === 'surface') rotateLanded(f, elapsed)
-    f.t += elapsed
+    advanceClock(f, elapsed)
   }
   return f
 }
@@ -248,7 +249,7 @@ export function vesselObject(entry: Vessel, bodies: Body[], worldStart: number):
       if (entry.mode === 'coast' && plumbed(seed.stages)) f.stages = cloneSupply(seed.stages)
       if (entry.mode === 'docked' || entry.mode === 'surface') {
         // Both station and surface samples use the observing flight's clock.
-        f.t = time - elapsed
+        setClock(f, time - elapsed)
       }
       return propagate(f, entry.mode, elapsed)
     },

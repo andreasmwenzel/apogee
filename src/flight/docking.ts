@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import type { Body } from '../world/system.ts'
 import type { Flight } from './sim.ts'
 import { required } from '../required.ts'
@@ -63,7 +64,7 @@ export function capture(f: Flight) {
 }
 
 export function dockedTick(f: Flight, dt = 1 / 60) {
-  f.t += dt
+  advanceClock(f, dt)
   const p = station(f),
     o = required(f.dock?.offset),
     angle = p.a - o.a,

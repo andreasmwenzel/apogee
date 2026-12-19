@@ -80,7 +80,15 @@ export function exhaust(radius: number) {
 export function padSteam() {
   const rng = random(814)
   const seeds = Array.from({ length: 112 }, () => [rng(), rng() * Math.PI * 2, rng()])
-  const uniforms = { t: { value: 0 }, size: { value: 1 }, opacity: { value: 1 }, day: { value: 1 } }
+  // The CPU wraps the cycle phase in doubles. A raw mission clock in a float32
+  // uniform stops resolving frame steps after a ship has sat for a few days.
+  const uniforms = {
+    phase: { value: 0 },
+    rise: { value: 0 },
+    size: { value: 1 },
+    opacity: { value: 1 },
+    day: { value: 1 },
+  }
   const steam = new T.Points(
     new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(seeds.flat(), 3)),
     new T.ShaderMaterial({
@@ -88,12 +96,12 @@ export function padSteam() {
       depthWrite: false,
       uniforms,
       vertexShader: `
-        uniform float t,size;
+        uniform float phase,rise,size;
         varying float age, seed;
         varying vec2 turn;
         void main(){
           seed=position.z;
-          age=fract(position.x+t*.27);
+          age=fract(position.x+phase);
           float a=position.y;
           turn=vec2(cos(a),sin(a));
           float radius=age*(19.+seed*13.);
@@ -101,7 +109,7 @@ export function padSteam() {
           vec4 v=modelViewMatrix*vec4(center,1.);
           gl_PointSize=size*(.82+age*(2.8+seed*3.))/max(.1,-v.z);
           gl_Position=projectionMatrix*v;
-          if(age>t*.27)gl_Position=vec4(2.,2.,2.,1.);
+          if(age>rise)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader: `
         varying float age,seed;

@@ -712,7 +712,9 @@ export function viewport(canvas: HTMLCanvasElement, images: Scenery, models: Mod
       u.size.value = h * renderer.getPixelRatio() * 4.45
       u.day.value = day
       u.opacity.value = 1 - clamp((altitude - 40) / 60)
-      u.t.value = time + 0.64
+      const cycles = (time + 0.64) * 0.27
+      u.phase.value = cycles % 1
+      u.rise.value = Math.min(1, cycles)
     }
     smoke.visible = false
     if (!build && local && f?.thrust && alt < 100) steamAt(smoke, stand, alt, f.t)

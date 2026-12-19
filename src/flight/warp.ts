@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import { advanceReleased } from './separation.ts'
 import type { Flight, Measurement } from './sim.ts'
 import { measure, settle } from './sim.ts'
@@ -113,7 +114,7 @@ export function railsStep(f: Flight, dt: number, fallback: (dt: number) => void)
     return short
   }
   const sunlit = f.irradiance ?? 0
-  f.t += used
+  advanceClock(f, used)
   advanceReleased(f, used)
   Object.assign(f, { thrust: 0, drag: 0, q: 0, gLoad: 0, heatFlux: 0 })
   coastPumps(f.stages, used)
