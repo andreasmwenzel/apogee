@@ -52,6 +52,8 @@ export const acquire = mutationGeneric({
   },
   handler: async (ctx: Writer, args) => {
     const system = await systemFor(ctx, args, !!args.transition)
+    if (system.developerMode && (system.mode !== 'sandbox' || !(await ctx.db.get(system.owner))?.isDeveloper))
+      throw Error('Developer access required')
     if (args.transition) await pending(ctx, system, args.transition)
     const pilot = await admitted(ctx)
     const guest = pilot && args.guest && system.shared && (await friends(ctx, system.owner, pilot._id))
@@ -71,7 +73,7 @@ export const acquire = mutationGeneric({
       .unique()
     const personal =
       !row && !system.shared && system.head
-        ? await personalSaves(ctx, system._id, system.mode, system.head)
+        ? await personalSaves(ctx, system._id, system.mode, system.head, system.developerMode)
         : undefined
     if (system.revision && !row && !personal) throw Error('Missing room')
     let json: string | undefined
@@ -100,6 +102,7 @@ export const acquire = mutationGeneric({
       revision: system.revision,
       epoch: system.systemTime,
       career: system.mode === 'career',
+      developerMode: system.mode === 'sandbox' && !!system.developerMode,
     }
   },
 })
@@ -148,7 +151,9 @@ export const renew = mutationGeneric({
       crew: args.release ? undefined : crew,
       lease: args.release ? undefined : lease(args.replaceWriter ?? args.writer),
     })
-    const current = !args.run || (await ctx.db.get(system.owner))?.playing?.run === args.run
+    const owner = await ctx.db.get(system.owner)
+    const current =
+      (!system.developerMode || !!owner?.isDeveloper) && (!args.run || owner?.playing?.run === args.run)
     return args.crew ? { current, removed } : current
   },
 })
@@ -248,7 +253,7 @@ export const finish = mutationGeneric({
       if (!meta || !file || meta.size > 4 * 1024 * 1024) throw Error('Invalid handoff')
       const data = await ctx.storage.get(file)
       if (!data) throw Error('Missing handoff')
-      const save = parseSave(await data.text(), system._id, system.mode)
+      const save = parseSave(await data.text(), system._id, system.mode, system.developerMode)
       if (
         await ctx.db
           .query('snapshots')

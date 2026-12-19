@@ -1,3 +1,4 @@
+import type { ImpactSettings } from '../flight/impact-settings.ts'
 import { FleetDebris } from './debris.ts'
 import { coastPose, fleetTraffic } from './encounters.ts'
 import { coastPumps } from '../flight/pump.ts'
@@ -616,6 +617,18 @@ export function registry(
   return {
     traffic,
     debris,
+    tune(value: ImpactSettings) {
+      for (const entry of entries.values()) {
+        if (isArchived(entry.mode)) continue
+        entry.checkpoint.mode = 'debug'
+        entry.checkpoint.impacts = entry.checkpoint.flight.impacts = value
+      }
+      for (const pilot of pilots.values()) pilot.dispatch({ type: 'impacts', value })
+      for (const group of debris.groups) {
+        group.save.debug = true
+        group.save.impacts = group.f.impacts = value
+      }
+    },
     capture,
     restore,
     begin,

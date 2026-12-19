@@ -98,6 +98,10 @@ Choose **Ask to join → Send request** to keep flying while you wait. Open Frie
 - **Personal** pauses when you leave. Open **Friends → Allow join requests**. Invite a friend directly or choose **Accept** or **Decline** when they ask to join. Only you control time warp and reverts. Turning off requests leaves current guests connected. Keep flying during a visit, even mid-burn. After the last guest leaves, your browser takes over once it can keep up with every ship.
 - **Shared** lets your friends fly without you. Time passes even when everyone is away. The first pilot online holds time warp and can pass it to another pilot in Friends. Anyone can return to 1×. Nobody can revert.
 
+### Developer mode
+
+Pilots with developer access can check **Developer mode** when creating a Sandbox. It starts off in every new system. Open **Settings → Developer tools** or press **F3** to adjust impact physics. The settings follow that solar system between devices, Personal visits and the Shared server. Only the owner can change them. Everyone flying there experiences the same physics. Developer flights stay off the Atlas, including after you reset the sliders. Press **V** for ordinary flight telemetry in any system.
+
 ### Chat
 
 Open the small chat bubble at the bottom right, or choose **Message** from a friend’s actions. Direct messages are private to two accepted friends. **System chat** is available during a Personal visit and in a Shared system. Anyone who joins that system can read its last 30 days of conversation.
@@ -123,7 +127,7 @@ Choose **Assembly** on the launchpad. Fit parts, then choose **Flight plan**. Co
 
 In Sandbox, try a late core ignition on the example vehicle below. The boosters alone have too little thrust to lift it on Terra. Return to simultaneous ignition, launch, and try cutting the engines just after clearing the pad. After an impact, **Edit vehicle** returns to the hangar with your design intact. **Retry** launches the same vehicle again.
 
-The gear menu contains the guide, sound settings and live **Debug** panel. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
+The gear menu contains the guide and sound settings. In flight, the sliders beside the navball reveal steering, attitude holds and zoom. Tap the eye icon to hide the instruments and tap the scene to bring them back.
 
 ### Inspecting parts
 
@@ -208,7 +212,7 @@ Sol, planets, moons and orbital paths share the same physical scale. Hollow loca
 | 0                                                                  | Reset the vehicle view, or return to the system overview or active orbit on the map |
 | F                                                                  | Open Fleet and mission logs                                                         |
 | [ / ]                                                              | Switch to the previous or next ship                                                 |
-| F3                                                                 | Toggle live diagnostics in any view                                                 |
+| F3                                                                 | Toggle developer tools in a developer Sandbox                                       |
 | V                                                                  | Toggle flight telemetry                                                             |
 | H                                                                  | Hide or restore flight instruments. Use Shift + H while rocket RCS is armed         |
 | M                                                                  | Switch between vehicle and system map                                               |

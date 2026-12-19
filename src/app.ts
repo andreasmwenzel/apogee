@@ -4,7 +4,6 @@ import { journal } from './app/journal.ts'
 import { snapshots } from './app/snapshots.ts'
 import { parseSave, leaveBlocker } from './fleet/snapshot.ts'
 import { unlocked } from './progress/program.ts'
-import { recordMode } from './flight/history.ts'
 import type { ImpactSettings } from './flight/impact-settings.ts'
 import { connectMission } from './cooperative/client.ts'
 import { roomKey } from './cooperative/protocol.ts'
@@ -33,7 +32,7 @@ import { bindControls } from './app/controls.ts'
 import { measure } from './flight/sim.ts'
 import { initScene, resize, chart, startupImages } from './render/scene.ts'
 import { $, modal } from './app/markup.ts'
-import { loadProfile } from './app/profile.ts'
+import { canDevelop, loadProfile } from './app/profile.ts'
 import { createRooms } from './app/rooms.ts'
 import { createDialogs } from './app/dialogs.ts'
 import { createNavigation } from './app/navigation.ts'
@@ -160,6 +159,7 @@ for (const k of ['f', 'bodies', 'warp', 'pause'] as const)
     get: () => (k === 'warp' && s.shared ? s.shared.rate : runtime.session.state[k]),
   })
 const send: Send = (...args) => {
+  if (args[0] === 'impacts' && !canDevelop(s)) return false
   if (runtime.shared) return runtime.shared.send(...args)
   const command = { type: args[0], value: args[1] }
   const accepted = runtime.session.dispatch(command)
@@ -273,7 +273,7 @@ function resume(flight: ReturnFlight) {
   async function recover() {
     const remote = (await import('./hosted/cloud.ts')).cloud(owner)
     const current = required(await remote.read())
-    const saved = parseSave(current.json, systemId, mode)
+    const saved = parseSave(current.json, systemId, mode, owner.system.developerMode)
     remote.revision = current.revision
     remote.head = saved.operation
     const next = await journal(systemId, mode, remote, notify)
@@ -426,10 +426,13 @@ function paintDebug() {
       s: displayState(s),
       span: chart.span,
       impacts: s.shared?.impacts ?? s.f?.impacts ?? runtime.session.state.impacts,
-      mode: s.shared?.impacts ? 'debug' : recordMode(runtime.session.state),
       downloadHistory,
       tune: (value: ImpactSettings) => {
-        if (send('impacts', value) && !shared && s.f) checkpointFlight()
+        if (send('impacts', value) && !shared) {
+          vessels.tune(value)
+          if (s.f) checkpointFlight()
+          else saves?.checkpoint()
+        }
         paintDebug()
       },
     })
@@ -577,6 +580,7 @@ function action(a: string): void {
     (modal.open && modal.dataset.kind === 'staging' && a !== 'close')
   )
     return stagingAction(a)
+  if (a === 'debug' && !canDevelop(s)) return
   if (a === 'telemetry' || a === 'debug') {
     if (modal.open) modal.close()
     s.debug = !s.debug

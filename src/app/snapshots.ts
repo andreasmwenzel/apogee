@@ -1,3 +1,4 @@
+import { impactDefaults } from '../flight/impact-settings.ts'
 import { model } from '../flight/history.ts'
 import { rewind, type Save } from '../fleet/snapshot.ts'
 import { createSession } from '../flight/session.ts'
@@ -42,6 +43,7 @@ export function snapshots(
       mode: s.career ? 'career' : 'sandbox',
       workshop: profile.serialize(runtime.workshop),
       world: {
+        impacts: s.system?.developerMode ? runtime.session.state.impacts : undefined,
         fleet: vessels.capture(runtime.session),
         offset: s.offset,
         progress: structuredClone({ lab, best, science, medals, orbits }),
@@ -115,6 +117,11 @@ export function snapshots(
     runtime.credit = 0
     runtime.autosave = performance.now() + 5000
     newSession(entry?.checkpoint)
+    if (s.system?.developerMode) {
+      const value = world.impacts ?? impactDefaults
+      runtime.session.dispatch({ type: 'impacts', value })
+      vessels.tune(value)
+    }
     if (entry) {
       const f = entry.checkpoint.flight
       Object.assign(s, { config: f.config, site: f.origin, name: entry.name, past: [], future: [] })

@@ -1,4 +1,6 @@
 import { isVessel, vesselMode, type FleetState } from './registry.ts'
+import { validImpactSettings, type ImpactSettings } from '../flight/impact-settings.ts'
+import type { Checkpoint } from '../flight/session-state.ts'
 import { model } from '../flight/history.ts'
 import type { Flight } from '../flight/sim.ts'
 import type { Laboratory } from '../progress/career.ts'
@@ -21,6 +23,7 @@ export interface Progress {
   medals: number[]
 }
 export interface World {
+  impacts?: ImpactSettings
   fleet: FleetState
   offset: number
   progress: Progress
@@ -120,15 +123,33 @@ function valid(value: unknown): value is Save {
     list(workshop.blueprints) &&
     validProgress(w.progress) &&
     finite(w.offset) &&
+    (w.impacts === undefined || (value.mode === 'sandbox' && validImpactSettings(w.impacts))) &&
     validFleet(w.fleet) &&
     (w.launchSnapshot === undefined || key(w.launchSnapshot)) &&
     (w.segmentSnapshot === undefined || key(w.segmentSnapshot))
   )
 }
-export function parseSave(json: string, system: string, mode?: string) {
+export function tuned(cp: Checkpoint) {
+  return cp.mode === 'debug' || !!cp.impacts || !!cp.flight?.impacts
+}
+// Never trust a saved flag to authorize simulation changes.
+export function tunedWorld(world: World) {
+  return (
+    !!world.impacts ||
+    world.fleet.entries.some(
+      (e) =>
+        tuned(e.checkpoint) ||
+        e.history.some((h) => h.checkpoint && tuned(h.checkpoint)) ||
+        e.debris?.groups.some((g) => g.debug || g.impacts),
+    )
+  )
+}
+export function parseSave(json: string, system: string, mode?: string, developerMode = false) {
   const value: unknown = JSON.parse(json)
   if (!valid(value) || value.system !== system || (mode !== undefined && value.mode !== mode))
     throw Error('Invalid system snapshot')
+  if ((!developerMode || value.mode !== 'sandbox') && tunedWorld(value.world))
+    throw Error('Developer physics unavailable')
   return value
 }
 export function rewind(current: Save, target: Save, operation: string): Save {

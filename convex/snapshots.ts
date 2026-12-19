@@ -76,6 +76,7 @@ export const commit = mutationGeneric({
     const file = ctx.db.system.normalizeId('_storage', raw)
     if (!file) throw Error('Invalid storage ID')
     const { player, system } = await access(ctx, run)
+    if (system.developerMode && !player.isDeveloper) throw Error('Developer access required')
     const pending = await ctx.db.get(intent)
     if (!pending || pending.system !== system._id || pending.player !== player._id || pending.run !== run)
       throw Error('Unknown upload')
@@ -93,7 +94,7 @@ export const commit = mutationGeneric({
     )
       throw Error('Invalid file')
     const json = await contents(ctx, file, intent, pending.digest)
-    const save = parseSave(json, system._id, system.mode)
+    const save = parseSave(json, system._id, system.mode, system.developerMode)
     if (save.operation !== pending.operation) throw Error('Wrong save')
     const time = save.world.fleet.clock
     if (save.restoredFrom) {
@@ -103,6 +104,7 @@ export const commit = mutationGeneric({
         await contents(ctx, target.file, target.intent, target.digest),
         system._id,
         system.mode,
+        system.developerMode,
       )
       if (JSON.stringify(previous.world) !== JSON.stringify(save.world))
         throw Error('Restore target mismatch')
@@ -152,12 +154,13 @@ export async function personalSaves(
   id: Awaited<ReturnType<typeof access>>['system']['_id'],
   mode: 'career' | 'sandbox',
   head: string,
+  developerMode = false,
 ) {
   async function read(idOfSave: string) {
     const row = await operation(ctx, id, idOfSave)
     if (!row) throw Error('Missing Personal save')
     const json = await contents(ctx, row.file, row.intent, row.digest)
-    const data = parseSave(json, id, mode)
+    const data = parseSave(json, id, mode, developerMode)
     if (data.operation !== idOfSave) throw Error('Wrong save')
     return { json, world: data.world }
   }

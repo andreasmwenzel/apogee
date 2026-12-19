@@ -15,17 +15,21 @@ export const list = queryGeneric({
       .collect()
     return {
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true }),
+      ...(player.isDeveloper && { isDeveloper: true }),
       pilot: player.displayName,
-      systems: rows.map(({ _id, name, mode, systemTime, primaryColor, shared, allowRequests }) => ({
-        id: _id,
-        ...(shared && { shared }),
-        ...(allowRequests && !shared && { allowRequests: true }),
-        name,
-        mode,
-        systemTime,
-        primaryColor: primaryColor ?? null,
-        selected: _id === player.selectedSystem,
-      })),
+      systems: rows.map(
+        ({ _id, name, mode, systemTime, primaryColor, shared, allowRequests, developerMode }) => ({
+          id: _id,
+          ...(shared && { shared }),
+          ...(developerMode && { developerMode: true }),
+          ...(allowRequests && !shared && { allowRequests: true }),
+          name,
+          mode,
+          systemTime,
+          primaryColor: primaryColor ?? null,
+          selected: _id === player.selectedSystem,
+        }),
+      ),
     }
   },
 })
@@ -36,14 +40,17 @@ export const create = mutationGeneric({
     mode: v.union(v.literal('career'), v.literal('sandbox')),
     primaryColor: color,
     shared: v.optional(v.boolean()),
+    developerMode: v.optional(v.boolean()),
   },
   handler: async (ctx: Writer, args) => {
     const player = await admitted(ctx)
     const name = args.name.trim()
     if (!player || !name || name.length > 40 || /\p{Cc}/u.test(name)) return false
+    if (args.developerMode && (!player.isDeveloper || args.mode !== 'sandbox')) return false
     if (args.shared && !process.env.APOGEE_ROOM_KEY) return false
     const id = await ctx.db.insert('systems', {
       owner: player._id,
+      ...(args.developerMode && { developerMode: true }),
       ...(args.shared && { shared: true, host: true }),
       name,
       mode: args.mode,
@@ -79,7 +86,12 @@ export const open = mutationGeneric({
     const key = ctx.db.normalizeId('systems', id)
     if (!player || !key || typeof session !== 'string' || player.selectedSystem !== key) return null
     const system = await ctx.db.get(key)
-    if (!system || system.owner !== player._id) return null
+    if (
+      !system ||
+      system.owner !== player._id ||
+      (system.developerMode && (!player.isDeveloper || system.mode !== 'sandbox'))
+    )
+      return null
     const play = player.playing
     const now = Date.now()
     // Check and replace in the same transaction. A stale prompt cannot evict a newer run.
@@ -90,6 +102,8 @@ export const open = mutationGeneric({
     })
     return {
       id: key,
+      // Only the authorized owner reaches this point. Keep both flags for the client permission check.
+      ...(system.developerMode && { developerMode: true, isDeveloper: true }),
       ...(system.host && { host: true }),
       ...(system.shared && { shared: true }),
       ...(process.env.APOGEE_ROOM_KEY && { hosting: true, allowRequests: system.allowRequests }),

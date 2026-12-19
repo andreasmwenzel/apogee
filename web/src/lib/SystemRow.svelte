@@ -32,7 +32,9 @@
     aria-label={primaryColor ? primaryColor + ' rocket trim' : 'Unpainted rocket'}
   ></span>
   <span class="label">
-    {name}<small>{mode} · {system.shared ? 'Shared' : 'Personal'}</small>
+    {name}<small>
+      {mode} · {system.shared ? 'Shared' : 'Personal'}{system.developerMode ? ' · Developer' : ''}
+    </small>
   </span>
   {#if selected}<Icon i={Check} />{/if}
 </button>

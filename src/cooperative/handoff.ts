@@ -12,8 +12,9 @@ export function beginVisit(
   owner: string,
   name: string,
   personal: { json: string; targets: string[] },
+  developerMode = false,
 ): HostSave {
-  const save = parseSave(personal.json, system)
+  const save = parseSave(personal.json, system, undefined, developerMode)
   function enter(world: World): Frame {
     const { fleet, progress } = world
     const active = fleet.entries.find((e) => e.id === fleet.active)
@@ -42,7 +43,7 @@ export function beginVisit(
       next: fleet.serial + 1,
       contacts: [],
       controlled: 1,
-      impacts: checkpoint.impacts,
+      impacts: world.impacts,
       debris: [],
       seats: [
         {
@@ -69,7 +70,7 @@ export function beginVisit(
     segmentSnapshot,
     history: [],
     targets: personal.targets.map((json) => {
-      const target = parseSave(json, system, save.mode)
+      const target = parseSave(json, system, save.mode, developerMode)
       return { id: target.operation, frame: enter(target.world) }
     }),
   }
@@ -82,6 +83,7 @@ export function endVisit(room: HostSave): Save[] {
   const segmentSnapshot = room.segmentSnapshot && crypto.randomUUID()
   function convert(frame: Frame, operation: string, launch?: string, segment?: string) {
     const world = structuredClone(required(frame.background))
+    world.impacts = frame.impacts
     const { fleet } = world
     const now = (fleet.clock += (frame.tick - Math.floor(fleet.clock * 60)) / 60)
     if (frame.lab) world.progress.lab = frame.lab
@@ -139,7 +141,7 @@ export function endVisit(room: HostSave): Save[] {
           body: group.body,
           t: now,
           design: { ...source.checkpoint.flight.config, ...design },
-          debug: false,
+          debug: !!frame.impacts,
           impacts: group.impacts,
           released: [{ ...piece, serial: debris.next++ }],
         })
@@ -156,7 +158,7 @@ export function endVisit(room: HostSave): Save[] {
       workshop: required(room.workshop),
       mode: frame.lab ? 'career' : 'sandbox',
     }
-    saves.push(parseSave(JSON.stringify(save), room.system))
+    saves.push(parseSave(JSON.stringify(save), room.system, save.mode, !!frame.impacts))
   }
   const target = (key?: string) => required(room.targets.find((t) => t.id === key)).frame
   if (launchSnapshot) convert(target(room.launchSnapshot), launchSnapshot)

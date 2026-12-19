@@ -239,7 +239,7 @@ export function bindControls({
     if (k === 'v' && s.view === 'pad' && !e.repeat) return action('telemetry')
     if (k === 'escape') {
       if (s.clean) return action('cinema')
-      if (s.debug) return action('debug')
+      if (s.debug) return action('telemetry')
       if (s.showStages && document.querySelector('#stageRail')) return action('stageList')
       if (s.lightPanel) return action('lighting')
       if (s.conditions) return action('conditions')

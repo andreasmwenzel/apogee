@@ -70,6 +70,7 @@ export function createDispatch({
       if (f) return false
       if (!value || typeof value !== 'object' || !('config' in value)) return false
       state.f = start(bodies, 2, design(value.config), true)
+      if (state.impacts) state.f.impacts = state.impacts
       state.warp = 1
       Object.assign(state.f, {
         fieldTrip: true,

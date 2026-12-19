@@ -1,3 +1,4 @@
+import { impactDefaults } from '../src/flight/impact-settings.ts'
 import { beginVisit, endVisit } from '../src/cooperative/handoff.ts'
 import { HostFlight, restore } from '../src/cooperative/host.ts'
 import { fingerprint, catchUp, roomProof } from '../src/cooperative/transfer.ts'
@@ -160,4 +161,41 @@ await test('parked visitors stay in the fleet and occupy a seat only when they r
   const session = new HostFlight('one', room.epoch, async () => {}, room, true)
   session.connect('pilot8', 'Guest', false, () => {})
   assert.equal(session.snapshot().current.seats[1].vessel, 8)
+})
+
+await test('developer settings follow an empty pad through a visit, and cannot enter an ordinary save', () => {
+  const { pad, burn } = sample()
+  pad.mode = 'sandbox'
+  pad.world.impacts = { ...impactDefaults, kick: 11 }
+  const json = JSON.stringify(pad)
+  assert.throws(() => parseSave(json, 'one', 'sandbox'))
+  assert.throws(() => beginVisit('one', 'owner', 'Jo', { json, targets: [] }))
+  const room = beginVisit('one', 'owner', 'Jo', { json, targets: [] }, true)
+  assert.deepEqual(room.current.impacts, pad.world.impacts)
+  const f = new HostFlight('one', room.epoch, async () => {}, room, false, false, true)
+  assert.deepEqual(f.room.impacts, pad.world.impacts)
+  const value = { ...impactDefaults, kick: 13 }
+  catchUp(
+    f.room,
+    { inputs: [{ tick: f.room.tick, command: { type: 'impacts', value } }], tick: f.room.tick, proof: '' },
+    'none',
+  )
+  const back = required(endVisit(f.snapshot()).at(-1))
+  assert.deepEqual(back.world.impacts, value)
+  const ordinary = restore(
+    beginVisit('one', 'owner', 'Jo', { json: JSON.stringify(burn), targets: [] }).current,
+  )
+  assert.throws(() =>
+    catchUp(
+      ordinary,
+      {
+        inputs: [{ tick: ordinary.tick, command: { type: 'impacts', value } }],
+        tick: ordinary.tick,
+        proof: '',
+      },
+      'none',
+    ),
+  )
+  burn.world.fleet.entries[0].checkpoint.flight.impacts = value
+  assert.throws(() => parseSave(JSON.stringify(burn), 'one', 'career', true))
 })

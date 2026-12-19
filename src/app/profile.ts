@@ -44,6 +44,10 @@ export interface EvaMenu {
   inspect?: boolean
 }
 type WorkshopView = 'build' | 'pad'
+export function canDevelop(s: Pick<AppState, 'system' | 'career'>) {
+  return !!s.system?.developerMode && !!s.system.isDeveloper && !s.career
+}
+
 export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'warp' | 'pause'> {
   name: string
   site: number
@@ -85,7 +89,10 @@ export interface AppState extends Draft, Pick<SessionState, 'f' | 'bodies' | 'wa
   science: number
   lab: ReturnType<typeof laboratory>
   career: boolean
-  system?: Pick<SolarSystem, 'id' | 'name' | 'pilot' | 'primaryColor' | 'theme' | 'hosting'>
+  system?: Pick<
+    SolarSystem,
+    'id' | 'name' | 'pilot' | 'primaryColor' | 'theme' | 'hosting' | 'developerMode' | 'isDeveloper'
+  >
   showStages?: boolean
   clean?: boolean
   details?: boolean

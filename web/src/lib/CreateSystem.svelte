@@ -14,7 +14,14 @@
     connected,
     back,
     hosting,
-  }: { hosting?: boolean; systems: Catalog['systems']; connected: boolean; back: () => void } = $props()
+    isDeveloper,
+  }: {
+    isDeveloper?: boolean
+    hosting?: boolean
+    systems: Catalog['systems']
+    connected: boolean
+    back: () => void
+  } = $props()
   const suggestion = untrack(() => suggestStar(systems))
   const client = useConvexClient()
   const colors: SystemColor[] = ['red', 'blue', 'green']
@@ -26,6 +33,10 @@
   let mode = $state<'Career' | 'Sandbox'>('Career')
   let color = $state<SystemColor | null>(null)
   let style = $state<'Personal' | 'Shared'>('Personal')
+  let developerMode = $state(false)
+  $effect(() => {
+    if (mode !== 'Sandbox' || !isDeveloper) developerMode = false
+  })
   let busy = $state(false)
   let error = $state('')
   const canSubmit = $derived(connected && !busy && !!name.trim() && !!color)
@@ -41,6 +52,7 @@
           name: name.trim(),
           mode: mode === 'Career' ? 'career' : 'sandbox',
           primaryColor: color,
+          ...(mode === 'Sandbox' && isDeveloper && developerMode && { developerMode: true }),
           ...(hosting && style === 'Shared' && { shared: true }),
         })
       )
@@ -77,6 +89,12 @@
       <Choice label="Game mode" choices={['Career', 'Sandbox']} bind:value={mode} disabled={busy} />
       <p>{mode === 'Career' ? 'Earn science to unlock new parts.' : 'Start with every part unlocked.'}</p>
     </fieldset>
+    {#if isDeveloper && mode === 'Sandbox'}
+      <fieldset disabled={busy}>
+        <label class="developer"><input type="checkbox" bind:checked={developerMode} /> Developer mode</label>
+        <p>Test physics in this system only. Flights stay off the Atlas.</p>
+      </fieldset>
+    {/if}
     {#if hosting}
       <fieldset disabled={busy}>
         <legend>Play style</legend>
@@ -111,6 +129,18 @@
 </form>
 
 <style>
+  .developer {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+  }
+  .developer input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--ap-accent);
+  }
   .creation {
     grid-template-areas: 'intro preview' 'fields preview';
     row-gap: 0;
