@@ -163,8 +163,8 @@ export const decision = queryGeneric({
 })
 // Only the game server may exchange a one-use approval for a seat.
 export const destination = mutationGeneric({
-  args: { secret: v.string(), ticket: v.string() },
-  handler: async (ctx: Writer, { secret, ticket }) => {
+  args: { secret: v.string(), ticket: v.string(), inspect: v.optional(v.boolean()) },
+  handler: async (ctx: Writer, { secret, ticket, inspect }) => {
     if (!secret || secret !== process.env.APOGEE_ROOM_KEY) throw Error('Unavailable')
     const player = await admitted(ctx)
     const id = ctx.db.normalizeId('visits', ticket)
@@ -177,7 +177,7 @@ export const destination = mutationGeneric({
       (!system.shared && (!system.allowRequests || row._creationTime < (system.openedAt ?? 0)))
     )
       return null
-    await ctx.db.delete(row._id)
+    if (!inspect) await ctx.db.delete(row._id)
     return { id: system._id, shared: !!system.shared }
   },
 })

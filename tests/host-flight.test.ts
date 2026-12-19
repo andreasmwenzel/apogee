@@ -176,3 +176,21 @@ await test('Shared follows connection order, permits emergency 1× and keeps fly
   assert.ok(f.throttle)
   assert.equal(flight.canReturn, false)
 })
+
+await test('Shared systems reuse disconnected empty seats without replacing pilots or their ships', async () => {
+  const f = new HostFlight('sky', 10, async () => {}, undefined, false, true)
+  f.reserveOwner('Jo', 'Jo')
+  const first = connect(f, 'visitor')
+  first.launch()
+  await first.disconnect()
+  for (let i = 0; i < 12; i++) {
+    const name = 'friend' + i
+    assert.ok(f.canSeat(name))
+    const peer = connect(f, name)
+    assert.equal(f.canSeat(name), false)
+    await peer.disconnect()
+  }
+  assert.equal(f.snapshot().current.seats.length, 8)
+  assert.equal(f.snapshot().current.seats[1].pilot, 'visitor')
+  assert.ok(f.snapshot().current.seats[1].checkpoint.flight)
+})

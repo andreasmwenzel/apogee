@@ -4,6 +4,7 @@ import { roomSession } from './session.ts'
 import { Replication } from './replication.ts'
 import { required } from '../required.ts'
 import { integer, record, list } from '../validation.ts'
+import { vesselSnapshot, isArchived } from '../fleet/registry.ts'
 import { leaveBlocker, type World } from '../fleet/snapshot.ts'
 import { isCheckpoint } from '../flight/checkpoint.ts'
 import { model } from '../flight/history.ts'
@@ -265,13 +266,41 @@ export class HostFlight {
       member.session.state.pause = false
     }
   }
+  private emptySeat() {
+    return (
+      this.seats.findIndex(
+        (s, i) =>
+          i > 0 &&
+          !this.peers.has(i + 1) &&
+          !s.ship &&
+          !this.room.members.get(i + 1)?.session.state.f &&
+          ![...this.targets.values()].some((t) => t.seats[i]?.ship),
+      ) + 1
+    )
+  }
+  canSeat(pilot: string) {
+    const seat = this.seats.findIndex((s) => s.pilot === pilot) + 1
+    if (seat) return seat !== 1 && !this.peers.has(seat)
+    return !this.warning && !this.frozen && (this.seats.length < 8 || !!this.emptySeat())
+  }
   connect(pilot: string, name: string, owner: boolean, send: Peer['send'], leave: () => void = () => {}) {
     let seat = this.seats.findIndex((p) => p.pilot === pilot) + 1
     if (!seat) {
-      if (owner !== !this.seats.length || this.seats.length >= 8 || this.warning || this.frozen)
-        throw Error('Seat unavailable')
-      seat = this.room.join().id
-      this.seats.push({ pilot, name, ship: '' })
+      if (owner !== !this.seats.length || !this.canSeat(pilot)) throw Error('Seat unavailable')
+      seat = this.seats.length < 8 ? this.room.join().id : this.emptySeat()
+      const member = required(this.room.members.get(seat))
+      const parked = this.background?.fleet.entries.find(
+        (e) => e.visitor?.pilot === pilot && !isArchived(e.mode) && !e.unattended,
+      )
+      this.seats[seat - 1] = { pilot, name, ship: parked?.name ?? '' }
+      if (parked) {
+        member.session = roomSession({
+          checkpoint: vesselSnapshot(parked, this.epoch + this.room.tick / 60),
+          lab: this.room.lab,
+        })
+        this.room.watch(member, member.session)
+        member.vessel = parked.number
+      }
     }
     if (owner !== (seat === 1) || this.peers.has(seat)) throw Error('Pilot already connected')
     const peer = { seat, send, leave, seq: 0 }

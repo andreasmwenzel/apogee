@@ -1,5 +1,5 @@
 import { leaveBlocker, parseSave, type Save, type World } from '../fleet/snapshot.ts'
-import { isArchived, vesselSnapshot, vesselMode, type Vessel } from '../fleet/registry.ts'
+import { isArchived, vesselMode, type Vessel } from '../fleet/registry.ts'
 import { createSession } from '../flight/session.ts'
 import { model } from '../flight/history.ts'
 import { required } from '../required.ts'
@@ -22,7 +22,7 @@ export function beginVisit(
     checkpoint.warp = 1
     const visitors: Frame['seats'] = []
     for (const entry of fleet.entries) {
-      if (entry === active || isArchived(entry.mode) || (!entry.visitor && !entry.unattended)) continue
+      if (entry === active || isArchived(entry.mode) || !entry.unattended) continue
       const pilot = entry.visitor?.pilot ?? 'unattended-' + entry.id
       if (pilot === owner || visitors.some((v) => v.pilot === pilot)) throw Error('Duplicate pilot')
       visitors.push({
@@ -31,7 +31,7 @@ export function beginVisit(
         ship: entry.name,
         vessel: entry.number,
         stop: false,
-        checkpoint: entry.unattended ? structuredClone(entry.checkpoint) : vesselSnapshot(entry, fleet.clock),
+        checkpoint: structuredClone(entry.checkpoint),
       })
     }
     return {
@@ -116,7 +116,11 @@ export function endVisit(room: HostSave): Save[] {
       world.progress.best = Math.max(world.progress.best, f.peak)
     }
     for (const entry of fleet.entries) {
-      if (entry.visitor && !frame.seats.some((s) => s.vessel === entry.number)) {
+      if (
+        entry.visitor &&
+        frame.seats.some((s) => s.pilot === entry.visitor?.pilot) &&
+        !frame.seats.some((s) => s.vessel === entry.number)
+      ) {
         entry.mode = 'retired'
         delete entry.unattended
         delete entry.visitor

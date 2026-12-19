@@ -61,15 +61,20 @@ async function open(
   })
   const auth = { ...credentials, generation: opened.generation }
   // Publish only authenticated, connected sessions. A heartbeat repairs a missed update.
-  const sessions = new Map<WebSocket, string>()
+  const sessions = new Map<WebSocket, { pilot: string; session: string }>()
   let sequence = 0
-  const renewRoom = (release = false, activeRun = run) =>
-    c.mutation(renew, {
+  const renewRoom = async (release = false, activeRun = run) => {
+    const published = new Map(sessions)
+    const result = await c.mutation(renew, {
       ...auth,
       run: activeRun,
       release,
-      crew: { sequence: ++sequence, sessions: [...sessions.values()] },
+      crew: { sequence: ++sequence, members: [...published.values()] },
     })
+    if (typeof result === 'boolean') return result
+    for (const [ws, member] of published) if (result.removed.includes(member.session)) ws.terminate()
+    return result.current
+  }
   let revision = opened.revision
   const initial: unknown = opened.personal
     ? beginVisit(id, opened.owner, opened.ownerName, opened.personal)
@@ -162,8 +167,9 @@ async function open(
       return false
     },
     renew: renewRoom,
-    presence(ws: WebSocket, session?: string) {
-      if (session) sessions.set(ws, session)
+    admitting: false,
+    presence(ws: WebSocket, member?: { pilot: string; session: string }) {
+      if (member) sessions.set(ws, member)
       else sessions.delete(ws)
       void renewRoom().catch(() => {})
     },
@@ -200,7 +206,13 @@ export function hostFlights(
         }
         try {
           room.flight.step()
-          if (!room.trial && room.owner && room.flight.canReturn && now - room.aloneSince > 3000) {
+          if (
+            !room.admitting &&
+            !room.trial &&
+            room.owner &&
+            room.flight.canReturn &&
+            now - room.aloneSince > 3000
+          ) {
             room.trial = new ReturnTrial(room.owner, room.flight)
           }
           const result = room.trial?.step()
@@ -257,7 +269,7 @@ export function hostFlights(
       }
     }
     for (const [id, room] of active) {
-      if (!room.flight.returning && !room.flight.size && room.flight.saved) {
+      if (!room.admitting && !room.flight.returning && !room.flight.size && room.flight.saved) {
         active.delete(id)
         void room.renew(true).catch(() => {})
         continue
@@ -307,7 +319,7 @@ export function hostFlights(
         )
         if (owner) room.owner = ws
         members.set(ws, room)
-        room.presence(ws, login.identity.sessionId)
+        room.presence(ws, { pilot: pilot.id, session: login.identity.sessionId })
         alive.add(ws)
         const end = () => ws.terminate()
         login.close.signal.addEventListener('abort', end, { once: true })
@@ -374,7 +386,7 @@ export function hostFlights(
       }
       const visit =
         !owner && ticket
-          ? await connection(url, login.identity).mutation(destination, { secret, ticket })
+          ? await connection(url, login.identity).mutation(destination, { secret, ticket, inspect: true })
           : null
       const key = id || visit?.id
       if (!key) throw Error('No invitation')
@@ -422,6 +434,18 @@ export function hostFlights(
         room.run = run
       } else if (!room.flight.shared && room.flight.paused) throw Error('Wait for host')
       if (room.flight.returning || (visit && room.flight.shared !== visit.shared)) throw Error('Closed room')
+      if (visit && ticket) {
+        if (room.admitting || !room.flight.canSeat(pilot.id)) throw Error('Seat unavailable')
+        room.trial = undefined
+        room.admitting = true
+        try {
+          const admitted = await connection(url, login.identity).mutation(destination, { secret, ticket })
+          if (admitted?.id !== key || active.get(key) !== room || login.close.signal.aborted)
+            throw Error('Visit unavailable')
+        } finally {
+          room.admitting = false
+        }
+      }
       if (room.flight.shared && room.emptySince !== undefined) {
         advanceEmpty(room.flight.room, (performance.now() - room.emptySince) / 1000)
         room.emptySince = undefined

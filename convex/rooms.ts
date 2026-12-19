@@ -116,23 +116,40 @@ async function leased(ctx: Writer, args: { secret: string; id: string; writer: s
 export const renew = mutationGeneric({
   args: {
     ...authority,
-    crew: v.optional(v.object({ sequence: v.number(), sessions: v.array(v.string()) })),
+    crew: v.optional(
+      v.object({
+        sequence: v.number(),
+        members: v.array(v.object({ pilot: v.string(), session: v.string() })),
+      }),
+    ),
     release: v.optional(v.boolean()),
     replaceWriter: v.optional(v.string()),
     run: v.optional(v.string()),
   },
   handler: async (ctx: Writer, args) => {
     const system = await leased(ctx, args)
+    let crew = system.crew
+    const removed: string[] = []
+    if (
+      args.crew &&
+      !args.release &&
+      (crew?.generation !== args.generation || args.crew.sequence > crew.sequence)
+    ) {
+      const sessions: string[] = []
+      for (const member of args.crew.members) {
+        const id = ctx.db.normalizeId('players', member.pilot)
+        if (id && (id === system.owner || (await friends(ctx, system.owner, id))))
+          sessions.push(member.session)
+        else removed.push(member.session)
+      }
+      crew = { generation: args.generation, sequence: args.crew.sequence, sessions }
+    }
     await ctx.db.patch(system._id, {
-      crew: args.release
-        ? undefined
-        : args.crew &&
-            (system.crew?.generation !== args.generation || args.crew.sequence > system.crew.sequence)
-          ? { ...args.crew, generation: args.generation }
-          : system.crew,
+      crew: args.release ? undefined : crew,
       lease: args.release ? undefined : lease(args.replaceWriter ?? args.writer),
     })
-    return !args.run || (await ctx.db.get(system.owner))?.playing?.run === args.run
+    const current = !args.run || (await ctx.db.get(system.owner))?.playing?.run === args.run
+    return args.crew ? { current, removed } : current
   },
 })
 export const upload = mutationGeneric({

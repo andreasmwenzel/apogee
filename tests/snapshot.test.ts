@@ -1,5 +1,5 @@
 import { beginVisit, endVisit } from '../src/cooperative/handoff.ts'
-import { restore } from '../src/cooperative/host.ts'
+import { HostFlight, restore } from '../src/cooperative/host.ts'
 import { fingerprint, catchUp, roomProof } from '../src/cooperative/transfer.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -136,4 +136,28 @@ await test('a visit preserves both targets and the next tick of each powered fli
   assert.equal(next.current.seats[1].checkpoint.flight?.t, session.state.f?.t)
   const again = required(endVisit(next).at(-1))
   assert.equal(again.world.fleet.entries[1].id, visitor.id)
+})
+
+await test('parked visitors stay in the fleet and occupy a seat only when they return', () => {
+  const { burn } = sample()
+  const fleet = burn.world.fleet
+  const ship = required(fleet.entries[0])
+  for (let i = 2; i <= 12; i++) {
+    const parked = structuredClone(ship)
+    parked.id = 'parked' + i
+    parked.number = i
+    parked.visitor = { pilot: 'pilot' + i, name: 'Guest' }
+    parked.mode = 'surface'
+    parked.checkpoint.flight.throttle = 0
+    parked.checkpoint.flight.thrust = 0
+    fleet.entries.push(parked)
+  }
+  fleet.serial = 12
+  const room = beginVisit('one', 'owner', 'Jo', { json: JSON.stringify(burn), targets: [] })
+  assert.equal(room.current.seats.length, 1)
+  const restored = required(endVisit(room).at(-1))
+  assert.equal(restored.world.fleet.entries.filter((e) => e.visitor).length, 11)
+  const session = new HostFlight('one', room.epoch, async () => {}, room, true)
+  session.connect('pilot8', 'Guest', false, () => {})
+  assert.equal(session.snapshot().current.seats[1].vessel, 8)
 })

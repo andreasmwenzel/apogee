@@ -1,18 +1,24 @@
 import { internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v, type GenericId } from 'convex/values'
+import { friends } from './friends'
 import { admitted, type Reader, type Writer } from './players'
 
 const month = 30 * 86400000
 type Pilot = GenericId<'players'>
 type Channel = GenericId<'friends'> | GenericId<'systems'>
 
-async function room(ctx: Reader, value: string) {
+async function room(ctx: Reader, value: string, pilot: Pilot) {
   const id = ctx.db.normalizeId('systems', value)
   const s = id && (await ctx.db.get(id))
   if (!s?.host || !s.lease || s.lease.expires <= Date.now() || !s.crew || s.crew.generation !== s.generation)
     return
   const sid = (await ctx.auth.getUserIdentity())?.sid
-  if (typeof sid === 'string' && s.crew.sessions.includes(sid)) return s
+  if (
+    typeof sid === 'string' &&
+    s.crew.sessions.includes(sid) &&
+    (s.owner === pilot || (await friends(ctx, s.owner, pilot)))
+  )
+    return s
 }
 
 // Use the friendship itself as the DM channel. A new friendship starts fresh.
@@ -24,7 +30,7 @@ async function access(ctx: Reader, value: string) {
     const edge = await ctx.db.get(id)
     if (edge?.accepted && (edge.from === me._id || edge.to === me._id)) return { me, channel: id }
   } else {
-    const s = await room(ctx, value)
+    const s = await room(ctx, value, me._id)
     if (s) return { me, channel: s._id }
   }
 }
@@ -62,7 +68,7 @@ export const channels = queryGeneric({
       }
     }
     const result = []
-    const s = system && (await room(ctx, system))
+    const s = system && (await room(ctx, system, me._id))
     if (s) result.push(await describe(me._id, s._id, s.name, true))
     const outgoing = await ctx.db
       .query('friends')

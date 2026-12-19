@@ -254,6 +254,7 @@ test('Personal admission, stale transfers and a lost acknowledgement preserve a 
   expect(await guest.query(decision, { ticket })).toBe('accepted')
   await expect(guest.mutation(destination, { secret: 'bad', ticket })).rejects.toThrow()
   expect(await login.mutation(destination, { secret, ticket })).toBeNull()
+  expect(await guest.mutation(destination, { secret, ticket, inspect: true })).toEqual({ id, shared: false })
   expect(await guest.mutation(destination, { secret, ticket })).toEqual({ id, shared: false })
   expect(await guest.mutation(destination, { secret, ticket })).toBeNull()
   const returned = json.replace('"pad"', '"home"')
@@ -458,8 +459,16 @@ test('system chat follows connected sessions and rejects out-of-order presence u
   const credentials = { id, secret, writer: 'server' }
   const { generation } = await login.mutation(api.rooms.acquire, { ...credentials, run })
   const auth = { ...credentials, generation }
+  const ownerId = required(await login.query(api.players.current)).id
+  const guestId = required(await guest.query(api.players.current)).id
   const presence = (sequence: number, ...sessions: string[]) =>
-    db.mutation(api.rooms.renew, { ...auth, crew: { sequence, sessions } })
+    db.mutation(api.rooms.renew, {
+      ...auth,
+      crew: {
+        sequence,
+        members: sessions.map((session) => ({ session, pilot: session === 'one' ? ownerId : guestId })),
+      },
+    })
   expect(await login.query(history, { id })).toBeNull()
   await presence(1, 'one')
   expect((await login.query(channels, { system: id }))[0]).toMatchObject({ id, system: true, name: 'Sky' })
@@ -472,6 +481,11 @@ test('system chat follows connected sessions and rejects out-of-order presence u
   await presence(4, 'one')
   await presence(3, 'one', 'guest')
   expect(await guest.query(history, { id })).toBeNull()
+  await presence(5, 'one', 'guest')
+  const edge = required((await login.query(api.friends.list))?.people[0])
+  await login.mutation(api.friends.manage, { action: { type: 'remove', id: edge.id } })
+  expect(await guest.query(history, { id })).toBeNull()
+  expect(await presence(6, 'one', 'guest')).toEqual({ current: true, removed: ['guest'] })
   await db.mutation(api.rooms.renew, { ...auth, release: true })
   expect(await login.query(history, { id })).toBeNull()
 })
