@@ -255,6 +255,7 @@ const flight = v.object({
   visited: v.array(body),
   samples: v.array(body),
   t: number,
+  tc: maybeNumber,
   yaw: number,
   bank: number,
   pitch: number,

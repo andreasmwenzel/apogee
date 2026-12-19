@@ -186,7 +186,7 @@ Ground breakup uses the remaining speed at each crush. A ship strike redirects a
 
 ## Time and coordinates
 
-System time is `epoch + flight.t` in seconds. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
+System time is `epoch + flight.t` in seconds. Advance `flight.t` with [advanceClock](src/flight/clock.ts), never `+=`. It keeps the rounding remainder in `flight.tc`, which checkpoints save, so the clock stays exact over thousands of simulated years. Pass shaders a wrapped phase rather than raw mission time. Switching ships can change the epoch of a suspended burn while preserving its mission time. Body phases already include the epoch. Pass mission time to the [ephemeris](src/world/ephemeris.ts). In a [burn sequence](src/flight/maneuvers.ts), only the first burn has an absolute mission time. Later burns store delays.
 
 [Time warp](src/flight/warp.ts) has two modes. Physics warp repeats the 1/60 s step up to 4×, so a flight follows the same path at any of those rates. Rails warp needs a coasting ship above the atmosphere. It moves the ship along its conic in steps that stop short of the atmosphere, the edge of the current sphere of influence or a moon's sphere. The ordinary step handles each crossing. Landed and docked ships turn in closed form at any rate.
 

@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import type { EntryForecasts } from './entry-forecast.ts'
 import type { RailTarget } from './debris-rails.ts'
 import type { ImpactSettings } from './impact-settings.ts'
@@ -95,6 +96,8 @@ export interface Maneuver {
 
 // These fields appear as systems engage. Omitted fields stay absent in old saves.
 export interface Flight extends ReturnType<typeof initialFlight> {
+  // Rounding remainder of the mission clock. See clock.ts.
+  tc?: number
   meeting?: string
   solarSample?: number
   solarBody?: number
@@ -400,7 +403,7 @@ function integrate(
     f.vz += ((az - k * f.z) * dt) / 2
   }
   // Commit loads and any losses before evaluating ground contact.
-  f.t += dt
+  advanceClock(f, dt)
   f.q = q
   f.drag = aero?.drag ?? 0
   f.gLoad = Math.hypot(ax, ay, az) / G0

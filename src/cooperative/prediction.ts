@@ -1,3 +1,4 @@
+import { advanceClock } from '../flight/clock.ts'
 import { advanceWreckOrigin } from '../flight/separation.ts'
 import { dt } from './model.ts'
 import type { FlightExperiment } from '../flight/sim.ts'
@@ -42,7 +43,7 @@ export class Prediction {
       const f = this.session.state.f
       // Only the server retains the bodies that keep this reference moving.
       if (this.coastWreck && f?.end && !f.released && !this.session.state.pause) {
-        f.t += dt
+        advanceClock(f, dt)
         advanceWreckOrigin(f, dt)
       } else this.session.tick(Infinity, this.experiment)
       this.tick++

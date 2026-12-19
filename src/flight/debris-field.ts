@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import { advanceGroup, type ReleasedGroup } from './separation.ts'
 import type { FlightExperiment } from './sim.ts'
 
@@ -11,7 +12,7 @@ export interface Detached {
 export function advanceDetached(group: Detached, seconds: number, experiment?: FlightExperiment) {
   const { f } = group
   advanceGroup(f, seconds, f.t, experiment)
-  f.t += seconds
+  advanceClock(f, seconds)
   return !!f.released
 }
 

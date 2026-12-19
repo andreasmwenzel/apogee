@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import { advanceReleased, advanceWreckOrigin } from './separation.ts'
 import { lifetime } from './wreck.ts'
 import { clamp } from './orbital-math.ts'
@@ -76,7 +77,7 @@ export function createSession(options: SessionOptions = {}) {
       const f = state.f
       if (f.released) {
         const dt = Math.min(limit, 1 / 60)
-        f.t += dt
+        advanceClock(f, dt)
         advanceWreckOrigin(f, dt)
         advanceReleased(f, dt, undefined, experiment)
       }
@@ -95,7 +96,7 @@ export function createSession(options: SessionOptions = {}) {
     }
     if (f.landed) {
       const dt = Math.min(limit, state.warp / 60)
-      f.t += dt
+      advanceClock(f, dt)
       advanceReleased(f, dt, undefined, experiment)
       if (f.wreck && f.t - f.wreck.time > lifetime) delete f.wreck
       rotateLanded(f, dt)

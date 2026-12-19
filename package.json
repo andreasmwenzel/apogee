@@ -56,6 +56,8 @@
     "harness:replay": "node tests/harness/replay.ts",
     "harness:saves": "node tests/harness/saves.ts",
     "harness:staging": "node tests/harness/staging.ts",
+    "harness:clock": "node tests/harness/clock.ts",
+    "harness:coast": "node tests/harness/coast-drift.ts",
     "test:reports": "node tests/reports.ts",
     "stack": "node scripts/stack.ts",
     "chamber": "vite --open /tests/harness/chamber/",

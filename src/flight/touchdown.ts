@@ -1,3 +1,4 @@
+import { advanceClock } from './clock.ts'
 import { advanceStructure } from './structure.ts'
 import { groundPoint, groundTurn } from '../world/ground.ts'
 import { terrainAt } from '../world/surface.ts'
@@ -166,7 +167,7 @@ export function rollOut(f: Flight, state: Landing, dt: number) {
   legs.travel = body.x
   const moved = rotate(f.b, { x: f.x + plane.d.x * dx, y: f.y + plane.d.y * dx, z: f.z + plane.d.z * dx }, dt)
   Object.assign(f, moved)
-  f.t += dt
+  advanceClock(f, dt)
   const m = measure(f),
     ground = terrainAt(f.b, m, f.t)
   body.y += oldGround - ground
