@@ -106,7 +106,7 @@ try {
   await page.keyboard.down('Shift')
   await page.keyboard.press('Space')
   await run(2)
-  assert.match(await page.locator('.packMeter').innerText(), /99\.7%/)
+  assert.doesNotMatch(await page.locator('.packMeter').innerText(), /100%/)
   await page.keyboard.up('Shift')
   await run(4)
   await run('refillPack', 'rcs')

@@ -148,4 +148,3 @@ export function advancePipes(stack: Stage[], flow: ReturnType<typeof pipeFlow>, 
 export function cloneSupply(stack: Stage[]) {
   return stack.map((s) => ({ ...s, ...(s.tanks && { tanks: s.tanks.map((t) => ({ ...t })) }) }))
 }
-

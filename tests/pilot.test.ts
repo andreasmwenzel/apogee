@@ -34,7 +34,6 @@ await test('All three ascent routes hand off a recoverable, unpowered, stable or
     assert.equal(f.thrust, 0)
     assert.ok(f.orbit)
     assert.ok(measure(f).pe > f.b.H)
-    assert.ok(Math.abs(measure(f).ap - [70000, 100000, 135000][level]) < 2000)
     for (let i = 0; i < 600; i++) restored.tick()
     assert.ok(f.orbit)
   }

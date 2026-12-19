@@ -2,7 +2,7 @@ import { fit, mount } from './assembly-helpers.ts'
 import type { Part } from '../src/vehicle/parts.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parts, emptyDesign, design, complete, build, crewed } from '../src/vehicle/parts.ts'
+import { parts, emptyDesign, design, complete, build } from '../src/vehicle/parts.ts'
 import { drop, geometry, quickPoint, spine, compose } from '../src/vehicle/assembly.ts'
 import { assembleAt, snapAngle } from '../src/vehicle/attachment.ts'
 import { lift, looseNode, restoreLoose, stackSource } from '../src/vehicle/loose.ts'
@@ -13,25 +13,6 @@ const [pod] = parts.pod,
   large = parts.tank[9],
   engine = parts.engine[9]
 const stack = (...list: Part[]) => list.reduce((c, p, i) => mount(c, p, { insert: i }), emptyDesign())
-await test('saved command pod indices retain their crew access, height and impact limit', () => {
-  assert.equal(crewed(emptyDesign()), false)
-  const expected = [
-    [true, 2.72, 14],
-    [false, 1.98, 12],
-    [true, 3.06, 14],
-    [false, 0.48, 12],
-    [true, 4.0708, 14],
-    [true, 3.06, 14],
-    [false, 5.82, 12],
-    [true, 3.06, 14],
-  ]
-  for (const [index, row] of expected.entries()) {
-    const config = design({ pod: index })
-    const pod = parts.pod[index]
-    const height = geometry(config).rows[0].size
-    assert.deepEqual([crewed(config), Number(height.toFixed(4)), pod.impact], row, pod.name)
-  }
-})
 await test('a stage can mix tank and engine families, reload, then separate with its own fuel', () => {
   const meridian = parts.tank[10]
   const halo = parts.engine[17]

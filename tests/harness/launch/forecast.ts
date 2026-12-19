@@ -6,7 +6,6 @@ import { advanceGroup } from '../../../src/flight/separation.ts'
 import { railTarget } from '../../../src/flight/debris-rails.ts'
 import { required } from '../../../src/required.ts'
 
-
 // Constant exposure forecast for an isolated skin. Integrate C dT/dt =
 // incoming - k T^4 exactly. A changing orbit needs fresh flux samples.
 function exposure(

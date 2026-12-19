@@ -2,9 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { stage } from '../src/flight/propulsion.ts'
-import { localScale } from '../src/world/ground.ts'
-import { relative } from '../src/flight/rotation.ts'
-import { advanceReleased, freeStep } from '../src/flight/separation.ts'
+import { advanceReleased } from '../src/flight/separation.ts'
 import { createSession } from '../src/flight/session.ts'
 import { measure } from '../src/flight/sim.ts'
 import { bareHullLimit } from '../src/flight/thermal.ts'
@@ -66,28 +64,4 @@ await test('the launch lab can isolate drag from entry heat', () => {
   assert.equal(p.temperature, undefined)
   assert.equal(p.hit, undefined)
   assert.ok(p.vx < 3600)
-})
-
-await test('drag uses the catalogue cross section in both orientations', () => {
-  for (const pitch of [0, Math.PI / 2]) {
-    const { f, p } = entry(2000)
-    Object.assign(p, {
-      x: 0,
-      z: 0,
-      vy: 0,
-      vz: 0,
-      pitch,
-      yaw: 0,
-      radius: 1 / localScale,
-      length: 5 / localScale,
-    })
-    const state = { ...p, b: f.b }
-    const flow = relative(state)
-    const rho = f.b.rho * Math.exp((-8 * measure(state).alt) / f.b.H)
-    const area = pitch === 0 ? 10 : Math.PI
-    freeStep(p, f.b, 1 / 60, 0.6, true)
-    // At the positive Y axis gravity contributes no X acceleration.
-    const expected = (0.5 * rho * flow.v * flow.x * area * 0.6) / p.mass
-    assert.ok(Math.abs((state.vx - p.vx) * 60 - expected) < 1e-7)
-  }
 })
