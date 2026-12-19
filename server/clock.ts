@@ -30,10 +30,13 @@ export function systemClock(system: SolarSystem, start = performance.now()) {
   }
 }
 
-export async function startPlay(url: string, identity: Identity, id: string) {
+export async function startPlay(url: string, identity: Identity, id: string, transfer?: string) {
   const run = crypto.randomUUID()
-  const system = await named(openSystem, connection(url, identity).mutation(openSystem, { id, run }))
-  if (!system) return null
+  const system = await named(
+    openSystem,
+    connection(url, identity).mutation(openSystem, { id, run, transfer }),
+  )
+  if (!system || system.transfer !== undefined) return system
   const sample = systemClock(system)
   return {
     system,
@@ -52,7 +55,11 @@ export async function startPlay(url: string, identity: Identity, id: string) {
     async save(identity: Identity, params: URLSearchParams) {
       const next = sample(params)
       if (!next) return null
-      const saved = connection(url, identity).mutation(checkpoint, { ...next, run })
+      const saved = connection(url, identity).mutation(checkpoint, {
+        ...next,
+        run,
+        leaving: params.get('leaving') === 'true',
+      })
       if (!(await named(checkpoint, saved))) return null
       return next.systemTime
     },

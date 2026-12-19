@@ -13,6 +13,7 @@ export default defineSchema({
         run: v.string(),
         session: v.string(),
         sequence: v.number(),
+        activeUntil: v.optional(v.number()),
       }),
     ),
     theme: v.optional(theme),

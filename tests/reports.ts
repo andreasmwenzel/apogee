@@ -71,8 +71,10 @@ async function play(mode: SinkMode | 'disabled') {
     }
     await menu.waitFor({ timeout: 20000 })
     await page.locator('#startup').waitFor({ state: 'detached' })
-    const sync = () => page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
-    const leave = () => page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    const sync = () =>
+      page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+    const leave = () =>
+      page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
     await until(() => saves.length > 0, 'The first save did not arrive')
     assert.ok(!loaded.some((url) => url.includes('/assets/sentry')), 'Loaded Sentry before any failure')
 

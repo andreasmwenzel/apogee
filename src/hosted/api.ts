@@ -23,5 +23,6 @@ export type Create = FunctionArgs<typeof create>
 export const openSystem: Api['systems']['open'] = makeFunctionReference('systems:open')
 export const checkpoint: Api['systems']['checkpoint'] = makeFunctionReference('systems:checkpoint')
 export type SystemColor = Create['primaryColor']
-export type SolarSystem = Omit<NonNullable<FunctionReturnType<typeof openSystem>>, 'id'> & { id: string }
+type Opened = Extract<FunctionReturnType<typeof openSystem>, { id: string }>
+export type SolarSystem = Omit<Opened, 'id' | 'transfer'> & { id: string }
 export type PilotChange = FunctionArgs<typeof rename> | FunctionArgs<typeof setTheme>

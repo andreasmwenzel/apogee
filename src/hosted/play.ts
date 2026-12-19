@@ -2,20 +2,49 @@ import type { PilotChange } from './api.ts'
 import * as v from 'valibot'
 import { finite, record } from '../validation.ts'
 import { delivered, report, startReports } from './browser-reports.ts'
+import { dialog, modal } from '../app/markup.ts'
+import TransferControl from '../ui/dialogs/TransferControl.svelte'
 import type { AppState } from '../app/profile.ts'
 import type { Runtime } from '../app/controllers.ts'
 import type { Registry } from '../fleet/registry.ts'
+
+function confirmTransfer() {
+  return new Promise<void>((resolve) => {
+    modal.returnValue = ''
+    modal.setAttribute('aria-labelledby', 'transfer-title')
+    modal.addEventListener(
+      'close',
+      () => {
+        modal.removeAttribute('aria-labelledby')
+        if (modal.returnValue === 'transfer') resolve()
+        else location.replace('/systems')
+      },
+      { once: true },
+    )
+    dialog(TransferControl)('', {})
+  })
+}
 
 export async function openPlay(id: string) {
   const session: unknown = await (await fetch('/session')).json()
   if (!record(session) || typeof session.view !== 'string' || !id) return null
   startReports(session.reports)
   const headers = { 'X-Apogee-View': session.view }
-  const response = await fetch('/system/open?' + new URLSearchParams({ id }), { method: 'POST', headers })
+  const url = '/system/open?' + new URLSearchParams({ id })
+  const request = async (extra: Record<string, string> = {}): Promise<unknown> => {
+    const response = await fetch(url, { method: 'POST', headers: { ...headers, ...extra } })
+    if (!response.ok) return undefined
+    return response.json().catch(() => null)
+  }
+  let body = await request()
+  while (record(body) && typeof body.transfer === 'string') {
+    if (typeof body.theme === 'string') document.documentElement.dataset.theme = body.theme
+    await confirmTransfer()
+    body = await request({ 'X-Apogee-Transfer': body.transfer })
+  }
   // The server has already reported its own failure.
-  if (!response.ok) return null
+  if (body === undefined) return null
   // A truncated reply fails the same check as one with missing fields.
-  const body: unknown = await response.json().catch(() => null)
   const result = v.safeParse(
     v.object({
       run: v.string(),
@@ -61,9 +90,9 @@ export function followSystem(
   let failed = false
   let closed = false
   let away = document.hidden
-  async function sync(signingOut = false) {
+  async function sync(leaving = false) {
     if (closed) return
-    if (signingOut) closed = true
+    if (leaving) closed = true
     const step = ++sequence
     const { epoch, f } = runtime.session.state
     // Before launch the browser counts pad and map time itself, including
@@ -72,7 +101,8 @@ export function followSystem(
     const params = new URLSearchParams({
       sequence: String(step),
       ground: String(ground),
-      away: String(away || signingOut),
+      away: String(away || leaving),
+      leaving: String(leaving),
       progress: String(Math.max(0, (f ? epoch + f.t : vessels.clock) - play.system.systemTime)),
     })
     try {
@@ -80,7 +110,7 @@ export function followSystem(
         method: 'POST',
         headers: play.headers,
         keepalive: true,
-        signal: signingOut ? AbortSignal.timeout(2500) : undefined,
+        signal: leaving ? AbortSignal.timeout(2500) : undefined,
       })
       if (closed || step !== sequence) return
       if ([401, 403, 409].includes(result.status)) {
@@ -123,7 +153,10 @@ export function followSystem(
     pulse()
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden))
-  window.addEventListener('pagehide', () => visibility(true))
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) visibility(true)
+    else void sync(true)
+  })
   window.addEventListener('pageshow', (event) => {
     if (event.persisted && closed) return location.replace('/')
     visibility(document.hidden)

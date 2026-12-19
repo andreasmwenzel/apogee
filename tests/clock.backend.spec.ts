@@ -58,6 +58,7 @@ test('opening and checkpointing a system use the current login and fail closed o
   })
   expect(await startPlay(url, token, system.id)).toBeNull()
   const play = await startPlay(url, token, system.id)
+  if (play && 'transfer' in play) throw Error('Unexpected transfer')
   expect(await play?.save({ ...token, token: 'new' }, sample(1, false, 34))).toBe(134)
   expect(requests[2].headers.get('authorization')).toBe('Bearer new')
   expect(await play?.save(token, sample(2, false, 45))).toBeNull()

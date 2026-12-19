@@ -312,11 +312,26 @@ try {
     JSON.stringify({ name: 'Local rocket' }),
   )
   console.log('Switching systems kept their clocks and local progress separate across devices.')
-  // Opening Terra on the laptop invalidates the phone's next clock sample.
-  const refused = phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409)
-  await laptop.getByRole('link', { name: 'Play Terra' }).click()
+  // Cancel leaves the phone in control. Only the confirmed handoff can displace it.
+  const playTerra = laptop.getByRole('link', { name: 'Play Terra' })
+  const prompt = laptop.getByRole('dialog', { name: 'Transfer control to this device?' })
+  await playTerra.click()
+  await prompt.getByRole('button', { name: 'Cancel' }).click()
+  await selected(laptop, 'Terra')
+  assert.ok((await phone.waitForResponse((r) => r.url().includes('/system/save?'))).ok())
+  await playTerra.click()
+  await prompt.waitFor()
+  await laptop.keyboard.press('Escape')
+  await selected(laptop, 'Terra')
+  await playTerra.click()
+  await prompt.waitFor()
+  // A successful heartbeat can race the confirmation. Observe the next one
+  // without starting the deadline while the transfer dialog is still loading.
+  await Promise.all([
+    phone.waitForResponse((r) => r.url().includes('/system/save?') && r.status() === 409, { timeout: 15000 }),
+    prompt.getByRole('button', { name: 'Transfer control' }).click(),
+  ])
   await showSettings(laptop, 'Terra')
-  await refused
   await selected(phone, 'Terra')
   await laptop.getByRole('button', { name: 'Close', exact: true }).click()
   await pilotMenu(laptop)
