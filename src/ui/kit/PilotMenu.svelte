@@ -183,6 +183,9 @@
   #pilot-menu button:hover {
     background: var(--ap-selected);
   }
+  .copy span {
+    text-align: start;
+  }
   .copy code {
     display: block;
     user-select: all;
