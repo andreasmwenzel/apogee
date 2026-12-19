@@ -1,10 +1,10 @@
-import type { Body } from '../world/system.ts'
-import type { Vector } from '../world/ephemeris.ts'
-import type { Released } from './separation.ts'
-import { measure, noseDirection } from './sim.ts'
-import { inertialForce } from './rcs.ts'
-import { sweep } from './contact.ts'
-import { normalImpulse } from './impulse.ts'
+import type { Body } from '../../../src/world/system.ts'
+import type { Vector } from '../../../src/world/ephemeris.ts'
+import type { Released } from '../../../src/flight/separation.ts'
+import { measure, noseDirection } from '../../../src/flight/sim.ts'
+import { inertialForce } from '../../../src/flight/rcs.ts'
+import { sweep } from '../../../src/flight/contact.ts'
+import { normalImpulse } from '../../../src/flight/impulse.ts'
 
 const dot = (a: Vector, b: Vector) => a.x * b.x + a.y * b.y + a.z * b.z
 

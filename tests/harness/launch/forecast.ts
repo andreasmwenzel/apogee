@@ -1,10 +1,32 @@
-import { directHeat, exposure } from '../../../src/flight/thermal.ts'
+import { bareHullCapacity, bareHullLimit, directHeat, emission } from '../../../src/flight/thermal.ts'
 import { internalHeat } from '../../../src/flight/loads.ts'
 import { fixture } from './debris-field.ts'
 import { EntryForecasts } from '../../../src/flight/entry-forecast.ts'
 import { advanceGroup } from '../../../src/flight/separation.ts'
 import { railTarget } from '../../../src/flight/debris-rails.ts'
 import { required } from '../../../src/required.ts'
+
+
+// Constant exposure forecast for an isolated skin. Integrate C dT/dt =
+// incoming - k T^4 exactly. A changing orbit needs fresh flux samples.
+function exposure(
+  temperature: number,
+  incoming: number,
+  limit = bareHullLimit,
+  capacity = bareHullCapacity,
+  cooling = 1,
+) {
+  const equilibrium = (incoming / (cooling * emission)) ** 0.25
+  const integral = (x: number) => (Math.atanh(x) + Math.atan(x)) / 2
+  const seconds =
+    temperature >= limit
+      ? 0
+      : equilibrium <= limit
+        ? Infinity
+        : ((capacity * equilibrium) / incoming) *
+          (integral(limit / equilibrium) - integral(temperature / equilibrium))
+  return { equilibrium, seconds }
+}
 
 for (const limit of [0, 16, 64, 128, 1024]) {
   const { ships, inject } = fixture()

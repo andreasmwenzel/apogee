@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fragmentContacts } from '../src/flight/fragment-contact.ts'
+import { fragmentContacts } from './harness/station/fragment-contact.ts'
 import { FlightRoom } from '../src/cooperative/room.ts'
 import { dt } from '../src/cooperative/model.ts'
 import { launch } from './harness/launch/mission.ts'

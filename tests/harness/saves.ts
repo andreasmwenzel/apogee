@@ -1,7 +1,7 @@
 // Can players keep what they already have? Let older revisions write real saves, then open them
 // with the current code: every checkpoint, the fleet and both workshops.
 import { loadProfile } from '../../src/app/profile.ts'
-import { parseCheckpoint } from '../../src/flight/checkpoint.ts'
+import { isCheckpoint } from '../../src/flight/checkpoint.ts'
 import { createSession } from '../../src/flight/session.ts'
 import { registry } from '../../src/fleet/registry.ts'
 import { required } from '../../src/required.ts'
@@ -25,8 +25,8 @@ const lost = (before: unknown, after: unknown) =>
   changes(before, JSON.parse(JSON.stringify(after))).filter((change) => !added(change))
 
 function openCheckpoint(saved: unknown) {
-  const checkpoint = parseCheckpoint(saved)
-  if (!checkpoint) return 'rejected'
+  if (!isCheckpoint(saved)) return 'rejected'
+  const checkpoint = saved
   const session = createSession({ checkpoint })
   // Old recordings include the preflight countdown. It never created a fleet entry.
   const [change] = lost(saved, session.snapshot()).filter(
@@ -35,7 +35,7 @@ function openCheckpoint(saved: unknown) {
   if (change) return 'changed by loading, ' + describe(change)
   session.state.pause = false
   for (let i = 0; i < 120; i++) session.tick()
-  if (!parseCheckpoint(JSON.parse(JSON.stringify(session.snapshot())))) return 'cannot be saved again'
+  if (!isCheckpoint(JSON.parse(JSON.stringify(session.snapshot())))) return 'cannot be saved again'
 }
 
 function openStorage(saved: Record<string, string>) {

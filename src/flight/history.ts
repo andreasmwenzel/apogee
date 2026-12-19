@@ -11,13 +11,6 @@ export function recordMode(state: Pick<Checkpoint, 'mode' | 'impacts'>): FlightM
   return state.impacts ? 'debug' : (state.mode ?? 'sandbox')
 }
 
-export function participation(mode: FlightMode, current: FlightMode) {
-  if (current === 'debug') return 'local-only'
-  if (current === 'sandbox' && mode === 'standard') return 'player-reported'
-  if (mode === 'debug') return 'local-only'
-  return mode === 'sandbox' ? 'player-reported' : 'eligible'
-}
-
 export interface Segment {
   model: typeof model
   mode: FlightMode

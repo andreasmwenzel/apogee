@@ -1,5 +1,5 @@
-import { model, type Segment } from './history.ts'
-import { createSession, type FlightEvent } from './session.ts'
+import { model, type Segment } from '../src/flight/history.ts'
+import { createSession, type FlightEvent } from '../src/flight/session.ts'
 
 // Local debugging only. A replay starts from player-supplied data and
 // makes no trust claim. Never replace a live flight with its result.

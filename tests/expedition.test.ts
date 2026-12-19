@@ -2,7 +2,7 @@ import type { Design } from '../src/vehicle/parts.ts'
 import { parkingOrbit, lunarDescent } from './harness/orbits.ts'
 import { required } from '../src/required.ts'
 import type { Flight } from '../src/flight/sim.ts'
-import { parseCheckpoint } from '../src/flight/checkpoint.ts'
+import { isCheckpoint } from '../src/flight/checkpoint.ts'
 import { install, parts } from '../src/vehicle/parts.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,8 +36,8 @@ function stageForLanding(s: Session) {
   send(s, 'stage')
 }
 function restore(s: Session) {
-  const checkpoint = parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot())))
-  assert.ok(checkpoint)
+  const checkpoint: unknown = JSON.parse(JSON.stringify(s.snapshot()))
+  assert.ok(isCheckpoint(checkpoint))
   return createSession({ checkpoint })
 }
 function recoveryDesign() {

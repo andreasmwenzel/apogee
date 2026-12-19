@@ -1,7 +1,7 @@
 import type { Page } from 'playwright'
 import { readFileSync } from 'node:fs'
 import type { Segment } from '../src/flight/history.ts'
-import { replay } from '../src/flight/replay.ts'
+import { replay } from './replay.ts'
 import assert from 'node:assert/strict'
 // Run in the signed-in developer Sandbox, after a launch.
 export async function verifyReplays(page: Page) {

@@ -9,7 +9,7 @@ import { emptyDesign, parts, type StackNode } from '../../../src/vehicle/parts.t
 import { localScale } from '../../../src/world/ground.ts'
 import { resolvedGeometry } from '../../../src/vehicle/resolved.ts'
 import { required } from '../../../src/required.ts'
-import { fragmentContacts } from '../../../src/flight/fragment-contact.ts'
+import { fragmentContacts } from './fragment-contact.ts'
 import { dt } from '../../../src/cooperative/model.ts'
 import { command } from '../launch/mission.ts'
 import { wheel } from './breakup.ts'

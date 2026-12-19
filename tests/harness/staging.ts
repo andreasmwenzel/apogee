@@ -3,7 +3,7 @@
 // written independently of src/vehicle/staging.ts. They model what a pilot expects to see.
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
-import { parseCheckpoint } from '../../src/flight/checkpoint.ts'
+import { isCheckpoint } from '../../src/flight/checkpoint.ts'
 import { performanceAt } from '../../src/flight/propulsion.ts'
 import { createSession, type Session } from '../../src/flight/session.ts'
 import { required } from '../../src/required.ts'
@@ -146,7 +146,8 @@ function launch(config: Design) {
 }
 
 function reload(s: Session) {
-  const checkpoint = required(parseCheckpoint(JSON.parse(JSON.stringify(s.snapshot()))), 'Cannot reload')
+  const checkpoint: unknown = JSON.parse(JSON.stringify(s.snapshot()))
+  if (!isCheckpoint(checkpoint)) throw Error('Cannot reload')
   const restored = createSession({ checkpoint })
   assert.equal(show(pending(restored)), show(pending(s)), 'Reloading changed the order')
   return restored
