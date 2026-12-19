@@ -470,6 +470,3 @@ export function isCheckpoint(input: unknown): input is Checkpoint {
     return false
   }
 }
-export function parseCheckpoint(input: unknown) {
-  return isCheckpoint(input) ? input : undefined
-}

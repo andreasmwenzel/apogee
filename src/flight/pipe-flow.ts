@@ -148,16 +148,3 @@ export function advancePipes(stack: Stage[], flow: ReturnType<typeof pipeFlow>, 
 export function cloneSupply(stack: Stage[]) {
   return stack.map((s) => ({ ...s, ...(s.tanks && { tanks: s.tanks.map((t) => ({ ...t })) }) }))
 }
-
-export function pipeSeconds(stack: Stage[], throttle: number) {
-  if (!throttle) return Infinity
-  const copy = cloneSupply(stack)
-  let seconds = 0
-  while (copy[0].fuel > 0) {
-    const flow = pipeFlow(copy, throttle)
-    if (!flow.burns.size || !Number.isFinite(flow.limit) || flow.limit <= 0) return Infinity
-    advancePipes(copy, flow, flow.limit)
-    seconds += flow.limit
-  }
-  return seconds
-}

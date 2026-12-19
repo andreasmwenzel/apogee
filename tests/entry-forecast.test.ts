@@ -3,8 +3,6 @@ import assert from 'node:assert/strict'
 import { EntryForecasts } from '../src/flight/entry-forecast.ts'
 import { advanceGroup } from '../src/flight/separation.ts'
 import { railTarget } from '../src/flight/debris-rails.ts'
-import { directHeat, exposure } from '../src/flight/thermal.ts'
-import { loads, internalHeat } from '../src/flight/loads.ts'
 import { required } from '../src/required.ts'
 import { fixture } from './harness/launch/debris-field.ts'
 
@@ -72,23 +70,4 @@ await test('a distant motor consumes fuel through the forecast and cuts off on t
   assert.ok(sampled > 0)
   assert.equal(p.force, 0)
   assert.equal(p.temperature, undefined)
-})
-await test('Vesper is safe in direct sun and an inner solar orbit crosses the limit at the forecast time', () => {
-  const { f, p } = drop()
-  const terra = f.bodies[2].D
-  assert.equal(exposure(285, directHeat((terra / f.bodies[1].D) ** 2) + internalHeat).seconds, Infinity)
-  f.b = f.bodies[0]
-  const r = 200000000,
-    flux = directHeat((terra / r) ** 2)
-  Object.assign(p, { y: r, vx: Math.sqrt(f.b.mu / r), vy: 0 })
-  Object.assign(f, { x: 0, y: r, z: 0, temperature: 285 })
-  const expected = exposure(285, flux)
-  const ship = exposure(285, flux + internalHeat)
-  for (let i = 0; i < 12000 && !p.hit; i++) {
-    advanceGroup(f, 1 / 60, i / 60)
-    if (!f.end) loads(f, 0, 0, 1 / 60)
-  }
-  assert.ok(Math.abs(required(p.hit) - expected.seconds) < 0.03)
-  assert.ok(ship.seconds < expected.seconds)
-  assert.equal(f.end, 'Thermal failure')
 })

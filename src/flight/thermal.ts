@@ -58,25 +58,4 @@ export function absorbedRadiation(f: Flight) {
   return (absorptance * (f.irradiance ?? 0)) / 4 + planetLight(f)
 }
 
-// Constant exposure forecast for an isolated skin. Integrate C dT/dt =
-// incoming - k T^4 exactly. A changing orbit needs fresh flux samples.
-export function exposure(
-  temperature: number,
-  incoming: number,
-  limit = bareHullLimit,
-  capacity = bareHullCapacity,
-  cooling = 1,
-) {
-  const equilibrium = (incoming / (cooling * emission)) ** 0.25
-  const integral = (x: number) => (Math.atanh(x) + Math.atan(x)) / 2
-  const seconds =
-    temperature >= limit
-      ? 0
-      : equilibrium <= limit
-        ? Infinity
-        : ((capacity * equilibrium) / incoming) *
-          (integral(limit / equilibrium) - integral(temperature / equilibrium))
-  return { equilibrium, seconds }
-}
-
 export const directHeat = (flux: number) => (absorptance * terraFlux * flux) / 4

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fit, mount, testCore } from './assembly-helpers.ts'
 import { parts, design } from '../src/vehicle/parts.ts'
-import { drop, place, geometry, radialBody, radial } from '../src/vehicle/assembly.ts'
+import { drop, place, radial } from '../src/vehicle/assembly.ts'
 import { assembleAt } from '../src/vehicle/attachment.ts'
 import { restoreLoose } from '../src/vehicle/loose.ts'
 import { installedParts } from '../src/vehicle/inspection.ts'
@@ -41,14 +41,14 @@ for (const parent of [parts.tank[9], parts.boost[1]])
       assert.deepEqual(drop(fitted, 1, 1), core)
       const m = sides[1]
       assert.ok(radial(m))
-      const body = radialBody(parts.tank[8], geometry(core).rows[1].base, m)
       const items = installedParts(fitted)
+      const first = required(items.find((t) => t.key === '1-2-0'))
       for (let k = 0; k < copies; k++) {
         const fin = required(items.find((t) => t.key === '1-2-' + k))
-        const a = m.angle + (k * 2 * Math.PI) / copies
-        assert.ok(Math.abs(fin.x - (body.distance + body.radius + 0.31) * Math.sin(a)) < 1e-9)
-        assert.ok(Math.abs(fin.z - (body.distance + body.radius + 0.31) * Math.cos(a)) < 1e-9)
-        assert.equal(fin.y, body.start + body.length * point.at)
+        const turn = Math.atan2(fin.x, fin.z) - m.angle - (k * 2 * Math.PI) / copies
+        assert.ok(Math.abs(Math.sin(turn)) < 1e-9 && Math.cos(turn) > 0)
+        assert.ok(Math.abs(Math.hypot(fin.x, fin.z) - Math.hypot(first.x, first.z)) < 1e-9)
+        assert.equal(fin.y, first.y)
       }
       const session = createSession()
       assert.ok(session.dispatch({ type: 'launch', value: { site: 2, config: fitted } }))

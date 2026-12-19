@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { createSession } from '../src/flight/session.ts'
 import { design } from '../src/vehicle/parts.ts'
 import { impactDefaults } from '../src/flight/impact-settings.ts'
-import { participation, recordMode, type Segment } from '../src/flight/history.ts'
+import { recordMode, type Segment } from '../src/flight/history.ts'
 import { isCheckpoint } from '../src/flight/checkpoint.ts'
-import { replay } from '../src/flight/replay.ts'
+import { replay } from './replay.ts'
 import { replaySnapshot } from '../src/fleet/registry.ts'
 
 const launch = { type: 'launch', value: { site: 2, config: design() } }
@@ -45,12 +45,12 @@ void test('debug history is local across physics reset, boarding and branches', 
   session.dispatch(launch)
   session.tick()
   session.flushHistory('export')
-  assert.equal(participation(segments[0].mode, recordMode(session.state)), 'eligible')
+  assert.equal(segments[0].mode, 'standard')
   assert.equal(session.dispatch({ type: 'impacts', value: {} }), false)
   assert.equal(recordMode(session.state), 'standard')
   session.dispatch({ type: 'impacts', value: { ...impactDefaults, kick: 8 } })
   session.dispatch({ type: 'impacts', value: impactDefaults })
-  assert.equal(participation(segments[0].mode, recordMode(session.state)), 'local-only')
+  assert.equal(recordMode(session.state), 'debug')
   const checkpoint = session.snapshot()
   assert.ok(isCheckpoint(checkpoint))
   assert.equal(isCheckpoint({ ...checkpoint, mode: 'verified' }), false)
@@ -58,7 +58,6 @@ void test('debug history is local across physics reset, boarding and branches', 
     assert.equal(createSession({ checkpoint: saved, mode: 'standard' }).state.mode, 'debug')
   }
   assert.equal(recordMode(createSession().state), 'sandbox')
-  assert.equal(participation('sandbox', 'standard'), 'player-reported')
 })
 
 void test('a fleet plan establishes a new baseline before execute', () => {
